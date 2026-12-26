@@ -735,18 +735,7 @@ void MainWindow::styleBars() {
     for (QLabel* b : m_modeBar->findChildren<QLabel*>())
         if (b->property("feuszBadge").toBool())
             b->setFont(f);
-    // (chosen: filled; the others flat, in one frame)
-    m_clickModes->setStyleSheet(
-        QStringLiteral("QFrame#ClickModes{border:1px solid %1;border-radius:5px}"
-                       "QToolButton{border:1px solid transparent;border-radius:4px;padding:2px 5px}"
-                       "QToolButton:hover{background:%3}"
-                       "QToolButton:focus{border:1px dotted %2}"
-                       "QToolButton:checked{background:%3;border:1px solid %2;color:%2;"
-                       "font-weight:bold}"
-                       "QToolButton:checked:focus{border:2px solid %4;padding:1px 4px}"
-                       "QToolButton[popupMode=\"1\"]{padding-right:18px}"
-                       "QToolButton::menu-button{border:none;width:14px}")
-            .arg(edge, accent, back, palette().color(QPalette::WindowText).name()));
+    m_clickModes->setStyleSheet(choiceStyle(m_clickModes->objectName()));
     // (as a field to choose in, not as a button that does something)
     m_targetButton->setStyleSheet(
         QStringLiteral("QToolButton{border:1px solid %1;border-radius:2px;background:%2;color:%3;"

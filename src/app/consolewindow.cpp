@@ -33,6 +33,7 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextEdit>
+#include <QTextFragment>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -46,6 +47,7 @@ namespace feusz::app {
 namespace {
 
 constexpr int kMostLines = 8; // (the input's; more are scrolled)
+constexpr int kStyle = QTextFormat::UserProperty + 1; // (whose colour a text has)
 
 QFont fixedFont() { return QFontDatabase::systemFont(QFontDatabase::FixedFont); }
 
@@ -265,9 +267,19 @@ ConsoleWindow::ConsoleWindow(Document* doc, QWidget* parent)
            "version 3 or later.<br>"
            "This window is a Python command line console and acts as a calculator.<br>")
             .arg(QApplication::applicationVersion().toHtmlEscaped());
-    if (darkScheme()) // (Feusz: a lighter colour, not part of the translations)
-        intro.replace(QLatin1String("#a000a0"), QLatin1String("#d58fe0"));
     m_output->insertHtml(intro);
+    // (its name's colour as the scheme has it: not part of the translations)
+    for (auto it = m_output->document()->begin().begin(); !it.atEnd(); ++it)
+        if (const QTextFragment f = it.fragment(); f.charFormat().fontWeight() > QFont::Normal) {
+            QTextCursor name(m_output->document());
+            name.setPosition(f.position());
+            name.setPosition(f.position() + f.length(), QTextCursor::KeepAnchor);
+            QTextCharFormat fmt = f.charFormat();
+            fmt.setProperty(kStyle, int(Style::Name));
+            fmt.setForeground(colorOf(Style::Name));
+            name.setCharFormat(fmt);
+            break;
+        }
     append(tr("Undo reverts what one entry did to the document (not Python's variables or files "
               "written).") +
                QLatin1Char('\n'),
@@ -285,6 +297,7 @@ ConsoleWindow::ConsoleWindow(Document* doc, QWidget* parent)
     menuButton->setObjectName(QStringLiteral("ConsoleMenu"));
     menuButton->setText(QStringLiteral("⋯"));
     menuButton->setToolTip(tr("The console's commands"));
+    menuButton->setAccessibleName(menuButton->toolTip());
     menuButton->setAutoRaise(true);
     menuButton->setPopupMode(QToolButton::InstantPopup);
     row->addWidget(m_prompt, 0, Qt::AlignTop);
@@ -467,23 +480,67 @@ void ConsoleWindow::setDetached(bool on) {
     focusInput();
 }
 
+QColor ConsoleWindow::colorOf(Style style) {
+    switch (style) {
+    case Style::Error:
+        return uiColor(QStringLiteral("error"));
+    case Style::Command:
+        return uiColor(QStringLiteral("command"));
+    case Style::Told:
+        return dimTextColor();
+    case Style::Name:
+        return darkScheme() ? QColor(0xd5, 0x8f, 0xe0) : QColor(0xa0, 0, 0xa0);
+    case Style::Normal:
+        break;
+    }
+    return {};
+}
+
 void ConsoleWindow::append(const QString& text, Style style) {
     // Veusz appendOutput(), with its default colours for errors and
     // commands
     QTextCursor cursor = m_output->textCursor();
     cursor.movePosition(QTextCursor::End);
     QTextCharFormat fmt = cursor.charFormat();
-    if (style == Style::Error)
-        fmt.setForeground(uiColor(QStringLiteral("error")));
-    else if (style == Style::Command)
-        fmt.setForeground(uiColor(QStringLiteral("command")));
-    else if (style == Style::Told)
-        fmt.setForeground(palette().brush(QPalette::PlaceholderText));
+    if (const QColor c = colorOf(style); c.isValid())
+        fmt.setForeground(c);
     else
         fmt.clearForeground();
+    fmt.setProperty(kStyle, int(style));
     cursor.insertText(text, fmt);
     m_output->setTextCursor(cursor);
     m_output->ensureCursorVisible();
+}
+
+void ConsoleWindow::changeEvent(QEvent* event) {
+    QDockWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange && m_output)
+        recolor();
+}
+
+void ConsoleWindow::recolor() {
+    // (what is there already, for a scheme chosen since)
+    struct Piece {
+        int from, to;
+        QTextCharFormat format;
+    };
+    QList<Piece> pieces;
+    for (QTextBlock b = m_output->document()->begin(); b.isValid(); b = b.next())
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextFragment f = it.fragment();
+            QTextCharFormat fmt = f.charFormat();
+            const QColor c = colorOf(Style(fmt.intProperty(kStyle)));
+            if (!c.isValid() || fmt.foreground().color() == c)
+                continue;
+            fmt.setForeground(c);
+            pieces << Piece{f.position(), f.position() + f.length(), fmt};
+        }
+    QTextCursor cursor(m_output->document());
+    for (const Piece& p : std::as_const(pieces)) {
+        cursor.setPosition(p.from);
+        cursor.setPosition(p.to, QTextCursor::KeepAnchor);
+        cursor.setCharFormat(p.format);
+    }
 }
 
 void ConsoleWindow::focusInput() { m_input->setFocus(); }

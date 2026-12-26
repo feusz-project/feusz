@@ -160,24 +160,12 @@ relevant). Every open issue is listed below.
 
 - **A one-peak-per-row table for `Fit peaks`** may read better than one row
   for each parameter.
-- **`FillPopup` (`FillSet` in bars and contours).** Align the popup with
-  Color / Pattern grouping and allow alpha-channel selection. Adding
-  gradients to `FillSet` requires extending Veusz' 3/10-item format and
-  needs a separate decision.
-- **Previews and heavy auto-operations.** Style the
-  `Preview`/`Page` switch like `ClickModes`; follow `uiColor("page")` for
-  preview backgrounds and move heavy function/analysis preview renders off
-  the UI thread; guard against UI stalls when setting heavy `Fit peaks` to
-  auto-calculate.
-- **Accessibility and visual polish.** Add an accessible name to the
-  Console `⋯` button; check `Console` `Told` contrast in light mode
-  (~4:1) and re-theme existing console output on scheme change; give
-  feedback on pressing Enter on disabled `CommandSearch` items (and check
-  screen-reader announcements while focus stays in the input); unify the
-  remaining `kde-*`/`veusz-*` menu icons with `feusz-*` (low priority).
-- **Toolbar translations.** Untranslated Japanese labels such as `Add to:`,
-  `Statistics`, `Curve`, `More`, `Calculate all`, `Add peaks` and
-  `Read points` wait for the translation pass (translation comes last).
+- **Gradients in `FillSet`** (bars and contours) need Veusz' 3/10-item format
+  extended: a separate decision.
+- **Texts not translated into Japanese:** about 1200, most of them older:
+  the settings' names and descriptions, and dialogs such as Preferences,
+  Import, Export and Palettes. The other languages lack the new texts of the
+  window too.
 
 ## 6. Doubts without a case
 

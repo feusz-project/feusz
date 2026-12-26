@@ -424,7 +424,13 @@ The owner reshaped this design several times. The final model:
   every view, dock and dialog bound to it. They are closed in reverse
   order while the document still exists. `noWidgetOutlivesItsDocument`
   tests this.
-- Still on the UI thread: the first 150 ms of drawing a page, painting
+- The pictures of Functions and Analysis are drawn by `LatestWork`: the newest
+  one asked for cancels the one before, and only it is shown. What the worker
+  uses (snapshot, size, colours) is taken on the UI thread first. A test that
+  looks at them waits for them (`setWait(-1)`, `preview()`).
+- Still on the UI thread: operations that calculate by themselves (one that
+  took more than 1 s is asked about when that is switched on), the first 150 ms
+  of drawing a page, painting
   on printers (Qt printers are not thread-safe), and fits run from
   Python.
 - A worker evaluating Python holds the GIL during each evaluation, so a

@@ -25,6 +25,8 @@ class CommandInterface;
 
 namespace feusz::app {
 
+class LatestWork;
+
 class FunctionsPane final : public PartsPane {
     Q_OBJECT
 
@@ -65,7 +67,7 @@ private:
     void drawPreview();
     // the graph of the preview in `doc`, made with `ci`: its axes to one
     // scale. `along`: the axis whose range stays (empty: neither)
-    void setEqualScales(const Document& doc, CommandInterface& ci, const QString& along) const;
+    static void setEqualScales(const Document& doc, CommandInterface& ci, const QString& along);
 
     QComboBox* m_kind;
     QLineEdit* m_over;
@@ -79,6 +81,8 @@ private:
     QToolButton* m_equal = nullptr;
     bool m_undrawn = false; // (while it was not shown)
     QImage m_image;
+    QString m_drawn; // (what it is of)
+    LatestWork* m_drawing = nullptr;
     double m_scales = 0;
 };
 

@@ -2048,3 +2048,33 @@ Items 1–4 of the next-stage defects from the UI review.
   state are above the table, which may be long.
 - Tests: `modeBars` (1366, 1200, 1093 and 1000 px, every mode) and
   `peakFitsShown`. All 22 CTest targets' tests pass (the GUI's in ten parts).
+
+## 2026-12-27: The rest of the UI improvements for daily use
+
+- **Fills of bars and contours** (`FillPopup`): the type first (Color or
+  Pattern), then only the settings that do something for it. "…" beside a
+  colour opens the colour dialog, with transparency (`#rrggbbaa`). The format
+  of `FillSet` is as before.
+- **Pictures of Functions and Analysis** are drawn on a worker thread, the
+  latest only (`LatestWork`), on the page colour of the scheme. The old picture
+  stays while the same part is drawn again; another part shows "Drawing…".
+  The picture of an operation without fit parameters (Smooth, Histogram) was
+  not drawn when it was opened, only once changed: it is now.
+- **Calculate again whenever something it uses changes:** ticking it calculates
+  once in the background, where it can be cancelled. If that took more than
+  1 s, the window asks first. An operation that becomes slow later is not
+  asked about.
+- **Preview / Page** looks like the click's tools, in dark schemes too
+  (`choiceStyle()`).
+- **Console:** what is written already follows a change of scheme; what Feusz
+  tells has at least 4.5 to 1 (`dimTextColor()`); its menu button has a name
+  for screen readers.
+- **Find a command:** Return on a command that cannot be used says why. The
+  command chosen in the list is announced to screen readers; not tried with
+  one.
+- **Icons:** 30 more drawn as lines in the text's colour, so that the menus no
+  longer mix two styles. Veusz' remain for widgets, settings and error bars.
+- **Japanese:** the window's and bars' new texts (88).
+- Tests: `slowPictures`; `listEditors`, `commandSearch` and
+  `darkSchemeContrast` extended. All 22 CTest targets' tests pass (the GUI's in
+  ten parts).

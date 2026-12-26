@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "commandsearch.h"
 
+#include "uicolors.h"
+
+#include <QAccessible>
 #include <QAction>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
@@ -83,11 +87,23 @@ CommandSearch::CommandSearch(QList<Entry> entries, QWidget* parent)
     m_list->setUniformItemSizes(true);
     l->addWidget(m_edit);
     l->addWidget(m_list, 1);
+    m_why = new QLabel(this);
+    m_why->setObjectName(QStringLiteral("CommandWhy"));
+    m_why->setWordWrap(true);
+    l->addWidget(m_why);
+    m_why->hide();
     resize(fontMetrics().averageCharWidth() * 80, fontMetrics().height() * 24);
     m_edit->installEventFilter(this);
     connect(m_edit, &QLineEdit::textChanged, this, &CommandSearch::fill);
     connect(m_edit, &QLineEdit::returnPressed, this, &CommandSearch::runCurrent);
     connect(m_list, &QListWidget::itemClicked, this, &CommandSearch::runCurrent);
+    // (the focus stays in the field: what is chosen in the list is told)
+    m_list->setAccessibleName(tr("Commands found"));
+    connect(m_list, &QListWidget::currentItemChanged, this, [this](const QListWidgetItem* item) {
+        m_why->hide();
+        if (item && isVisible())
+            tell(item->text());
+    });
     fill();
 }
 
@@ -140,13 +156,25 @@ void CommandSearch::fill() {
     m_list->setCurrentRow(0);
 }
 
+void CommandSearch::tell(const QString& text) {
+    QAccessibleAnnouncementEvent event(m_edit, text);
+    QAccessible::updateAccessibility(&event);
+}
+
 void CommandSearch::runCurrent() {
     const QListWidgetItem* item = m_list->currentItem();
     if (!item)
         return;
     const Entry e = m_entries[item->data(Qt::UserRole).toInt()];
-    if (!e.why.isEmpty())
-        return; // (it says why)
+    if (!e.why.isEmpty()) {
+        QPalette p = m_why->palette();
+        p.setColor(QPalette::WindowText, errorTextColor());
+        m_why->setPalette(p);
+        m_why->setText(tr("%1: %2").arg(e.text, e.why));
+        m_why->show();
+        tell(m_why->text());
+        return;
+    }
     // (after this is gone: the command may open a dialog of its own)
     QTimer::singleShot(0, parentWidget(), e.run);
     accept();

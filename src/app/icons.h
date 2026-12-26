@@ -21,6 +21,9 @@ QIcon icon(const QString& name, const QColor& color);
 // palette's highlight, made to stand out from the window's colour; Feusz'
 // blue if that is a grey, which looks like something that cannot be used
 QColor accentColor();
+// The style sheet of a frame called `name` with tool buttons of which one is
+// chosen: filled and bold; the others flat, in one frame
+QString choiceStyle(const QString& name);
 
 // Feusz' application icon (src/app/appicon/feusz.svg; provisional until the
 // final icon is made)

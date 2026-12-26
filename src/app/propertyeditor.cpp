@@ -1251,7 +1251,8 @@ public:
         };
         QStringList styles, lineStyles;
         for (const QVariant& v : settingClassChoices(QStringLiteral("FillStyleExtended")))
-            styles << v.toString();
+            if (v.toString() != QLatin1String("solid"))
+                styles << v.toString();
         for (const QVariant& v : settingClassChoices(QStringLiteral("LineStyle")))
             lineStyles << v.toString();
         // ((Feusz, colour design §1) also each dataset's place on a
@@ -1259,25 +1260,69 @@ public:
         QStringList fillColors = colors.names();
         for (const QString& p : render::paletteNames(doc))
             fillColors << QStringLiteral("auto:") + p;
-        // (in the order of Veusz BrushExtended)
-        const std::pair<QString, QWidget*> rows[] = {
-            {tr("Style"), combo(QStringLiteral("FillStyleExtended"), styles, false, 0)},
-            {tr("Color"), combo(QStringLiteral("Color"), fillColors, true, 1)},
-            {tr("Hide"), check(2)},
-            {tr("Transparency"), percent(3)},
-            {tr("Line width"), distance(4)},
-            {tr("Line style"), combo(QStringLiteral("LineStyle"), lineStyles, false, 5)},
-            {tr("Spacing"), distance(6)},
-            {tr("Back color"), combo(QStringLiteral("Color"), colors.names(), true, 7)},
-            {tr("Back trans."), percent(8)},
-            {tr("Back hide"), check(9)}};
-        static const char* const names[] = {
-            "style",     "color",          "hide",      "transparency",     "linewidth",
-            "linestyle", "patternspacing", "backcolor", "backtransparency", "backhide"};
-        for (size_t i = 0; i < std::size(rows); ++i) {
-            rows[i].second->setObjectName(QString::fromLatin1(names[i]));
-            form->addRow(rows[i].first, rows[i].second);
+        // a colour, by its name or chosen, with its transparency
+        const auto color = [&](const QStringList& names, int col) {
+            auto* c = combo(QStringLiteral("Color"), names, true, col);
+            auto* choose = new QToolButton;
+            choose->setText(QStringLiteral("…"));
+            choose->setToolTip(PropertyEditor::tr("Choose color"));
+            choose->setAccessibleName(choose->toolTip());
+            choose->setAutoRaise(true);
+            connect(choose, &QToolButton::clicked, this,
+                    [this, c, now = colors] { chooseColor(c, now.get(c->currentText())); });
+            auto* box = new QWidget;
+            auto* l = new QHBoxLayout(box);
+            l->setContentsMargins(0, 0, 0, 0);
+            l->setSpacing(0);
+            l->addWidget(c, 1);
+            l->addWidget(choose);
+            return std::pair{box, c};
+        };
+        // (as the settings of other fills: the kind first, then what does
+        // something for it)
+        m_kind = new QComboBox;
+        m_kind->setObjectName(QStringLiteral("kind"));
+        m_kind->addItems({PropertyEditor::tr("Color"), PropertyEditor::tr("Pattern")});
+        const bool pattern = m_row[0].toString() != QLatin1String("solid");
+        m_kind->setCurrentIndex(pattern ? 1 : 0);
+        QComboBox* style = combo(QStringLiteral("FillStyleExtended"), styles, false, 0);
+        if (!pattern)
+            style->setCurrentIndex(style->findData(QStringLiteral("forward diagonals")));
+        connect(m_kind, &QComboBox::activated, this, [this, style](int i) {
+            m_row[0] = i ? style->currentData() : QVariant(QStringLiteral("solid"));
+            showRows();
+        });
+        connect(style, &QComboBox::activated, this, &FillPopup::showRows);
+        const auto front = color(fillColors, 1), back = color(colors.names(), 7);
+        QWidget* backHide = check(9);
+        connect(static_cast<QCheckBox*>(backHide), &QCheckBox::toggled, this,
+                &FillPopup::showRows);
+        const struct {
+            const char* name;
+            QString label;
+            QWidget *box, *field;
+        } rows[] = {
+            {"color", tr("Color"), front.first, front.second},
+            {"transparency", tr("Transparency"), nullptr, percent(3)},
+            {"style", PropertyEditor::tr("Pattern"), nullptr, style},
+            {"linewidth", tr("Line width"), nullptr, distance(4)},
+            {"linestyle", tr("Line style"), nullptr,
+             combo(QStringLiteral("LineStyle"), lineStyles, false, 5)},
+            {"patternspacing", tr("Spacing"), nullptr, distance(6)},
+            {"backhide", tr("Back hide"), nullptr, backHide},
+            {"backcolor", tr("Back color"), back.first, back.second},
+            {"backtransparency", tr("Back trans."), nullptr, percent(8)},
+            {"hide", tr("Hide"), nullptr, check(2)}};
+        form->addRow(PropertyEditor::tr("Type"), m_kind);
+        for (const auto& r : rows) {
+            r.field->setObjectName(QLatin1String(r.name));
+            r.field->setAccessibleName(r.label);
+            QWidget* shown = r.box ? r.box : r.field;
+            m_rows.insert(QLatin1String(r.name), shown);
+            form->addRow(r.label, shown);
         }
+        m_form = form;
+        showRows();
         adjustSize();
         placeBelow(this, anchor);
     }
@@ -1304,8 +1349,46 @@ protected:
     }
 
 private:
+    void showRows() {
+        // (as hiddenByFillKind())
+        const QString style = m_row[0].toString();
+        const bool pattern = style != QLatin1String("solid");
+        const bool lines = pattern && !style.contains(QLatin1String("dense"));
+        const bool back = pattern && !m_row[9].toBool();
+        for (const auto& [name, on] :
+             std::initializer_list<std::pair<const char*, bool>>{{"style", pattern},
+                                                                  {"linewidth", lines},
+                                                                  {"linestyle", lines},
+                                                                  {"patternspacing", lines},
+                                                                  {"backhide", pattern},
+                                                                  {"backcolor", back},
+                                                                  {"backtransparency", back}})
+            m_form->setRowVisible(m_rows.value(QLatin1String(name)), on);
+        adjustSize();
+    }
+    void chooseColor(QComboBox* to, const QColor& now) {
+        // (it takes all clicks while it is shown: out of the dialog's way)
+        const QPointer<FillPopup> self(this);
+        const QPointer<QComboBox> field(to);
+        hide();
+        const QColor c = QColorDialog::getColor(now, window()->parentWidget(),
+                                                PropertyEditor::tr("Choose color"),
+                                                QColorDialog::ShowAlphaChannel);
+        if (!self)
+            return; // (the settings were shown anew meanwhile)
+        if (c.isValid() && field)
+            field->setEditText(c.alpha() == 255 ? c.name()
+                                                : c.name() + QStringLiteral("%1").arg(
+                                                                 c.alpha(), 2, 16,
+                                                                 QLatin1Char('0')));
+        show();
+    }
+
     QVariantList m_row;
     std::function<void(const QVariantList&)> m_closing;
+    QComboBox* m_kind;
+    QFormLayout* m_form = nullptr;
+    QHash<QString, QWidget*> m_rows;
 };
 
 // Veusz controls _EditBox: a popup editor for long text; Return keeps the

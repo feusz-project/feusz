@@ -55,22 +55,40 @@ double contrastRatio(const QColor& a, const QColor& b) {
     return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
-QColor edgeColor() {
-    // (the palettes' own Mid is hardly seen on some windows: as much of the
-    // text's colour as it takes)
-    const QPalette pal = QGuiApplication::palette();
-    const QColor window = pal.color(QPalette::Active, QPalette::Window);
-    const QColor mid = pal.color(QPalette::Active, QPalette::Mid);
-    const QColor text = pal.color(QPalette::Active, QPalette::WindowText);
+namespace {
+
+// `c` with as much of `text` as it takes to be `least` to 1 on `back`
+QColor towards(const QColor& c, const QColor& text, const QColor& back, double least) {
     constexpr int kSteps = 20;
-    QColor c = mid;
-    for (int i = 1; i <= kSteps && contrastRatio(c, window) < 3.0; ++i) {
+    QColor out = c;
+    for (int i = 1; i <= kSteps && contrastRatio(out, back) < least; ++i) {
         const float t = float(i) / kSteps;
-        c = QColor::fromRgbF(mid.redF() + (text.redF() - mid.redF()) * t,
-                             mid.greenF() + (text.greenF() - mid.greenF()) * t,
-                             mid.blueF() + (text.blueF() - mid.blueF()) * t);
+        out = QColor::fromRgbF(c.redF() + (text.redF() - c.redF()) * t,
+                               c.greenF() + (text.greenF() - c.greenF()) * t,
+                               c.blueF() + (text.blueF() - c.blueF()) * t);
     }
-    return c;
+    return out;
+}
+
+} // namespace
+
+QColor edgeColor() {
+    // (the palettes' own Mid is hardly seen on some windows)
+    const QPalette pal = QGuiApplication::palette();
+    return towards(pal.color(QPalette::Active, QPalette::Mid),
+                   pal.color(QPalette::Active, QPalette::WindowText),
+                   pal.color(QPalette::Active, QPalette::Window), 3.0);
+}
+
+QColor dimTextColor(QPalette::ColorRole back) {
+    const QPalette pal = QGuiApplication::palette();
+    const QColor on = pal.color(QPalette::Active, back);
+    const QColor text = pal.color(QPalette::Active, QPalette::Text);
+    // (halfway to what it is on)
+    const QColor half = QColor::fromRgbF((text.redF() + on.redF()) / 2,
+                                         (text.greenF() + on.greenF()) / 2,
+                                         (text.blueF() + on.blueF()) / 2);
+    return towards(half, text, on, 4.5);
 }
 
 QColor textOn(const QColor& back) {

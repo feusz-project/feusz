@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QColor>
+#include <QPalette>
 #include <QString>
 
 #include <utility>
@@ -23,6 +24,9 @@ double contrastRatio(const QColor& a, const QColor& b);
 QColor edgeColor();
 // black or white, whichever is read more easily on `back`
 QColor textOn(const QColor& back);
+
+// (Feusz) text of less weight, still read easily on `back` (4.5 to 1)
+QColor dimTextColor(QPalette::ColorRole back = QPalette::Base);
 
 // (Feusz) the colour of an error's text in the windows, on a dark scheme
 // too

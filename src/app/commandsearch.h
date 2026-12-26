@@ -11,6 +11,7 @@
 #include <functional>
 
 class QAction;
+class QLabel;
 class QLineEdit;
 class QListWidget;
 class QMenuBar;
@@ -48,10 +49,12 @@ protected:
 private:
     void fill();
     void runCurrent();
+    void tell(const QString& text); // (to a screen reader)
 
     QList<Entry> m_entries;
     QLineEdit* m_edit;
     QListWidget* m_list;
+    QLabel* m_why;
 };
 
 } // namespace feusz::app

@@ -25,6 +25,7 @@ class QListWidget;
 class QListWidgetItem;
 class QMenu;
 class QPushButton;
+class QFrame;
 class QSplitter;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -96,6 +97,7 @@ signals:
     void shown(const QString& name);
 
 protected:
+    void changeEvent(QEvent* event) override;
     struct Row {
         QString name;
         QString value;         // its second column
@@ -167,6 +169,7 @@ private:
     QVBoxLayout* m_pageLayout;
     PageView* m_page = nullptr;
     QWidget* m_pictureSwitch;
+    QFrame* m_switchFrame = nullptr;
     QToolButton *m_showPage, *m_showPicture;
     QWidget *m_picture = nullptr, *m_pictureOption = nullptr;
     std::optional<bool> m_pageChosen;

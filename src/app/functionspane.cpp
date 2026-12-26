@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "functionspane.h"
+#include "backgroundwork.h"
+#include "uicolors.h"
 
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
@@ -162,6 +164,7 @@ FunctionsPane::FunctionsPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
         Preferences::instance().setValue(QStringLiteral("function_preview_equal"), on);
         m_timer->start();
     });
+    m_drawing = new LatestWork(this);
     m_timer = new QTimer(this);
     m_timer->setSingleShot(true);
     m_timer->setInterval(50);
@@ -243,6 +246,7 @@ void FunctionsPane::load(const QString& name) {
     const bool plottable = f && functionPlot(name, *f).has_value();
     if (!f) {
         m_timer->stop();
+        m_drawing->cancel();
         m_picture->clear();
         m_image = {};
         return;
@@ -301,6 +305,7 @@ const QImage& FunctionsPane::preview() {
         m_undrawn = false;
         drawPreview();
     }
+    m_drawing->finish();
     return m_image;
 }
 
@@ -315,7 +320,7 @@ void FunctionsPane::resizeEvent(QResizeEvent* event) {
 }
 
 void FunctionsPane::setEqualScales(const Document& doc, CommandInterface& ci,
-                                   const QString& along) const {
+                                   const QString& along) {
     render::RenderOptions options;
     options.layoutOnly = true;
     const render::RenderResult r = render::renderPage(doc, *render::pages(doc).front(), options);
@@ -381,96 +386,119 @@ void FunctionsPane::setEqualScales(const Document& doc, CommandInterface& ci,
 void FunctionsPane::drawPreview() {
     // the function as the page would draw it, on a page of its own in a
     // copy of the document
-    m_image = {};
+    m_drawing->cancel();
     m_scales = 0;
     const QString name = current();
     const std::optional<Function> f = functionNamedIn(*document(), name);
     const auto plot = f ? functionPlot(name, *f) : std::nullopt;
     if (!plot) {
+        m_image = {};
         m_picture->setText(f ? tr("(used by other expressions)") : QString());
         return;
     }
-    const std::unique_ptr<Document> doc = document()->snapshot();
-    QStringList problems;
-    try {
-        while (!doc->root()->children().empty())
-            doc->applyOperation(std::make_unique<OperationWidgetDelete>(
-                doc->root()->children().back()->path()));
-        CommandInterface ci(*doc);
-        const QSize size = m_picture->size().expandedTo(QSize(120, 90));
-        ci.Add(QStringLiteral("page"), {{QStringLiteral("name"), QStringLiteral("p")}});
-        ci.To(QStringLiteral("/p"));
-        ci.Set(QStringLiteral("width"), QStringLiteral("%1cm").arg(size.width() / 37.8));
-        ci.Set(QStringLiteral("height"), QStringLiteral("%1cm").arg(size.height() / 37.8));
-        const bool flat = plot->widget != QLatin1String("function3d");
-        m_equal->setEnabled(flat);
-        if (!flat) {
-            ci.Add(QStringLiteral("scene3d"), {{QStringLiteral("name"), QStringLiteral("s")}});
-            ci.To(QStringLiteral("s"));
-        }
-        ci.Add(flat ? QStringLiteral("graph") : QStringLiteral("graph3d"),
-               {{QStringLiteral("name"), QStringLiteral("g")}});
-        ci.To(QStringLiteral("g"));
-        KwArgs settings = plot->settings;
-        settings.prepend({QStringLiteral("name"), QStringLiteral("f")});
-        ci.Add(plot->widget, settings);
-        if (flat) {
-            // (as far as it goes, or a part around the origin)
-            const bool curve = f->exprs.size() > 1;
-            QString along; // (the axis it runs along: y(x) or x(y))
-            for (const QString& axis : {QStringLiteral("x"), QStringLiteral("y")}) {
-                const bool runs = f->implicit || (!curve && f->over.contains(axis)) ||
-                                  (!curve && f->over.size() == 1 && axis == QLatin1String("x") &&
-                                   !f->over.contains(QStringLiteral("y")));
-                if (!runs)
-                    continue;
-                along = axis;
-                const DomainRange d =
-                    f->over.size() == 1 ? functionDomain(*doc, *f, f->over.first()) : DomainRange{};
-                ci.Set(axis + QStringLiteral("/min"), d.min.value_or(d.max ? *d.max - 10 : -5));
-                ci.Set(axis + QStringLiteral("/max"), d.max.value_or(d.min ? *d.min + 10 : 5));
-            }
-            if (m_equal->isChecked())
-                setEqualScales(*doc, ci, curve || f->implicit ? QString() : along);
-        }
-        const render::RenderResult r = render::renderPage(*doc, *render::pages(*doc).front());
-        problems = r.skippedTypes;
-        double unit[2] = {0, 0};
-        for (const render::AxisBox& b : r.axisBoxes)
-            if (b.zoomable)
-                unit[b.horizontal ? 0 : 1] =
-                    (b.maxpos - b.minpos) /
-                    std::abs(b.inverse(b.maxpos) - b.inverse(b.minpos));
-        if (unit[1] > 0)
-            m_scales = unit[0] / unit[1];
-        if (!r.error.isEmpty())
-            problems << r.error;
-        m_image = render::renderImage(r.list, 96 * devicePixelRatioF(), Qt::white);
-        m_image.setDevicePixelRatio(devicePixelRatioF());
-    } catch (const Error& e) {
-        problems << e.message();
-    }
-    // why it gives nothing, as an expression would say it
-    if (problems.isEmpty())
+    const bool flat = plot->widget != QLatin1String("function3d");
+    m_equal->setEnabled(flat);
+    const std::shared_ptr<Document> doc = document()->snapshot();
+    const QSize size = m_picture->size().expandedTo(QSize(120, 90));
+    const double ratio = devicePixelRatioF();
+    const QColor paper = uiColor(QStringLiteral("page"));
+    const bool equal = m_equal->isChecked();
+    const auto work = [=, this, f = *f, plot = *plot](const std::atomic<bool>& cancel) {
+        QStringList problems;
+        QImage image;
+        double scales = 0;
         try {
-            std::vector<std::pair<QString, Column>> at;
-            for (const QString& v : f->over) {
-                const DomainRange d = functionDomain(*document(), *f, v);
-                at.emplace_back(v, Column{d.min.value_or(d.max.value_or(1))});
+            while (!doc->root()->children().empty())
+                doc->applyOperation(std::make_unique<OperationWidgetDelete>(
+                    doc->root()->children().back()->path()));
+            CommandInterface ci(*doc);
+            ci.Add(QStringLiteral("page"), {{QStringLiteral("name"), QStringLiteral("p")}});
+            ci.To(QStringLiteral("/p"));
+            ci.Set(QStringLiteral("width"), QStringLiteral("%1cm").arg(size.width() / 37.8));
+            ci.Set(QStringLiteral("height"), QStringLiteral("%1cm").arg(size.height() / 37.8));
+            if (!flat) {
+                ci.Add(QStringLiteral("scene3d"), {{QStringLiteral("name"), QStringLiteral("s")}});
+                ci.To(QStringLiteral("s"));
             }
-            QStringList log;
-            const DataScopeGuard top{QString()};
-            if (ExpressionEvaluator* e = expressionEvaluator())
-                e->evaluatePoints(*document(), QStringLiteral("`%1`").arg(name), at,
-                                  int(f->exprs.size()), log);
+            ci.Add(flat ? QStringLiteral("graph") : QStringLiteral("graph3d"),
+                   {{QStringLiteral("name"), QStringLiteral("g")}});
+            ci.To(QStringLiteral("g"));
+            KwArgs settings = plot.settings;
+            settings.prepend({QStringLiteral("name"), QStringLiteral("f")});
+            ci.Add(plot.widget, settings);
+            if (flat) {
+                // (as far as it goes, or a part around the origin)
+                const bool curve = f.exprs.size() > 1;
+                QString along; // (the axis it runs along: y(x) or x(y))
+                for (const QString& axis : {QStringLiteral("x"), QStringLiteral("y")}) {
+                    const bool runs =
+                        f.implicit || (!curve && f.over.contains(axis)) ||
+                        (!curve && f.over.size() == 1 && axis == QLatin1String("x") &&
+                         !f.over.contains(QStringLiteral("y")));
+                    if (!runs)
+                        continue;
+                    along = axis;
+                    const DomainRange d = f.over.size() == 1
+                                              ? functionDomain(*doc, f, f.over.first())
+                                              : DomainRange{};
+                    ci.Set(axis + QStringLiteral("/min"), d.min.value_or(d.max ? *d.max - 10 : -5));
+                    ci.Set(axis + QStringLiteral("/max"), d.max.value_or(d.min ? *d.min + 10 : 5));
+                }
+                if (equal)
+                    setEqualScales(*doc, ci, curve || f.implicit ? QString() : along);
+            }
+            render::RenderOptions options;
+            options.cancel = &cancel;
+            const render::RenderResult r =
+                render::renderPage(*doc, *render::pages(*doc).front(), options);
+            problems = r.skippedTypes;
+            double unit[2] = {0, 0};
+            for (const render::AxisBox& b : r.axisBoxes)
+                if (b.zoomable)
+                    unit[b.horizontal ? 0 : 1] =
+                        (b.maxpos - b.minpos) /
+                        std::abs(b.inverse(b.maxpos) - b.inverse(b.minpos));
+            if (unit[1] > 0)
+                scales = unit[0] / unit[1];
+            if (!r.error.isEmpty())
+                problems << r.error;
+            image = render::renderImage(r.list, 96 * ratio, paper);
+            image.setDevicePixelRatio(ratio);
         } catch (const Error& e) {
             problems << e.message();
         }
-    if (m_image.isNull())
-        m_picture->clear();
-    else
-        m_picture->setPixmap(QPixmap::fromImage(m_image));
-    showProblem(problems.join(QStringLiteral("; ")));
+        // why it gives nothing, as an expression would say it
+        if (problems.isEmpty() && !cancel)
+            try {
+                std::vector<std::pair<QString, Column>> at;
+                for (const QString& v : f.over) {
+                    const DomainRange d = functionDomain(*doc, f, v);
+                    at.emplace_back(v, Column{d.min.value_or(d.max.value_or(1))});
+                }
+                QStringList log;
+                const DataScopeGuard top{QString()};
+                if (ExpressionEvaluator* e = expressionEvaluator())
+                    e->evaluatePoints(*doc, QStringLiteral("`%1`").arg(name), at,
+                                      int(f.exprs.size()), log);
+            } catch (const Error& e) {
+                problems << e.message();
+            }
+        return [this, name, image, scales, problems] {
+            m_image = image;
+            m_scales = scales;
+            m_drawn = name;
+            if (image.isNull())
+                m_picture->clear();
+            else
+                m_picture->setPixmap(QPixmap::fromImage(image));
+            showProblem(problems.join(QStringLiteral("; ")));
+        };
+    };
+    if (!m_drawing->start(work) && m_drawn != name) {
+        // (not the picture of another meanwhile)
+        m_image = {};
+        m_picture->setText(tr("Drawing…"));
+    }
 }
 
 void FunctionsPane::kindChosen(int index) {

@@ -132,8 +132,13 @@ signals:
     void failed();
     void fileChanged(const QString& filename); // (lastFile())
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
-    enum class Style { Normal, Error, Command, Told };
+    enum class Style { Normal, Error, Command, Told, Name };
+    static QColor colorOf(Style style); // (invalid: the text's)
+    void recolor();
     void append(const QString& text, Style style);
     void saveScript();
     void follow(); // the document's steps
@@ -143,7 +148,7 @@ private:
 
     Document* m_doc;
     std::unique_ptr<python::Console> m_console;
-    QTextEdit* m_output;
+    QTextEdit* m_output = nullptr;
     CommandEdit* m_input;
     QLabel* m_prompt;
     QAction *m_detach, *m_again;

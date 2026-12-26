@@ -64,6 +64,7 @@
 #include "tutorial.h"
 #include "uicolors.h"
 #include "analysispane.h"
+#include "backgroundwork.h"
 #include "functionspane.h"
 #include "variablespane.h"
 #include "updatecheck.h"
@@ -74,6 +75,7 @@
 #include <QBuffer>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QListWidget>
@@ -241,6 +243,7 @@ private slots:
                                                 QStringLiteral("tag"));
         // (pages drawn before a test looks at them, however slow the build:
         // asyncPageDrawing() tests the other way)
+        feusz::app::LatestWork::setWait(-1);
         PageView::setRenderWait(-1);
 #ifdef FEUSZ_WITH_PYTHON
         // (and the console's commands done: consoleStop() tests the other way)
@@ -5778,10 +5781,32 @@ private slots:
         auto* popup = cell->findChild<QFrame*>(QStringLiteral("FillPopup"));
         QVERIFY(popup);
         QVERIFY(popup->isVisible());
+        // (as other fills: the kind, and only what does something for it)
+        const auto offered = [&] {
+            QStringList out;
+            for (const char* n : {"color", "transparency", "style", "linewidth", "backhide",
+                                  "backcolor", "hide"})
+                if (popup->findChild<QWidget*>(QLatin1String(n))->isVisible())
+                    out << QLatin1String(n);
+            return out.join(QLatin1Char(' '));
+        };
+        const auto choose = [&](const char* name, int index) {
+            auto* c = popup->findChild<QComboBox*>(QLatin1String(name));
+            c->setCurrentIndex(index);
+            emit c->activated(index);
+        };
+        QCOMPARE(offered(), QStringLiteral("color transparency hide"));
+        choose("kind", 1);
+        QCOMPARE(offered(), QStringLiteral("color transparency style linewidth backhide hide"));
         auto* fstyle = popup->findChild<QComboBox*>(QStringLiteral("style"));
-        const int diag = fstyle->findData(QStringLiteral("forward diagonals"));
-        fstyle->setCurrentIndex(diag);
-        emit fstyle->activated(diag);
+        QCOMPARE(fstyle->findData(QStringLiteral("solid")), -1);
+        QCOMPARE(fstyle->currentData().toString(), QStringLiteral("forward diagonals"));
+        choose("style", fstyle->findText(QStringLiteral("dense"), Qt::MatchContains));
+        QCOMPARE(offered(), QStringLiteral("color transparency style backhide hide"));
+        popup->findChild<QCheckBox*>(QStringLiteral("backhide"))->setChecked(false);
+        QCOMPARE(offered(), QStringLiteral("color transparency style backhide backcolor hide"));
+        popup->findChild<QCheckBox*>(QStringLiteral("backhide"))->setChecked(true);
+        choose("style", fstyle->findData(QStringLiteral("forward diagonals")));
         popup->findChild<QLineEdit*>(QStringLiteral("patternspacing"))
             ->setText(QStringLiteral("3pt"));
         popup->findChild<QSpinBox*>(QStringLiteral("transparency"))->setValue(20);
@@ -5789,9 +5814,20 @@ private slots:
         auto* fcolor = popup->findChild<QComboBox*>(QStringLiteral("color"));
         QVERIFY(fcolor->findText(QStringLiteral("auto:viridis")) >= 0);
         QVERIFY(!fcolor->itemIcon(fcolor->findText(QStringLiteral("auto:viridis"))).isNull());
+        // a colour chosen, with its transparency; the options are there again
+        QTimer::singleShot(100, &w, [] {
+            auto* d = qobject_cast<QColorDialog*>(QApplication::activeModalWidget());
+            QVERIFY(d && d->testOption(QColorDialog::ShowAlphaChannel));
+            d->setCurrentColor(QColor(0x10, 0x20, 0x30, 0x80));
+            d->accept();
+        });
+        fcolor->parentWidget()->findChild<QToolButton*>()->click();
+        QVERIFY(popup->isVisible());
+        QCOMPARE(fcolor->currentText(), QStringLiteral("#10203080"));
         popup->close();
         QTRY_COMPARE(fill().size(), 10);
         QCOMPARE(fill()[0].toString(), QStringLiteral("forward diagonals"));
+        QCOMPARE(fill()[1].toString(), QStringLiteral("#10203080"));
         QCOMPARE(fill()[3].toInt(), 20);
         QCOMPARE(fill()[6].toString(), QStringLiteral("3pt"));
         QCOMPARE(fill()[7].toString(), QStringLiteral("background"));
@@ -5799,9 +5835,7 @@ private slots:
         cell = cellFor(QStringLiteral("BarFill/fills"));
         cell->findChild<QToolButton*>(QStringLiteral("SetMore"))->click();
         popup = cell->findChild<QFrame*>(QStringLiteral("FillPopup"));
-        fstyle = popup->findChild<QComboBox*>(QStringLiteral("style"));
-        fstyle->setCurrentIndex(0);
-        emit fstyle->activated(0);
+        choose("kind", 0);
         popup->findChild<QSpinBox*>(QStringLiteral("transparency"))->setValue(0);
         QTest::keyClick(popup, Qt::Key_Escape);
         QTRY_COMPARE(fill().size(), 3);
@@ -8523,6 +8557,77 @@ private slots:
 #endif
     }
 
+    // the pictures of functions and operations are drawn beside the window,
+    // the latest only; one that takes long is not calculated by itself unasked
+    void slowPictures() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        using feusz::app::LatestWork;
+        LatestWork::setWait(0);
+        const auto restore = qScopeGuard([] { LatestWork::setWait(-1); });
+        {
+            QStringList shown;
+            LatestWork work;
+            const auto slow = [&](const QString& what) {
+                return [&shown, what](const std::atomic<bool>& cancel) -> LatestWork::Show {
+                    for (int i = 0; i < 30 && !cancel; ++i)
+                        QThread::msleep(10);
+                    return [&shown, what] { shown << what; };
+                };
+            };
+            QVERIFY(!work.start(slow(QStringLiteral("a"))));
+            QVERIFY(!work.start(slow(QStringLiteral("b"))));
+            QTRY_COMPARE(shown, QStringList{QStringLiteral("b")});
+            QVERIFY(!work.isRunning());
+            work.start(slow(QStringLiteral("c")));
+            work.finish();
+            QCOMPARE(shown.size(), 2);
+            work.start(slow(QStringLiteral("d")));
+            work.cancel();
+            QTest::qWait(100);
+            work.start(slow(QStringLiteral("e"))); // (gone with it)
+        }
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        doc.setTrusted(true);
+        feusz::CommandInterface ci(doc);
+        ci.SetData(QStringLiteral("x"), QVariantList{1.0, 2.0, 3.0, 4.0, 5.0, 6.0});
+        ci.SetData(QStringLiteral("y"), QVariantList{2.0, 4.1, 5.9, 8.0, 10.1, 12.0});
+        ci.SetFunction(QStringLiteral("f"), QStringLiteral("x**2"));
+        w.showPart(QStringLiteral("f"));
+        auto* picture = w.functionsPane()->findChild<QLabel*>(QStringLiteral("FunctionPreview"));
+        QTRY_VERIFY(!picture->pixmap().isNull());
+        ci.AddOperation(QStringLiteral("s"), QStringLiteral("Smooth"),
+                        {{QStringLiteral("x"), QStringLiteral("x")},
+                         {QStringLiteral("y"), QStringLiteral("y")}},
+                        QStringLiteral("manual"));
+        w.showPart(QStringLiteral("s"));
+        auto* pane = w.analysisPane();
+        pane->calculate();
+        QVERIFY(doc.analysisResult(QStringLiteral("s"))->ok);
+        picture = pane->findChild<QLabel*>(QStringLiteral("AnalysisPreview"));
+        QTRY_VERIFY(!picture->pixmap().isNull());
+        // by itself: asked if it takes long, else not
+        auto* automatic = pane->findChild<QCheckBox*>(QStringLiteral("AnalysisAuto"));
+        pane->setLongest(-1);
+        for (const auto answer : {QMessageBox::No, QMessageBox::Yes}) {
+            answerNextBox(answer);
+            automatic->click();
+            QCOMPARE(doc.analysis(QStringLiteral("s"))->manual, answer == QMessageBox::No);
+            QCOMPARE(automatic->isChecked(), answer == QMessageBox::Yes);
+        }
+        automatic->click();
+        QVERIFY(doc.analysis(QStringLiteral("s"))->manual);
+        pane->setLongest(60000);
+        automatic->click();
+        QVERIFY(!doc.analysis(QStringLiteral("s"))->manual);
+        doc.setModified(false);
+#endif
+    }
+
     // what runs in the console is asked about before its document goes, and
     // the window does not stand still for what cannot be interrupted
     void consoleRunsOnClose() {
@@ -8798,6 +8903,18 @@ private slots:
         s = type("limit");
         done(s);
         QCOMPARE(w.mode(), MainWindow::Mode::Variables);
+        // (Return on one that cannot be done: why, until another is chosen)
+        s = type("add");
+        auto* why = s->findChild<QLabel*>(QStringLiteral("CommandWhy"));
+        QVERIFY(!why->isVisible());
+        for (int i = 0; i < list(s)->count(); ++i)
+            if (list(s)->item(i)->text().contains(QLatin1Char('[')))
+                list(s)->setCurrentRow(i);
+        done(s);
+        QVERIFY(s && why->isVisible() && !why->text().isEmpty());
+        list(s)->setCurrentRow(0);
+        QVERIFY(!why->isVisible());
+        s->reject();
         // Python is not run
         s = type("Remove('/page1')");
         QCOMPARE(list(s)->count(), 0);
@@ -10930,6 +11047,38 @@ private slots:
                     found = true;
                 }
             QVERIFY(found);
+        }
+        // what the console has written follows the scheme
+        {
+            MainWindow w;
+            const auto* console = w.findChild<QTextEdit*>(QStringLiteral("ConsoleOutput"));
+#ifdef FEUSZ_WITH_PYTHON
+            auto* c = w.findChild<feusz::app::ConsoleWindow*>();
+            c->setTells(true);
+            feusz::CommandInterface ci(*w.document());
+            ci.SetData(QStringLiteral("told"), QVariantList{1.0});
+            c->setTells(false);
+            c->enter(QStringLiteral("1/0"));
+            QVERIFY(c->waitDone(5000));
+#endif
+            for (const char* scheme : {"breeze-light", "breeze-dark", "breeze-light"}) {
+                prefs.setValue(QStringLiteral("color_scheme"), QLatin1String(scheme));
+                feusz::app::applyColorScheme();
+                QCoreApplication::processEvents();
+                const QColor base = QApplication::palette().color(P::Base);
+                QSet<QRgb> colors;
+                for (QTextBlock b = console->document()->begin(); b.isValid(); b = b.next())
+                    for (auto it = b.begin(); !it.atEnd(); ++it)
+                        if (it.fragment().charFormat().hasProperty(QTextFormat::ForegroundBrush)) {
+                            const QColor text = it.fragment().charFormat().foreground().color();
+                            colors << text.rgb();
+                            // (Veusz' red is 4.0 on white)
+                            if (contrast(text, base) < (text == QColor(Qt::red) ? 3.9 : 4.5))
+                                low << QStringLiteral("%1 %2 %3").arg(QLatin1String(scheme),
+                                                                       it.fragment().text(), text.name());
+                        }
+                QCOMPARE(colors.size(), 4); // (the name, told, entered, an error)
+            }
         }
         QVERIFY2(low.isEmpty(), qPrintable(low.join(QStringLiteral("; "))));
         // (Veusz' colours in a light scheme)

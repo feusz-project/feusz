@@ -21,12 +21,14 @@
 #include "render/renderer.h"
 
 #include <QCheckBox>
+#include <QElapsedTimer>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
 #include <QTableWidget>
@@ -98,7 +100,12 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
     m_auto = new QCheckBox(tr("Calculate again whenever something it uses changes"), this);
     m_auto->setObjectName(QStringLiteral("AnalysisAuto"));
     editorLayout()->addWidget(m_auto);
-    connect(m_auto, &QCheckBox::clicked, this, &AnalysisPane::commit);
+    connect(m_auto, &QCheckBox::clicked, this, [this](bool on) {
+        if (on && !maySelfCalculate())
+            m_auto->setChecked(false);
+        else
+            commit();
+    });
     m_state = new QLabel(this);
     m_state->setObjectName(QStringLiteral("AnalysisState"));
     m_state->setWordWrap(true);
@@ -151,6 +158,7 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
     m_log->setWordWrap(true);
     m_log->setTextInteractionFlags(Qt::TextSelectableByMouse);
     previewLayout()->addWidget(m_log);
+    m_drawing = new LatestWork(this);
     m_timer = new QTimer(this);
     m_timer->setSingleShot(true);
     m_timer->setInterval(50);
@@ -345,6 +353,8 @@ void AnalysisPane::load(const QString& name) {
     m_params->setVisible(fit);
     if (!a) {
         loadOutputs({});
+        if (m_drawing)
+            m_drawing->cancel();
         m_image = {};
         return;
     }
@@ -411,8 +421,8 @@ void AnalysisPane::load(const QString& name) {
             width += c == 0 || c == 2 || c == 5 ? m_params->horizontalHeader()->sectionSize(c)
                                                 : m_params->horizontalHeader()->minimumSectionSize();
         m_params->setMinimumWidth(width);
-        m_timer->start();
     }
+    m_timer->start();
     loadOutputs(name);
 }
 
@@ -630,6 +640,32 @@ void AnalysisPane::commitFormat(int row) {
     });
 }
 
+bool AnalysisPane::maySelfCalculate() {
+    // (then the window waits for it after each change: tried first, where it
+    // can be cancelled)
+    const QString name = current();
+    if (!document()->analysis(name))
+        return false;
+    const std::unique_ptr<Document> copy = document()->snapshot();
+    qint64 took = 0;
+    if (!runInBackground(this, tr("Calculating %1…").arg(name), 0,
+                         [&](const std::atomic<bool>&, std::atomic<int>&) {
+                             QElapsedTimer time;
+                             time.start();
+                             copy->runAnalysis(name);
+                             took = time.elapsed();
+                         }))
+        return false;
+    if (took <= m_longest)
+        return true;
+    return QMessageBox::question(
+               this, tr("Calculate automatically"),
+               tr("Calculating %1 took %2 s. The window waits as long whenever something it uses "
+                  "changes. Calculate it automatically all the same?")
+                   .arg(name, QString::number(double(took) / 1000, 'f', 1)),
+               QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+}
+
 AnalysisPane::Outcome AnalysisPane::calculate() {
     const QString name = current();
     if (!document()->analysis(name))
@@ -708,19 +744,24 @@ const QImage& AnalysisPane::preview() {
         m_undrawn = false;
         drawPreview();
     }
+    m_drawing->finish();
     return m_image;
 }
 
 void AnalysisPane::drawPreview() {
     // the data and the fitted function or curve, as the page would draw them
-    m_image = {};
-    m_picture->clear();
+    m_drawing->cancel();
     const Analysis* a = document()->analysis(current());
     const auto curve = plotted();
     if (!a || (!curve && !a->settings.contains(QStringLiteral("start"))) ||
-        !document()->analysisResult(current())->ok)
+        !document()->analysisResult(current())->ok) {
+        m_image = {};
+        m_picture->clear();
         return;
-    const std::unique_ptr<Document> doc = document()->snapshot();
+    }
+    const std::shared_ptr<Document> doc = document()->snapshot();
+    const double ratio = devicePixelRatioF();
+    const QColor paper = uiColor(QStringLiteral("page"));
     try {
         while (!doc->root()->children().empty())
             doc->applyOperation(std::make_unique<OperationWidgetDelete>(
@@ -762,12 +803,39 @@ void AnalysisPane::drawPreview() {
             ci.Add(QStringLiteral("function"), {{QStringLiteral("function"), model},
                                                  {QStringLiteral("steps"), steps}});
         }
-        const render::RenderResult r = render::renderPage(*doc, *render::pages(*doc).front());
-        m_image = render::renderImage(r.list, 96 * devicePixelRatioF(), Qt::white);
-        m_image.setDevicePixelRatio(devicePixelRatioF());
-        m_picture->setPixmap(QPixmap::fromImage(m_image));
     } catch (const Error& e) {
+        m_image = {};
         m_picture->setText(e.message());
+        return;
+    }
+    const QString name = current();
+    if (!m_drawing->start([this, doc, ratio, paper, name](const std::atomic<bool>& cancel) {
+            render::RenderOptions options;
+            options.cancel = &cancel;
+            QImage image;
+            QString problem;
+            try {
+                const render::RenderResult r =
+                    render::renderPage(*doc, *render::pages(*doc).front(), options);
+                image = render::renderImage(r.list, 96 * ratio, paper);
+                image.setDevicePixelRatio(ratio);
+                problem = r.error;
+            } catch (const Error& e) {
+                problem = e.message();
+            }
+            return [this, image, problem, name] {
+                m_image = image;
+                m_drawn = name;
+                if (image.isNull())
+                    m_picture->setText(problem);
+                else
+                    m_picture->setPixmap(QPixmap::fromImage(image));
+            };
+        }) &&
+        m_drawn != name) {
+        // (not the picture of another meanwhile)
+        m_image = {};
+        m_picture->setText(tr("Drawing…"));
     }
 }
 

@@ -24,6 +24,8 @@ struct AnalysisKind;
 
 namespace feusz::app {
 
+class LatestWork;
+
 class PluginFields;
 
 class AnalysisPane final : public PartsPane {
@@ -69,6 +71,7 @@ public:
     void ownActions(QMenu* menu, qsizetype first);
     // the picture of a fit, made when it is needed
     const QImage& preview();
+    void setLongest(int ms) { m_longest = ms; } // (tests)
 
 signals:
     // the dialog of the command that made dataset `name`
@@ -91,6 +94,9 @@ private:
     void fillNewMenu();
     void loadOutputs(const QString& name);
     void drawPreview();
+    // whether the operation shown is to be calculated by itself: asked if it
+    // takes long
+    bool maySelfCalculate();
     QVariantMap settingsShown() const;
 
     PluginFields* m_fields = nullptr;
@@ -103,6 +109,9 @@ private:
     std::function<QVariantMap()> m_fitSettings;
     bool m_undrawn = false; // (while it was not shown)
     QImage m_image;
+    QString m_drawn; // (what it is of)
+    LatestWork* m_drawing = nullptr;
+    qint64 m_longest = 1000; // (ms, not asked about)
 };
 
 } // namespace feusz::app

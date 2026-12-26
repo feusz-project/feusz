@@ -4,6 +4,7 @@
 #include "core/expression.h"
 
 #include <QApplication>
+#include <QDeadlineTimer>
 #include <QEvent>
 #include <QEventLoop>
 #include <QKeyEvent>
@@ -13,6 +14,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <utility>
 
 namespace feusz::app {
 
@@ -117,6 +119,81 @@ bool runInBackground(QWidget* parent, const QString& label, int total,
     }
     delete worker;
     return !cancel;
+}
+
+namespace {
+int g_latestWait = 60;
+}
+
+struct LatestWork::Job {
+    std::atomic<bool> cancel{false};
+    Show show;
+    QThread* worker = nullptr;
+};
+
+void LatestWork::setWait(int ms) { g_latestWait = ms; }
+
+LatestWork::~LatestWork() {
+    cancel();
+    for (QThread* worker : std::exchange(m_workers, {})) {
+        wait(worker, -1);
+        delete worker;
+    }
+}
+
+bool LatestWork::wait(QThread* worker, int ms) {
+    bool done = false;
+    const auto waits = [&] {
+        done = worker->wait(ms < 0 ? QDeadlineTimer(QDeadlineTimer::Forever)
+                                   : QDeadlineTimer(ms));
+    };
+    // (the worker may need Python, which this thread may hold)
+    if (ExpressionEvaluator* e = expressionEvaluator())
+        e->allowingOtherThreads(waits);
+    else
+        waits();
+    return done;
+}
+
+bool LatestWork::start(Work work) {
+    cancel();
+    auto job = std::make_shared<Job>();
+    job->worker = QThread::create([job, work = std::move(work)]() mutable {
+        const CancelScope scope(&job->cancel);
+        job->show = work(job->cancel);
+    });
+    m_job = job;
+    m_workers.push_back(job->worker);
+    connect(job->worker, &QThread::finished, this, [this, job] {
+        std::erase(m_workers, job->worker);
+        job->worker->deleteLater();
+        if (job == m_job)
+            show();
+    });
+    job->worker->start();
+    if (!wait(job->worker, g_latestWait))
+        return false;
+    show();
+    return true;
+}
+
+void LatestWork::cancel() {
+    if (m_job)
+        m_job->cancel = true;
+    m_job.reset();
+}
+
+void LatestWork::finish() {
+    if (!m_job)
+        return;
+    wait(m_job->worker, -1);
+    show();
+}
+
+void LatestWork::show() {
+    const std::shared_ptr<Job> job = std::exchange(m_job, nullptr);
+    if (job && job->show && !job->cancel)
+        job->show();
 }
 
 } // namespace feusz::app

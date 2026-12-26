@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "partspane.h"
+#include "icons.h"
 
 #include "pageview.h"
 #include "uicolors.h"
@@ -14,7 +15,9 @@
 #include <QAction>
 #include <QApplication>
 #include <QButtonGroup>
+#include <QEvent>
 #include <QFormLayout>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -147,12 +150,18 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
     rl->setContentsMargins(4, 4, 4, 4);
     // (the page it is seen on, or it alone)
     m_pictureSwitch = new QWidget(right);
-    auto* sl = new QHBoxLayout(m_pictureSwitch);
-    sl->setContentsMargins(0, 0, 0, 0);
+    auto* switchRow = new QHBoxLayout(m_pictureSwitch);
+    switchRow->setContentsMargins(0, 0, 0, 0);
+    m_switchFrame = new QFrame(m_pictureSwitch);
+    m_switchFrame->setObjectName(QStringLiteral("PictureSwitch"));
+    m_switchFrame->setAccessibleName(tr("What is shown here"));
+    m_switchFrame->setStyleSheet(choiceStyle(m_switchFrame->objectName()));
+    auto* sl = new QHBoxLayout(m_switchFrame);
+    sl->setContentsMargins(1, 1, 1, 1);
     sl->setSpacing(2);
     auto* which = new QButtonGroup(this);
     const auto choice = [&](const char* name, const QString& text, const QString& tip, bool page) {
-        auto* b = new QToolButton(m_pictureSwitch);
+        auto* b = new QToolButton(m_switchFrame);
         b->setObjectName(QLatin1String(name));
         b->setText(text);
         b->setToolTip(tip);
@@ -165,7 +174,8 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
     };
     m_showPicture = choice("ShowPreview", tr("Preview"), tr("It alone"), false);
     m_showPage = choice("ShowPage", tr("Page"), tr("The page: what uses it is framed"), true);
-    sl->addStretch(1);
+    switchRow->addWidget(m_switchFrame);
+    switchRow->addStretch(1);
     rl->addWidget(m_pictureSwitch);
     m_pictureSwitch->hide();
     m_pageTitle = new QLabel(right);
@@ -294,6 +304,15 @@ bool PartsPane::showsPage() const {
 void PartsPane::setShowsPage(bool page) {
     m_pageChosen = page;
     updatePage();
+}
+
+void PartsPane::changeEvent(QEvent* event) {
+    QWidget::changeEvent(event);
+    if (event->type() != QEvent::PaletteChange || !m_switchFrame)
+        return;
+    if (const QString style = choiceStyle(m_switchFrame->objectName());
+        style != m_switchFrame->styleSheet())
+        m_switchFrame->setStyleSheet(style);
 }
 
 void PartsPane::showAdded() {

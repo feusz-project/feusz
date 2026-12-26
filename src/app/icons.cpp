@@ -77,6 +77,25 @@ QColor accentColor() {
     return c;
 }
 
+QString choiceStyle(const QString& name) {
+    const QColor accent = accentColor();
+    return QStringLiteral(
+               "QFrame#%1{border:1px solid %2;border-radius:5px}"
+               "QToolButton{border:1px solid transparent;border-radius:4px;padding:2px 5px}"
+               "QToolButton:hover{background:%4}"
+               "QToolButton:focus{border:1px dotted %3}"
+               "QToolButton:checked{background:%4;border:1px solid %3;color:%3;font-weight:bold}"
+               "QToolButton:checked:focus{border:2px solid %5;padding:1px 4px}"
+               "QToolButton[popupMode=\"1\"]{padding-right:18px}"
+               "QToolButton::menu-button{border:none;width:14px}")
+        .arg(name, edgeColor().name(), accent.name(),
+             QStringLiteral("rgba(%1,%2,%3,0.14)")
+                 .arg(accent.red())
+                 .arg(accent.green())
+                 .arg(accent.blue()),
+             QApplication::palette().color(QPalette::WindowText).name());
+}
+
 QIcon icon(const QString& name) {
     // (Veusz caches them too)
     static QHash<QString, QIcon> cache;

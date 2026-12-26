@@ -53,26 +53,74 @@
     </message>
 </context>
 <context>
-    <name>MainWindow</name>
+    <name>InsertGroups</name>
     <message>
-        <source>Base widgets</source>
-        <translation>基本のウィジェット</translation>
+        <source>Page</source>
+        <translation>ページ</translation>
     </message>
     <message>
-        <source>Plotting widgets</source>
-        <translation>プロット用のウィジェット</translation>
+        <source>Add a page to the document</source>
+        <translation>ドキュメントにページを追加</translation>
     </message>
     <message>
-        <source>Non-orthogonal</source>
-        <translation>非直交</translation>
+        <source>Graph</source>
+        <translation>グラフ</translation>
+    </message>
+    <message>
+        <source>Add a graph, or a grid to put graphs in</source>
+        <translation>グラフ、またはグラフを並べるグリッドを追加</translation>
+    </message>
+    <message>
+        <source>2D</source>
+        <translation>2D</translation>
     </message>
     <message>
         <source>3D</source>
         <translation>3D</translation>
     </message>
     <message>
-        <source>Annotation</source>
+        <source>Axis</source>
+        <translation>軸</translation>
+    </message>
+    <message>
+        <source>Add an axis to the graph chosen</source>
+        <translation>選択したグラフに軸を追加</translation>
+    </message>
+    <message>
+        <source>Plot</source>
+        <translation>プロット</translation>
+    </message>
+    <message>
+        <source>Add a plot to the graph chosen</source>
+        <translation>選択したグラフにプロットを追加</translation>
+    </message>
+    <message>
+        <source>Annotate</source>
         <translation>注釈</translation>
+    </message>
+    <message>
+        <source>Add a text, a key or a color bar</source>
+        <translation>テキスト、凡例、カラーバーを追加</translation>
+    </message>
+    <message>
+        <source>Shape</source>
+        <translation>図形</translation>
+    </message>
+    <message>
+        <source>Draw a line, a box or another shape</source>
+        <translation>線、四角形などの図形を描く</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>画像</translation>
+    </message>
+    <message>
+        <source>Add a picture from a file</source>
+        <translation>ファイルから画像を追加</translation>
+    </message>
+    <message>
+        <source>Rule for several widgets</source>
+        <translation>複数ウィジェットへのルール</translation>
     </message>
 </context>
 <context>
@@ -1036,10 +1084,6 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Color the gradient goes to (Feusz)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Color theme</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1448,10 +1492,6 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Fill going from the color to the gradient color (solid fills; Feusz)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Fill over</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1653,10 +1693,6 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
     </message>
     <message>
         <source>Gradient</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Gradient color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3789,6 +3825,18 @@ by which to scale rows relative to each other.</source>
         <source>Where the automatic color comes from: theme is the document&apos;s color theme, numbered across the graph (as Veusz); another color theme or a color map is shared out among the graph&apos;s series that use it; replaced by the colors auto:&lt;palette&gt;, read from older files (Feusz)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Color a gradient ends with (Feusz)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direction in which the fill goes from the color to the second color (Feusz)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Second color</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>feusz::app</name>
@@ -3951,16 +3999,68 @@ by which to scale rows relative to each other.</source>
         <translation>計算中にドキュメントが変更されました。もう一度計算してください</translation>
     </message>
     <message>
-        <source>There is no kind of operation “%1”</source>
-        <translation>「%1」という種類の操作はありません</translation>
-    </message>
-    <message>
         <source>It cannot be copied here</source>
         <translation>ここではコピーできません</translation>
     </message>
     <message>
         <source>Its datasets are deleted in the Data mode</source>
         <translation>このデータセットはデータモードで削除します</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>フィット</translation>
+    </message>
+    <message>
+        <source>A new fit of a function to data</source>
+        <translation>データへの関数のフィットを新規作成</translation>
+    </message>
+    <message>
+        <source>Statistics</source>
+        <translation>統計</translation>
+    </message>
+    <message>
+        <source>Mean, spread and distribution of values</source>
+        <translation>値の平均、ばらつき、分布</translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation>曲線</translation>
+    </message>
+    <message>
+        <source>Smooth a curve, or find its slope, area or peaks</source>
+        <translation>曲線を平滑化、または傾き、面積、ピークを求める</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>絞り込み</translation>
+    </message>
+    <message>
+        <source>Only the points where a condition is true</source>
+        <translation>条件を満たす点だけを取り出す</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>その他</translation>
+    </message>
+    <message>
+        <source>Other operations on datasets, and plugins</source>
+        <translation>データセットに対するその他の操作とプラグイン</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>Calculate automatically</source>
+        <translation>自動で計算</translation>
+    </message>
+    <message>
+        <source>Calculating %1 took %2 s. The window waits as long whenever something it uses changes. Calculate it automatically all the same?</source>
+        <translation>%1 の計算に %2 秒かかりました。使っているものが変わるたびに、ウィンドウは同じだけ待つことになります。それでも自動で計算しますか?</translation>
+    </message>
+    <message>
+        <source>Drawing…</source>
+        <translation>描画中…</translation>
     </message>
 </context>
 <context>
@@ -4138,6 +4238,14 @@ by which to scale rows relative to each other.</source>
     <message>
         <source>A command, a widget, a dataset, a variable, a function…</source>
         <translation>コマンド、ウィジェット、データセット、変数、関数…</translation>
+    </message>
+    <message>
+        <source>Commands found</source>
+        <translation>見つかったコマンド</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
     </message>
 </context>
 <context>
@@ -5522,6 +5630,14 @@ separated by |</source>
         <source>fill blanks</source>
         <translation>空白を埋める</translation>
     </message>
+    <message>
+        <source>An expression starts with “=”.</source>
+        <translation>式は「=」で始めます。</translation>
+    </message>
+    <message>
+        <source>The dataset needs an expression.</source>
+        <translation>このデータセットには式が必要です。</translation>
+    </message>
 </context>
 <context>
     <name>feusz::app::DatasetPicker</name>
@@ -5776,10 +5892,6 @@ separated by |</source>
 <context>
     <name>feusz::app::FillPopup</name>
     <message>
-        <source>Style</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Color</source>
         <translation>カラー</translation>
     </message>
@@ -5789,31 +5901,31 @@ separated by |</source>
     </message>
     <message>
         <source>Transparency</source>
-        <translation type="unfinished"></translation>
+        <translation>透明度</translation>
     </message>
     <message>
         <source>Line width</source>
-        <translation type="unfinished"></translation>
+        <translation>線の太さ</translation>
     </message>
     <message>
         <source>Line style</source>
-        <translation type="unfinished"></translation>
+        <translation>線のスタイル</translation>
     </message>
     <message>
         <source>Spacing</source>
-        <translation type="unfinished"></translation>
+        <translation>間隔</translation>
     </message>
     <message>
         <source>Back color</source>
-        <translation type="unfinished"></translation>
+        <translation>背景色</translation>
     </message>
     <message>
         <source>Back trans.</source>
-        <translation type="unfinished"></translation>
+        <translation>背景の透明度</translation>
     </message>
     <message>
         <source>Back hide</source>
-        <translation type="unfinished"></translation>
+        <translation>背景を隠す</translation>
     </message>
 </context>
 <context>
@@ -6081,6 +6193,18 @@ separated by |</source>
     <message>
         <source>A helper runs over three variables or more: name them under Variables</source>
         <translation>補助関数は 3 つ以上の変数を取れます。「変数」に名前を並べてください</translation>
+    </message>
+    <message>
+        <source>Equal scales</source>
+        <translation>等しい目盛り</translation>
+    </message>
+    <message>
+        <source>One unit of x as long as one of y: a circle is round. Off: all of the function, as wide and high as there is room</source>
+        <translation>x と y の 1 単位を同じ長さにします (円が丸く見えます)。オフ: 関数全体を表示域いっぱいに描きます</translation>
+    </message>
+    <message>
+        <source>Drawing…</source>
+        <translation>描画中…</translation>
     </message>
 </context>
 <context>
@@ -6602,10 +6726,6 @@ Example syntax: 2:20
     <message>
         <source>Zoom</source>
         <translation>ズーム</translation>
-    </message>
-    <message>
-        <source>Axis</source>
-        <translation>軸</translation>
     </message>
     <message>
         <source>Editing</source>
@@ -7307,7 +7427,7 @@ To keep changes, save the document to a file.</source>
     </message>
     <message>
         <source>untitled.fsz</source>
-        <translation type="unfinished"></translation>
+        <translation>無題.fsz</translation>
     </message>
     <message>
         <source>Unsaved changes</source>
@@ -7830,14 +7950,6 @@ If not, you can access it later through the Help menu.</source>
         <translation>ページをファイルにエクスポート</translation>
     </message>
     <message>
-        <source>Axis range</source>
-        <translation>軸の範囲</translation>
-    </message>
-    <message>
-        <source>Zoom the axes of a graph on the page (not the page itself)</source>
-        <translation>ページ上のグラフの軸を拡大・縮小 (ページの表示倍率は変わりません)</translation>
-    </message>
-    <message>
         <source>XY</source>
         <translation>XY</translation>
     </message>
@@ -7846,40 +7958,12 @@ If not, you can access it later through the Help menu.</source>
         <translation>プロット</translation>
     </message>
     <message>
-        <source>Add a plot to the graph chosen</source>
-        <translation>選択したグラフにプロットを追加</translation>
-    </message>
-    <message>
-        <source>Add an axis to the graph chosen</source>
-        <translation>選択したグラフに軸を追加</translation>
-    </message>
-    <message>
-        <source>Graph</source>
-        <translation>グラフ</translation>
-    </message>
-    <message>
-        <source>Add a page, a graph or a grid of them</source>
-        <translation>ページ、グラフ、グラフの格子を追加</translation>
-    </message>
-    <message>
-        <source>Annotate</source>
-        <translation>注釈</translation>
-    </message>
-    <message>
-        <source>Add a text, a key, a shape or a picture</source>
-        <translation>テキスト、凡例、図形、画像を追加</translation>
-    </message>
-    <message>
         <source>Arrange</source>
         <translation>配置</translation>
     </message>
     <message>
         <source>Line up, space and order the widgets chosen</source>
         <translation>選択したウィジェットの整列、間隔、重なり順</translation>
-    </message>
-    <message>
-        <source>The graph that functions, equations and results are added to</source>
-        <translation>関数、数式、結果を追加する先のグラフ</translation>
     </message>
     <message>
         <source>Import</source>
@@ -7904,10 +7988,6 @@ If not, you can access it later through the Help menu.</source>
     <message>
         <source>Find and replace values</source>
         <translation>値を検索・置換</translation>
-    </message>
-    <message>
-        <source>Plot the chosen</source>
-        <translation>選択をプロット</translation>
     </message>
     <message>
         <source>Plot the datasets chosen, in a graph there is or a new one</source>
@@ -7954,16 +8034,8 @@ If not, you can access it later through the Help menu.</source>
         <translation>表示中の操作を計算し直す</translation>
     </message>
     <message>
-        <source>Calculate all out of date</source>
-        <translation>古い結果をすべて計算</translation>
-    </message>
-    <message>
         <source>Calculate every operation whose data or settings have changed</source>
         <translation>データや設定が変わった操作をすべて計算</translation>
-    </message>
-    <message>
-        <source>Draw the function it gives in the graph</source>
-        <translation>求めた関数をグラフに描画</translation>
     </message>
     <message>
         <source>Add results</source>
@@ -8038,10 +8110,6 @@ If not, you can access it later through the Help menu.</source>
         <translation>使っているものが変わるたびに計算し直されます</translation>
     </message>
     <message>
-        <source>Into: %1</source>
-        <translation>追加先: %1</translation>
-    </message>
-    <message>
         <source>a new page</source>
         <translation>新しいページ</translation>
     </message>
@@ -8102,6 +8170,156 @@ If not, you can access it later through the Help menu.</source>
     <message>
         <source>Console</source>
         <translation>コンソール</translation>
+    </message>
+    <message>
+        <source>%1. Esc: back to selecting</source>
+        <translation>%1。Esc: 選択に戻る</translation>
+    </message>
+    <message>
+        <source>Python is running</source>
+        <translation>Python を実行中</translation>
+    </message>
+    <message>
+        <source>Python is still running in the console. Stop it?</source>
+        <translation>コンソールで Python がまだ実行中です。停止しますか?</translation>
+    </message>
+    <message>
+        <source>What it has done to the document so far is kept.</source>
+        <translation>ここまでにドキュメントに加えた変更は残ります。</translation>
+    </message>
+    <message>
+        <source>Stop it</source>
+        <translation>停止する</translation>
+    </message>
+    <message>
+        <source>Waiting for Python to stop…</source>
+        <translation>Python の停止を待っています…</translation>
+    </message>
+    <message>
+        <source>It is in a calculation that cannot be interrupted. It can no longer change the document.</source>
+        <translation>中断できない計算の途中です。ドキュメントを変更することはもうありません。</translation>
+    </message>
+    <message>
+        <source>Do not wait</source>
+        <translation>待たない</translation>
+    </message>
+    <message>
+        <source>Give the data to fit: those of %1 cannot be used here. %2</source>
+        <translation>フィットするデータを指定してください。%1 のデータはここでは使えません。%2</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation>選択</translation>
+    </message>
+    <message>
+        <source>Read points</source>
+        <translation>点を読み取る</translation>
+    </message>
+    <message>
+        <source>Zoom axes</source>
+        <translation>軸を拡大</translation>
+    </message>
+    <message>
+        <source>Zoom axes out</source>
+        <translation>軸を縮小</translation>
+    </message>
+    <message>
+        <source>Recenter axes</source>
+        <translation>軸の中心を移動</translation>
+    </message>
+    <message>
+        <source>%1 (not of the page itself)</source>
+        <translation>%1 (ページ自体の拡大ではありません)</translation>
+    </message>
+    <message>
+        <source>What a click on the page does</source>
+        <translation>ページをクリックしたときの動作</translation>
+    </message>
+    <message>
+        <source>Add to</source>
+        <translation>追加先</translation>
+    </message>
+    <message>
+        <source>Choose the graph here; the buttons beside it add to it</source>
+        <translation>グラフをここで選びます。隣のボタンはそのグラフに追加します</translation>
+    </message>
+    <message>
+        <source>Add to:</source>
+        <translation>追加先:</translation>
+    </message>
+    <message>
+        <source>Plot the chosen…</source>
+        <translation>選択したものをプロット…</translation>
+    </message>
+    <message>
+        <source>Calculate all</source>
+        <translation>すべて計算</translation>
+    </message>
+    <message>
+        <source>Draw the function, the curve or the bars it gives in the graph</source>
+        <translation>得られた関数、曲線、棒をグラフに描画</translation>
+    </message>
+    <message>
+        <source>plot curve</source>
+        <translation>曲線をプロット</translation>
+    </message>
+    <message>
+        <source>Add peaks</source>
+        <translation>ピークを追加</translation>
+    </message>
+    <message>
+        <source>Draw each of the peaks fitted, on the baseline, in the graph</source>
+        <translation>フィットした各ピークをベースラインの上に描画</translation>
+    </message>
+    <message>
+        <source>plot peaks</source>
+        <translation>ピークをプロット</translation>
+    </message>
+    <message>
+        <source>&amp;New</source>
+        <translation>新規(&amp;N)</translation>
+    </message>
+    <message>
+        <source>Variable</source>
+        <translation>変数</translation>
+    </message>
+    <message>
+        <source>Function</source>
+        <translation>関数</translation>
+    </message>
+    <message>
+        <source>go to the %1 mode first</source>
+        <translation>先に「%1」モードへ移動してください</translation>
+    </message>
+    <message>
+        <source>Curves, equations and results are now added to %1</source>
+        <translation>曲線、数式、結果は %1 に追加されます</translation>
+    </message>
+    <message>
+        <source>Where the buttons beside this add</source>
+        <translation>隣のボタンの追加先</translation>
+    </message>
+    <message>
+        <source>There is no dataset “%1”</source>
+        <translation>データセット「%1」はありません</translation>
+    </message>
+    <message>
+        <source>Operations to calculate again</source>
+        <translation>再計算が必要な操作</translation>
+    </message>
+    <message>
+        <source>It is out of date again once calculated</source>
+        <translation>計算しても、また再計算が必要な状態になります</translation>
+    </message>
+    <message>
+        <source>Not calculated, as they use it: %1</source>
+        <translation>これを使っているため計算されませんでした: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Stopped: %n operation(s) still to calculate</source>
+        <translation>
+            <numerusform>停止しました: 未計算の操作が %n 個あります</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -8709,6 +8927,10 @@ If not, you can access it later through the Help menu.</source>
         <source>(there is none yet)</source>
         <translation>(まだありません)</translation>
     </message>
+    <message>
+        <source>What is shown here</source>
+        <translation>ここに表示するもの</translation>
+    </message>
 </context>
 <context>
     <name>feusz::app::PlotDataDialog</name>
@@ -8737,12 +8959,12 @@ If not, you can access it later through the Help menu.</source>
         <translation>Y のデータ</translation>
     </message>
     <message>
-        <source>Into</source>
-        <translation>追加先</translation>
-    </message>
-    <message>
         <source>Plot</source>
         <translation>プロット</translation>
+    </message>
+    <message>
+        <source>Add to</source>
+        <translation>追加先</translation>
     </message>
 </context>
 <context>
@@ -9181,7 +9403,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>All files (*)</source>
-        <translation type="unfinished">すべてのファイル (*)</translation>
+        <translation>すべてのファイル (*)</translation>
     </message>
     <message>
         <source>Choose image</source>
@@ -9229,7 +9451,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Choose color</source>
-        <translation type="unfinished"></translation>
+        <translation>カラーを選択</translation>
     </message>
     <message>
         <source>Hide line</source>
@@ -9245,11 +9467,11 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Add</source>
-        <translation type="unfinished">追加</translation>
+        <translation>追加</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Reset to default</source>
@@ -9305,11 +9527,11 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Main</source>
-        <translation type="unfinished">主な設定</translation>
+        <translation>主な設定</translation>
     </message>
     <message>
         <source>Main formatting</source>
-        <translation type="unfinished">主な書式</translation>
+        <translation>主な書式</translation>
     </message>
     <message>
         <source>Insert value</source>
@@ -9329,7 +9551,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Fixed</source>
-        <translation type="unfinished">固定</translation>
+        <translation>固定</translation>
     </message>
     <message>
         <source>Fixed: this colour</source>
@@ -9416,10 +9638,6 @@ If not, you can access it later through the Help menu.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A variable that is a text, such as “red” or “#2060a0”:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>An expression in points, such as “size*2”, or a variable that is a text such as “2cm”:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9497,6 +9715,98 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Unlink setting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>方向</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>パターン</translation>
+    </message>
+    <message>
+        <source>First color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 follows an expression</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is set by the binding %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>カラー</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>種類</translation>
+    </message>
+    <message>
+        <source>What the area is filled with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation>グラデーション</translation>
+    </message>
+    <message>
+        <source>change fill type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The fill stays hidden: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Horizontal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Diagonal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radial</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Swap the two colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>swap the colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(no function of this kind in the Functions mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A variable that is a text, such as “red” or “#2060a0”, or an expression, such as “&apos;red&apos; if n &gt; 3 else &apos;blue&apos;”:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An expression that is true or false, such as “n &gt; 3”:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An expression that gives numbers, such as “[0, limit, 2*limit]”, or a dataset:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A variable that is a text, or an expression, such as “&apos;grey&apos; if n &gt; 3 else &apos;spectrum&apos;”:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An expression that gives one of the choices (%1), such as “&apos;%2&apos; if n &gt; 3 else &apos;%3&apos;”:</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

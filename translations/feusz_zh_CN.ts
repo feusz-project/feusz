@@ -53,17 +53,25 @@
     </message>
 </context>
 <context>
-    <name>MainWindow</name>
+    <name>InsertGroups</name>
     <message>
-        <source>Base widgets</source>
+        <source>Page</source>
+        <translation type="unfinished">页面</translation>
+    </message>
+    <message>
+        <source>Add a page to the document</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Plotting widgets</source>
+        <source>Graph</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Non-orthogonal</source>
+        <source>Add a graph, or a grid to put graphs in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2D</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -71,7 +79,47 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Annotation</source>
+        <source>Axis</source>
+        <translation type="unfinished">轴</translation>
+    </message>
+    <message>
+        <source>Add an axis to the graph chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a plot to the graph chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Annotate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a text, a key or a color bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a line, a box or another shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a picture from a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rule for several widgets</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1036,10 +1084,6 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
         <translation>曲面颜色</translation>
     </message>
     <message>
-        <source>Color the gradient goes to (Feusz)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Color theme</source>
         <translation>颜色主题</translation>
     </message>
@@ -1448,10 +1492,6 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
         <translation>箱填充率</translation>
     </message>
     <message>
-        <source>Fill going from the color to the gradient color (solid fills; Feusz)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Fill over</source>
         <translation>填充覆盖</translation>
     </message>
@@ -1653,10 +1693,6 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
     </message>
     <message>
         <source>Gradient</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Gradient color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3791,6 +3827,18 @@ by which to scale rows relative to each other.</source>
         <source>Where the automatic color comes from: theme is the document&apos;s color theme, numbered across the graph (as Veusz); another color theme or a color map is shared out among the graph&apos;s series that use it; replaced by the colors auto:&lt;palette&gt;, read from older files (Feusz)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Color a gradient ends with (Feusz)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direction in which the fill goes from the color to the second color (Feusz)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Second color</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>feusz::app</name>
@@ -3951,15 +3999,67 @@ by which to scale rows relative to each other.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>There is no kind of operation “%1”</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>It cannot be copied here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Its datasets are deleted in the Data mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A new fit of a function to data</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Statistics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mean, spread and distribution of values</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth a curve, or find its slope, area or peaks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the points where a condition is true</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other operations on datasets, and plugins</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished">自动</translation>
+    </message>
+    <message>
+        <source>Calculate automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calculating %1 took %2 s. The window waits as long whenever something it uses changes. Calculate it automatically all the same?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drawing…</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4138,6 +4238,14 @@ by which to scale rows relative to each other.</source>
     <message>
         <source>A command, a widget, a dataset, a variable, a function…</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Commands found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished">%1：%2</translation>
     </message>
 </context>
 <context>
@@ -5525,6 +5633,14 @@ separated by |</source>
         <source>fill blanks</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>An expression starts with “=”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The dataset needs an expression.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>feusz::app::DatasetPicker</name>
@@ -5778,10 +5894,6 @@ separated by |</source>
 </context>
 <context>
     <name>feusz::app::FillPopup</name>
-    <message>
-        <source>Style</source>
-        <translation>样式</translation>
-    </message>
     <message>
         <source>Color</source>
         <translation>颜色</translation>
@@ -6081,6 +6193,18 @@ separated by |</source>
     </message>
     <message>
         <source>A helper runs over three variables or more: name them under Variables</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Equal scales</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One unit of x as long as one of y: a circle is round. Off: all of the function, as wide and high as there is room</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drawing…</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -6613,10 +6737,6 @@ Example syntax: 2:20
     <message>
         <source>Zoom</source>
         <translation>缩放</translation>
-    </message>
-    <message>
-        <source>Axis</source>
-        <translation>轴</translation>
     </message>
     <message>
         <source>Editing</source>
@@ -7820,14 +7940,6 @@ If not, you can access it later through the Help menu.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Axis range</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Zoom the axes of a graph on the page (not the page itself)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>XY</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7836,39 +7948,11 @@ If not, you can access it later through the Help menu.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add a plot to the graph chosen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add an axis to the graph chosen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Graph</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add a page, a graph or a grid of them</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Annotate</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add a text, a key, a shape or a picture</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Arrange</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line up, space and order the widgets chosen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The graph that functions, equations and results are added to</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7893,10 +7977,6 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Find and replace values</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Plot the chosen</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7944,15 +8024,7 @@ If not, you can access it later through the Help menu.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Calculate all out of date</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Calculate every operation whose data or settings have changed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Draw the function it gives in the graph</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -8028,10 +8100,6 @@ If not, you can access it later through the Help menu.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Into: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>a new page</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8092,6 +8160,156 @@ If not, you can access it later through the Help menu.</source>
     <message>
         <source>Console</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1. Esc: back to selecting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Python is running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Python is still running in the console. Stop it?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What it has done to the document so far is kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for Python to stop…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It is in a calculation that cannot be interrupted. It can no longer change the document.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Do not wait</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the data to fit: those of %1 cannot be used here. %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom axes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom axes out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recenter axes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (not of the page itself)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What a click on the page does</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the graph here; the buttons beside it add to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plot the chosen…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calculate all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw the function, the curve or the bars it gives in the graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>plot curve</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add peaks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw each of the peaks fitted, on the baseline, in the graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>plot peaks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;New</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Variable</source>
+        <translation type="unfinished">变量</translation>
+    </message>
+    <message>
+        <source>Function</source>
+        <translation type="unfinished">函数</translation>
+    </message>
+    <message>
+        <source>go to the %1 mode first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Curves, equations and results are now added to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where the buttons beside this add</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no dataset “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Operations to calculate again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It is out of date again once calculated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not calculated, as they use it: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Stopped: %n operation(s) still to calculate</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -8699,6 +8917,10 @@ If not, you can access it later through the Help menu.</source>
         <source>(there is none yet)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>What is shown here</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>feusz::app::PlotDataDialog</name>
@@ -8727,11 +8949,11 @@ If not, you can access it later through the Help menu.</source>
         <translation type="unfinished">Y数据</translation>
     </message>
     <message>
-        <source>Into</source>
+        <source>Plot</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Plot</source>
+        <source>Add to</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -9406,10 +9628,6 @@ If not, you can access it later through the Help menu.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A variable that is a text, such as “red” or “#2060a0”:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>An expression in points, such as “size*2”, or a variable that is a text such as “2cm”:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9487,6 +9705,98 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Unlink setting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation type="unfinished">方向</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>First color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 follows an expression</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is set by the binding %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation type="unfinished">颜色</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">类型</translation>
+    </message>
+    <message>
+        <source>What the area is filled with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>change fill type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The fill stays hidden: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Horizontal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Diagonal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radial</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Swap the two colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>swap the colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(no function of this kind in the Functions mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A variable that is a text, such as “red” or “#2060a0”, or an expression, such as “&apos;red&apos; if n &gt; 3 else &apos;blue&apos;”:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An expression that is true or false, such as “n &gt; 3”:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An expression that gives numbers, such as “[0, limit, 2*limit]”, or a dataset:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A variable that is a text, or an expression, such as “&apos;grey&apos; if n &gt; 3 else &apos;spectrum&apos;”:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An expression that gives one of the choices (%1), such as “&apos;%2&apos; if n &gt; 3 else &apos;%3&apos;”:</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

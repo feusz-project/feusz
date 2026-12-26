@@ -25,6 +25,7 @@
 #include "pageview.h"
 #include "plotdatadialog.h"
 #include "shortcutsdialog.h"
+#include "uicolors.h"
 #include "variablespane.h"
 
 #include <QActionGroup>
@@ -690,7 +691,7 @@ void MainWindow::styleBars() {
     if (!m_modeBar)
         return;
     // (a line and a background, rather than a button pressed in)
-    const QString accent = accentColor().name();
+    const QString accent = accentColor().name(), edge = edgeColor().name();
     QColor soft = accentColor();
     soft.setAlphaF(0.14f);
     const QString back = QStringLiteral("rgba(%1,%2,%3,%4)")
@@ -723,26 +724,31 @@ void MainWindow::styleBars() {
                        "QToolButton:focus{border:1px dotted %2}"
                        "QToolButton:checked{background:%3;border:1px solid %2;color:%2;"
                        "font-weight:bold}"
+                       "QToolButton:checked:focus{border:2px solid %4;padding:1px 4px}"
                        "QToolButton[popupMode=\"1\"]{padding-right:18px}"
                        "QToolButton::menu-button{border:none;width:14px}")
-            .arg(palette().color(QPalette::Mid).name(), accent, back));
+            .arg(edge, accent, back, palette().color(QPalette::WindowText).name()));
     // (as a field to choose in, not as a button that does something)
     m_targetButton->setStyleSheet(
         QStringLiteral("QToolButton{border:1px solid %1;border-radius:2px;background:%2;color:%3;"
                        "padding:3px 20px 3px 6px}"
-                       "QToolButton:hover,QToolButton:focus{border-color:%4}"
+                       "QToolButton:hover{border-color:%4}"
+                       "QToolButton:focus{border:2px solid %4;padding:2px 19px 2px 5px}"
                        "QToolButton::menu-indicator{subcontrol-position:right center;"
                        "subcontrol-origin:padding;right:5px}")
-            .arg(palette().color(QPalette::Mid).name(), palette().color(QPalette::Base).name(),
+            .arg(edge, palette().color(QPalette::Base).name(),
                  palette().color(QPalette::Text).name(), accent));
-    const QColor on = accentColor().lightnessF() > 0.6 ? Qt::black : Qt::white;
+    const QColor on = textOn(accentColor());
     m_calculate->setIcon(icon(QStringLiteral("feusz-calculate"), on));
     m_plotData->setIcon(icon(QStringLiteral("feusz-plot-data"), on));
     m_mainStyle = QStringLiteral("QToolButton{background:%1;color:%2;border:1px solid %1;"
                                  "border-radius:4px;padding:3px 6px}"
-                                 "QToolButton:disabled{background:transparent;color:palette(mid);"
-                                 "border-color:palette(mid)}")
-                      .arg(accent, on.name());
+                                 "QToolButton:disabled{background:transparent;color:%3;"
+                                 "border-color:%4}")
+                      .arg(accent, on.name(),
+                           palette().color(QPalette::Disabled, QPalette::ButtonText)
+                               .name(QColor::HexArgb),
+                           edge);
 }
 
 void MainWindow::fillBar() {

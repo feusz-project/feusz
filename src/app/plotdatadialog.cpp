@@ -57,7 +57,7 @@ PlotDataDialog::PlotDataDialog(Document* doc, const QStringList& chosen, const Q
     m_graph->setCurrentIndex(graph.isEmpty() ? m_graph->count() - 1 : m_graph->findData(graph));
     form->addRow(tr("X data"), m_x);
     form->addRow(tr("Y data"), m_y);
-    form->addRow(tr("Into"), m_graph);
+    form->addRow(tr("Add to"), m_graph);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     m_ok = buttons->addButton(tr("Plot"), QDialogButtonBox::AcceptRole);
     m_ok->setObjectName(QStringLiteral("PlotOk"));

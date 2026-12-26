@@ -156,28 +156,6 @@ relevant). Every open issue is listed below.
   languages have what Veusz had. The names and settings of operations come
   from their definitions in the core and cannot be translated yet.
 
-### Next-stage UI defects (review of `6018dc7`)
-
-1. **Dark mode contrast and focus issues** *(enabled button, borders and
-   title bar seen on `out/feusz-ui`; the rest from code; ratios
-   calculated)*:
-   - Disabled `Calculate` / `Plot the chosen…` use `palette(mid)` (~1.5:1
-     contrast — nearly invisible); use the disabled text colour instead.
-   - `ClickModes` and `TargetButton` borders are ~1.5:1.
-   - Enabled `Calculate` in Breeze Dark draws white text on light cyan
-     (~2.4:1); pick black or white by contrast ratio rather than a
-     `lightnessF() > 0.6` threshold.
-   - In `ClickModes`, `:checked` overrides `:focus`, hiding the focus ring
-     on the selected tool.
-   - Breeze Dark leaves the Windows title bar light (unlike System Dark).
-2. **Windows 11 `SetHide` checkbox check** *(unverified on desktop)*.
-   The `QCheckBox` palette fix (`propertyeditor.cpp:1052`) covers
-   `Bool`/`BoolSwitch` only, not `SetHide` inside `FillSet`/`LineSet` rows.
-3. **Small omissions.** `PlotDataDialog` still labels the target `"Into"`
-    instead of `"Add to:"`. `resetLayout()` does not reset `m_dataShown`
-    or `PartsPane` splitter widths, and has only been tested from Plot
-    mode.
-
 ### UI improvements for daily use
 
 - **Per-button label priority in `fitBar()`.** On `out/feusz-ui` (Qt 6.9.1)

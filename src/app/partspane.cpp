@@ -68,7 +68,7 @@ void fitRows(QListWidget* list) {
 PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(doc) {
     // (its size must not make the page's place wider while it is not shown)
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-    auto* split = new QSplitter(Qt::Horizontal, this);
+    auto* split = m_split = new QSplitter(Qt::Horizontal, this);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->addWidget(split);
@@ -203,7 +203,7 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
     middle->setMinimumWidth(300);
     scroll->setMinimumWidth(200);
     rightScroll->setMinimumWidth(200);
-    split->setSizes({180, 340, 300});
+    resetLayout();
 
     connect(m_new, &QPushButton::clicked, this, [this] {
         if (!m_new->menu())
@@ -501,6 +501,8 @@ bool PartsPane::attempt(const std::function<void()>& edit) {
         refresh();
     return true;
 }
+
+void PartsPane::resetLayout() { m_split->setSizes({180, 340, 300}); }
 
 void PartsPane::finishTyping() {
     // (a button or a menu may have left the focus in the field)

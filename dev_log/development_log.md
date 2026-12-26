@@ -2010,3 +2010,24 @@ Items 1–4 of the next-stage defects from the UI review.
   above the main window. Tested by `setFloating()`, not with a real drag.
 - Tests: `consoleRunsOnClose`, and `consoleStop` for two windows. All 22 CTest
   targets' tests pass (the GUI's in ten parts).
+
+## 2026-12-27: Dark schemes, and the last of the UI review's faults
+
+- **Main button that cannot be used** (Calculate, Plot the chosen): its text
+  is the palette's disabled text, not Mid. One that can has black or white
+  text, whichever has more contrast (`textOn()`); on Breeze Dark's light blue
+  it was white, 2.4 to 1.
+- **Frames** of the click's tools and of "Add to": at least 3 to 1 on the
+  window (`edgeColor()`). The keyboard's focus is seen on the tool chosen too,
+  and "Add to" has a thicker edge with it than under the mouse.
+- **Breeze:** the title bar is dark or light with the scheme. Checked on
+  Windows 11 with a small program that asks the system.
+- **Hide in the rows of a fill or line set** has the background role that
+  mended the other check boxes on Windows 11. The fault itself was not seen
+  there, so this is a precaution, not checked on a desktop.
+- **Reset layout** also resets the Data pane of every mode and the widths in
+  Variables, Functions and Analysis, from whichever mode. It does nothing
+  while what is typed is refused.
+- The dialog Plot Data says "Add to", as the toolbar does.
+- Tests: `darkSchemeContrast` (now also what is drawn) and `resetLayout`. All
+  22 CTest targets' tests pass (the GUI's in ten parts).

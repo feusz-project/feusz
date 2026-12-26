@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "icons.h"
 
+#include "uicolors.h"
+
 #include <QApplication>
 #include <QCoreApplication>
 #include <QFile>
@@ -9,9 +11,6 @@
 #include <QPainter>
 #include <QPalette>
 #include <QSvgRenderer>
-
-#include <algorithm>
-#include <cmath>
 
 namespace feusz::app {
 
@@ -60,23 +59,16 @@ QColor accentColor() {
     // (the highlight, dark or light enough to be read on the window's
     // colour: 3 to 1 at least, as WCAG asks of parts of an interface)
     const QPalette pal = QApplication::palette();
-    const auto luminance = [](const QColor& c) {
-        const auto part = [](double v) {
-            return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-        };
-        return 0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF());
-    };
-    const double window = luminance(pal.color(QPalette::Active, QPalette::Window));
-    const bool dark = window < 0.18;
+    const QColor window = pal.color(QPalette::Active, QPalette::Window);
+    const bool dark = textOn(window) == QColor(Qt::white);
     QColor c = pal.color(QPalette::Active, QPalette::Highlight);
     // (Windows gives the accent colour of the user, which may be a grey: a
     // button filled with it looked as if it could not be pressed. Not on
     // black, a contrast theme's)
-    if (c.hsvSaturationF() < 0.5f && window > 0.0)
+    if (c.hsvSaturationF() < 0.5f && window != QColor(Qt::black))
         c = QColor(0x1f, 0x6f, 0xb5);
     for (int i = 0; i < 12; ++i) {
-        const double l = luminance(c);
-        if ((std::max(l, window) + 0.05) / (std::min(l, window) + 0.05) >= 4.0)
+        if (contrastRatio(c, window) >= 4.0)
             break;
         c = dark ? c.lighter(115).toRgb() : c.darker(115).toRgb();
         if (dark && c.value() > 250)

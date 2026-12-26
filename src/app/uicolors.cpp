@@ -13,7 +13,9 @@
 #include <QStyleFactory>
 #include <QStyleHints>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace feusz::app {
 
@@ -40,6 +42,40 @@ QColor defaultUiColor(const QString& name) {
         return darkScheme() ? QColor(0x7a, 0xb8, 0xff) : QColor(Qt::blue);
     const QColor highlight = QGuiApplication::palette().color(QPalette::Highlight);
     return name == QLatin1String("cntrlcorner") ? highlight.lighter(150) : highlight;
+}
+
+double contrastRatio(const QColor& a, const QColor& b) {
+    const auto luminance = [](const QColor& c) {
+        const auto part = [](double v) {
+            return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF());
+    };
+    const double la = luminance(a), lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+QColor edgeColor() {
+    // (the palettes' own Mid is hardly seen on some windows: as much of the
+    // text's colour as it takes)
+    const QPalette pal = QGuiApplication::palette();
+    const QColor window = pal.color(QPalette::Active, QPalette::Window);
+    const QColor mid = pal.color(QPalette::Active, QPalette::Mid);
+    const QColor text = pal.color(QPalette::Active, QPalette::WindowText);
+    constexpr int kSteps = 20;
+    QColor c = mid;
+    for (int i = 1; i <= kSteps && contrastRatio(c, window) < 3.0; ++i) {
+        const float t = float(i) / kSteps;
+        c = QColor::fromRgbF(mid.redF() + (text.redF() - mid.redF()) * t,
+                             mid.greenF() + (text.greenF() - mid.greenF()) * t,
+                             mid.blueF() + (text.blueF() - mid.blueF()) * t);
+    }
+    return c;
+}
+
+QColor textOn(const QColor& back) {
+    return contrastRatio(Qt::black, back) >= contrastRatio(Qt::white, back) ? Qt::black
+                                                                            : Qt::white;
 }
 
 QColor errorTextColor() {
@@ -159,9 +195,10 @@ void applyColorScheme() {
     static const QPalette startPalette = QApplication::palette();
     const QString scheme = Preferences::instance().value(QStringLiteral("color_scheme")).toString();
     QStyleHints* hints = QGuiApplication::styleHints();
-    hints->setColorScheme(scheme == QLatin1String("system-light")  ? Qt::ColorScheme::Light
-                          : scheme == QLatin1String("system-dark") ? Qt::ColorScheme::Dark
-                                                                   : Qt::ColorScheme::Unknown);
+    // (of Breeze too: the title bar is the system's)
+    hints->setColorScheme(scheme.endsWith(QLatin1String("-light"))  ? Qt::ColorScheme::Light
+                          : scheme.endsWith(QLatin1String("-dark")) ? Qt::ColorScheme::Dark
+                                                                    : Qt::ColorScheme::Unknown);
     if (const std::vector<RoleColors>* roles = palette(scheme)) {
         // (palettes only work typically in the fusion style: Veusz)
         QPalette pal;

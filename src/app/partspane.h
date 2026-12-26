@@ -25,6 +25,7 @@ class QListWidget;
 class QListWidgetItem;
 class QMenu;
 class QPushButton;
+class QSplitter;
 class QTreeWidget;
 class QTreeWidgetItem;
 class QToolButton;
@@ -76,6 +77,8 @@ public:
 
     // The buttons of the list
     QString addNew();
+    // the list and the editors as wide as at first
+    void resetLayout();
     void duplicateCurrent();
     void removeCurrent();
     // the part shown given another name, what refers to it with it
@@ -149,6 +152,7 @@ private:
     void updateUses();
 
     Document* m_doc;
+    QSplitter* m_split;
     QTreeWidget* m_list;
     QLineEdit* m_filter;
     QPushButton *m_new, *m_duplicate, *m_remove;

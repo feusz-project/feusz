@@ -2462,6 +2462,7 @@ QWidget* PropertyEditor::styleSetEditor(const QString& path, const Setting& s) {
         const int hideCol = lines ? 3 : 2;
         auto* hide = new QCheckBox;
         hide->setObjectName(QStringLiteral("SetHide"));
+        hide->setBackgroundRole(QPalette::Window); // (as Bool's)
         hide->setToolTip(lines ? tr("Hide line") : tr("Hide fill"));
         hide->setChecked(f[hideCol].toBool());
         connect(hide, &QCheckBox::toggled, this,

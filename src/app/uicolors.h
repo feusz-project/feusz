@@ -16,6 +16,14 @@ namespace feusz::app {
 QColor uiColor(const QString& name);
 QColor defaultUiColor(const QString& name);
 
+// (Feusz) how far two colours are apart, 1 to 21, as WCAG 2 counts it: 4.5
+// for text that is read easily, 3 for the parts of an interface
+double contrastRatio(const QColor& a, const QColor& b);
+// the edge of a frame or a field, seen on the window's colour (3 to 1)
+QColor edgeColor();
+// black or white, whichever is read more easily on `back`
+QColor textOn(const QColor& back);
+
 // (Feusz) the colour of an error's text in the windows, on a dark scheme
 // too
 QColor errorTextColor();

@@ -1618,9 +1618,18 @@ void MainWindow::openDialog() {
 }
 
 void MainWindow::resetLayout() {
-    setDataMode(false);
+    setMode(Mode::Plot);
+    if (m_mode != Mode::Plot)
+        return; // (what is typed is refused, and told)
     m_plotDockSizes.clear();
     restoreState(m_defaultLayout, kLayoutVersion);
+    // (the other modes as at first too)
+    m_dataShown = {};
+    m_dataShown[size_t(Mode::Plot)] = true;
+    m_dataWidth = 0;
+    for (PartsPane* p : std::initializer_list<PartsPane*>{m_variables, m_functions, m_analysis})
+        if (p)
+            p->resetLayout();
     if (m_console)
         m_console->hide();
 }

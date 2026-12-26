@@ -124,6 +124,7 @@
 #include <QStandardItemModel>
 #include <QSlider>
 #include <QSpinBox>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStyleOptionSlider>
@@ -1179,6 +1180,39 @@ private slots:
         QTest::qWait(50);
         QVERIFY(!tree->isFloating());
         QCOMPARE(props->isVisible(), propsShown);
+        // from each mode, and the other modes too
+        using Mode = MainWindow::Mode;
+        auto* data = w.findChild<QDockWidget*>(QStringLiteral("DataDock"));
+        const auto places = [&] {
+            QList<QRect> out;
+            for (const char* n : {"EditingDock", "PropertiesDock", "FormattingDock", "DataDock"}) {
+                auto* d = w.findChild<QDockWidget*>(QLatin1String(n));
+                out << (d->isVisible() ? d->geometry() : QRect());
+            }
+            return out;
+        };
+        const auto first = places();
+        auto* split = w.variablesPane()->findChild<QSplitter*>();
+        w.setMode(Mode::Variables);
+        QTest::qWait(30);
+        const bool dataShown = data->isVisible();
+        const QList<int> sizes = split->sizes();
+        for (Mode from : {Mode::Data, Mode::Variables, Mode::Functions, Mode::Analysis}) {
+            w.setMode(Mode::Variables);
+            data->setVisible(!dataShown);
+            split->setSizes({400, 200, 200});
+            w.setMode(from);
+            w.resetLayout();
+            QTest::qWait(50);
+            QCOMPARE(w.mode(), Mode::Plot);
+            QCOMPARE(places(), first);
+            w.setMode(Mode::Variables);
+            QTest::qWait(30);
+            QCOMPARE(data->isVisible(), dataShown);
+            QCOMPARE(split->sizes(), sizes);
+            w.setMode(Mode::Plot);
+            QTest::qWait(30);
+        }
     }
 
     // the panes of the Plot mode are as wide after each other mode as before
@@ -10804,6 +10838,50 @@ private slots:
                 for (auto it = b.begin(); !it.atEnd(); ++it)
                     if (it.fragment().charFormat().hasProperty(QTextFormat::ForegroundBrush))
                         own(it.fragment().text(), it.fragment().charFormat().foreground().color());
+        }
+        // what the bars are drawn with, in both schemes, as drawn
+        for (const char* scheme : {"breeze-dark", "breeze-light"}) {
+            prefs.setValue(QStringLiteral("color_scheme"), QLatin1String(scheme));
+            feusz::app::applyColorScheme();
+            const QPalette now = QApplication::palette();
+            const QColor window = now.color(P::Window), accent = feusz::app::accentColor();
+            const auto seen = [&](const char* what, const QColor& a, const QColor& b, double least) {
+                if (const double c = contrast(a, b); c < least)
+                    low << QStringLiteral("%1 %2: %3").arg(QLatin1String(scheme),
+                                                           QLatin1String(what)).arg(c);
+            };
+            seen("edge", feusz::app::edgeColor(), window, 3.0);
+            seen("on accent", feusz::app::textOn(accent), accent, 4.5);
+            seen("disabled", now.color(P::Disabled, P::ButtonText), window, 3.0);
+            MainWindow w;
+            w.show();
+            QVERIFY(QTest::qWaitForWindowActive(&w));
+            auto* clicks = w.findChild<QFrame*>(QStringLiteral("ClickModes"));
+            const QImage frame = clicks->grab().toImage();
+            seen("frame drawn", frame.pixelColor(frame.width() / 2, 0), window, 3.0);
+            // (the focus on the tool chosen is seen)
+            QToolButton* chosen = nullptr;
+            for (QToolButton* b : clicks->findChildren<QToolButton*>())
+                if (b->isChecked())
+                    chosen = b;
+            QVERIFY(chosen);
+            chosen->setFocus();
+            QCoreApplication::processEvents();
+            QVERIFY(chosen->hasFocus());
+            const QImage on = chosen->grab().toImage();
+            seen("focus drawn", on.pixelColor(on.width() / 3, 1), window, 4.5);
+            // (a button that cannot be used, in the bar)
+            w.setMode(MainWindow::Mode::Analysis);
+            auto* bar = w.findChild<QToolBar*>(QStringLiteral("MainToolbar"));
+            QVERIFY(bar);
+            bool found = false;
+            for (QToolButton* b : bar->findChildren<QToolButton*>())
+                if (!b->isEnabled() && b->styleSheet().contains(QLatin1String("disabled"))) {
+                    const QImage drawn = b->grab().toImage();
+                    seen("disabled drawn", drawn.pixelColor(drawn.width() / 2, 0), window, 3.0);
+                    found = true;
+                }
+            QVERIFY(found);
         }
         QVERIFY2(low.isEmpty(), qPrintable(low.join(QStringLiteral("; "))));
         // (Veusz' colours in a light scheme)

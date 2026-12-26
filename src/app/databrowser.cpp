@@ -319,7 +319,7 @@ DataBrowser::DataBrowser(Document* doc, QWidget* parent, bool checkable)
     auto* options = new QHBoxLayout;
     options->addWidget(m_groupButton);
     auto* search = new QLabel(this);
-    search->setPixmap(icon(QStringLiteral("kde-search-jss")).pixmap(18, 18));
+    search->setPixmap(icon(QStringLiteral("feusz-find")).pixmap(18, 18));
     options->addWidget(search);
     options->addWidget(m_filter, 1);
     m_view->setColumnCount(ColumnCount);

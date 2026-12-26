@@ -1640,7 +1640,7 @@ ImportDialog::ImportDialog(Document* doc, QWidget* parent)
     // Veusz clipbutton: the clipboard's text read as the file
     auto* clip = new QToolButton(this);
     clip->setObjectName(QStringLiteral("ClipboardButton"));
-    clip->setIcon(icon(QStringLiteral("kde-clipboard")));
+    clip->setIcon(icon(QStringLiteral("feusz-paste")));
     clip->setToolTip(tr("Read in data from clipboard rather than file"));
     m_encoding = choiceCombo(encodings(), QStringLiteral("Encoding"), this);
     m_encoding->setToolTip(tr("Character encoding of input file"));

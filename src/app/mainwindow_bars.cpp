@@ -49,12 +49,15 @@
 #include <QVBoxLayout>
 #include <QWidgetAction>
 
+#include <algorithm>
+
 namespace feusz::app {
 
 namespace {
 
 constexpr char kInstant[] = "feuszInstantMenu"; // (its button only opens the menu)
-constexpr char kSpare[] = "feuszSpareText"; // (its name goes first where the bar is narrow)
+// how long its name is kept where the bar is narrow: 1 goes first (else 2)
+constexpr char kKeeps[] = "feuszKeepsName";
 constexpr char kTold[] = "feuszToldKeys";   // (its status tip as made here: tellKeys())
 
 // the field being typed in, if it has something of its own to undo or redo:
@@ -256,7 +259,11 @@ void MainWindow::createToolbars() {
             document()->redo();
     }));
     const auto spare = [](QAction* a) {
-        a->setProperty(kSpare, true);
+        a->setProperty(kKeeps, 1);
+        return a;
+    };
+    const auto main = [](QAction* a) {
+        a->setProperty(kKeeps, 3);
         return a;
     };
     const QList<QAction*> always = {newDoc,        small(named("FileOpen")),
@@ -563,6 +570,18 @@ void MainWindow::createToolbars() {
                                                        spare(m_calculateAll), separator(), target,
                                                        m_plotCurve, m_plotPeaks, m_showResults});
     spare(exportPage);
+    for (QAction* a : {m_calculate, m_plotCurve, m_plotPeaks, m_showResults, m_plotData})
+        main(a);
+    for (QAction* a : std::as_const(inserts))
+        for (const char* n : {"InsertPage", "InsertGraphMenu", "InsertAxisMenu", "InsertXY",
+                              "InsertPlotMenu"})
+            if (a->objectName() == QLatin1String(n))
+                main(a);
+    for (const QList<QAction*>& all : m_barActions)
+        for (QAction* a : all)
+            if (a->priority() == QAction::NormalPriority && !a->isSeparator() &&
+                !qobject_cast<QWidgetAction*>(a) && !a->property(kKeeps).isValid())
+                a->setProperty(kKeeps, 2);
     named("EditCopyAsImage")->setIconText(tr("Copy as image"));
     named("InsertFit")->setIconText(tr("Fit"));
 
@@ -773,27 +792,53 @@ void MainWindow::fillBar() {
 }
 
 void MainWindow::fitBar() {
-    // the names of the commands beside their icons while there is room: those
-    // of the less used go first, then all but those of the click's three
+    // the names of the commands beside their icons while there is room: they go
+    // one by one, those of the less used first and from the right, those of the
+    // click's three last
     // (one height in every mode, whatever is in it: nothing below moves)
     const QList<QToolButton*> clicks = m_clickModes->findChildren<QToolButton*>();
-    enum { Names, Fewer, Icons, OnlyIcons };
-    for (int step = Names; step <= OnlyIcons; ++step) {
-        for (QAction* a : m_bar->actions())
-            if (a->property(kSpare).toBool())
-                a->setPriority(step == Names ? QAction::NormalPriority : QAction::LowPriority);
-        m_bar->setToolButtonStyle(step < Icons ? Qt::ToolButtonTextBesideIcon
-                                               : Qt::ToolButtonIconOnly);
-        for (QToolButton* b : clicks) {
-            b->setIconSize(m_bar->iconSize());
-            b->setToolButtonStyle(step < OnlyIcons ? Qt::ToolButtonTextBesideIcon
-                                                   : Qt::ToolButtonIconOnly);
-        }
+    QList<QAction*> named;
+    for (QAction* a : m_bar->actions())
+        if (a->isVisible() && a->property(kKeeps).toInt() > 0)
+            named.prepend(a);
+    std::stable_sort(named.begin(), named.end(), [](const QAction* a, const QAction* b) {
+        return a->property(kKeeps).toInt() < b->property(kKeeps).toInt();
+    });
+    const auto fits = [this] {
         m_clickModes->layout()->invalidate();
         m_clickModes->updateGeometry();
         m_bar->layout()->invalidate();
-        if (m_bar->sizeHint().width() <= width())
-            break;
+        return m_bar->sizeHint().width() <= width();
+    };
+    const auto clicksAs = [&](Qt::ToolButtonStyle style) {
+        for (QToolButton* b : clicks) {
+            b->setIconSize(m_bar->iconSize());
+            b->setToolButtonStyle(style);
+        }
+    };
+    clicksAs(Qt::ToolButtonTextBesideIcon);
+    const auto name = [](QAction* a, bool shown) {
+        a->setPriority(shown ? QAction::NormalPriority : QAction::LowPriority);
+    };
+    for (QAction* a : std::as_const(named))
+        name(a, true);
+    bool room = fits();
+    for (qsizetype i = 0; i < named.size() && !room; ++i) {
+        name(named[i], false);
+        room = fits();
+    }
+    if (!room) {
+        clicksAs(Qt::ToolButtonIconOnly);
+        // (there may be room for some of the others now)
+        room = fits();
+        for (qsizetype i = named.size() - 1; i >= 0 && room; --i) {
+            name(named[i], true);
+            room = fits();
+            if (!room) {
+                name(named[i], false);
+                fits();
+            }
+        }
     }
     const int text = m_bar->fontMetrics().height();
     m_bar->setFixedHeight(std::max(m_bar->iconSize().height(), text) + 18);

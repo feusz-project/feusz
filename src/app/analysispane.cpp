@@ -95,14 +95,6 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
     m_kind = new QLabel(this);
     m_kind->setWordWrap(true);
     editorLayout()->addWidget(m_kind);
-    m_params = new QTableWidget(0, 6, this);
-    m_params->setObjectName(QStringLiteral("AnalysisParams"));
-    m_params->setHorizontalHeaderLabels(
-        {tr("Parameter"), tr("Start"), tr("Fixed"), tr("Lowest"), tr("Highest"), tr("Result")});
-    m_params->verticalHeader()->hide();
-    m_params->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    editorLayout()->addWidget(m_params);
-    connect(m_params, &QTableWidget::itemChanged, this, &AnalysisPane::commit);
     m_auto = new QCheckBox(tr("Calculate again whenever something it uses changes"), this);
     m_auto->setObjectName(QStringLiteral("AnalysisAuto"));
     editorLayout()->addWidget(m_auto);
@@ -116,6 +108,21 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
                          this);
     m_other->setWordWrap(true);
     editorLayout()->addWidget(m_other);
+    // (below what tells its state: it may be long)
+    m_params = new QTableWidget(0, 6, this);
+    m_params->setObjectName(QStringLiteral("AnalysisParams"));
+    m_params->setHorizontalHeaderLabels(
+        {tr("Parameter"), tr("Start"), tr("Fixed"), tr("Lowest"), tr("Highest"), tr("Result")});
+    m_params->verticalHeader()->hide();
+    // (what is not typed as wide as it is, so that a result is read whole; the
+    // rest shared by what is)
+    auto* head = m_params->horizontalHeader();
+    head->setSectionResizeMode(QHeaderView::Stretch);
+    for (int c : {0, 2, 5})
+        head->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+    head->setMinimumSectionSize(m_params->fontMetrics().averageCharWidth() * 8);
+    editorLayout()->addWidget(m_params);
+    connect(m_params, &QTableWidget::itemChanged, this, &AnalysisPane::commit);
     m_edit = new QPushButton(tr("Edit…"), this);
     m_edit->setObjectName(QStringLiteral("AnalysisEdit"));
     editorLayout()->addWidget(m_edit, 0, Qt::AlignLeft);
@@ -395,8 +402,15 @@ void AnalysisPane::load(const QString& name) {
         }
         const int h = m_params->fontMetrics().height() + 8;
         m_params->verticalHeader()->setDefaultSectionSize(h);
+        // (all its rows: one scroll bar, the page's)
         m_params->setFixedHeight(m_params->horizontalHeader()->sizeHint().height() + 4 +
-                                 h * std::clamp(int(names.size()), 1, 10));
+                                 h * std::max(int(names.size()), 1));
+        // (narrower than its columns need, the whole is scrolled)
+        int width = 2 * m_params->frameWidth() + 2;
+        for (int c = 0; c < m_params->columnCount(); ++c)
+            width += c == 0 || c == 2 || c == 5 ? m_params->horizontalHeader()->sectionSize(c)
+                                                : m_params->horizontalHeader()->minimumSectionSize();
+        m_params->setMinimumWidth(width);
         m_timer->start();
     }
     loadOutputs(name);

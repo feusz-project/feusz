@@ -158,21 +158,8 @@ relevant). Every open issue is listed below.
 
 ### UI improvements for daily use
 
-- **Per-button label priority in `fitBar()`.** On `out/feusz-ui` (Qt 6.9.1)
-  at 1200 px and 1093 px, nothing overflows into `»`, but Plot and Analysis
-  drop all labels but those of the click tools (`Icons`) despite 116–383 px
-  of spare room. Assign per-button priorities so the main labels stay
-  visible as space allows *(calculated from the measured widths: at 1200 px,
-  Page/Graph/Axis/XY/Plot in Plot and Calculate/Add curve/peaks/results/Fit/
-  Statistics/Curve in Analysis; at 1093 px, Graph/Axis/Plot and
-  Calculate/Add curve/peaks/results)* and add a 1093 px regression test. If
-  packaged Qt 6.10 ever overflows at 1093 px, `Back`/`Forward` (~68 px) are
-  the first candidates to move off the bar.
-- **`Fit peaks` parameter table (`AnalysisParams`).** At 1200 px the
-  `Result` column clips values (`"20.016 ±…"`), and 15–20 rows create
-  nested scrolling inside the middle scroll area. Size `Fixed` to its
-  contents, widen `Result`, expand rows when height allows, and consider a
-  one-peak-per-row table later.
+- **A one-peak-per-row table for `Fit peaks`** may read better than one row
+  for each parameter.
 - **`FillPopup` (`FillSet` in bars and contours).** Align the popup with
   Color / Pattern grouping and allow alpha-channel selection. Adding
   gradients to `FillSet` requires extending Veusz' 3/10-item format and

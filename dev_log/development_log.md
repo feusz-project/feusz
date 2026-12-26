@@ -2031,3 +2031,20 @@ Items 1–4 of the next-stage defects from the UI review.
 - The dialog Plot Data says "Add to", as the toolbar does.
 - Tests: `darkSchemeContrast` (now also what is drawn) and `resetLayout`. All
   22 CTest targets' tests pass (the GUI's in ten parts).
+
+## 2026-12-27: Names on the toolbar while there is room, and the fits' table
+
+- **Toolbar:** the names beside the icons go one by one, not all at once.
+  Those of the less used commands go first (Export, Arrange, Copy as image,
+  Fit in Plot, Calculate all), then the others from the right, then the main
+  ones (Page, Graph, Axis, XY, Plot; Calculate, Add curve, Add peaks, Add
+  results; Plot the chosen). The click's tools are last; once they have only
+  icons, the room is given to the others again. With Windows' fonts, Analysis
+  keeps all 10 names at 1200 px and 8 at 1093 px (none before); Plot keeps 7
+  and 4.
+- **Parameters of a fit:** Result, Parameter and Fixed are as wide as what is
+  in them, so that a value with its error is read whole. All rows are shown,
+  without a second scroll bar inside the pane's. "Calculate again…" and the
+  state are above the table, which may be long.
+- Tests: `modeBars` (1366, 1200, 1093 and 1000 px, every mode) and
+  `peakFitsShown`. All 22 CTest targets' tests pass (the GUI's in ten parts).

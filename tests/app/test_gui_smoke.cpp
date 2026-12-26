@@ -94,6 +94,7 @@
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QInputDialog>
+#include <QLayout>
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
@@ -6736,6 +6737,18 @@ private slots:
         QTRY_VERIFY(params->item(3, 5)->text().startsWith(QStringLiteral("35")) ||
                     params->item(3, 5)->text().startsWith(QStringLiteral("34.9")));
         QVERIFY(!pane->preview().isNull());
+        // the results are read whole, and all rows without a bar of the table's
+        for (int width : {1000, 1200}) {
+            w.resize(width, 800);
+            QCoreApplication::processEvents();
+            for (int r = 0; r < params->rowCount(); ++r) {
+                const auto* item = params->item(r, 5);
+                QVERIFY(params->fontMetrics().horizontalAdvance(item->text()) <
+                        params->columnWidth(5));
+            }
+            QCOMPARE(params->verticalScrollBar()->maximum(), 0);
+            QCOMPARE(params->horizontalScrollBar()->maximum(), 0);
+        }
         QCOMPARE(pane->curve(), name + QStringLiteral("/model"));
         auto* each = w.findChild<QAction*>(QStringLiteral("AnalysisPeaks"));
         QTRY_VERIFY(each->isVisible());
@@ -7079,10 +7092,45 @@ private slots:
         back->trigger();
         QCOMPARE(w.mode(), MainWindow::Mode::Analysis);
         w.setMode(MainWindow::Mode::Plot);
-        // narrow: icons only, none lost
+        // the names go one by one, as many as there is no room for, those of
+        // the main commands last; none of the buttons is lost
+        const auto isNamed = [&](const QAction* a) {
+            return a->priority() == QAction::NormalPriority;
+        };
+        for (int width : {1366, 1200, 1093, 1000}) {
+            w.resize(width, 700);
+            for (const auto& [mode, name] : own) {
+                w.setMode(mode);
+                QCoreApplication::processEvents();
+                QVERIFY(bar->sizeHint().width() <= w.width());
+                QAction* next = nullptr; // (the last whose name went)
+                int least = 4, names = 0;
+                for (QAction* a : bar->actions()) {
+                    const int keeps = a->property("feuszKeepsName").toInt();
+                    if (!a->isVisible() || !keeps)
+                        continue;
+                    QVERIFY(bar->widgetForAction(a)->isVisible());
+                    if (isNamed(a)) {
+                        least = std::min(least, keeps);
+                        ++names;
+                    } else if (!next || keeps > next->property("feuszKeepsName").toInt()) {
+                        next = a;
+                    }
+                }
+                qInfo("%d %s: %d names, least %d, room %d", width, name, names, least,
+                      w.width() - bar->sizeHint().width());
+                if (!next)
+                    continue;
+                QVERIFY(next->property("feuszKeepsName").toInt() <= least);
+                next->setPriority(QAction::NormalPriority);
+                bar->layout()->invalidate();
+                QVERIFY2(bar->sizeHint().width() > w.width(), qPrintable(next->text()));
+                next->setPriority(QAction::LowPriority);
+            }
+        }
+        w.setMode(MainWindow::Mode::Plot);
         w.resize(900, 700);
         QCoreApplication::processEvents();
-        QCOMPARE(bar->toolButtonStyle(), Qt::ToolButtonIconOnly);
         QCOMPARE(bar->height(), height);
         w.resize(1366, 768);
         // what can be added where the selection is

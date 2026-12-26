@@ -8427,13 +8427,114 @@ private slots:
             auto* oc = other.findChild<ConsoleWindow*>();
             oc->enter(QStringLiteral("while True: SetData('a', [1])"));
             QVERIFY(oc->isRunning());
-            // (one at a time in the program)
-            c->enter(QStringLiteral("1+1"));
-            QVERIFY(text().contains(QStringLiteral("still running")));
+            // (each window's own, with its own output)
+            c->enter(QStringLiteral("print('m' + 'ine')\n1+1"));
+            QVERIFY(c->waitDone(5000));
+            QVERIFY(text().endsWith(QStringLiteral("mine\n2\n")));
+            QVERIFY(oc->isRunning());
+            QVERIFY(!oc->output()->toPlainText().contains(QStringLiteral("mine")));
         }
         c->enter(QStringLiteral("40+2"));
         QVERIFY(c->waitDone(5000));
         QVERIFY(text().endsWith(QStringLiteral("42\n")));
+        w.document()->setModified(false);
+#endif
+    }
+
+    // what runs in the console is asked about before its document goes, and
+    // the window does not stand still for what cannot be interrupted
+    void consoleRunsOnClose() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        using feusz::app::ConsoleWindow;
+        ConsoleWindow::setWait(20);
+        const auto restore = qScopeGuard([] { ConsoleWindow::setWait(-1); });
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto* c = w.findChild<ConsoleWindow*>();
+        QStringList asked;
+        // the boxes there will be, answered ("": left until it goes)
+        const auto close = [&](QStringList answers) {
+            asked.clear();
+            QTimer t;
+            connect(&t, &QTimer::timeout, &t, [&] {
+                auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+                if (!box || (!asked.isEmpty() && asked.last() == box->objectName()))
+                    return;
+                asked << box->objectName();
+                const QString answer = answers.isEmpty() ? QString() : answers.takeFirst();
+                for (QAbstractButton* b : box->buttons())
+                    if (b->text().remove(QLatin1Char('&')) == answer)
+                        b->click();
+            });
+            t.start(10);
+            return w.close();
+        };
+        const QString stop = QStringLiteral("Stop it"), cancel = QStringLiteral("Cancel");
+        c->enter(QStringLiteral("while True: pass"));
+        w.document()->setModified(false);
+        QVERIFY(!close({cancel}));
+        QCOMPARE(asked, QStringList{QStringLiteral("StopPython")});
+        QVERIFY(c->isRunning() && w.isVisible());
+        QVERIFY(close({stop}));
+        QCOMPARE(asked, QStringList{QStringLiteral("StopPython")});
+        QVERIFY(!c->isRunning());
+        w.show();
+        // at its end meanwhile: gone on by itself
+        c->enter(QStringLiteral("import time\nfor i in range(20): time.sleep(0.02)"));
+        QVERIFY(c->isRunning());
+        QVERIFY(close({}));
+        QVERIFY(!c->isRunning());
+        w.show();
+        // a long call into C: waited for, or not; it changes nothing more
+        const QString sleeps = QStringLiteral("try: time.sleep(1.5)\n"
+                                              "finally: SetData('late', [1])");
+        const QStringList both{QStringLiteral("StopPython"), QStringLiteral("PythonStops")};
+        c->enter(sleeps);
+        QVERIFY(close({stop}));
+        QCOMPARE(asked, both);
+        QVERIFY(!c->isRunning());
+        w.show();
+        c->enter(sleeps);
+        QVERIFY(close({stop, QStringLiteral("Do not wait")}));
+        QCOMPARE(asked, both);
+        QVERIFY(c->isRunning());
+        // (another window's console works meanwhile)
+        {
+            MainWindow other;
+            auto* oc = other.findChild<ConsoleWindow*>();
+            oc->enter(QStringLiteral("40+2"));
+            QVERIFY(oc->waitDone(1000));
+            QVERIFY(oc->output()->toPlainText().endsWith(QStringLiteral("42\n")));
+        }
+        QVERIFY(c->isRunning());
+        QVERIFY(c->waitDone(5000));
+        QVERIFY(!w.document()->dataset(QStringLiteral("late")));
+#ifdef Q_OS_WIN
+        // (one that keeps Python for itself does not stop the button)
+        c->enter(QStringLiteral("import ctypes\nctypes.PyDLL('kernel32').Sleep(1500)"));
+        QVERIFY(c->isRunning());
+        QElapsedTimer time;
+        time.start();
+        c->stop();
+        QVERIFY(time.elapsed() < 500);
+        QVERIFY(c->waitDone(5000));
+#endif
+        // dragged out, in and out again: a window like others, where it was
+        w.show();
+        w.showConsole(true);
+        for (int i = 0; i < 2; ++i) {
+            c->setFloating(true);
+            c->setGeometry(120, 130, 500, 300);
+            QTRY_COMPARE(c->windowFlags() & Qt::WindowType_Mask, Qt::WindowFlags(Qt::Window));
+            QVERIFY(c->isFloating() && c->isVisible());
+            QVERIFY(!c->windowHandle()->transientParent());
+            QCOMPARE(c->geometry(), QRect(120, 130, 500, 300));
+            c->setFloating(false);
+            QVERIFY(!c->isFloating() && c->isVisible());
+        }
         w.document()->setModified(false);
 #endif
     }

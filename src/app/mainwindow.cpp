@@ -2007,8 +2007,43 @@ bool MainWindow::commitEdits() {
     return m_errors == errors;
 }
 
+bool MainWindow::stopPython() {
+#ifdef FEUSZ_WITH_PYTHON
+    // (whether to go on: the user chose to, or it came to its end meanwhile)
+    const auto ask = [this](const char* name, const QString& text, const QString& more,
+                            const QString& yes) {
+        QMessageBox box(QMessageBox::Question, tr("Python is running"), text,
+                        QMessageBox::Cancel, this);
+        box.setObjectName(QLatin1String(name));
+        box.setInformativeText(more);
+        box.setDefaultButton(box.addButton(yes, QMessageBox::AcceptRole));
+        connect(m_console, &ConsoleWindow::runningChanged, &box, [&box](bool on) {
+            if (!on)
+                box.done(QDialog::Accepted);
+        });
+        box.exec();
+        return box.clickedButton() != box.button(QMessageBox::Cancel);
+    };
+    if (!m_console || !m_console->isRunning())
+        return true;
+    if (!ask("StopPython", tr("Python is still running in the console. Stop it?"),
+             tr("What it has done to the document so far is kept."), tr("Stop it")))
+        return false;
+    m_console->stop();
+    if (m_console->waitDone(300))
+        return true;
+    // (nothing it asks for is done any more)
+    return ask("PythonStops", tr("Waiting for Python to stop…"),
+               tr("It is in a calculation that cannot be interrupted. It can no longer change "
+                  "the document."),
+               tr("Do not wait"));
+#else
+    return true;
+#endif
+}
+
 bool MainWindow::maybeSave() {
-    if (!commitEdits())
+    if (!commitEdits() || !stopPython())
         return false;
     if (!m_session || !document()->isModified())
         return true;

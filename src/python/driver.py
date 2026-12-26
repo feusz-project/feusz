@@ -2978,7 +2978,7 @@ def diagnostics():
 # The console: Veusz document/commandinterpreter.py CommandInterpreter and
 # windows/consolewindow.py
 
-import codeop, string
+import codeop, string, threading
 
 def console_new(commands):
     """The console's variables (Veusz CommandInterpreter.__init__())."""
@@ -3078,33 +3078,52 @@ def console_names(env, word):
     return sorted({n for n in found if n.startswith(word) and
                    not (hidden and n[len(base) + len(dot):].startswith('_'))})
 
+# what the consoles that run write with, by their threads
+_console_writes = {}
+_console_lock = threading.Lock()
+_console_saved = None
+
 class _Writer:
-    """Veusz consolewindow._Writer: an output stream for the console, while
-    it runs a command and for its thread. What other threads write goes to
-    the stream before it; what is written later (by something that kept the
+    """Veusz consolewindow._Writer: an output stream for the consoles, each
+    while it runs a command and for its thread. What other threads write goes
+    to the stream before it; what is written later (by something that kept the
     stream, such as a logging handler) to the one there is then."""
-    def __init__(self, write, error, before):
-        import threading
-        self._write = write
+    def __init__(self, error, before):
         self._error = error
         self._before = before
-        self._thread = threading.get_ident()
     def write(self, text):
-        import threading
-        if self._write is None:
-            other = sys.stderr if self._error else sys.stdout
-        elif threading.get_ident() != self._thread:
+        write = _console_writes.get(threading.get_ident())
+        if write is not None:
+            write(text, self._error)
+            return len(text)
+        if _console_writes:
             other = self._before
         else:
-            self._write(text, self._error)
-            return len(text)
+            other = sys.stderr if self._error else sys.stdout
         if other is not None and other is not self:
             other.write(text)
         return len(text)
-    def end(self):
-        self._write = None
     def flush(self):
         pass
+
+def _console_begin(write):
+    """The streams are the consoles' from the first that runs ..."""
+    global _console_saved
+    with _console_lock:
+        if not _console_writes:
+            _console_saved = sys.stdout, sys.stderr, sys.stdin
+            sys.stdout, sys.stderr = _Writer(False, sys.stdout), _Writer(True, sys.stderr)
+            sys.stdin = _Reader()
+        _console_writes[threading.get_ident()] = write
+
+def _console_end():
+    """... to the end of the last."""
+    global _console_saved
+    with _console_lock:
+        del _console_writes[threading.get_ident()]
+        if not _console_writes:
+            sys.stdout, sys.stderr, sys.stdin = _console_saved
+            _console_saved = None
 
 class _Reader:
     """Veusz consolewindow._Reader: no input."""
@@ -3130,10 +3149,7 @@ def console_run(env, text, commands, write, running=lambda on: None, filename=''
     if not out.strip():
         return True
     done = False
-    saved = sys.stdout, sys.stderr, sys.stdin
-    writers = _Writer(write, False, sys.stdout), _Writer(write, True, sys.stderr)
-    sys.stdout, sys.stderr = writers
-    sys.stdin = _Reader()
+    _console_begin(write)
     try:
         try:
             tree = ast.parse(out, name)
@@ -3158,9 +3174,7 @@ def console_run(env, text, commands, write, running=lambda on: None, filename=''
                 for line in traceback.format_exception(*sys.exc_info()):
                     sys.stderr.write(line)
     finally:
-        for w in writers:
-            w.end()
-        sys.stdout, sys.stderr, sys.stdin = saved
+        _console_end()
         if filename:
             env['__name__'] = before
             if os.path.dirname(filename) in sys.path:

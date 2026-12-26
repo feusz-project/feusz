@@ -1993,3 +1993,20 @@ Items 1–4 of the next-stage defects from the UI review.
   (`PartsPane::finishTyping()`), also from a menu, which takes no focus.
 - Test: `errorsAndCommandsFound`. All 22 CTest targets' tests pass (the GUI's
   in ten parts).
+
+## 2026-12-27: The console on closing, in several windows, and detached
+
+- **Closing, New and Open while Python runs** ask whether to stop it, before
+  the question about saving, so nothing is saved halfway. If it ends by
+  itself meanwhile, the question goes. A call that cannot be interrupted
+  (`time.sleep(60)`) is waited for with "Do not wait" and Cancel; the window
+  goes on drawing. After Stop it cannot change the document.
+- **Several windows:** a console that is busy, also one of a window closed
+  since, does not keep the others from running. Each has its own output.
+- **Stop** no longer waits for Python on the window's thread. `~Console()`
+  waits 0.5 s at most, not 2 s.
+- **Detached:** a console dragged out, or out again, becomes a window like the
+  one of "Detach as a window" once it is let go. It was a Qt dock, always
+  above the main window. Tested by `setFloating()`, not with a real drag.
+- Tests: `consoleRunsOnClose`, and `consoleStop` for two windows. All 22 CTest
+  targets' tests pass (the GUI's in ten parts).

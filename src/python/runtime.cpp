@@ -240,6 +240,7 @@ struct ConsoleRun {
     std::function<void()> wake; // the document's thread told of items
     bool stopping = false;
     bool waiting = false; // for the answer to a command
+    bool told = false;    // that it is stopped, by a command refused
     bool woken = false;   // (told already: once for all there is)
     bool finished = false;
     bool done = false; // without an error
@@ -292,6 +293,7 @@ QVariant askCommand(ConsoleRun& run, const ScriptStatement& st) {
         }
         // (stop() leaves it to this, while it waits)
         stopped = run.stopping;
+        run.told = run.told || stopped;
     }
     if (stopped) {
         PyErr_SetNone(PyExc_KeyboardInterrupt);
@@ -1684,9 +1686,6 @@ struct FEUSZ_HIDDEN Console::Impl {
     void serve(const std::shared_ptr<ConsoleRun>& r, int ms);
 };
 
-// a console runs in the program
-static std::atomic<bool> g_consoleRuns{false};
-
 Console::Console(Document& doc) : d(std::make_unique<Impl>()) {
     d->doc = &doc;
     d->runner = std::make_unique<ScriptRunner>(doc, ScriptRunner::Live{});
@@ -1717,7 +1716,7 @@ Console::~Console() {
     d->output = nullptr;
     d->finished = nullptr;
     stop();
-    wait(2000);
+    wait(500);
 }
 
 void Console::setDocument(Document& doc) {
@@ -1790,8 +1789,8 @@ void Console::start(const QString& text, Output output, std::function<void(bool)
     };
     if (!d->python)
         return refuse(startError());
-    if (d->run || g_consoleRuns.exchange(true))
-        return refuse(QStringLiteral("Something is still running in a console"));
+    if (d->run)
+        return refuse(QStringLiteral("Something is still running in the console"));
     d->output = std::move(output);
     d->finished = std::move(finished);
     d->foreign = false;
@@ -1846,7 +1845,6 @@ void Console::start(const QString& text, Output output, std::function<void(bool)
             g_console = nullptr;
             python.reset();
         }
-        g_consoleRuns = false;
         std::unique_lock lock(run->mutex);
         run->finished = true;
         run->done = done;
@@ -1933,16 +1931,19 @@ void Console::stop() {
         return;
     const std::shared_ptr<ConsoleRun> run = d->run;
     // (one waiting for the document hears of it; else at its next step)
-    nb::gil_scoped_acquire gil;
-    bool waiting = false;
     {
         std::lock_guard lock(run->mutex);
         run->stopping = true;
-        waiting = run->waiting;
+        run->told = false;
     }
     run->answered.notify_all();
-    if (run->interruptible && !waiting)
-        PyThreadState_SetAsyncExc(run->thread, PyExc_KeyboardInterrupt);
+    // (not waited for here: a call into C may keep the GIL for long)
+    std::thread([run] {
+        nb::gil_scoped_acquire gil;
+        std::lock_guard lock(run->mutex);
+        if (run->interruptible && !run->waiting && !run->told)
+            PyThreadState_SetAsyncExc(run->thread, PyExc_KeyboardInterrupt);
+    }).detach();
 }
 
 bool Console::wait(int ms) {

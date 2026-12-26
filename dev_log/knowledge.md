@@ -429,11 +429,15 @@ The owner reshaped this design several times. The final model:
   Python.
 - A worker evaluating Python holds the GIL during each evaluation, so a
   console command waits.
-- **The console** runs Python on its own thread, one entry at a time in the
-  program. It reaches the document only by `_feusz.call`, which the UI
+- **The console** of each window runs Python on its own thread, one entry at a
+  time; those of several windows run side by side. `sys.stdout` is the
+  consoles' from the first that runs to the end of the last, and gives each
+  thread's text to its console (`_Writer` in `driver.py`). It reaches the document only by `_feusz.call`, which the UI
   thread serves; the document is never touched from the console's thread.
   Stop raises `KeyboardInterrupt` there, or refuses the command that waits.
-  It acts at the next Python step, so a long call into C ends first.
+  It acts at the next Python step, so a long call into C ends first; from
+  Stop on, its commands are refused, so the document changes no more. Stop
+  asks for the GIL on a thread of its own, as a call into C may keep it.
 - **`import feusz` and threads:** Qt needs its `QGuiApplication` made on
   the main thread. Made on a worker, the process crashed in the first
   drawing (Windows platform) or at exit (offscreen). `ensureGui()`
@@ -448,7 +452,7 @@ The owner reshaped this design several times. The final model:
     changed once made. What is computed from it is kept by each document
     (`Document::pluginValues()`, evaluations).
   - Python is started once (`std::call_once`), by whichever thread needs
-    it first. The console takes over `sys.stdout` only for its own thread
+    it first. A console takes over `sys.stdout` only for its own thread
     and command.
   - `QProgressDialog::cancel()` hides the dialog at once.
     `runInBackground()` shows it again and keeps input and closing away

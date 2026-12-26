@@ -158,15 +158,7 @@ relevant). Every open issue is listed below.
 
 ### Next-stage UI defects (review of `6018dc7`)
 
-1. **Console running on close, cross-window blocking and detach.**
-   Closing an unmodified document stops running Python without asking;
-   closing a modified one asks to save without noting that Python is
-   running (risking saving mid-run state). `~Console()` waits up to 2 s on
-   the UI thread; long C calls (`time.sleep(60)`) block consoles in other
-   windows (`"still running"`), and GIL-holding C calls can stall
-   `stop()`. Dragging a detached console back in and floating it again is
-   unverified (likely reverts to a standard always-on-top Qt floating dock).
-2. **Dark mode contrast and focus issues** *(enabled button, borders and
+1. **Dark mode contrast and focus issues** *(enabled button, borders and
    title bar seen on `out/feusz-ui`; the rest from code; ratios
    calculated)*:
    - Disabled `Calculate` / `Plot the chosen…` use `palette(mid)` (~1.5:1
@@ -178,10 +170,10 @@ relevant). Every open issue is listed below.
    - In `ClickModes`, `:checked` overrides `:focus`, hiding the focus ring
      on the selected tool.
    - Breeze Dark leaves the Windows title bar light (unlike System Dark).
-3. **Windows 11 `SetHide` checkbox check** *(unverified on desktop)*.
+2. **Windows 11 `SetHide` checkbox check** *(unverified on desktop)*.
    The `QCheckBox` palette fix (`propertyeditor.cpp:1052`) covers
    `Bool`/`BoolSwitch` only, not `SetHide` inside `FillSet`/`LineSet` rows.
-4. **Small omissions.** `PlotDataDialog` still labels the target `"Into"`
+3. **Small omissions.** `PlotDataDialog` still labels the target `"Into"`
     instead of `"Add to:"`. `resetLayout()` does not reset `m_dataShown`
     or `PartsPane` splitter widths, and has only been tested from Plot
     mode.

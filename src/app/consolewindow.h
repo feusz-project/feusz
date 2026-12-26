@@ -15,6 +15,7 @@ class QCompleter;
 class QLabel;
 class QStringListModel;
 class QTextEdit;
+class QTimer;
 class QToolButton;
 
 namespace feusz {
@@ -138,6 +139,7 @@ private:
     void follow(); // the document's steps
     void begin(const QString& text, const QString& filename, std::function<void(bool)> finished);
     void updateTitle();
+    void makeWindow(); // (what floats, into a window like others)
 
     Document* m_doc;
     std::unique_ptr<python::Console> m_console;
@@ -146,6 +148,7 @@ private:
     QLabel* m_prompt;
     QAction *m_detach, *m_again;
     QToolButton* m_stop;
+    QTimer* m_dropped; // (looks whether it is still dragged)
     QString m_file;
     QString m_documentName;
     struct Entered {

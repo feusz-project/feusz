@@ -33,6 +33,7 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextEdit>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -333,7 +334,22 @@ ConsoleWindow::ConsoleWindow(Document* doc, QWidget* parent)
     connect(m_input, &CommandEdit::stopRequested, this, &ConsoleWindow::stop);
     // (not without end)
     m_output->document()->setMaximumBlockCount(20000);
-    connect(this, &QDockWidget::topLevelChanged, this, [this] { updateTitle(); });
+    // (dragged out, it is a window too, once it is let go)
+    m_dropped = new QTimer(this);
+    m_dropped->setInterval(50);
+    connect(m_dropped, &QTimer::timeout, this, [this] {
+        if (QApplication::mouseButtons() != Qt::NoButton)
+            return;
+        m_dropped->stop();
+        makeWindow();
+    });
+    connect(this, &QDockWidget::topLevelChanged, this, [this](bool floats) {
+        updateTitle();
+        if (floats)
+            m_dropped->start();
+        else
+            m_dropped->stop();
+    });
 
     follow();
     if (const QString e = m_console->startError(); !e.isEmpty())
@@ -420,21 +436,33 @@ void ConsoleWindow::updateTitle() {
                                    : tr("&Detach as a window"));
 }
 
+void ConsoleWindow::makeWindow() {
+    if (!isFloating() || (windowFlags() & Qt::WindowType_Mask) == Qt::Window)
+        return;
+    // (Qt's floating docks are always above the main window; one worked in
+    // for long is a window like others)
+    const bool shown = isVisible(), focused = isAncestorOf(QApplication::focusWidget());
+    const QRect at = geometry();
+    setWindowFlags(Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint |
+                   Qt::WindowSystemMenuHint | Qt::WindowMinMaxButtonsHint |
+                   Qt::WindowCloseButtonHint);
+    setGeometry(at);
+    winId();
+    if (QWindow* w = windowHandle())
+        w->setTransientParent(nullptr);
+    if (!shown)
+        return;
+    show();
+    if (windowHandle())
+        windowHandle()->setTransientParent(nullptr);
+    if (focused)
+        focusInput();
+}
+
 void ConsoleWindow::setDetached(bool on) {
     setFloating(on);
-    if (on) {
-        // (Qt's floating docks are always above the main window; one worked
-        // in for long is a window like others)
-        setWindowFlags(Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint |
-                       Qt::WindowSystemMenuHint | Qt::WindowMinMaxButtonsHint |
-                       Qt::WindowCloseButtonHint);
-        winId();
-        if (QWindow* w = windowHandle())
-            w->setTransientParent(nullptr);
-    }
     show();
-    if (on && windowHandle())
-        windowHandle()->setTransientParent(nullptr);
+    makeWindow();
     updateTitle();
     focusInput();
 }

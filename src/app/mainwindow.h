@@ -278,6 +278,8 @@ private:
     bool commitEdits();
     // Ask to save unsaved changes; false if the user cancelled.
     bool maybeSave();
+    // what the console runs stopped, if the user agrees
+    bool stopPython();
     void updateTitle();
     void insertWidget(const QString& type);
     void deleteSelected();

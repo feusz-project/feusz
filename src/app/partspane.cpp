@@ -12,6 +12,7 @@
 #include "core/expression.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QButtonGroup>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -501,7 +502,15 @@ bool PartsPane::attempt(const std::function<void()>& edit) {
     return true;
 }
 
+void PartsPane::finishTyping() {
+    // (a button or a menu may have left the focus in the field)
+    QWidget* f = QApplication::focusWidget();
+    if (f && m_editor->isAncestorOf(f))
+        f->clearFocus();
+}
+
 QString PartsPane::addNew() {
+    finishTyping();
     QString made;
     if (!attempt([&] { made = create(); }))
         return {};
@@ -513,6 +522,7 @@ QString PartsPane::addNew() {
 }
 
 void PartsPane::duplicateCurrent() {
+    finishTyping();
     if (m_current.isEmpty())
         return;
     const QString made = uniquePartName(*m_doc, m_current);

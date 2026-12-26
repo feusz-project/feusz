@@ -914,6 +914,12 @@ std::shared_ptr<const AnalysisResult> Document::analysisResult(const QString& na
     return result;
 }
 
+bool Document::hasResult(const QString& name) const {
+    const Analysis* a = analysis(name);
+    const auto it = m_analysisResults.find(datapath::canonical(name));
+    return a && (a->manual || (it != m_analysisResults.end() && it->second.result));
+}
+
 Document::AnalysisRun Document::runAnalysis(const QString& name) const {
     const Analysis* a = analysis(name);
     if (!a)

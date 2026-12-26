@@ -64,6 +64,9 @@ public:
     // what a new fit starts with (the data of the plot chosen)
     void setFitSettings(std::function<QVariantMap()> settings) { m_fitSettings = std::move(settings); }
     void addOtherKinds(QMenu* menu);
+    // the actions of `menu` from `first` on taken away with this pane, which
+    // they act on: the menus of the window stay for the next document
+    void ownActions(QMenu* menu, qsizetype first);
     // the picture of a fit, made when it is needed
     const QImage& preview();
 

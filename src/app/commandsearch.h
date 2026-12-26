@@ -30,6 +30,9 @@ public:
         std::function<void()> run;
     };
 
+    // (a property of an action) why it cannot be used, if it is known better
+    static constexpr char kWhy[] = "feuszWhy";
+
     CommandSearch(QList<Entry> entries, QWidget* parent);
 
     // the commands of a menu bar, with the menus they are in

@@ -117,6 +117,8 @@ protected:
     QVBoxLayout* previewLayout() const { return m_previewLayout; }
     // `edit` run; feusz::Error shown under the editor. Whether it worked
     bool attempt(const std::function<void()>& edit);
+    // what is being typed for the part shown put in, before another is made
+    void finishTyping();
     void showProblem(const QString& problem);
     // what is said while nothing is chosen: what the mode is for
     void setEmptyText(const QString& text);

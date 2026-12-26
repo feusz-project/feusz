@@ -27,6 +27,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPointer>
 #include <QPushButton>
 #include <QTableWidget>
 #include <QTimer>
@@ -179,7 +180,25 @@ const QList<AnalysisPane::NewGroup>& AnalysisPane::newGroups() {
     return groups;
 }
 
+void AnalysisPane::ownActions(QMenu* menu, qsizetype first) {
+    QList<QPointer<QAction>> own;
+    for (QAction* a : menu->actions().mid(first))
+        own << a;
+    if (own.isEmpty())
+        return;
+    connect(this, &QObject::destroyed, menu, [menu, own] {
+        menu->setProperty("feuszFilled", false);
+        for (const QPointer<QAction>& a : own) {
+            if (a && a->menu())
+                delete a->menu(); // (and its action)
+            else
+                delete a.data();
+        }
+    });
+}
+
 void AnalysisPane::addKinds(QMenu* menu, const QStringList& kinds) {
+    const qsizetype first = menu->actions().size();
     static const std::map<QString, const char*> icons = {
         {QStringLiteral("Fit"), "feusz-fit"},
         {QStringLiteral("Fit peaks"), "feusz-fit-peaks"},
@@ -208,6 +227,7 @@ void AnalysisPane::addKinds(QMenu* menu, const QStringList& kinds) {
         if (const auto it = icons.find(name); it != icons.end())
             a->setIcon(icon(QLatin1String(it->second)));
     }
+    ownActions(menu, first);
 }
 
 void AnalysisPane::fillNewMenu() {
@@ -244,6 +264,7 @@ void AnalysisPane::addOtherKinds(QMenu* menu) {
         a->setObjectName(QStringLiteral("NewOperation") + kind);
     };
     // (the plugins by their menu paths, read when first shown)
+    const qsizetype first = menu->actions().size();
     QString error;
     for (const auto& plugin : PluginDialog::plugins(&error)) {
         QMenu* m = menu;
@@ -258,6 +279,7 @@ void AnalysisPane::addOtherKinds(QMenu* menu) {
     }
     if (!error.isEmpty())
         menu->addAction(error)->setEnabled(false);
+    ownActions(menu, first);
 }
 
 QList<PartsPane::Row> AnalysisPane::rows() const {
@@ -620,6 +642,7 @@ AnalysisPane::Outcome AnalysisPane::calculate() {
 QString AnalysisPane::create() { return addOperation(QStringLiteral("Statistics")); }
 
 QString AnalysisPane::addOperation(const QString& kindName, const QVariantMap& settings) {
+    finishTyping();
     QString made;
     if (!attempt([&] {
             const auto kind = analysisKind(kindName);

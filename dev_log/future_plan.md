@@ -158,17 +158,7 @@ relevant). Every open issue is listed below.
 
 ### Next-stage UI defects (review of `6018dc7`)
 
-1. **No mode-bar indicator for evaluation errors.** Only manual
-   out-of-date operations and Console errors show badges on the left bar;
-   errors (`!ok`) in Variables, Functions or automatic Analysis operations
-   are invisible until that mode is opened. Add an error badge/count.
-2. **Command search (`Ctrl+Shift+P`) gaps.** New Analysis operations
-   (`Fit peaks`, `Statistics`, `Smooth`, `Derivative`, `Integral`,
-   `Peaks`), New Variable, New Function and Data Find are not in `menuBar()`
-   and therefore missing from `CommandSearch`. Actions belonging to
-   another mode report a misleading `"not possible with what is chosen now"`.
-   Add a "New" submenu under Analysis (and include mode-switch hints).
-3. **Console running on close, cross-window blocking and detach.**
+1. **Console running on close, cross-window blocking and detach.**
    Closing an unmodified document stops running Python without asking;
    closing a modified one asks to save without noting that Python is
    running (risking saving mid-run state). `~Console()` waits up to 2 s on
@@ -176,7 +166,7 @@ relevant). Every open issue is listed below.
    windows (`"still running"`), and GIL-holding C calls can stall
    `stop()`. Dragging a detached console back in and floating it again is
    unverified (likely reverts to a standard always-on-top Qt floating dock).
-4. **Dark mode contrast and focus issues** *(enabled button, borders and
+2. **Dark mode contrast and focus issues** *(enabled button, borders and
    title bar seen on `out/feusz-ui`; the rest from code; ratios
    calculated)*:
    - Disabled `Calculate` / `Plot the chosen…` use `palette(mid)` (~1.5:1
@@ -188,10 +178,10 @@ relevant). Every open issue is listed below.
    - In `ClickModes`, `:checked` overrides `:focus`, hiding the focus ring
      on the selected tool.
    - Breeze Dark leaves the Windows title bar light (unlike System Dark).
-5. **Windows 11 `SetHide` checkbox check** *(unverified on desktop)*.
+3. **Windows 11 `SetHide` checkbox check** *(unverified on desktop)*.
    The `QCheckBox` palette fix (`propertyeditor.cpp:1052`) covers
    `Bool`/`BoolSwitch` only, not `SetHide` inside `FillSet`/`LineSet` rows.
-6. **Small omissions.** `PlotDataDialog` still labels the target `"Into"`
+4. **Small omissions.** `PlotDataDialog` still labels the target `"Into"`
     instead of `"Add to:"`. `resetLayout()` does not reset `m_dataShown`
     or `PartsPane` splitter widths, and has only been tested from Plot
     mode.
@@ -217,8 +207,7 @@ relevant). Every open issue is listed below.
   Color / Pattern grouping and allow alpha-channel selection. Adding
   gradients to `FillSet` requires extending Veusz' 3/10-item format and
   needs a separate decision.
-- **Badges, previews and heavy auto-operations.** Use red for the Console
-  error badge to distinguish it from amber out-of-date; style the
+- **Previews and heavy auto-operations.** Style the
   `Preview`/`Page` switch like `ClickModes`; follow `uiColor("page")` for
   preview backgrounds and move heavy function/analysis preview renders off
   the UI thread; guard against UI stalls when setting heavy `Fit peaks` to

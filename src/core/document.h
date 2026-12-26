@@ -265,6 +265,8 @@ public:
         QVariantMap inputs;
     };
     AnalysisRun runAnalysis(const QString& name) const;
+    // Whether what operation `name` gives is there without calculating it
+    bool hasResult(const QString& name) const;
     // Whether operation `name` is manual and what it used has changed since
     // it ran, or it has not run, or it uses results out of date
     bool outOfDate(const QString& name) const;

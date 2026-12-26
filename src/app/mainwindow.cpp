@@ -1235,6 +1235,8 @@ void MainWindow::setDocument(std::unique_ptr<Document> doc) {
     }
     static_cast<QVBoxLayout*>(m_pagePane->layout())->insertWidget(0, m_pageScroll, 1);
     m_pageScroll->show(); // (at once: what is not shown is not drawn)
+    // (drawing calculates what it needs: errors found by it told)
+    connect(m_pageView, &PageView::drawn, m_staleTimer, qOverload<>(&QTimer::start));
     connect(m_pageView, &PageView::zoomChanged, this, [this](double zoom) {
         m_zoomLabel->setText(zoom > 0 ? tr("%1%").arg(qRound(zoom * 100)) : QString());
     });
@@ -2117,6 +2119,7 @@ void MainWindow::connectPane(PartsPane* pane) {
     });
     connect(pane, &PartsPane::nameRequested, this, &MainWindow::showPart);
     connect(pane, &PartsPane::shown, this, [this] {
+        m_staleTimer->start(); // (more may be calculated now)
         updateBar();
         fitBar(); // (its target may have another name)
         notePlace();

@@ -1972,3 +1972,24 @@ Items 1–4 of the next-stage defects from the UI review.
   spoils the previews. The root has no such setting.
 - Tests: `computedSettingsKept`, `calculateAllStops` and `partsInDataScope`.
   All 22 CTest targets' tests pass (the GUI's in ten parts).
+
+## 2026-12-27: Errors told in every mode, and commands found by name
+
+- **Badges:** Variables and Analysis have a red "×" while a variable or an
+  automatic operation has no value; its tip says which and why. "!" in amber
+  is still what is only out of date. The console's badge is the red one.
+  Nothing long is calculated for this: an automatic operation counts once
+  something else has calculated it (a page, its mode), and so does a variable
+  that uses it. Functions have no badge: they have no value of their own.
+- **Find a command:** Analysis → New makes a variable, a function or any
+  operation from every mode, and Data has Find, so the search has them. A
+  command of another mode says which mode to go to. The word that fits best
+  ranks a result: "new peaks" gives Peaks before Fit peaks.
+- **Menus of new operations after New or Open:** they did nothing once another
+  document was opened, as their actions belonged to the pane of the one
+  before. Found by the new test. The pane now takes its actions with it
+  (`AnalysisPane::ownActions()`), and the menus are filled again.
+- What is typed for a part is put in before another is made or duplicated
+  (`PartsPane::finishTyping()`), also from a menu, which takes no focus.
+- Test: `errorsAndCommandsFound`. All 22 CTest targets' tests pass (the GUI's
+  in ten parts).

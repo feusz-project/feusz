@@ -46,7 +46,9 @@ void collect(QMenu* menu, const QString& path, QList<CommandSearch::Entry>& out)
         e.keys = a->shortcut().toString(QKeySequence::NativeText);
         e.also = a->objectName();
         if (!a->isEnabled())
-            e.why = a->data().toString().isEmpty() || !a->objectName().isEmpty()
+            e.why = !a->property(CommandSearch::kWhy).toString().isEmpty()
+                        ? a->property(CommandSearch::kWhy).toString()
+                    : a->data().toString().isEmpty() || !a->objectName().isEmpty()
                         ? CommandSearch::tr("not possible with what is chosen now")
                         : CommandSearch::tr("choose a widget it can be added to first");
         e.run = [p = QPointer<QAction>(a)] {
@@ -99,15 +101,16 @@ QList<int> CommandSearch::found(const QString& text) const {
                 return all.contains(w, Qt::CaseInsensitive);
             }))
             continue;
-        int rank = 0;
-        if (!words.isEmpty()) {
-            if (e.text.startsWith(words.first(), Qt::CaseInsensitive))
+        // (by the word that fits best: "new peaks" is Peaks before Fit peaks)
+        int rank = words.isEmpty() ? 0 : 3;
+        for (const QString& w : words) {
+            if (e.text.startsWith(w, Qt::CaseInsensitive))
                 rank = 0;
-            else if (e.text.contains(QLatin1Char(' ') + words.first(), Qt::CaseInsensitive) ||
-                     e.text.contains(QLatin1Char('/') + words.first(), Qt::CaseInsensitive))
-                rank = 1;
-            else
-                rank = e.text.contains(words.first(), Qt::CaseInsensitive) ? 2 : 3;
+            else if (e.text.contains(QLatin1Char(' ') + w, Qt::CaseInsensitive) ||
+                     e.text.contains(QLatin1Char('/') + w, Qt::CaseInsensitive))
+                rank = std::min(rank, 1);
+            else if (e.text.contains(w, Qt::CaseInsensitive))
+                rank = std::min(rank, 2);
         }
         // (what can be done before what cannot)
         ranked.emplace_back(rank * 2 + (e.why.isEmpty() ? 0 : 1), i);

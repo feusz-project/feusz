@@ -8076,6 +8076,111 @@ private slots:
 #endif
     }
 
+    // errors are told in every mode; new parts and commands of other modes are
+    // found by their names
+    void errorsAndCommandsFound() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        doc.setTrusted(true);
+        feusz::CommandInterface ci(doc);
+        auto* variables = w.findChild<QLabel*>(QStringLiteral("VariablesBadge"));
+        auto* analysis = w.findChild<QLabel*>(QStringLiteral("AnalysisBadge"));
+        ci.SetVariable(QStringLiteral("k"), QStringLiteral("3"));
+        QTest::qWait(300);
+        QVERIFY(!variables->isVisible() && !analysis->isVisible());
+        ci.SetVariable(QStringLiteral("bad"), QStringLiteral("nothere*2"));
+        QTRY_VERIFY(variables->isVisible());
+        QVERIFY(variables->toolTip().startsWith(QStringLiteral("bad: ")));
+        QVERIFY(!analysis->isVisible());
+        doc.undo();
+        QTRY_VERIFY(!variables->isVisible());
+        // an automatic operation: not calculated for this alone, nor for a
+        // variable that uses it
+        ci.AddOperation(QStringLiteral("s"), QStringLiteral("Statistics"),
+                        {{QStringLiteral("data"), QStringLiteral("nothere")}});
+        ci.SetVariable(QStringLiteral("u"), QStringLiteral("s.mean"));
+        QTest::qWait(400);
+        QVERIFY(!doc.hasResult(QStringLiteral("s")));
+        QVERIFY(!analysis->isVisible() && !variables->isVisible());
+        w.setMode(MainWindow::Mode::Analysis);
+        QTRY_VERIFY(analysis->isVisible());
+        QVERIFY(analysis->property("feuszError").toBool());
+        w.setMode(MainWindow::Mode::Plot);
+        QTRY_VERIFY(analysis->isVisible() && variables->isVisible());
+        // (only out of date: another mark)
+        ci.RemovePart(QStringLiteral("s"));
+        ci.RemovePart(QStringLiteral("u"));
+        ci.SetData(QStringLiteral("y"), QVariantList{1.0, 2.0});
+        ci.AddOperation(QStringLiteral("m"), QStringLiteral("Statistics"),
+                        {{QStringLiteral("data"), QStringLiteral("y")}}, QStringLiteral("manual"));
+        QTRY_VERIFY(analysis->isVisible() && !analysis->property("feuszError").toBool());
+        QCOMPARE(analysis->text(), QStringLiteral("!"));
+
+        const auto run = [&](const char* text) {
+            QPointer<feusz::app::CommandSearch> s = w.findCommand();
+            QTest::keyClicks(s->findChild<QLineEdit*>(), QLatin1String(text));
+            const auto* item = s->findChild<QListWidget*>()->item(0);
+            const QString shown = item ? item->text() : QString();
+            QTest::keyClick(s->findChild<QLineEdit*>(), Qt::Key_Return);
+            QTest::qWait(30);
+            if (s)
+                s->reject();
+            return shown;
+        };
+        run("new variable");
+        QCOMPARE(w.mode(), MainWindow::Mode::Variables);
+        QVERIFY(doc.variable(w.variablesPane()->current()));
+        run("new function");
+        QCOMPARE(w.mode(), MainWindow::Mode::Functions);
+        QVERIFY(doc.function(w.functionsPane()->current()));
+        for (const char* kind : {"Smooth", "Fit peaks", "Statistics", "Peaks"}) {
+            w.setMode(MainWindow::Mode::Plot);
+            const QString shown = run(qPrintable(QStringLiteral("new ") + QLatin1String(kind)));
+            QVERIFY2(w.mode() == MainWindow::Mode::Analysis, qPrintable(shown));
+            const auto* a = doc.analysis(w.analysisPane()->current());
+            QVERIFY(a);
+            QCOMPARE(a->kind, QLatin1String(kind));
+        }
+        w.setMode(MainWindow::Mode::Plot);
+        run("find data");
+        QCOMPARE(w.mode(), MainWindow::Mode::Data);
+        QVERIFY(w.dataEditor()->findChild<QWidget*>(QStringLiteral("FindBar"))->isVisible());
+        w.setMode(MainWindow::Mode::Plot);
+        const QString why = run("add equation");
+        QVERIFY2(why.contains(QStringLiteral("Functions mode")), qPrintable(why));
+
+        // what is typed for one operation is kept when another is made by a menu
+        w.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        w.showPart(QStringLiteral("m"));
+        QLineEdit* name = w.analysisPane()->nameEdit();
+        name->setFocus();
+        name->selectAll();
+        QTest::keyClicks(name, QStringLiteral("mm"));
+        w.analysisPane()->addOperation(QStringLiteral("Histogram"));
+        QVERIFY(doc.analysis(QStringLiteral("mm")) && !doc.analysis(QStringLiteral("m")));
+        doc.setModified(false);
+
+        // the menus filled for this document make operations in the next too
+        auto* bar = w.findChild<QAction*>(QStringLiteral("NewStatistics"))->menu();
+        emit bar->aboutToShow();
+        w.findChild<QAction*>(QStringLiteral("FileNew.graph"))->trigger();
+        run("new smooth");
+        QVERIFY(!w.document()->parts().empty());
+        emit bar->aboutToShow();
+        const size_t made = w.document()->parts().size();
+        QCOMPARE(bar->actions().size(), 2);
+        bar->actions()[0]->trigger();
+        QVERIFY(w.document()->parts().size() > made);
+        w.document()->setModified(false);
+#endif
+    }
+
     // (knowledge.md §3.1) Back and Forward: where the user was, the document as
     // it is
     void backAndForward() {

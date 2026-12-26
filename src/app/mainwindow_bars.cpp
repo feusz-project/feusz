@@ -42,6 +42,7 @@
 #include <QStatusBar>
 #include <QTextEdit>
 #include <QTimer>
+#include <QStyle>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -414,13 +415,17 @@ void MainWindow::createToolbars() {
                                                  : QCursor::pos());
             });
     QAction* find = add("BarFind", tr("Find"), tr("Find and replace values"), "feusz-find",
-                        [this] { m_dataEditor->showFind(); });
+                        [this] {
+                            setMode(Mode::Data);
+                            m_dataEditor->showFind();
+                        });
     QMenu* analysis = findChild<QMenu*>(QStringLiteral("AnalysisMenu"));
     QMenu* dataMenu = findChild<QMenu*>(QStringLiteral("DataMenu"));
     m_plotData = add("DataPlot", tr("Plot the chosen…"),
                      tr("Plot the datasets chosen, in a graph there is or a new one"),
                      "feusz-plot-data", [this] { showPlotDataDialog(); });
     dataMenu->addSeparator();
+    dataMenu->addAction(find);
     dataMenu->addAction(m_plotData);
 
     // Variables, Functions, Analysis
@@ -473,6 +478,44 @@ void MainWindow::createToolbars() {
     m_showResults = add("AnalysisSummary", tr("Add results"),
                         tr("Write what it gives in the graph; it follows the operation"),
                         "feusz-results", [this] { showSummary(m_analysis->current()); });
+    // (new parts, from every mode)
+    auto* newParts = analysis->addMenu(tr("&New"));
+    newParts->setObjectName(QStringLiteral("AnalysisNew"));
+    newParts->setToolTipsVisible(true);
+    const auto newIn = [this, newParts](Mode mode, const char* name, const QString& text) {
+        newParts->addAction(text, this, [this, mode] {
+            if (!commitEdits())
+                return;
+            setMode(mode);
+            partsPane()->addNew();
+        })->setObjectName(QLatin1String(name));
+    };
+    newIn(Mode::Variables, "NewVariable", tr("Variable"));
+    newIn(Mode::Functions, "NewFunction", tr("Function"));
+    connect(newParts, &QMenu::aboutToShow, this, [this, newParts] {
+        const qsizetype before = newParts->actions().size();
+        for (const AnalysisPane::NewGroup& g : AnalysisPane::newGroups()) {
+            if (newParts->property("feuszFilled").toBool())
+                return;
+            newParts->addSeparator();
+            if (g.kinds.isEmpty())
+                m_analysis->addOtherKinds(newParts);
+            else
+                m_analysis->addKinds(newParts, g.kinds);
+        }
+        // (what is made is shown)
+        const std::function<void(const QList<QAction*>&)> shown = [&](const QList<QAction*>& all) {
+            for (QAction* a : all) {
+                if (a->menu())
+                    shown(a->menu()->actions());
+                else if (!a->isSeparator())
+                    connect(a, &QAction::triggered, this, [this] { setMode(Mode::Analysis); });
+            }
+        };
+        shown(newParts->actions().mid(before));
+        m_analysis->ownActions(newParts, before); // (the separators too)
+    });
+    analysis->addSeparator();
     analysis->addActions({m_calculate, m_calculateAll, separator(), m_plotCurve, m_plotPeaks,
                           m_showResults, separator(), m_plotFunction, m_showEquation, m_fitFunction, separator(),
                           m_showValue});
@@ -576,6 +619,7 @@ void MainWindow::createToolbars() {
         return b;
     };
     m_staleBadge = badge(m_modeActions[size_t(Mode::Analysis)], "AnalysisBadge");
+    m_variablesBadge = badge(m_modeActions[size_t(Mode::Variables)], "VariablesBadge");
     auto* below = new QWidget(m_modeBar);
     below->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     m_modeBar->addWidget(below);
@@ -584,6 +628,8 @@ void MainWindow::createToolbars() {
         m_modeBar->addSeparator();
         m_modeBar->addAction(console);
         m_consoleBadge = badge(console, "ConsoleBadge");
+        m_consoleBadge->setProperty("feuszError", true);
+        m_consoleBadge->setText(QStringLiteral("\u00d7"));
     }
 
     styleBars();
@@ -658,7 +704,8 @@ void MainWindow::styleBars() {
                        "QToolBar#ModeToolbar QToolButton:checked{border-left:3px solid %1;"
                        "background:%2;color:%1}"
                        "QLabel[feuszBadge=\"true\"]{background:#b45309;color:white;border-radius:3px;"
-                       "font-weight:bold}")
+                       "font-weight:bold}"
+                       "QLabel[feuszError=\"true\"]{background:#b91c1c}")
             .arg(accent, back));
     QFont f = font();
     f.setPointSizeF(f.pointSizeF() * 0.9);
@@ -808,6 +855,17 @@ void MainWindow::updateBar() {
     m_barXY->setStatusTip(m_barXY->toolTip());
     m_plotData->setEnabled(!doc.datasets().empty());
 
+    // (why they cannot be used, where all commands are looked for)
+    const auto of = [this](Mode mode, std::initializer_list<QAction*> actions) {
+        const QString why =
+            mode == m_mode ? QString()
+                           : tr("go to the %1 mode first").arg(m_modeActions[size_t(mode)]->text());
+        for (QAction* one : actions)
+            one->setProperty(CommandSearch::kWhy, why);
+    };
+    of(Mode::Variables, {m_showValue});
+    of(Mode::Functions, {m_plotFunction, m_showEquation, m_fitFunction});
+    of(Mode::Analysis, {m_calculate, m_plotCurve, m_showResults});
     const QString variable = m_variables->current();
     m_showValue->setEnabled(m_mode == Mode::Variables && m_variables->hasValue());
     const QString function = m_functions->current();
@@ -1124,13 +1182,73 @@ QStringList MainWindow::outOfDateOperations() const {
     return out;
 }
 
+QStringList MainWindow::partProblems(Mode mode) const {
+    const Document& doc = *document();
+    // whether an operation not calculated yet would be, for `name`
+    const std::function<bool(const QString&, QStringList&)> waits = [&](const QString& name,
+                                                                        QStringList& seen) {
+        QStringList inputs = partInputs(doc, name);
+        if (const auto ds = doc.dataset(name))
+            for (const QString& e : datasetExpressions(*ds))
+                inputs += expressionInputs(doc, e);
+        for (const QString& i : std::as_const(inputs)) {
+            const QString by = madeBy(doc, i);
+            const QString& used = by.isEmpty() ? i : by;
+            if (seen.contains(used))
+                continue;
+            seen << used;
+            if (doc.analysis(used) ? !doc.hasResult(used) : waits(used, seen))
+                return true;
+        }
+        return false;
+    };
+    QStringList out;
+    for (const auto& [name, part] : doc.parts()) {
+        QString problem;
+        if (const auto* a = std::get_if<Analysis>(&part); a && mode == Mode::Analysis) {
+            // (those the user calculates are told as out of date)
+            if (!a->manual && doc.hasResult(name))
+                if (const auto r = doc.analysisResult(name); !r->ok)
+                    problem = r->problem();
+        } else if (const auto* v = std::get_if<Variable>(&part);
+                   v && mode == Mode::Variables && v->from.isEmpty()) {
+            QStringList seen{name};
+            if (!waits(name, seen))
+                if (const auto value = doc.variableValue(name); !value->ok)
+                    problem = value->problem();
+        }
+        if (!problem.isEmpty())
+            out << QStringLiteral("%1: %2").arg(name, problem);
+    }
+    return out;
+}
+
 void MainWindow::updateStale() {
     if (!m_session || !m_staleButton)
         return;
     const int n = int(outOfDateOperations().size());
     m_staleButton->setText(tr("%n operation(s) to calculate again", nullptr, n));
     m_staleButton->setVisible(n > 0);
-    m_staleBadge->setVisible(n > 0);
+    // (errors before what is only out of date)
+    const auto mark = [](QLabel* badge, const QStringList& problems, bool old) {
+        const bool error = !problems.isEmpty();
+        badge->setText(error ? QStringLiteral("\u00d7") : QStringLiteral("!"));
+        if (badge->property("feuszError").toBool() != error) {
+            badge->setProperty("feuszError", error);
+            badge->style()->unpolish(badge);
+            badge->style()->polish(badge);
+        }
+        constexpr qsizetype kMost = 5;
+        QStringList told = problems.mid(0, kMost);
+        if (problems.size() > kMost)
+            told << QStringLiteral("…");
+        badge->setToolTip(error ? told.join(QLatin1Char('\n'))
+                          : old ? tr("Operations to calculate again")
+                                : QString());
+        badge->setVisible(error || old);
+    };
+    mark(m_staleBadge, partProblems(Mode::Analysis), n > 0);
+    mark(m_variablesBadge, partProblems(Mode::Variables), false);
     m_calculateAll->setEnabled(n > 0);
 }
 

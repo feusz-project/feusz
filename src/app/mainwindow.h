@@ -200,6 +200,9 @@ public:
     // after those it uses
     QStringList outOfDateOperations() const;
     void calculateAll();
+    // the variables, or the operations calculated by themselves, that have no
+    // value, with why; nothing long is calculated for it
+    QStringList partProblems(Mode mode) const;
     // (knowledge.md §3.1) the commands, widgets and data found by name
     CommandSearch* findCommand();
     // the console shown, to type in, or hidden
@@ -396,6 +399,7 @@ private:
     int m_dataWidth = 0;
     QAction *m_consoleAction = nullptr, *m_runFile = nullptr, *m_runAgain = nullptr;
     QLabel* m_consoleBadge = nullptr;
+    QLabel* m_variablesBadge = nullptr;
     QToolButton* m_runningButton = nullptr;
     QTimer* m_runningTimer = nullptr;
     QPointer<QWidget> m_beforeConsole; // (it had the focus)

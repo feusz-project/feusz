@@ -2874,6 +2874,7 @@ private slots:
         line->setText(QStringLiteral("time"));
         line->selectAll();
         QTest::keyClick(line, Qt::Key_B, Qt::ControlModifier);
+        QTest::keyRelease(line, Qt::Key_Control); // (else down for the next test's mouse)
         QCOMPARE(line->text(), QStringLiteral("\\bold{time}"));
         line->undo();
         QCOMPARE(line->text(), QStringLiteral("time"));
@@ -7658,6 +7659,239 @@ private slots:
         ci.SetData(QStringLiteral("a"), QVariantList{1.0});
         QVERIFY(!begin->isVisible());
         w.document()->setModified(false);
+    }
+
+    // (knowledge.md §3.1) a toolbar button or a shortcut does not take the
+    // focus: what is being typed is put in the document first
+    void typedIsCommitted() {
+        QTemporaryDir dir;
+        MainWindow w;
+        w.show();
+        w.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        ci.SetVariable(QStringLiteral("k"), QStringLiteral("3"));
+        ci.SetVariable(QStringLiteral("m"), QStringLiteral("4"));
+        ci.SetData(QStringLiteral("a"), QVariantList{1.5, 2.0});
+        const auto trigger = [&](const char* name) {
+            auto* a = w.findChild<QAction*>(QLatin1String(name));
+            QVERIFY2(a, name);
+            a->trigger();
+        };
+        const auto type = [](QLineEdit* e, const QString& text) {
+            e->setFocus();
+            e->selectAll();
+            QTest::keyClicks(e, text);
+            return e->hasFocus() && e->isModified();
+        };
+        const QString file = dir.filePath(QStringLiteral("t.fsz"));
+        QVERIFY(w.saveFile(file));
+        const auto saved = [&] {
+            QFile f(file);
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        };
+
+        // Ctrl+S: a field of a pane, and the focus stays in it
+        w.showPart(QStringLiteral("k"));
+        auto* value = w.variablesPane()->findChild<QLineEdit*>(QStringLiteral("VariableValue"));
+        QVERIFY(type(value, QStringLiteral("31")));
+        trigger("FileSave");
+        QCOMPARE(doc.variable(QStringLiteral("k"))->value, QStringLiteral("31"));
+        QVERIFY(saved().contains(QStringLiteral("31")));
+        QVERIFY(!doc.isModified());
+        QVERIFY(value->hasFocus());
+
+        // Back in the middle of typing: it is k's, not m's
+        w.showPart(QStringLiteral("m"));
+        w.showPart(QStringLiteral("k"));
+        QVERIFY(type(value, QStringLiteral("32")));
+        trigger("ViewBack");
+        QCOMPARE(w.variablesPane()->current(), QStringLiteral("m"));
+        QCOMPARE(value->text(), QStringLiteral("4"));
+        w.setMode(MainWindow::Mode::Plot);
+        QCOMPARE(doc.variable(QStringLiteral("k"))->value, QStringLiteral("32"));
+        QCOMPARE(doc.variable(QStringLiteral("m"))->value, QStringLiteral("4"));
+        // and a name
+        w.showPart(QStringLiteral("m"));
+        w.showPart(QStringLiteral("k"));
+        QVERIFY(type(w.variablesPane()->nameEdit(), QStringLiteral("q")));
+        trigger("ViewBack");
+        QCOMPARE(w.variablesPane()->current(), QStringLiteral("m"));
+        QVERIFY(doc.variable(QStringLiteral("q")) && doc.variable(QStringLiteral("m")));
+        QVERIFY(!doc.variable(QStringLiteral("k")));
+        // (one that cannot be: told, and still there to correct)
+        QVERIFY(type(w.variablesPane()->nameEdit(), QStringLiteral("q")));
+        doc.setModified(true);
+        trigger("FileSave");
+        QVERIFY(doc.isModified());
+        QVERIFY(!w.variablesPane()->problem().isEmpty());
+        QCOMPARE(w.variablesPane()->current(), QStringLiteral("m"));
+
+        // a setting, set once its editor is done
+        w.setMode(MainWindow::Mode::Plot);
+        w.selectWidget(QStringLiteral("/page1/graph1/x"), QStringLiteral("new"));
+        QTRY_VERIFY(editorOf(w, QStringLiteral("/page1/graph1/x/label")));
+        auto* label = editorOf(w, QStringLiteral("/page1/graph1/x/label"));
+        auto* line = qobject_cast<QLineEdit*>(label);
+        if (!line)
+            line = label->findChild<QLineEdit*>();
+        QVERIFY(line);
+        QVERIFY(type(line, QStringLiteral("typed")));
+        trigger("FileSave");
+        QCOMPARE(doc.findSetting(QStringLiteral("/page1/graph1/x/label"))->value().toString(),
+                 QStringLiteral("typed"));
+        QVERIFY(saved().contains(QStringLiteral("typed")));
+
+        // a cell, and the formula bar; a mode left
+        auto* editor = w.dataEditor();
+        QTableView* t = editor->table();
+        w.showDataEditor(QStringLiteral("a"));
+        const auto a = [&] {
+            return dynamic_cast<const feusz::Dataset1D&>(*doc.dataset(QStringLiteral("a"))).data();
+        };
+        const auto edited = [&](int row) {
+            t->setCurrentIndex(t->model()->index(row, 0));
+            t->edit(t->currentIndex());
+            return t->viewport()->findChild<QLineEdit*>();
+        };
+        QVERIFY(edited(0));
+        QVERIFY(type(t->viewport()->findChild<QLineEdit*>(), QStringLiteral("7")));
+        trigger("FileSave");
+        QCOMPARE(a()[0], 7.0);
+        QVERIFY(!doc.isModified());
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        // (opened only: no change)
+        const quint64 before = doc.changeset();
+        QVERIFY(edited(1));
+        trigger("FileSave");
+        QCOMPARE(doc.changeset(), before);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        // (not a number: nothing is saved)
+        QVERIFY(edited(1));
+        QVERIFY(type(t->viewport()->findChild<QLineEdit*>(), QStringLiteral("seven")));
+        doc.setModified(true);
+        trigger("FileSave");
+        QVERIFY(doc.isModified());
+        QCOMPARE(a()[1], 2.0);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        trigger("FileSave");
+        QVERIFY(!doc.isModified());
+
+        QLineEdit* bar = editor->formulaBar();
+        t->setCurrentIndex(t->model()->index(0, 0));
+        QVERIFY(type(bar, QStringLiteral("8")));
+        ci.SetVariable(QStringLiteral("m"), QStringLiteral("5")); // (another change meanwhile)
+        QCOMPARE(bar->text(), QStringLiteral("8"));
+        w.setMode(MainWindow::Mode::Variables);
+        QCOMPARE(a()[0], 8.0);
+        w.setMode(MainWindow::Mode::Data);
+        // (left for another cell: of the one it was typed for)
+        t->setCurrentIndex(t->model()->index(0, 0));
+        QVERIFY(type(bar, QStringLiteral("9")));
+        QTest::mouseClick(t->viewport(), Qt::LeftButton, {},
+                          t->visualRect(t->model()->index(1, 0)).center());
+        t->setFocus();
+        QCOMPARE(a(), (feusz::Column{9.0, 2.0}));
+        // (Escape gives it up)
+        t->setCurrentIndex(t->model()->index(0, 0));
+        QVERIFY(type(bar, QStringLiteral("1")));
+        QTest::keyClick(bar, Qt::Key_Escape);
+        QCOMPARE(bar->text(), QStringLiteral("9.0"));
+        t->setFocus();
+        QCOMPARE(a()[0], 9.0);
+
+        // a name in the header, before the datasets to plot are asked for
+        editor->editDatasetName(QStringLiteral("a"));
+        auto* name = t->horizontalHeader()->findChild<QLineEdit*>(QStringLiteral("HeaderNameEditor"));
+        QVERIFY(name);
+        QVERIFY(type(name, QStringLiteral("b")));
+        bool offered = false;
+        QTimer::singleShot(0, &w, [&] {
+            auto* d = qobject_cast<feusz::app::PlotDataDialog*>(QApplication::activeModalWidget());
+            if (!d)
+                return;
+            offered = d->y() == QStringList{QStringLiteral("b")};
+            d->accept();
+        });
+        trigger("DataPlot");
+        QVERIFY(offered);
+        QVERIFY(doc.dataset(QStringLiteral("b")) && !doc.dataset(QStringLiteral("a")));
+        QCOMPARE(doc.findSetting(QStringLiteral("/page1/graph1/xy1/yData"))->value().toString(),
+                 QStringLiteral("b"));
+        // (one gone meanwhile: told, nothing made)
+        const auto steps = doc.undoDescriptions().size();
+        w.plotDatasets({}, {QStringLiteral("gone")}, QStringLiteral("/page1/graph1"));
+        QCOMPARE(doc.undoDescriptions().size(), steps);
+        QVERIFY(!doc.findWidget(QStringLiteral("/page1/graph1/xy2")));
+
+        // closing: a document changed only by what is being typed asks
+        w.activateWindow(); // (the dialog had been the active one)
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        w.showPart(QStringLiteral("q"));
+        QVERIFY(w.saveFile(file));
+        QVERIFY(!doc.isModified());
+        QVERIFY(type(value, QStringLiteral("33")));
+        bool asked = false;
+        QTimer::singleShot(0, &w, [&] {
+            if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                asked = true;
+                box->button(QMessageBox::Cancel)->click();
+            }
+        });
+        QVERIFY(!w.close());
+        QVERIFY(asked);
+        QCOMPARE(doc.variable(QStringLiteral("q"))->value, QStringLiteral("33"));
+        doc.setModified(false);
+    }
+
+    // datasets chosen from the top level, plotted in a graph with a data
+    // scope that has others of the same names
+    void plotInDataScope() {
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        for (const char* n : {"a", "b", "run/a", "run/b"})
+            ci.SetData(QLatin1String(n), QVariantList{1.0, 2.0, 3.0, 5.0});
+        ci.SetData2D(QStringLiteral("g"),
+                     QVariantList{QVariantList{1.0, 2.0}, QVariantList{3.0, 4.0}});
+        const QString graph = QStringLiteral("/page1/graph1");
+        ci.Set(graph + QStringLiteral("/dataScope"), QStringLiteral("run"));
+        const auto written = [&](const char* setting) {
+            const QVariant v = doc.findSetting(graph + QLatin1Char('/') + QLatin1String(setting))->value();
+            return v.typeId() == QMetaType::QString ? v.toString()
+                                                    : v.value<feusz::PyTuple>().items.value(0).toString();
+        };
+        w.plotDatasets(QStringLiteral("a"),
+                       {QStringLiteral("b"), QStringLiteral("run/b"), QStringLiteral("g")}, graph);
+        QCOMPARE(written("xy1/xData"), QStringLiteral("/a"));
+        QCOMPARE(written("xy1/yData"), QStringLiteral("/b"));
+        QCOMPARE(written("xy2/yData"), QStringLiteral("b"));
+        QCOMPARE(written("image1/data"), QStringLiteral("/g"));
+        w.plotDatasets({}, {QStringLiteral("a")}, graph);
+        QCOMPARE(written("xy3/xData"), QString());
+
+        // what operations give
+        const auto add = [&](const QString& kind, const QVariantMap& settings) {
+            w.selectWidget(graph, QStringLiteral("new"));
+            w.setMode(MainWindow::Mode::Analysis);
+            const QString name = w.analysisPane()->addOperation(kind, settings);
+            w.findChild<QAction*>(QStringLiteral("AnalysisPlot"))->trigger();
+            return name;
+        };
+        const QString d = add(QStringLiteral("Derivative"), {{QStringLiteral("x"), QStringLiteral("a")},
+                                                             {QStringLiteral("y"), QStringLiteral("b")}});
+        QVERIFY(!d.isEmpty());
+        QCOMPARE(written("xy4/xData"), QLatin1Char('/') + d + QStringLiteral("/x"));
+        QCOMPARE(written("xy4/yData"), QLatin1Char('/') + d + QStringLiteral("/y"));
+        const QString h =
+            add(QStringLiteral("Histogram"), {{QStringLiteral("expr"), QStringLiteral("a")}});
+        QVERIFY2(!h.isEmpty(), qPrintable(w.analysisPane()->problem()));
+        QCOMPARE(written("bar1/posn"), QLatin1Char('/') + h + QStringLiteral("/bins"));
+        QCOMPARE(written("bar1/lengths"), QLatin1Char('/') + h + QStringLiteral("/values"));
+        doc.setModified(false);
     }
 
     // (knowledge.md §3.1) Back and Forward: where the user was, the document as

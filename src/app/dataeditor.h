@@ -155,6 +155,8 @@ signals:
     void createRequested();
     // something to tell the user in passing (the status bar)
     void message(const QString& message);
+    // a value typed cannot be used, and why
+    void refused(const QString& why);
     // selectionSummary() changed
     void summaryChanged(const QString& summary);
     // (§4) a usage clicked: widget `path` to show in the Plot mode
@@ -223,7 +225,14 @@ private:
     void fillBlanks();
     void extendSelection(int toRow);
     void updateFormula();
-    void commitFormula();
+    // Enter, or the formula bar left (`leaving`) with something typed
+    void commitFormula(bool leaving = false);
+    struct Cell {
+        QString name;
+        int row = -1, column = -1;
+        bool operator==(const Cell&) const = default;
+    };
+    Cell currentCell() const;
     void applyRowFilter();
     void replaceOne();
     void apply(std::unique_ptr<Operation> op);
@@ -234,6 +243,7 @@ private:
     QListWidget* m_usages;
     QLabel* m_begin; // (shown while there are no datasets)
     QLineEdit* m_formula;
+    Cell m_formulaOf; // (the cell it shows)
     QLineEdit* m_rowFilter;
     QWidget* m_findBar;
     QLineEdit *m_findText, *m_replaceText;

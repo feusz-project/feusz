@@ -4,34 +4,41 @@ Updated 2026-12-26. Work still to do, roughly in order of priority. What is
 done is in `development_log.md`, background in `knowledge.md`, the plan in
 `project_plan.md`.
 
-## 1. Checks on real systems and CI
+## 1. Checks on real systems and in the CI
 
-1. **On real systems.**
-   - Use the GUI on macOS and Linux. The CI runs every test there, but
-     offscreen only.
-   - Print on a real printer, and exercise the Release build in Office:
-     PowerPoint's in-place behaviour, which needs a slide view; that a
-     refused save leaves the editor modified, that the same edit can be
-     retried and that a newer edit remains unsaved. The native test uses a
-     stand-in host.
-   - Verify the installed macOS and Linux packages: that they start, their
-     version, and that Python's licence is in them.
-   - Drag binding targets with a mouse, including Escape and releasing
-     outside the list. The offscreen test sends the events itself.
-   - Cancel an export while the final file is being committed on a slow
-     drive. A write already in progress finishes before export stops.
-2. **In the CI.** All jobs of `ci.yml` passed on 2026-12-26. Not seen yet:
-   - macOS on arm64: `ci.yml` uses `macos-26-intel`, as GitHub is short of
-     arm64 runners (actions/runner-images#15291). Start the CI by hand to run
-     arm64 too, and have it pass before a release: one of the disk images is
-     for arm64, and differences in rounding show only there. Intel has Qt 6.12,
-     as 6.13 is for arm64 only, so no test runs with 6.13 on macOS. Go back to
-     `macos-latest` when the shortage is over; GitHub ends macOS on Intel in
-     autumn 2027.
-   - `release.yml` since its changes of 2026-12-24: the AppImage tools by
-     checksum, the comparison of versions, TIFF and WebP in the packages, the
-     disk image for Intel, and the oldest macOS taken from Qt.
-   - The weekly fuzz job on its schedule.
+### On real systems
+
+- Use the GUI on macOS and Linux. The CI runs every test there, but
+  offscreen only.
+- Check the toolbar width at 1093 px (1366×768 at 125% scaling) on the
+  packaged Windows release (Qt 6.10): button widths vary by Qt version
+  (`knowledge.md` §1.3).
+- Print on a real printer, and exercise the Release build in Office:
+  PowerPoint's in-place behaviour, which needs a slide view; that a
+  refused save leaves the editor modified, that the same edit can be
+  retried and that a newer edit remains unsaved. The native test uses a
+  stand-in host.
+- Verify the installed macOS and Linux packages: that they start, their
+  version, and that Python's licence is in them.
+- Drag binding targets with a mouse, including Escape and releasing
+  outside the list. The offscreen test sends the events itself.
+- Cancel an export while the final file is being committed on a slow
+  drive. A write already in progress finishes before export stops.
+
+### In the CI
+
+All jobs of `ci.yml` passed on 2026-12-26. Not seen yet:
+- macOS on arm64: `ci.yml` uses `macos-26-intel`, as GitHub is short of
+  arm64 runners (actions/runner-images#15291). Start the CI by hand to run
+  arm64 too, and have it pass before a release: one of the disk images is
+  for arm64, and differences in rounding show only there. Intel has Qt 6.12,
+  as 6.13 is for arm64 only, so no test runs with 6.13 on macOS. Go back to
+  `macos-latest` when the shortage is over; GitHub ends macOS on Intel in
+  autumn 2027.
+- `release.yml` since its changes of 2026-12-24: the AppImage tools by
+  checksum, the comparison of versions, TIFF and WebP in the packages, the
+  disk image for Intel, and the oldest macOS taken from Qt.
+- The weekly fuzz job on its schedule.
 
 ## 2. Known differences from Veusz' UI
 
@@ -148,6 +155,109 @@ relevant). Every open issue is listed below.
   settings, the dialogs, the tutorial and the texts added since are not. Other
   languages have what Veusz had. The names and settings of operations come
   from their definitions in the core and cannot be translated yet.
+
+### Next-stage UI defects (review of `6018dc7`)
+
+1. **Fill Type switching with expressions and bindings.** In
+   `setFillKind()`, switching Type silently deletes an `= expression` on
+   `hide` (when currently true), `style` or `gradient`, and a bound
+   setting is rewritten back with no explanation. Leave expression/bound
+   `hide` untouched with a notice ("hidden by expression"), and disable
+   Type with a reason when `style` or `gradient` is driven by an
+   expression or binding.
+2. **`calculateAll()` cancellation, double execution and dependencies.**
+   Clicking Cancel in `calculate()` is treated as failure, continues to
+   remaining operations, and re-runs `failed.first()` a second time just
+   to display the error; operations depending on a failed one still run
+   on stale inputs, and failure is reported only in the status bar for
+   8 s. Have `calculate()` return succeeded / failed / cancelled plus the
+   reason, stop on cancel, and skip dependents of failed operations.
+3. **Remaining `dataScope` edge cases.** `fitSettings()` silently falls
+   back to top-level `x`/`y` when it cannot convert the selected `xy`'s
+   expression (should keep the selection and explain why instead).
+   `drawPreview()` fails or draws other data if the document root `/` has
+   a `dataScope` *(from code)* (clear root `dataScope` on the preview
+   snapshot). `plotFunction()`, `showEquation()`, `showValue()`,
+   `showSummary()` and `Add peaks` can be shadowed by a same-named part
+   inside a non-empty scope.
+4. **Bound settings hidden by dynamic switches.** `hiddenByFillKind()` and
+   `hiddenBySwitch()` keep settings with an `= expression` visible, but do
+   not check `bindingOf()`, hiding bound settings and making them hard to
+   unbind.
+5. **No mode-bar indicator for evaluation errors.** Only manual
+   out-of-date operations and Console errors show badges on the left bar;
+   errors (`!ok`) in Variables, Functions or automatic Analysis operations
+   are invisible until that mode is opened. Add an error badge/count.
+6. **Command search (`Ctrl+Shift+P`) gaps.** New Analysis operations
+   (`Fit peaks`, `Statistics`, `Smooth`, `Derivative`, `Integral`,
+   `Peaks`), New Variable, New Function and Data Find are not in `menuBar()`
+   and therefore missing from `CommandSearch`. Actions belonging to
+   another mode report a misleading `"not possible with what is chosen now"`.
+   Add a "New" submenu under Analysis (and include mode-switch hints).
+7. **Console running on close, cross-window blocking and detach.**
+   Closing an unmodified document stops running Python without asking;
+   closing a modified one asks to save without noting that Python is
+   running (risking saving mid-run state). `~Console()` waits up to 2 s on
+   the UI thread; long C calls (`time.sleep(60)`) block consoles in other
+   windows (`"still running"`), and GIL-holding C calls can stall
+   `stop()`. Dragging a detached console back in and floating it again is
+   unverified (likely reverts to a standard always-on-top Qt floating dock).
+8. **Dark mode contrast and focus issues** *(enabled button, borders and
+   title bar seen on `out/feusz-ui`; the rest from code; ratios
+   calculated)*:
+   - Disabled `Calculate` / `Plot the chosen…` use `palette(mid)` (~1.5:1
+     contrast — nearly invisible); use the disabled text colour instead.
+   - `ClickModes` and `TargetButton` borders are ~1.5:1.
+   - Enabled `Calculate` in Breeze Dark draws white text on light cyan
+     (~2.4:1); pick black or white by contrast ratio rather than a
+     `lightnessF() > 0.6` threshold.
+   - In `ClickModes`, `:checked` overrides `:focus`, hiding the focus ring
+     on the selected tool.
+   - Breeze Dark leaves the Windows title bar light (unlike System Dark).
+9. **Windows 11 `SetHide` checkbox check** *(unverified on desktop)*.
+   The `QCheckBox` palette fix (`propertyeditor.cpp:1052`) covers
+   `Bool`/`BoolSwitch` only, not `SetHide` inside `FillSet`/`LineSet` rows.
+10. **Small omissions.** `PlotDataDialog` still labels the target `"Into"`
+    instead of `"Add to:"`. `resetLayout()` does not reset `m_dataShown`
+    or `PartsPane` splitter widths, and has only been tested from Plot
+    mode.
+
+### UI improvements for daily use
+
+- **Per-button label priority in `fitBar()`.** On `out/feusz-ui` (Qt 6.9.1)
+  at 1200 px and 1093 px, nothing overflows into `»`, but Plot and Analysis
+  drop all labels but those of the click tools (`Icons`) despite 116–383 px
+  of spare room. Assign per-button priorities so the main labels stay
+  visible as space allows *(calculated from the measured widths: at 1200 px,
+  Page/Graph/Axis/XY/Plot in Plot and Calculate/Add curve/peaks/results/Fit/
+  Statistics/Curve in Analysis; at 1093 px, Graph/Axis/Plot and
+  Calculate/Add curve/peaks/results)* and add a 1093 px regression test. If
+  packaged Qt 6.10 ever overflows at 1093 px, `Back`/`Forward` (~68 px) are
+  the first candidates to move off the bar.
+- **`Fit peaks` parameter table (`AnalysisParams`).** At 1200 px the
+  `Result` column clips values (`"20.016 ±…"`), and 15–20 rows create
+  nested scrolling inside the middle scroll area. Size `Fixed` to its
+  contents, widen `Result`, expand rows when height allows, and consider a
+  one-peak-per-row table later.
+- **`FillPopup` (`FillSet` in bars and contours).** Align the popup with
+  Color / Pattern grouping and allow alpha-channel selection. Adding
+  gradients to `FillSet` requires extending Veusz' 3/10-item format and
+  needs a separate decision.
+- **Badges, previews and heavy auto-operations.** Use red for the Console
+  error badge to distinguish it from amber out-of-date; style the
+  `Preview`/`Page` switch like `ClickModes`; follow `uiColor("page")` for
+  preview backgrounds and move heavy function/analysis preview renders off
+  the UI thread; guard against UI stalls when setting heavy `Fit peaks` to
+  auto-calculate.
+- **Accessibility and visual polish.** Add an accessible name to the
+  Console `⋯` button; check `Console` `Told` contrast in light mode
+  (~4:1) and re-theme existing console output on scheme change; give
+  feedback on pressing Enter on disabled `CommandSearch` items (and check
+  screen-reader announcements while focus stays in the input); unify the
+  remaining `kde-*`/`veusz-*` menu icons with `feusz-*` (low priority).
+- **Toolbar translations.** Untranslated Japanese labels such as `Add to:`,
+  `Statistics`, `Curve`, `More`, `Calculate all`, `Add peaks` and
+  `Read points` wait for the translation pass (translation comes last).
 
 ## 6. Doubts without a case
 

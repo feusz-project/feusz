@@ -1873,3 +1873,78 @@ for macOS.
   took the runner's macOS. The job checks the program's processor and its oldest
   macOS. HDF5 is built for the same macOS, with a cache apart from the CI's.
 - The draft release needs all four packages. Not yet run on GitHub.
+
+## 2026-12-26: UI review of `6018dc7`
+
+- Reviewed the rearranged UI (`src/app/`) across three interactive
+  verification rounds with the implementation session, combining code
+  inspection, small PySide6 (6.11.0 and 6.11.2) widget checks and direct
+  visual checks of the existing `out/feusz-ui` build (Qt 6.9.1) in a
+  disposable profile. The toolbar was measured at 1366, 1200 and 1093 px
+  in Plot and Analysis (English, Japanese); Breeze Dark (Plot, Analysis)
+  and System Dark (Plot) were looked at in 1200 px only. No code was
+  changed.
+- **Main conclusions (the blockers are fixed in the next section, the rest is in
+  `future_plan.md` §5):**
+  - *Before v0.0.5 (4 blockers):* uncommitted edits are skipped or lost on
+    toolbar clicks, `Ctrl+S`, mode switch (formula bar) and window close;
+    `Back`/`Forward` can overwrite another part with in-progress text
+    (deduced from code, not yet reproduced); `plotDatasets()` and Analysis
+    `Add curve` (`plotted()`) fail or silently plot the wrong dataset under
+    a non-empty `dataScope`; and clicking `Plot the chosen…` during a
+    header rename can dereference a missing dataset (deduced from code,
+    not yet reproduced).
+  - *Next-stage defects:* Fill Type silently discarding expressions or
+    failing silently on bindings; `calculateAll()` continuing on Cancel,
+    re-running the first failure and running stale dependents; `fitSettings()`
+    silent fallback and root `dataScope` in `drawPreview()`; bound settings
+    hidden by dynamic switches; no mode-bar badge for evaluation errors;
+    `CommandSearch` missing new Analysis operations / New Variable / New
+    Function / Data Find; Console close confirmation and cross-window / GIL
+    blocking; Breeze Dark contrast (~1.5:1 disabled buttons and borders,
+    ~2.4:1 cyan/white `Calculate`) and `ClickModes` `:checked`/`:focus`;
+    `"Into"` in `PlotDataDialog`; and `resetLayout()` not clearing
+    `m_dataShown` or splitter widths.
+  - *Daily-use improvements:* per-button label priority in `fitBar()`
+    (instead of dropping all labels but those of the click tools at once
+    when 116–383 px remain free), `Fit peaks` `AnalysisParams` column widths
+    and nested scrolling,
+    `FillPopup` alignment, badge colour differentiation, preview threading
+    and dark/accessibility polish.
+- **Claims checked and corrected during the review:**
+  - `~MainWindow()` teardown order with a running Console and
+    `resetLayout()` returning to Plot mode were verified safe.
+  - An initial PySide6 6.11 estimate that 1200 px collapsed Plot to
+    `OnlyIcons` and 1093 px overflowed into `»` did not occur on
+    `out/feusz-ui` (Qt 6.9.1), where both widths fit in `Icons` with no
+    overflow (a menu button measured 31 px in Qt 6.9.1 vs 61 px in
+    Qt 6.11.0 and 36 px in Qt 6.11.2). Toolbar widths should still be
+    checked on the packaged Windows release (Qt 6.10).
+
+## 2026-12-26: What is being typed is not lost, and data scopes when plotting
+
+The four faults to fix before v0.0.5 from the review above.
+
+- **Typed text is committed first.** `MainWindow::commitEdits()` puts what is
+  being typed in the document before saving, closing, exporting, printing,
+  the toolbar's commands, a change of mode and Back/Forward. If the value is
+  refused, the reason is told and the command does not go on. Closing a
+  document changed only by what is being typed now asks to save it.
+- **The formula bar** commits when it is left, not only on Enter; Escape gives
+  up; another change of the document no longer clears what is being typed.
+- **Cells:** a value that is not one for the cell is told (it was dropped in
+  silence); a cell opened but not changed is no longer written back rounded.
+- **Back and Forward** put the text typed for one part in the fields of the
+  other. Reproduced on the old code by the new test: `m` showed the value
+  typed for `k`. Committed first now, and `PartsPane::choose()` drops what is
+  left when the part changes. A place whose part was renamed or deleted is
+  passed over if there is another that way.
+- **Data scopes:** *Plot the chosen…* and Analysis *Add curve* write names as
+  the graph's data scope needs them (`scopedReference()`).
+- **Plot the chosen… while renaming in the header:** the name is committed
+  before the dialog opens, and `plotDatasets()` refuses a dataset that is not
+  there. The crash itself was not reproduced.
+- Tests: `typedIsCommitted` and `plotInDataScope`; both fail on the old code.
+  `labelFormatting` left Ctrl down for the mouse of the next test, seen when
+  the tests ran in another order. All 22 CTest targets' tests pass (the GUI's
+  in ten parts).

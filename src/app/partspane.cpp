@@ -220,8 +220,7 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
     connect(m_list, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
         if (m_updating || !item || !item->data(0, NameRole).isValid())
             return;
-        m_current = item->data(0, NameRole).toString();
-        m_refused.clear();
+        choose(item->data(0, NameRole).toString());
         loadCurrent();
     });
     connect(m_list, &QTreeWidget::itemCollapsed, this, [this](QTreeWidgetItem* i) {
@@ -425,6 +424,16 @@ void PartsPane::rebuildList() {
         m_list->scrollToItem(chosen);
 }
 
+void PartsPane::choose(const QString& name) {
+    // (what is still being typed was the other's: load() keeps it only for
+    // the same part)
+    if (name != m_current)
+        for (QLineEdit* e : m_editor->findChildren<QLineEdit*>())
+            e->setModified(false);
+    m_current = name;
+    m_refused.clear();
+}
+
 bool PartsPane::select(const QString& name) {
     if (m_dirty)
         rebuildList();
@@ -432,8 +441,7 @@ bool PartsPane::select(const QString& name) {
         m_filter->clear(); // (it may hide it)
     if (!names().contains(name))
         return false;
-    m_current = name;
-    m_refused.clear();
+    choose(name);
     m_dirty = false;
     rebuildList();
     loadCurrent();
@@ -480,6 +488,7 @@ bool PartsPane::attempt(const std::function<void()>& edit) {
     } catch (const Error& e) {
         m_refused = e.message();
         showProblem(m_refused);
+        emit refused(m_refused);
         return false;
     }
     if (isVisible() && m_dirty)

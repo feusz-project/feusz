@@ -99,16 +99,18 @@ The plan is `project_plan.md`; what was built when is in
     which tab is in front.
   - `QProgressDialog::cancel()` does not emit `canceled()`. Click the
     Cancel button instead.
+  - Toolbar button widths vary noticeably across Qt versions (a menu
+    button measured 31 px in Qt 6.9.1, 61 px in Qt 6.11.0 and 36 px in
+    Qt 6.11.2 on Windows), so check toolbar fit against the packaged Qt
+    version rather than inferring from another version.
 - On CI, macOS needs generic font names and wider tolerances in
   excerpt comparisons. GCC 15 is stricter than MSVC.
 
 ### 1.4 Compatibility patterns
 
 - **Old values converted on reading.** `CommandInterface::Set` converts
-  settings that Feusz no longer uses, before the value is set and (by
-  design) in the same undo step (`applyOperationJoined` / batch;
-  currently outside a batch it still pushes two operations — tracked in
-  `future_plan.md`):
+  settings that Feusz no longer uses, before the value is set and in the
+  same undo step (`applyOperationJoined` / batch):
   - `convertOldColorSetting`: the old `Color/palette` and
     `paletteInvert`;
   - `withThemePalettesAsAuto`: `auto:theme…` becomes `auto`;
@@ -233,6 +235,20 @@ name into editing in the table header.
   the mouse is over the row, for the editor's `backgroundRole()`. A check box in
   a list needs another role than Button, or its check is white on white.
   Tests on the `offscreen` platform do not show this: it has another style.
+- **Toolbar buttons and window shortcuts take no focus**, so a `QLineEdit`,
+  a cell, a name in the `DataEditor` header, the formula bar or a label on
+  the page is not committed by them, nor by closing the window. A command
+  that uses or saves the document calls `MainWindow::commitEdits()` first and
+  stops if it returns false (a value was refused, and told). It takes the
+  focus from the field, lets the queued changes of `PropertyEditor`,
+  `DataBrowser` and `DataEditor` run, and gives the focus back. The bar's own
+  commands (`add()` in `createToolbars()`), `setMode()`, `goPlace()`, `showPart()`,
+  `maybeSave()`, `save()`, export and print do so. Undo and Redo do not: they
+  are the field's own first.
+- The formula bar commits on Enter and when it is left; Escape gives up. A
+  change of the document meanwhile leaves what is being typed.
+- A cell opened and left as it was changes nothing: the text in the editor is
+  rounded, and writing it back would lose digits.
 
 Decided for the window, with the reasons. (Three agents gave opinions, and the
 owner chose; the plan itself was removed once built, see `git log --
@@ -352,6 +368,11 @@ The owner reshaped this design several times. The final model:
   shows a hidden fill. A gradient has two colours and five directions;
   transparent ends come from colours transparent by themselves. The back colour
   is what is between the lines of a pattern, so it is there for patterns only.
+  Current limits (review of `6018dc7`, `future_plan.md` §5):
+  `setFillKind()` replaces an `= expression` on `hide` (when true),
+  `style` or `gradient` without warning, while a bound setting is
+  rewritten back; `FillSet` (bar charts and contours) still uses Veusz'
+  3/10-item format without Type or gradients.
 - **Transparent colours** (`transparent`, `#rrggbbaa`) stay so in fills, and
   Transparency is added to them (`withTransparency()`); see §7.
 - **Palettes** are colour maps only. The categorical `theme:` palettes

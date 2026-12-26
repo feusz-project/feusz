@@ -1,6 +1,6 @@
 # Feusz project plan
 
-Updated 2026-12-25. This is the plan as it stands now. It merges:
+Updated 2026-12-26. This is the plan as it stands now. It merges:
 - the owner's first request (2026-12-02);
 - plan v3 (2026-12-02, written in Japanese);
 - the decisions the owner made after v3.
@@ -232,9 +232,9 @@ Also:
 - `.fsz` is a Python command script. New commands and settings may be
   added, but existing commands keep their meaning. When saving for
   Veusz, Feusz-only content is reported or written as `#feusz:`
-  comments *(incomplete: `feuszChoices`, `auto:<palette>`, `Palette`
-  customs, and Feusz-only link arguments are currently missed by
-  `feuszOnlyFeatures()` / `Dialect::Veusz`)*.
+  comments (`Palette` customs are saved as `#feusz:` comments while
+  Veusz reads the colormap of the same name; the save notice does not
+  name them).
 - Unknown items and missing data give diagnostics. A document opened
   only in part is opened with warnings that say what is missing, and
   what could not be applied is saved again.
@@ -343,7 +343,6 @@ at the top level can be used everywhere, whatever the data scope, as
 definitions can now.
 
 **Recalculation.** Only what depends on a change is computed again.
-(Now, any change of a definition discards all derived datasets.)
 Automatic operations are computed when the document is opened. The
 results of manual ones are saved, so opening a document does not change
 its numbers. Fits are manual by default.
@@ -365,8 +364,9 @@ the number of variables that run: one gives a line, two a surface.
   definitions such as `f(a, b)` allow, are kept as helper functions.
 
 **Operations.** The dataset plugins, filters, histograms, statistics
-(mean, standard deviation and so on) and fits. Plugins may also give
-variables.
+(mean, standard deviation and so on), curve operations (Smooth,
+Derivative, Integral, Peaks) and fits (Fit, Fit peaks). Plugins may also
+give variables.
 
 **The fit widget (D27).** It chooses data, fits, keeps results, writes a
 label and draws, and one option makes the fit depend on the range of the
@@ -396,8 +396,10 @@ Converting one fixes the axis range as numbers.
   straight lines.
 - A label that shows a result out of date is marked while editing, and
   exporting warns. A failed result shows an error.
-- "Show in plot" (Functions, Analysis) adds a label. "Insert value", at
-  label and key settings, offers a list of what can be shown.
+- "Add to a label" (Variables), "Add curve" / "Add equation" (Functions)
+  and "Add curve" / "Add peaks" / "Add results" (Analysis) add to the
+  graph shown in "Add to:". "Insert value", at label and key settings,
+  offers a list of what can be shown.
 
 **Settings (D33).** A setting that is a number, a distance, a colour, a
 switch, a choice or a list of numbers can follow an expression. It is given
@@ -451,11 +453,11 @@ SetToExpression('/page1/graph1/x/max', 'limit*1.1')
 | A: baseline | Reference version, extracted spec, golden corpus, issue triage, CI skeleton | Every problem has evidence and a priority | Done |
 | B: early GUI and risky prototypes | GUI on three systems, embedded CPython, HDF5, the full xy workflow, a minimal wheel, image embedding and OLE prototypes | Representative documents run on the new model, from the GUI and from Python | Done |
 | C: core alpha | Document, data, text, undo, basic GUI, 2D export, automated packages | GUI, Python and CLI give the same results; save and reload keep the meaning | Done (0.0.1–0.0.4) |
-| D: compatibility | All 2D and 3D widgets, data, fitting, compatibility level, `veusz.embed`, translations | All required features; no serious differences on old documents | In progress: GUI checks on macOS/Linux, `\marker{...}` / MathML text, the defects left in `future_plan.md` §1, correcting wrong numbers inherited from Veusz (D23), POSIX FIFO capture, and `feusz.embed` parity remain |
-| E: improved beta | Interaction, fitting, bars, implicit functions, colour API, #840/#842, signed packages | Each feature passes its tests | In progress: security/trust fixes, thread-safety & crash fixes, Python runtime/wheel fixes, version sync, and signing remain |
+| D: compatibility | All 2D and 3D widgets, data, fitting, compatibility level, `veusz.embed`, translations | All required features; no serious differences on old documents | Mostly done: GUI checks on macOS/Linux, MathML text, and one open Veusz-inherited doubt (`future_plan.md` §6) remain |
+| E: improved beta | Interaction, fitting, bars, implicit functions, colour API, #840/#842, signed packages | Each feature passes its tests | In progress: signing, and Linux/macOS wheels remain |
 | F: release for migration | Migration guide, supported systems, known differences, distribution channels | §9.3 | Not started |
 | G: extensions | Documents in images, OLE, plugins, icons, manual, web site | Each feature's acceptance tests | Partly done (PNG embedding, OLE) |
-| H: variables, functions and analysis | §7.6, in six steps (`future_plan.md` §5) | Each step can be released alone: its tests pass and existing documents give the same results | Built 2026-12-25 |
+| H: variables, functions and analysis | §7.6, plus the rearranged window, covariance errors, curve operations and peak fits (`future_plan.md` §5) | Each step can be released alone: its tests pass and existing documents give the same results | Built 2026-12-25–26; follow-up items in `future_plan.md` §5 |
 
 Large features are not developed at the same time. AI parallel work
 helps but is never assumed in estimates.
@@ -492,9 +494,9 @@ helps but is never assumed in estimates.
 - CI builds and tests every push on Windows, macOS and Linux. A tag
   `v*` builds the packages and a draft GitHub release, which the owner
   publishes.
-- Packages: Windows, macOS (disk image, signed ad hoc), Linux
-  (AppImage), each with the Python Feusz embeds. Wheels for
-  `pip install feusz`.
+- Packages: Windows, macOS (arm64 and Intel disk images, signed ad hoc,
+  built for the oldest macOS their Qt supports), Linux (AppImage), each
+  with the Python Feusz embeds. Wheels for `pip install feusz`.
 - Signing: Authenticode on Windows, Developer ID and notarisation on
   macOS, in Takuro Hosomi's name. Secrets in GitHub Environments.
 - PyPI: the `feusz` wheel has the core, the Python API and headless
@@ -515,9 +517,7 @@ helps but is never assumed in estimates.
   (LGPL-3.0), nanobind (BSD-3), CPython (PSF), HDF5 (BSD-3), zlib and
   libaec. `qtmml` (LGPL-2.1) is not bundled yet (MathML is not drawn).
   Contours are traced by Feusz' own code, not matplotlib's nc_cntr.
-- Everything is recorded in `THIRD_PARTY_LICENSES.md` *(several
-  packaging/attribution gaps found in the `a8a5a30` review are tracked
-  in `future_plan.md`)*.
+- Everything is recorded in `THIRD_PARTY_LICENSES.md` and `LICENSES/`.
 
 ## 12. Risks
 
@@ -525,10 +525,10 @@ helps but is never assumed in estimates.
 |---|---|
 | A full rewrite is large for one person | The extracted spec, and stages with acceptance conditions |
 | Compatibility with arbitrary Python | Checked first (stage B, done) |
-| Running documents as Python | The three layers of §5 (remaining gaps tracked in `future_plan.md`) |
-| Qt loaded twice in one process | Tested beside PyQt6; wheel infix check must fail closed on all platforms |
+| Running documents as Python | The three layers of §5 (in-process untrusted Python accepted for now: `future_plan.md` §7) |
+| Qt loaded twice in one process | Tested beside PyQt6; `wheels.yml` refuses a Qt without a library infix (elsewhere it is a warning) |
 | New Qt or Python versions regress | Tried in CI first; versions fixed per release |
 | numpy wheels missing for the newest Python | CI detects it; the bundled Python waits |
 | Shared mutable state across snapshot workers & COM STA re-entrancy | Keep snapshots and caches immutable or synchronized; guard modal/COM re-entrancy (`knowledge.md` §3.5, §4.1) |
-| Release supply chain and version drift | Pin workflow actions and AppImage tools with checksums; validate `CMakeLists.txt`, `pyproject.toml`, and `vcpkg.json` versions on every CI run |
+| Release supply chain and version drift | Actions pinned to commits, AppImage tools to versions with checksums; `check_version.py` validates `CMakeLists.txt`, `pyproject.toml`, and `vcpkg.json` on every CI run |
 | Signing and distribution work | Automated from stage C |

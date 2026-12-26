@@ -82,6 +82,8 @@ public:
 signals:
     // something to tell the user in passing
     void message(const QString& message);
+    // a change was refused, and why (shown under the editor too)
+    void refused(const QString& why);
     // a usage or an input clicked: a widget, a dataset or a part to show
     void widgetRequested(const QString& path);
     void nameRequested(const QString& name);
@@ -139,6 +141,7 @@ private:
     void documentChanged();
     void rebuildList();
     void loadCurrent();
+    void choose(const QString& name);
     void updateUses();
 
     Document* m_doc;

@@ -9,6 +9,7 @@
 #include "core/datasetrename.h"
 #include "core/document.h"
 #include "core/error.h"
+#include "core/expression.h"
 #include "core/analysis.h"
 #include "core/parts.h"
 #include "core/linkedfile.h"
@@ -67,8 +68,14 @@
 #include "python/runtime.h"
 #endif
 
+#include <QAbstractSpinBox>
 #include <QActionGroup>
 #include <QApplication>
+#include <QScopedValueRollback>
+#include <QLineEdit>
+#include <QTextEdit>
+#include <QPlainTextEdit>
+#include <QComboBox>
 #include <QBuffer>
 #include <QClipboard>
 #include <QCloseEvent>
@@ -385,6 +392,7 @@ void MainWindow::createDocks() {
     connect(m_dataEditor, &DataEditor::importRequested, this, &MainWindow::showImportDialog);
     connect(m_dataEditor, &DataEditor::createRequested, this, [this] { showDataCreateDialog(); });
     connect(m_dataEditor, &DataEditor::editorRequested, this, [this] { setDataMode(true); });
+    connect(m_dataEditor, &DataEditor::refused, this, &MainWindow::showError);
     connect(m_dataEditor, &DataEditor::message, this,
             [this](const QString& msg) { statusBar()->showMessage(msg, 8000); });
     // (Feusz: the editor's "+" offers the Data menu's ways of making
@@ -942,6 +950,8 @@ void MainWindow::createActions() {
     m_staleButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_staleButton->setToolTip(tr("What they were calculated from has changed. Click to see them."));
     connect(m_staleButton, &QToolButton::clicked, this, [this] {
+        if (!commitEdits())
+            return;
         const QStringList names = outOfDateOperations();
         setMode(Mode::Analysis);
         if (!names.isEmpty())
@@ -1905,6 +1915,8 @@ QString MainWindow::suggestedSaveName(const QString& filename) {
 }
 
 bool MainWindow::save() {
+    if (!commitEdits())
+        return false;
     // (an embedded plot being edited: into its document)
     if (m_oleLink)
         return saveOlePlot();
@@ -1914,6 +1926,8 @@ bool MainWindow::save() {
 }
 
 bool MainWindow::saveAs() {
+    if (!commitEdits())
+        return false;
     QString suggested = suggestedSaveName(m_filename);
     if (m_filename.isEmpty())
         suggested = QDir(m_dirname).filePath(suggested);
@@ -1953,7 +1967,47 @@ bool MainWindow::saveAs() {
     return saveFile(fn);
 }
 
+bool MainWindow::commitEdits() {
+    QWidget* focus = QApplication::focusWidget();
+    if (!focus || !m_session || m_committing)
+        return true;
+    // (of this window, or of a pane of it undocked: not of a dialog)
+    const QWidget* window = focus->window();
+    if (window != this &&
+        !(qobject_cast<const QDockWidget*>(window) && window->parentWidget() == this))
+        return true;
+    if (!qobject_cast<QLineEdit*>(focus) && !qobject_cast<QComboBox*>(focus) &&
+        !qobject_cast<QAbstractSpinBox*>(focus) && !qobject_cast<QPlainTextEdit*>(focus) &&
+        !qobject_cast<QTextEdit*>(focus))
+        return true;
+    const QScopedValueRollback<bool> committing(m_committing, true);
+    const int errors = m_errors;
+    const QPointer<QWidget> field = focus;
+    QPointer<QAbstractItemView> view;
+    for (QWidget* w = focus; w && !view; w = w->parentWidget())
+        view = qobject_cast<QAbstractItemView*>(w);
+    // (each field commits as it is left)
+    focus->clearFocus();
+    // (these change the document once their field is done with its event)
+    QList<QPointer<QObject>> later{m_data.data(), m_dataEditor.data()};
+    for (PropertyEditor* p : findChildren<PropertyEditor*>())
+        later << p;
+    for (const QPointer<QObject>& o : std::as_const(later))
+        if (o)
+            QCoreApplication::sendPostedEvents(o, QEvent::MetaCall);
+    // and on where it was, if the field is still there
+    if (!QApplication::focusWidget()) {
+        if (field && field->isVisible() && field->isEnabled())
+            field->setFocus(Qt::OtherFocusReason);
+        else if (view && view->isVisible())
+            view->setFocus(Qt::OtherFocusReason);
+    }
+    return m_errors == errors;
+}
+
 bool MainWindow::maybeSave() {
+    if (!commitEdits())
+        return false;
     if (!m_session || !document()->isModified())
         return true;
     const auto answer = QMessageBox::warning(
@@ -2056,6 +2110,7 @@ QWidget* MainWindow::modeWidget(Mode mode) const {
 void MainWindow::connectPane(PartsPane* pane) {
     connect(pane, &PartsPane::message, this,
             [this](const QString& msg) { statusBar()->showMessage(msg, 8000); });
+    connect(pane, &PartsPane::refused, this, &MainWindow::showError);
     connect(pane, &PartsPane::widgetRequested, this, [this](const QString& path) {
         setMode(Mode::Plot);
         selectWidget(path, QStringLiteral("new"));
@@ -2069,6 +2124,8 @@ void MainWindow::connectPane(PartsPane* pane) {
 }
 
 void MainWindow::showPart(const QString& name) {
+    if (!commitEdits())
+        return;
     if (document()->dataset(name)) {
         setMode(Mode::Data);
         m_dataEditor->selectDatasets({name});
@@ -2143,6 +2200,27 @@ void MainWindow::showSummary(const QString& name) {
              tr("show results"));
 }
 
+namespace {
+
+// the settings that name data in what the panes add (AnalysisPane::plotted())
+bool namesData(const QString& setting) {
+    return setting == QLatin1String("xData") || setting == QLatin1String("yData") ||
+           setting == QLatin1String("posn") || setting == QLatin1String("lengths");
+}
+
+// datasets named from the top level, as a widget in `graph` names them: it
+// may have a data scope
+QVariant dataWrittenIn(const Widget& graph, const QVariant& v) {
+    if (v.typeId() == QMetaType::QString)
+        return scopedReference(graph, v.toString());
+    QVariantList out;
+    for (const QVariant& name : v.toList())
+        out << dataWrittenIn(graph, name);
+    return out;
+}
+
+} // namespace
+
 void MainWindow::addAllShown(const QString& type, const QList<ShownSettings>& each,
                              const QString& descr) {
     // (a label can be in a page too: here it belongs to a graph)
@@ -2153,10 +2231,11 @@ void MainWindow::addAllShown(const QString& type, const QList<ShownSettings>& ea
             const QString graph =
                 graphFor(type == QLatin1String("label") ? QStringLiteral("function") : type, ci);
             ci.To(graph);
+            const Widget* in = document()->findWidget(graph);
             for (const ShownSettings& settings : each) {
                 KwArgs args;
                 for (const auto& [n, v] : settings)
-                    args << qMakePair(n, v);
+                    args << qMakePair(n, namesData(n) && in ? dataWrittenIn(*in, v) : v);
                 made = joinPath(graph, ci.Add(type, args));
             }
         });
@@ -2172,6 +2251,12 @@ void MainWindow::addAllShown(const QString& type, const QList<ShownSettings>& ea
 }
 
 void MainWindow::setMode(Mode mode) {
+    // (before anything is hidden: a refused value is corrected where it is)
+    if (mode != m_mode && !commitEdits()) {
+        if (QAction* a = m_modeActions[size_t(m_mode)])
+            a->setChecked(true);
+        return;
+    }
     // Feusz (dataset_editor.md E1-E3): the page or an editor in the
     // middle; the Plot mode's panes hidden in the other modes (and those
     // shown before back when it is shown again); the history and the
@@ -3038,6 +3123,8 @@ QString MainWindow::printPages(QPagedPaintDevice& device, const std::vector<int>
 }
 
 void MainWindow::printDialog() {
+    if (!commitEdits())
+        return;
     // Veusz document.printDialog()
     const QStringList pages = pagePaths();
     bool anyVisible = false;
@@ -3118,6 +3205,8 @@ QString MainWindow::copyPageAsImage() {
 }
 
 void MainWindow::exportDialog() {
+    if (!commitEdits())
+        return;
     // Veusz slotFileExport(): the export dialog, for the page shown
     if (auto* open = findChild<ExportDialog*>()) {
         open->raise();
@@ -3291,6 +3380,7 @@ void MainWindow::showPicked(const QString& text) {
 }
 
 void MainWindow::showError(const QString& msg) {
+    ++m_errors;
     statusBar()->showMessage(msg, 8000);
 }
 

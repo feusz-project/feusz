@@ -268,6 +268,11 @@ private:
     void exportDialog();
     bool save();
     bool saveAs();
+    // What is being typed in a field, a cell or a label of this window put in
+    // the document, as leaving it would: toolbar buttons and shortcuts do not
+    // take the focus. False if it was refused (and told): the command that
+    // needs it is then not to go on.
+    bool commitEdits();
     // Ask to save unsaved changes; false if the user cancelled.
     bool maybeSave();
     void updateTitle();
@@ -374,6 +379,8 @@ private:
     };
     std::vector<Place> m_places;
     int m_place = -1;
+    int m_errors = 0;          // (those told so far: commitEdits())
+    bool m_committing = false;
     bool m_going = false;
     QAction *m_back = nullptr, *m_forward = nullptr;
     PartsPane* partsPane() const; // (of the mode; null: none)

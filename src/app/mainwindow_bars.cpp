@@ -13,6 +13,7 @@
 #include "core/datasetrename.h"
 #include "core/document.h"
 #include "core/error.h"
+#include "core/expression.h"
 #include "core/parts.h"
 #include "core/preferences.h"
 #include "core/widget.h"
@@ -200,7 +201,15 @@ void MainWindow::createToolbars() {
         a->setObjectName(QLatin1String(name));
         a->setToolTip(tip);
         a->setStatusTip(tip);
-        connect(a, &QAction::triggered, this, std::forward<decltype(slot)>(slot));
+        // (a button takes no focus: what is being typed is not left by it. Undo
+        // and Redo are the field's own first)
+        const bool own = a->objectName() == QLatin1String("BarUndo") ||
+                         a->objectName() == QLatin1String("BarRedo");
+        connect(a, &QAction::triggered, this,
+                [this, own, slot = std::forward<decltype(slot)>(slot)]() mutable {
+                    if (own || commitEdits())
+                        slot();
+                });
         return a;
     };
     const auto separator = [this] {
@@ -869,9 +878,26 @@ void MainWindow::notePlace() {
 }
 
 void MainWindow::goPlace(int by) {
-    const int to = m_place + by;
-    if (to < 0 || to >= int(m_places.size()))
+    // (first: what is typed is of the part shown, not of the one gone to; and
+    // a name typed is a place of its own)
+    if (!commitEdits())
         return;
+    int to = m_place + by;
+    const auto inRange = [this](int i) { return i >= 0 && i < int(m_places.size()); };
+    if (!inRange(to))
+        return;
+    // (a part of this mode renamed or deleted since: passed, if there is
+    // another place that way)
+    if (const PartsPane* pane = partsPane()) {
+        const QStringList names = pane->names();
+        int on = to;
+        while (inRange(on) && m_places[size_t(on)].mode == m_mode &&
+               !m_places[size_t(on)].what.isEmpty() &&
+               !names.contains(m_places[size_t(on)].what.first()))
+            on += by;
+        if (inRange(on))
+            to = on;
+    }
     m_place = to;
     const Place place = m_places[size_t(to)];
     {
@@ -1042,17 +1068,27 @@ void MainWindow::plotDatasets(const QString& x, const QStringList& y, const QStr
         document()->applyBatch(tr("plot data"), [&] {
             CommandInterface ci(*document());
             const QString in = graphFor(QStringLiteral("xy"), ci);
+            // (named from the top level: as the graph's data scope has them)
+            const auto written = [&](const QString& name) {
+                if (name.isEmpty())
+                    return name; // (x: the number of the row)
+                if (!document()->dataset(name))
+                    throw Error(tr("There is no dataset “%1”").arg(name));
+                const Widget* graph = document()->findWidget(in);
+                return graph ? scopedReference(*graph, name) : name;
+            };
+            const QString xData = written(x);
             for (const QString& name : y) {
+                const QString data = written(name);
                 ci.To(in);
-                // (names from the top level, whatever the graph's data scope)
                 const bool grid = document()->dataset(name)->dimensions() == 2;
                 const QString type = grid ? QStringLiteral("image") : QStringLiteral("xy");
                 KwArgs args;
                 if (grid)
-                    args << qMakePair(QStringLiteral("data"), QVariant(name));
+                    args << qMakePair(QStringLiteral("data"), QVariant(data));
                 else
-                    args << qMakePair(QStringLiteral("xData"), QVariant(x))
-                         << qMakePair(QStringLiteral("yData"), QVariant(name));
+                    args << qMakePair(QStringLiteral("xData"), QVariant(xData))
+                         << qMakePair(QStringLiteral("yData"), QVariant(data));
                 made << in + QLatin1Char('/') + ci.Add(type, args);
             }
         });

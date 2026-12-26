@@ -1084,8 +1084,10 @@ protected:
 // puts what is typed in all the selected cells (`fill`).
 class ViewDelegate final : public QStyledItemDelegate {
 public:
-    ViewDelegate(DataTable* table, std::function<void(const QString&)> fill)
-        : QStyledItemDelegate(table), m_table(table), m_fill(std::move(fill)) {}
+    ViewDelegate(DataTable* table, std::function<void(const QString&)> fill,
+                 std::function<void(const QString&)> refuse)
+        : QStyledItemDelegate(table), m_table(table), m_fill(std::move(fill)),
+          m_refuse(std::move(refuse)) {}
 
     bool eventFilter(QObject* object, QEvent* event) override {
         auto* editor = qobject_cast<QLineEdit*>(object);
@@ -1116,10 +1118,26 @@ public:
         else
             QStyledItemDelegate::setEditorData(editor, index);
     }
+    void setModelData(QWidget* editor, QAbstractItemModel* model,
+                      const QModelIndex& index) const override {
+        const auto* e = qobject_cast<QLineEdit*>(editor);
+        if (!e)
+            return QStyledItemDelegate::setModelData(editor, model, index);
+        const QString text = e->text();
+        const QVariant v = index.data();
+        const QString was = v.metaType().id() == QMetaType::Double ? uiFloatToString(v.toDouble())
+                                                                   : v.toString();
+        // (left as it was: the digits not shown are kept, and no change made)
+        if (text == was && (!e->isModified() || text.isEmpty()))
+            return;
+        if (!model->setData(index, text, Qt::EditRole))
+            m_refuse(text);
+    }
 
 private:
     DataTable* m_table;
     std::function<void(const QString&)> m_fill;
+    std::function<void(const QString&)> m_refuse;
 };
 
 } // namespace
@@ -1132,7 +1150,11 @@ DataEditor::DataEditor(Document* doc, DataBrowser* browser, QWidget* parent)
     auto* table = static_cast<DataTable*>(m_table);
     table->m_extend = [this](int to) { extendSelection(to); };
     m_table->setItemDelegate(
-        new ViewDelegate(table, [this](const QString& text) { fillSelection(text); }));
+        new ViewDelegate(
+            table, [this](const QString& text) { fillSelection(text); },
+            [this](const QString& text) {
+                emit refused(tr("'%1' is not a value for this cell.").arg(text));
+            }));
 
     // actions for the table
     const std::tuple<QString, QKeySequence, std::function<void()>> actions[] = {
@@ -1254,7 +1276,17 @@ DataEditor::DataEditor(Document* doc, DataBrowser* browser, QWidget* parent)
     // Feusz (dataset_editor.md §6.2): the formula bar above the table
     m_formula = new QLineEdit(this);
     m_formula->setObjectName(QStringLiteral("FormulaBar"));
-    connect(m_formula, &QLineEdit::returnPressed, this, &DataEditor::commitFormula);
+    connect(m_formula, &QLineEdit::returnPressed, this, [this] { commitFormula(); });
+    // (left, as for another cell: what was typed is kept. Escape gives it up)
+    connect(m_formula, &QLineEdit::editingFinished, this, [this] {
+        if (m_formula->isModified())
+            commitFormula(true);
+    });
+    auto* giveUp = new QAction(m_formula);
+    giveUp->setShortcut(QKeySequence(Qt::Key_Escape));
+    giveUp->setShortcutContext(Qt::WidgetShortcut);
+    connect(giveUp, &QAction::triggered, this, &DataEditor::updateFormula);
+    m_formula->addAction(giveUp);
     // (§6.3) beside it, the rows to show
     m_rowFilter = new QLineEdit(this);
     m_rowFilter->setObjectName(QStringLiteral("RowFilter"));
@@ -1509,7 +1541,11 @@ DataEditor::DataEditor(Document* doc, DataBrowser* browser, QWidget* parent)
             &DataEditor::columnMoved);
     connect(m_doc, &Document::changed, this, &DataEditor::updateButtons);
     connect(m_doc, &Document::changed, this, &DataEditor::updateSheets);
-    connect(m_doc, &Document::changed, this, &DataEditor::updateFormula);
+    connect(m_doc, &Document::changed, this, [this] {
+        // (not under the user's hands: another change may come while typing)
+        if (!m_formula->isModified() || !m_formula->hasFocus() || currentCell() != m_formulaOf)
+            updateFormula();
+    });
     connect(m_doc, &Document::changed, this, [this] {
         applyRowFilter();
         emit summaryChanged(selectionSummary());
@@ -1999,6 +2035,14 @@ QString* expressionPart(DatasetExpression::Parts& parts, int column) {
 
 } // namespace
 
+DataEditor::Cell DataEditor::currentCell() const {
+    const auto* model = dynamic_cast<const DataTableModel*>(m_table->model());
+    const QModelIndex at = m_table->currentIndex();
+    if (!model || !at.isValid())
+        return {};
+    return {model->source(at).name, at.row(), at.column()};
+}
+
 void DataEditor::updateFormula() {
     // Feusz (dataset_editor.md §6.2, Veusz #696): the value with all its
     // digits; for an expression dataset, "=" and its expression
@@ -2006,6 +2050,7 @@ void DataEditor::updateFormula() {
     const QModelIndex at = m_table->currentIndex();
     m_formula->clear();
     m_formula->setReadOnly(true);
+    m_formulaOf = currentCell();
     if (!model || !at.isValid())
         return;
     const DataTableModel::Source src = model->source(at);
@@ -2025,11 +2070,15 @@ void DataEditor::updateFormula() {
     m_formula->setReadOnly(!(model->flags(at) & Qt::ItemIsEditable));
 }
 
-void DataEditor::commitFormula() {
+void DataEditor::commitFormula(bool leaving) {
     auto* model = dynamic_cast<DataTableModel*>(m_table->model());
     const QModelIndex at = m_table->currentIndex();
     if (!model || !at.isValid() || m_formula->isReadOnly())
         return;
+    // (once: the field may be left again by what this shows)
+    m_formula->setModified(false);
+    if (leaving && currentCell() != m_formulaOf)
+        return updateFormula();
     const QString text = m_formula->text();
     const DataTableModel::Source src = model->source(at);
     const auto ds = m_doc->dataset(src.name);
@@ -2038,22 +2087,32 @@ void DataEditor::commitFormula() {
         // document's trust decides)
         DatasetExpression::Parts parts = e->parts();
         QString* part = expressionPart(parts, src.column);
-        if (!part || !text.startsWith(QLatin1Char('=')))
+        if (!part)
             return updateFormula();
+        if (!text.startsWith(QLatin1Char('='))) {
+            emit refused(tr("An expression starts with “=”."));
+            return updateFormula();
+        }
         *part = text.mid(1).trimmed();
-        if (src.column == 0 && part->isEmpty())
+        if (src.column == 0 && part->isEmpty()) {
+            emit refused(tr("The dataset needs an expression."));
             return updateFormula();
+        }
         try {
             apply(std::make_unique<OperationDatasetEdit>(
                 src.name, std::make_shared<DatasetExpression>(parts, e->parametric()),
                 tr("edit expression")));
         } catch (const Error& err) {
-            QMessageBox::warning(this, tr("Feusz"), err.message());
+            // (told in passing where it is left, not in the way of a click)
+            if (leaving)
+                emit refused(err.message());
+            else
+                QMessageBox::warning(this, tr("Feusz"), err.message());
         }
         return;
     }
     if (!model->setData(at, text, Qt::EditRole)) {
-        emit message(tr("'%1' is not a value for this cell.").arg(text));
+        emit refused(tr("'%1' is not a value for this cell.").arg(text));
         updateFormula();
     }
 }

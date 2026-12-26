@@ -895,6 +895,28 @@ QString expressionAtTopLevel(const Document& doc, QString expr, const QString& s
     return expr;
 }
 
+QString partsInScope(const Document& doc, QString expr, const QString& scope) {
+    if (scope.isEmpty())
+        return expr;
+    const QString between = uniquePartName(doc, QStringLiteral("feusz_moved"));
+    for (const auto& [name, part] : doc.parts()) {
+        const auto there = datapath::resolve(name, scope);
+        if (!there || *there == name || !doc.nameTaken(*there) ||
+            !expressionNamesDataset(expr, name, {}, &doc))
+            continue;
+        bool ok = true;
+        const QString moved = renameDatasetInExpression(expr, name, between, &ok, {}, &doc);
+        const QString written =
+            ok ? renameDatasetInExpression(moved, datapath::joined(scope, between), name, &ok,
+                                           scope, &doc)
+               : QString();
+        if (!ok)
+            throw Error(QStringLiteral("'%1' cannot be written in the graph's data scope").arg(expr));
+        expr = written;
+    }
+    return expr;
+}
+
 std::unique_ptr<Operation> partRenameOperation(const Document& doc, const QString& fromName,
                                                const QString& toName, bool references) {
     const Part* part = doc.part(fromName);

@@ -442,7 +442,7 @@ private:
     QString targetType() const; // (of what the mode shows)
     QStringList graphPaths(const QString& type) const;
     void fillTargets(QMenu* menu);
-    QVariantMap fitSettings(const QVariantMap& more) const;
+    QVariantMap fitSettings(const QVariantMap& more);
     // the mark on the Analysis mode and the status bar's button
     QLabel* m_staleBadge = nullptr;
     QToolButton* m_staleButton = nullptr;

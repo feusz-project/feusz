@@ -594,10 +594,10 @@ void AnalysisPane::commitFormat(int row) {
     });
 }
 
-void AnalysisPane::calculate() {
+AnalysisPane::Outcome AnalysisPane::calculate() {
     const QString name = current();
     if (!document()->analysis(name))
-        return;
+        return Outcome::Failed;
     Document::AnalysisRun run;
     const std::unique_ptr<Document> copy = document()->snapshot();
     const quint64 changeset = document()->changeset();
@@ -605,8 +605,8 @@ void AnalysisPane::calculate() {
                          [&](const std::atomic<bool>&, std::atomic<int>&) {
                              run = copy->runAnalysis(name);
                          }))
-        return;
-    attempt([&] {
+        return Outcome::Cancelled;
+    const bool done = attempt([&] {
         // (the window is responsive meanwhile, but not to be edited)
         if (document()->changeset() != changeset)
             throw Error(tr("The document was changed meanwhile: calculate again"));
@@ -614,6 +614,7 @@ void AnalysisPane::calculate() {
             throw Error(run.result->problem());
         document()->applyOperation(analysisResultOperation(*document(), name, run));
     });
+    return done ? Outcome::Done : Outcome::Failed;
 }
 
 QString AnalysisPane::create() { return addOperation(QStringLiteral("Statistics")); }

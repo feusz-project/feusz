@@ -518,8 +518,7 @@ void PropertyEditor::rebuild() {
             }
         } else {
             auto* s = static_cast<Setting*>(node);
-            if (s->spec().hidden || hiddenByColorMode(*s) || hiddenByFillKind(*s) ||
-                hiddenBySwitch(*s))
+            if (s->spec().hidden || hiddenByColorMode(*s) || unused(*s))
                 continue;
             // (a tab of a group: all its settings; Veusz PropertyList with
             // showformatting)
@@ -676,8 +675,7 @@ void PropertyEditor::addGroup(QTreeWidgetItem* parentItem, const SettingsGroup& 
             if (othersHave(static_cast<SettingsGroup*>(node)->relativePath(), nullptr))
                 addGroup(item, *static_cast<SettingsGroup*>(node));
         } else if (auto* s = static_cast<Setting*>(node);
-                   !s->spec().hidden && !hiddenByColorMode(*s) && !hiddenByFillKind(*s) &&
-                   !hiddenBySwitch(*s) &&
+                   !s->spec().hidden && !hiddenByColorMode(*s) && !unused(*s) &&
                    othersHave(s->relativePath(), &s->spec().cls)) {
             addSetting(item, s);
         }
@@ -790,6 +788,19 @@ void PropertyEditor::addTitle(const Widget& w, const SettingsGroup& group) {
     layout->addWidget(label, 1);
     cell->setToolTip(QStringLiteral("%1 (%2)").arg(w.name(), w.typeName()));
     setItemWidget(item, 0, cell);
+}
+
+bool PropertyEditor::unused(const Setting& s) const {
+    // (one a binding sets is shown, to be unbound)
+    return (hiddenByFillKind(s) || hiddenBySwitch(s)) && !binding::bindingOf(*m_doc, s);
+}
+
+QString PropertyEditor::drivenBy(const Setting& s) const {
+    if (s.state().expression)
+        return tr("%1 follows an expression").arg(specText(s.spec().usertext));
+    if (const Widget* b = binding::bindingOf(*m_doc, s))
+        return tr("%1 is set by the binding %2").arg(specText(s.spec().usertext), b->path());
+    return {};
 }
 
 bool PropertyEditor::hiddenBySwitch(const Setting& s) const {
@@ -2202,6 +2213,19 @@ void PropertyEditor::addFillKind(QTreeWidgetItem* parentItem, const SettingsGrou
         }
     }
     combo->setCurrentIndex(combo->findData(kind));
+    // (what is computed is not replaced by a choice here)
+    for (const QString& p : QStringList{style->path()} + otherSettingPaths(style->path())) {
+        try {
+            const QString why = kindDrivenBy(*m_doc->resolveSetting(nullptr, p)->parentGroup());
+            if (why.isEmpty())
+                continue;
+            combo->setEnabled(false);
+            combo->setToolTip(why);
+            item->setToolTip(0, why);
+            break;
+        } catch (const Error&) {
+        }
+    }
     QFont f = item->font(0);
     f.setBold(!style->isDefault() || (gradient && !gradient->isDefault()) || !same);
     f.setItalic(!same);
@@ -2213,18 +2237,31 @@ void PropertyEditor::addFillKind(QTreeWidgetItem* parentItem, const SettingsGrou
     setItemWidget(item, 1, combo);
 }
 
+QString PropertyEditor::kindDrivenBy(const SettingsGroup& fill) const {
+    for (const char* n : {"style", "gradient"})
+        if (const Setting* s = fill.setting(QLatin1String(n)))
+            if (const QString why = drivenBy(*s); !why.isEmpty())
+                return why;
+    return {};
+}
+
 void PropertyEditor::setFillKind(const QString& stylePath, FillKind kind) {
+    QString still; // (why it cannot be shown)
     auto multi = std::make_shared<std::unique_ptr<OperationMultiple>>(
         std::make_unique<OperationMultiple>(tr("change fill type")));
     for (const QString& p : QStringList{stylePath} + otherSettingPaths(stylePath)) {
         try {
             const SettingsGroup* g = m_doc->resolveSetting(nullptr, p)->parentGroup();
-            if (!g)
+            if (!g || !kindDrivenBy(*g).isEmpty())
                 continue;
             // (chosen to be seen: many fills are hidden at first)
             if (const Setting* hide = g->setting(QStringLiteral("hide"));
-                hide && hide->value().toBool())
-                (*multi)->add(OperationSettingSet::value(hide->path(), false));
+                hide && hide->value().toBool()) {
+                if (const QString why = drivenBy(*hide); why.isEmpty())
+                    (*multi)->add(OperationSettingSet::value(hide->path(), false));
+                else
+                    still = why;
+            }
             if (fillKindOf(*g) == int(kind))
                 continue;
             const auto set = [&](const char* name, const QString& v) {
@@ -2240,6 +2277,8 @@ void PropertyEditor::setFillKind(const QString& stylePath, FillKind kind) {
             emit errorMessage(e.message());
         }
     }
+    if (!still.isEmpty())
+        emit errorMessage(tr("The fill stays hidden: %1").arg(still));
     if ((*multi)->isEmpty())
         return;
     // (the rows are made anew: not while this one's list is in use)

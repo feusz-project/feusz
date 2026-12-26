@@ -66,6 +66,8 @@ public:
     // why the part shown has no value, or the last change was refused
     // (empty: neither)
     QString problem() const;
+    // why the part shown could not be done something with, until another
+    void setProblem(const QString& why);
 
     // The part shown in the editor (empty: none), chosen in the list
     const QString& current() const { return m_current; }

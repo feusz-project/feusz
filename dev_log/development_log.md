@@ -1948,3 +1948,27 @@ The four faults to fix before v0.0.5 from the review above.
   `labelFormatting` left Ctrl down for the mouse of the next test, seen when
   the tests ran in another order. All 22 CTest targets' tests pass (the GUI's
   in ten parts).
+
+## 2026-12-26: Computed settings kept, Calculate all, and names in data scopes
+
+Items 1–4 of the next-stage defects from the UI review.
+
+- **Type of a fill:** a style or gradient that follows an expression or is set
+  by a binding is not replaced: Type is disabled and says why. A Hide that is
+  computed is left as it is, and the status bar says the fill stays hidden.
+- **Settings a binding sets** are shown also where a switch or the fill's type
+  makes them unused, so that they can be unbound (`PropertyEditor::unused()`).
+- **Calculate all:** Cancel stops it; an operation that fails is run once;
+  those that use it, also through variables, datasets and automatic
+  operations, are left as they are. The reason and the names stay under the
+  editor. `AnalysisPane::calculate()` returns done, failed or cancelled.
+- **Parts of the same name in a graph's data scope:** curves, equations, values
+  and results added to it name the part chosen from the top level
+  (`` `/k` ``) if the scope has another `k` (`partsInScope()`). Others are
+  written as before.
+- **Fit of a plot whose data cannot be named outside its data scope:** the new
+  fit has no data and says why. It took the datasets `x` and `y`.
+- **Not a fault:** the review supposed that a data scope of the document's root
+  spoils the previews. The root has no such setting.
+- Tests: `computedSettingsKept`, `calculateAllStops` and `partsInDataScope`.
+  All 22 CTest targets' tests pass (the GUI's in ten parts).

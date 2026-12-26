@@ -113,6 +113,9 @@ QStringList datasetExpressions(const Dataset& ds);
 // it uses. Throws feusz::Error if it cannot be written so.
 QString expressionAtTopLevel(const Document& doc, QString expr, const QString& scope,
                              const QStringList& own = {});
+// `expr` of the top level as a widget whose data scope is `scope` writes it:
+// parts that others of the same names hide there are named from the top
+QString partsInScope(const Document& doc, QString expr, const QString& scope);
 
 // A setting that is an expression using parts, but no datasets: that of a
 // function plotted. The names it has of its own (x, a fit's parameters).

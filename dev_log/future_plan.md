@@ -158,43 +158,17 @@ relevant). Every open issue is listed below.
 
 ### Next-stage UI defects (review of `6018dc7`)
 
-1. **Fill Type switching with expressions and bindings.** In
-   `setFillKind()`, switching Type silently deletes an `= expression` on
-   `hide` (when currently true), `style` or `gradient`, and a bound
-   setting is rewritten back with no explanation. Leave expression/bound
-   `hide` untouched with a notice ("hidden by expression"), and disable
-   Type with a reason when `style` or `gradient` is driven by an
-   expression or binding.
-2. **`calculateAll()` cancellation, double execution and dependencies.**
-   Clicking Cancel in `calculate()` is treated as failure, continues to
-   remaining operations, and re-runs `failed.first()` a second time just
-   to display the error; operations depending on a failed one still run
-   on stale inputs, and failure is reported only in the status bar for
-   8 s. Have `calculate()` return succeeded / failed / cancelled plus the
-   reason, stop on cancel, and skip dependents of failed operations.
-3. **Remaining `dataScope` edge cases.** `fitSettings()` silently falls
-   back to top-level `x`/`y` when it cannot convert the selected `xy`'s
-   expression (should keep the selection and explain why instead).
-   `drawPreview()` fails or draws other data if the document root `/` has
-   a `dataScope` *(from code)* (clear root `dataScope` on the preview
-   snapshot). `plotFunction()`, `showEquation()`, `showValue()`,
-   `showSummary()` and `Add peaks` can be shadowed by a same-named part
-   inside a non-empty scope.
-4. **Bound settings hidden by dynamic switches.** `hiddenByFillKind()` and
-   `hiddenBySwitch()` keep settings with an `= expression` visible, but do
-   not check `bindingOf()`, hiding bound settings and making them hard to
-   unbind.
-5. **No mode-bar indicator for evaluation errors.** Only manual
+1. **No mode-bar indicator for evaluation errors.** Only manual
    out-of-date operations and Console errors show badges on the left bar;
    errors (`!ok`) in Variables, Functions or automatic Analysis operations
    are invisible until that mode is opened. Add an error badge/count.
-6. **Command search (`Ctrl+Shift+P`) gaps.** New Analysis operations
+2. **Command search (`Ctrl+Shift+P`) gaps.** New Analysis operations
    (`Fit peaks`, `Statistics`, `Smooth`, `Derivative`, `Integral`,
    `Peaks`), New Variable, New Function and Data Find are not in `menuBar()`
    and therefore missing from `CommandSearch`. Actions belonging to
    another mode report a misleading `"not possible with what is chosen now"`.
    Add a "New" submenu under Analysis (and include mode-switch hints).
-7. **Console running on close, cross-window blocking and detach.**
+3. **Console running on close, cross-window blocking and detach.**
    Closing an unmodified document stops running Python without asking;
    closing a modified one asks to save without noting that Python is
    running (risking saving mid-run state). `~Console()` waits up to 2 s on
@@ -202,7 +176,7 @@ relevant). Every open issue is listed below.
    windows (`"still running"`), and GIL-holding C calls can stall
    `stop()`. Dragging a detached console back in and floating it again is
    unverified (likely reverts to a standard always-on-top Qt floating dock).
-8. **Dark mode contrast and focus issues** *(enabled button, borders and
+4. **Dark mode contrast and focus issues** *(enabled button, borders and
    title bar seen on `out/feusz-ui`; the rest from code; ratios
    calculated)*:
    - Disabled `Calculate` / `Plot the chosen…` use `palette(mid)` (~1.5:1
@@ -214,10 +188,10 @@ relevant). Every open issue is listed below.
    - In `ClickModes`, `:checked` overrides `:focus`, hiding the focus ring
      on the selected tool.
    - Breeze Dark leaves the Windows title bar light (unlike System Dark).
-9. **Windows 11 `SetHide` checkbox check** *(unverified on desktop)*.
+5. **Windows 11 `SetHide` checkbox check** *(unverified on desktop)*.
    The `QCheckBox` palette fix (`propertyeditor.cpp:1052`) covers
    `Bool`/`BoolSwitch` only, not `SetHide` inside `FillSet`/`LineSet` rows.
-10. **Small omissions.** `PlotDataDialog` still labels the target `"Into"`
+6. **Small omissions.** `PlotDataDialog` still labels the target `"Into"`
     instead of `"Add to:"`. `resetLayout()` does not reset `m_dataShown`
     or `PartsPane` splitter widths, and has only been tested from Plot
     mode.

@@ -368,11 +368,9 @@ The owner reshaped this design several times. The final model:
   shows a hidden fill. A gradient has two colours and five directions;
   transparent ends come from colours transparent by themselves. The back colour
   is what is between the lines of a pattern, so it is there for patterns only.
-  Current limits (review of `6018dc7`, `future_plan.md` §5):
-  `setFillKind()` replaces an `= expression` on `hide` (when true),
-  `style` or `gradient` without warning, while a bound setting is
-  rewritten back; `FillSet` (bar charts and contours) still uses Veusz'
-  3/10-item format without Type or gradients.
+  Type is disabled while an expression or a binding gives `style` or
+  `gradient`, and a computed `hide` is left as it is. `FillSet` (bar charts
+  and contours) still uses Veusz' 3/10-item format without Type or gradients.
 - **Transparent colours** (`transparent`, `#rrggbbaa`) stay so in fills, and
   Transparency is added to them (`withTransparency()`); see §7.
 - **Palettes** are colour maps only. The categorical `theme:` palettes

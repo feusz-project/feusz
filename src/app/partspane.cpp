@@ -243,6 +243,11 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
 
 QString PartsPane::problem() const { return m_problem->text(); }
 
+void PartsPane::setProblem(const QString& why) {
+    m_refused = why;
+    showProblem(why);
+}
+
 QMenu* PartsPane::newMenu() {
     if (!m_new->menu())
         m_new->setMenu(new QMenu(m_new));

@@ -1134,44 +1134,97 @@ void MainWindow::updateStale() {
     m_calculateAll->setEnabled(n > 0);
 }
 
+namespace {
+
+// The operations the user calculates that `name` uses, whatever is between:
+// variables, datasets, operations calculated by themselves
+void addOperationsUsed(const Document& doc, const QString& name, QStringList& seen,
+                       QStringList& out) {
+    QStringList inputs = partInputs(doc, name);
+    if (const auto ds = doc.dataset(name))
+        for (const QString& e : datasetExpressions(*ds))
+            inputs += expressionInputs(doc, e);
+    for (const QString& i : std::as_const(inputs)) {
+        const QString by = madeBy(doc, i);
+        const QString& used = by.isEmpty() ? i : by;
+        if (seen.contains(used))
+            continue;
+        seen << used;
+        if (const Analysis* a = doc.analysis(used); a && a->manual)
+            out << used;
+        else
+            addOperationsUsed(doc, used, seen, out);
+    }
+}
+
+} // namespace
+
 void MainWindow::calculateAll() {
     // (one may use what another gives: those first, so until none is left or
     // nothing more can be done)
     const QString shown = m_analysis->current();
-    QStringList failed;
-    for (;;) {
+    QString why; // (the first that failed)
+    QStringList failed, left; // (left: they use what a failed one gives)
+    bool cancelled = false;
+    while (!cancelled) {
         QString next;
+        bool more = false;
         for (const QString& name : outOfDateOperations()) {
-            if (failed.contains(name))
+            if (failed.contains(name) || left.contains(name))
                 continue;
-            const QStringList inputs = partInputs(*document(), name);
-            const bool waits = std::any_of(inputs.begin(), inputs.end(), [&](const QString& i) {
-                const QString by = madeBy(*document(), i);
-                const Analysis* a = by.isEmpty() ? nullptr : document()->analysis(by);
-                return a && a->manual && !failed.contains(by) && document()->outOfDate(by);
-            });
-            if (!waits) {
+            QStringList seen{name}, uses;
+            addOperationsUsed(*document(), name, seen, uses);
+            const auto any = [&](auto&& is) { return std::any_of(uses.begin(), uses.end(), is); };
+            if (any([&](const QString& n) { return failed.contains(n) || left.contains(n); })) {
+                left << name;
+                more = true;
+            } else if (!any([&](const QString& n) { return document()->outOfDate(n); })) {
                 next = name;
                 break;
             }
         }
-        if (next.isEmpty())
+        if (next.isEmpty()) {
+            if (more)
+                continue; // (others may use those)
             break;
+        }
         m_analysis->select(next);
-        const quint64 before = document()->changeset();
-        m_analysis->calculate();
-        if (document()->changeset() == before || document()->outOfDate(next))
+        switch (m_analysis->calculate()) {
+        case AnalysisPane::Outcome::Cancelled:
+            cancelled = true;
+            break;
+        case AnalysisPane::Outcome::Failed:
+            if (failed.isEmpty())
+                why = m_analysis->problem();
             failed << next;
+            break;
+        case AnalysisPane::Outcome::Done:
+            // (still old, as if it changed what it uses: not again and again)
+            if (document()->outOfDate(next)) {
+                if (failed.isEmpty())
+                    why = tr("It is out of date again once calculated");
+                failed << next;
+            }
+            break;
+        }
     }
     if (!failed.isEmpty()) {
+        QStringList told{tr("Could not be calculated: %1").arg(failed.join(QStringLiteral(", ")))};
+        if (!left.isEmpty())
+            told << tr("Not calculated, as they use it: %1").arg(left.join(QStringLiteral(", ")));
         setMode(Mode::Analysis);
         m_analysis->select(failed.first());
-        m_analysis->calculate(); // (why it cannot be, under its editor)
-        showError(tr("Could not be calculated: %1").arg(failed.join(QStringLiteral(", "))));
+        // (why, under its editor: it stays there)
+        m_analysis->setProblem((QStringList{why} + told).join(QLatin1Char('\n')));
+        showError(told.join(QStringLiteral(". ")));
     } else if (!shown.isEmpty()) {
         m_analysis->select(shown);
     }
     updateStale();
+    if (cancelled && failed.isEmpty())
+        statusBar()->showMessage(tr("Stopped: %n operation(s) still to calculate", nullptr,
+                                    int(outOfDateOperations().size())),
+                                 8000);
 }
 
 // --- under the page ---

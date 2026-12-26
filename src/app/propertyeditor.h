@@ -146,6 +146,12 @@ private:
     // Veusz BoolSwitch and ChoiceSwitch: a setting that does nothing for
     // what another one is set to
     bool hiddenBySwitch(const Setting& s) const;
+    // whether it does nothing now, by either, and is not to be shown
+    bool unused(const Setting& s) const;
+    // the expression or the binding that gives it, told (empty: none), and
+    // what gives the kind a fill is of
+    QString drivenBy(const Setting& s) const;
+    QString kindDrivenBy(const SettingsGroup& fill) const;
     // (Feusz, knowledge.md §3.3) a fill is of one kind, chosen first; only
     // what that kind uses is shown after it
     enum class FillKind { Color, Gradient, Pattern };

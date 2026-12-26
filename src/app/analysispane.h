@@ -35,7 +35,8 @@ public:
     // a new operation of a kind, chosen in the editor; its name
     QString addOperation(const QString& kind, const QVariantMap& settings = {});
     // the operation shown calculated now, on another thread
-    void calculate();
+    enum class Outcome { Done, Failed, Cancelled }; // (failed: problem() is why)
+    Outcome calculate();
     // the function it gives (empty: none)
     QString curve() const;
     // the parts the function is a sum of, as expressions of x: the peaks of a

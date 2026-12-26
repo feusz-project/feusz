@@ -7894,6 +7894,188 @@ private slots:
         doc.setModified(false);
     }
 
+    // what an expression or a binding gives is not replaced by the choice of a
+    // fill's type, and what a binding sets is shown, used or not
+    void computedSettingsKept() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        MainWindow w;
+        w.resize(1300, 900);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        doc.setTrusted(true);
+        feusz::CommandInterface ci(doc);
+        ci.SetVariable(QStringLiteral("off"), QStringLiteral("1"));
+        ci.To(QStringLiteral("/page1/graph1"));
+        ci.Add(QStringLiteral("rect"));
+        const QString rect = QStringLiteral("/page1/graph1/rect1");
+        const QString fill = rect + QStringLiteral("/Fill/");
+        const auto setting = [&](const QString& p) { return doc.resolveSetting(nullptr, p); };
+        const auto kind = [&] {
+            QTest::qWait(30);
+            (void)allEditors(w);
+            return w.findChild<QComboBox*>(QStringLiteral("FillKind"));
+        };
+        doc.applyOperation(feusz::OperationSettingSet::expression(
+            fill + QStringLiteral("hide"), QStringLiteral("off > 0")));
+        QVERIFY(setting(fill + QStringLiteral("hide"))->state().expression);
+        w.selectWidget(rect, QStringLiteral("new"));
+        QComboBox* combo = kind();
+        QVERIFY(combo && combo->isEnabled());
+        const int gradient = combo->findText(QStringLiteral("Gradient"));
+        combo->setCurrentIndex(gradient);
+        emit combo->activated(gradient);
+        QTest::qWait(30);
+        QCOMPARE(setting(fill + QStringLiteral("gradient"))->value().toString(),
+                 QStringLiteral("vertical"));
+        QVERIFY(setting(fill + QStringLiteral("hide"))->state().expression); // (kept)
+        QVERIFY(w.statusBar()->currentMessage().contains(QStringLiteral("hidden")));
+        doc.applyOperation(feusz::OperationSettingSet::expression(
+            fill + QStringLiteral("gradient"), QStringLiteral("'none' if off else 'radial'")));
+        combo = kind();
+        QVERIFY(combo && !combo->isEnabled());
+        QVERIFY(!combo->toolTip().isEmpty());
+
+        // an axis' minimum set by a binding, though a link gives the range
+        ci.Add(QStringLiteral("axis-function"));
+        const QString axis = QStringLiteral("/page1/graph1/axis-function1");
+        ci.Set(axis + QStringLiteral("/linked"), true);
+        w.selectWidget(axis, QStringLiteral("new"));
+        QTest::qWait(30);
+        QVERIFY(!editorOf(w, axis + QStringLiteral("/min")));
+        ci.Add(QStringLiteral("binding"),
+               {{QStringLiteral("values"), QStringLiteral("2")},
+                {QStringLiteral("targets"),
+                 QVariant::fromValue(feusz::PyTuple{{QStringLiteral("../axis-function1/min")}})}});
+        QTRY_VERIFY(editorOf(w, axis + QStringLiteral("/min")));
+        doc.setModified(false);
+#endif
+    }
+
+    // Calculate all: an operation that fails is run once, those using it are
+    // left, and Cancel stops
+    void calculateAllStops() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        doc.setTrusted(true);
+        feusz::CommandInterface ci(doc);
+        ci.SetData(QStringLiteral("y"), QVariantList{1, 2, 3, 4});
+        const auto add = [&](const char* name, const char* data) {
+            ci.AddOperation(QLatin1String(name), QStringLiteral("Statistics"),
+                            {{QStringLiteral("data"), QLatin1String(data)}},
+                            QStringLiteral("manual"));
+        };
+        add("a", "y");
+        add("b", "y*k");
+        ci.SetVariable(QStringLiteral("k"), QStringLiteral("a.mean")); // (between the two)
+        add("c", "y*2");
+        const auto undone = [&] { return doc.undoDescriptions().size(); };
+        // cancelled: nothing more is run
+        auto before = undone();
+        QTimer::singleShot(0, &w, [&] {
+            if (auto* p = w.findChild<QProgressDialog*>())
+                emit p->canceled();
+        });
+        w.calculateAll();
+        QCOMPARE(undone(), before);
+        QCOMPARE(w.outOfDateOperations().size(), 3);
+        w.calculateAll();
+        QVERIFY(w.outOfDateOperations().isEmpty());
+        // a fails: b, which has results of before, is not calculated from them
+        ci.AddOperation(QStringLiteral("a"), QStringLiteral("Statistics"),
+                        {{QStringLiteral("data"), QStringLiteral("nothere")}},
+                        QStringLiteral("manual"));
+        add("b", "y*k*2");
+        add("c", "y*3");
+        before = undone();
+        w.calculateAll();
+        QCOMPARE(undone(), before + 1); // (c)
+        QCOMPARE(w.outOfDateOperations(), (QStringList{QStringLiteral("a"), QStringLiteral("b")}));
+        QCOMPARE(w.analysisPane()->current(), QStringLiteral("a"));
+        const QStringList told = w.analysisPane()->problem().split(QLatin1Char('\n'));
+        QVERIFY(told.size() >= 3 && !told.first().isEmpty());
+        QVERIFY(told.last().endsWith(QStringLiteral(": b")));
+        doc.setModified(false);
+#endif
+    }
+
+    // parts of the same names in a graph's data scope, and data that can be
+    // named only there
+    void partsInDataScope() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        doc.setTrusted(true);
+        feusz::CommandInterface ci(doc);
+        const QString graph = QStringLiteral("/page1/graph1");
+        ci.SetVariable(QStringLiteral("k"), QStringLiteral("3"));
+        ci.SetVariable(QStringLiteral("run/k"), QStringLiteral("7"));
+        ci.SetVariable(QStringLiteral("m"), QStringLiteral("5"));
+        ci.SetFunction(QStringLiteral("f"), QStringLiteral("2*x"), {QStringLiteral("x")});
+        ci.SetFunction(QStringLiteral("run/f"), QStringLiteral("9*x"), {QStringLiteral("x")});
+        ci.Set(graph + QStringLiteral("/dataScope"), QStringLiteral("run"));
+        const auto add = [&](const char* part, const char* action) {
+            w.selectWidget(graph, QStringLiteral("new"));
+            w.showPart(QLatin1String(part));
+            w.findChild<QAction*>(QLatin1String(action))->trigger();
+            return w.selectedWidgetPath();
+        };
+        const auto text = [&](const QString& path) {
+            return doc.resolveSetting(nullptr, path)->value().toString();
+        };
+        QString made = add("k", "VariableLabel");
+        QCOMPARE(text(made + QStringLiteral("/label")), QStringLiteral("k = %{{ `/k` }}%"));
+        made = add("run/k", "VariableLabel");
+        QVERIFY(!text(made + QStringLiteral("/label")).contains(QStringLiteral("`/k`")));
+        made = add("m", "VariableLabel"); // (hidden by none: as ever)
+        QCOMPARE(text(made + QStringLiteral("/label")), QStringLiteral("m = %{{ m }}%"));
+        made = add("f", "FunctionPlot");
+        QCOMPARE(text(made + QStringLiteral("/function")), QStringLiteral("`/f`"));
+        add("f", "FunctionEquation");
+        const auto r = feusz::render::renderPage(doc, *feusz::render::pages(doc).front());
+        QVERIFY2(r.warnings.isEmpty() && r.error.isEmpty(), qPrintable(r.warnings.join(u'\n')));
+        // (what is drawn: the texts of the labels)
+        QStringList drawn;
+        for (const auto& [name, want] : {std::pair{"label1", "k = 3"}, std::pair{"label2", "k = 7"}}) {
+            const auto* s = doc.resolveSetting(nullptr, graph + QLatin1Char('/') + QLatin1String(name) +
+                                                            QStringLiteral("/label"));
+            const feusz::SettingWidgetScope scope(s);
+            drawn << feusz::expressionEvaluator()->evaluateText(
+                doc, s->value().toString().section(QStringLiteral("{{"), 1).section(QStringLiteral("}}"), 0, 0).trimmed());
+            QVERIFY2(QLatin1String(want).endsWith(drawn.last()), qPrintable(drawn.last()));
+        }
+
+        // a fit of data that cannot be named outside: told, not x and y
+        ci.SetData(QStringLiteral("x"), QVariantList{1.0, 2.0, 3.0});
+        ci.SetData(QStringLiteral("y"), QVariantList{1.0, 2.0, 3.0});
+        ci.SetData(QStringLiteral("my run/a"), QVariantList{1.0, 2.0, 3.0},
+                   QVariantList{0.1, 0.1, 0.1});
+        ci.To(graph);
+        ci.Add(QStringLiteral("xy"), {{QStringLiteral("dataScope"), QStringLiteral("/my run")},
+                                      {QStringLiteral("xData"), QStringLiteral("a")},
+                                      {QStringLiteral("yData"), QStringLiteral("a_serr*2")}});
+        w.selectWidget(graph + QStringLiteral("/xy1"), QStringLiteral("new"));
+        w.fitSelected();
+        QCOMPARE(w.mode(), MainWindow::Mode::Analysis);
+        const auto* fit = doc.analysis(w.analysisPane()->current());
+        QVERIFY(fit);
+        QCOMPARE(fit->settings.value(QStringLiteral("y")).toString(), QString());
+        QTRY_VERIFY(w.analysisPane()->problem().contains(graph + QStringLiteral("/xy1")));
+        doc.setModified(false);
+#endif
+    }
+
     // (knowledge.md §3.1) Back and Forward: where the user was, the document as
     // it is
     void backAndForward() {

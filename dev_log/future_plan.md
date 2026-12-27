@@ -80,39 +80,55 @@ relevant). Every open issue is listed below.
 
 ## 4. Stages E–G (from the plan)
 
+In order of priority (2026-12-27). It follows from what Feusz is for
+(`project_plan.md` §1): what strengthens a figure as a document that can be
+reproduced comes first, and more kinds of analysis are not a goal by
+themselves.
+
+### High
+
+- **Documentation:** English getting-started material with editable samples,
+  a Sphinx manual with the API generated, and a web site at feusz.github.io.
+  The tree of widgets is the main strength and also the first hurdle, so
+  begin with that.
+- **`pip install feusz`:** wheels for Linux (`auditwheel`) and macOS
+  (`delocate`); the `feusz` wheel on PyPI, tested beside PyQt and PySide and
+  without a Qt development setup. It makes scripts equal to the window in
+  practice.
+- **General release (stage F):** the table of supported systems, and
+  `docs/veusz.md` kept up to date.
+
+### Medium
+
+- **Documents in images:** decide SVG, PDF and WebP one by one. Check
+  where metadata is lost (image optimisers, pasting into Office).
 - **Signing:** Authenticode, Developer ID and notarisation (#831).
   Secrets in GitHub Environments. Sign the macOS bundle from the inside
   out before notarisation, instead of with `codesign --deep`.
-- **Publishing:** wheels for Linux (`auditwheel`) and macOS (`delocate`);
-  the `feusz` wheel on PyPI, tested beside PyQt and PySide and without a
-  Qt development setup. Linux: Flatpak, and an APT repository or PPA.
-- **Release for migration (stage F):** a migration guide, the table of
-  supported systems, the known differences from Veusz, distribution
-  channels.
-- **Documentation:** a Sphinx manual with the API generated, and English
-  getting-started material with editable samples. Web site at
-  feusz.github.io.
-- **Plugins:** a signed static catalogue in `feusz/plugins`, searchable
-  and installable from the application. Python plugins first.
-- **Icons:** new application, splash and menu icons (low priority). The
-  application icon is provisional.
-- **Documents in images:** decide SVG, PDF and WebP one by one. Check
-  where metadata is lost (image optimisers, pasting into Office).
 - **Performance:**
   - measure startup with unreachable recent files (target in the plan,
     §4.3);
   - screen LOD that keeps extremes;
   - finer redraws only after measurements;
   - long-run tests for memory, caches and threads.
-- **Veusz' slow start (D15):** find the cause on three systems and
-  write a workaround for Veusz users.
-- **Later scientific features:** wind roses, streamlines, probability
-  axes, importing matplotlib figures, true
+
+### Low
+
+- **Plugins:** a signed static catalogue in `feusz/plugins`, searchable
+  and installable from the application. Python plugins first. It can make up
+  for missing kinds of analysis, but needs users first.
+- **Linux packages:** Flatpak, and an APT repository or PPA.
+- **Later scientific features**, when asked for: wind roses, streamlines,
+  probability axes, importing matplotlib figures, true
   level-by-level adaptive refinement (with a point budget) for implicit
   functions (current `quadtree` mode refines all sign-change cells in
   one flat pass), matplotlib-style norms (symlog, centred, boundaries)
   and shared named colour scales.
 - **Data formats:** Parquet, Excel and SQLite, after demand is checked.
+- **Icons:** new application, splash and menu icons. The application icon
+  is provisional.
+- **Veusz' slow start (D15):** find the cause on three systems and
+  write a workaround for Veusz users.
 
 ## 5. The window and the analysis
 

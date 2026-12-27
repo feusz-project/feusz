@@ -2233,3 +2233,13 @@ approved it as the base from here on.
 - Checked by running the Python module: the fit, `Load()` of a program, methods
   in untrusted expressions, `#feusz:` lines and what is not supported. The rest
   was read in the sources. No code was changed and CTest was not run.
+
+## 2026-12-27: what Feusz is for, and the order of the remaining work
+
+- After a comparison with QtiPlot, LabPlot, SciDAVis and Datum Plot, by what
+  their web sites say, `project_plan.md` §1 says what Feusz is for (D34).
+- `future_plan.md` §4 is in order of priority: documentation and
+  `pip install feusz` first.
+- Owner's decision: no migration guide (D35). Stage F is now the general
+  release, with the same conditions.
+- `docs/veusz.md` tells its date and the versions compared.

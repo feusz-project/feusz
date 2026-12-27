@@ -1,6 +1,6 @@
 # Feusz project plan
 
-Updated 2026-12-26. This is the plan as it stands now. It merges:
+Updated 2026-12-27. This is the plan as it stands now. It merges:
 - the owner's first request (2026-12-02);
 - plan v3 (2026-12-02, written in Japanese);
 - the decisions the owner made after v3.
@@ -13,6 +13,23 @@ date. What was built is in `development_log.md`, the remaining work in
 
 Feusz ("a Fork of Veusz") rewrites the Veusz plotting application from
 scratch. The owner is one of Veusz' contributors.
+
+**What Feusz is for.** Feusz is for building the figure of a paper as a
+document that can be reproduced. It is not a program for data analysis that
+also draws graphs. Others (QtiPlot, SciDAVis, LabPlot, Datum Plot) begin with
+a table and end with a graph; Veusz and Feusz begin with the page, and data
+are what the figure refers to. Five things from one design make this work:
+- a figure has a structure, the tree of widgets;
+- its look follows rules (default styles, references);
+- data and figure are apart, so new data give the same figure;
+- a document is a script that can be read and compared;
+- the window, scripts and the command line are equal.
+
+Feusz adds to this: figures that stay editable in Word and PowerPoint,
+warnings about what was not drawn, and a fast core with its own Python.
+
+So Feusz does not compete by the number of analysis functions. An analysis
+belongs in it if the figure depends on it, as a fit does.
 
 Problems with Veusz that started the project:
 - Development, issues and pull requests move slowly.
@@ -97,6 +114,8 @@ These are the owner's decisions. Do not re-open them.
 | D31 | Functions (2026-12-25) | Have parameters with default values, which each plot may change. An expression can still be typed straight into a plot, with a button to register it as a function |
 | D32 | Results shown in plots (2026-12-25) | Labels refer to variables, equations and summaries by the existing `%{{ ... }}%`. No new widget type |
 | D33 | Variables in plot settings (2026-12-25) | Axis ranges, line widths and so on may use variables, as the last stage of this work |
+| D34 | What Feusz is for (2026-12-27) | A figure as a document that can be reproduced (§1). This gives the order of the remaining work (`future_plan.md` §4) |
+| D35 | Migration from Veusz (2026-12-27) | No migration guide. `docs/veusz.md` lists the differences and is kept up to date |
 
 Later decisions on single features are listed in `knowledge.md`, with
 their designs. These cover the dataset editor (E1–E12), dataset folders
@@ -455,7 +474,7 @@ SetToExpression('/page1/graph1/x/max', 'limit*1.1')
 | C: core alpha | Document, data, text, undo, basic GUI, 2D export, automated packages | GUI, Python and CLI give the same results; save and reload keep the meaning | Done (0.0.1–0.0.4) |
 | D: compatibility | All 2D and 3D widgets, data, fitting, compatibility level, `veusz.embed`, translations | All required features; no serious differences on old documents | Mostly done: GUI checks on macOS/Linux, MathML text, and one open Veusz-inherited doubt (`future_plan.md` §6) remain |
 | E: improved beta | Interaction, fitting, bars, implicit functions, colour API, #840/#842, signed packages | Each feature passes its tests | In progress: signing, and Linux/macOS wheels remain |
-| F: release for migration | Migration guide, supported systems, known differences, distribution channels | §9.3 | Not started |
+| F: general release | Supported systems, known differences, distribution channels | §9.3 | In progress: the differences are in `docs/veusz.md` |
 | G: extensions | Documents in images, OLE, plugins, icons, manual, web site | Each feature's acceptance tests | Partly done (PNG embedding, OLE) |
 | H: variables, functions and analysis | §7.6, plus the rearranged window, covariance errors, curve operations and peak fits (`future_plan.md` §5) | Each step can be released alone: its tests pass and existing documents give the same results | Built 2026-12-25–26; follow-up items in `future_plan.md` §5 |
 
@@ -483,7 +502,7 @@ helps but is never assumed in estimates.
 - Any claim of "almost the same" states the number of cases tested and
   lists the differences.
 
-### 9.3 Release for migration
+### 9.3 General release
 
 - No unimplemented features within the agreed scope.
 - No serious bugs: wrong numbers, damaged documents or missing output.

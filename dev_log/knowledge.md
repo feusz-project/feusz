@@ -637,7 +637,7 @@ Principle 6 (`project_plan.md` §3) says that a document's meaning does not
 change, while its §9.3 allows no wrong numbers. **Decided (D23):** Veusz' wrong
 numbers are corrected one by one. For each: a case that shows the fault, a test
 with the correct numbers, `test_golden` and `test_render` updated with the
-reason, and a row here, for the migration guide.
+reason, and a row here and in `docs/veusz.md`.
 
 | Behaviour | Veusz 4.2.1 | Feusz |
 |---|---|---|
@@ -672,7 +672,7 @@ reason, and a row here, for the migration guide.
 | Whiskers of a box plot (`1.5IQR`), a value exactly at Q3 + 1.5·IQR | An outlier; with an IQR of 0 the whisker is below the median | Inside the whisker, as Tukey's rule |
 | Last edge of the automatic bins of a histogram | Rounding can put it below the largest value, which is then not counted | The largest value itself |
 
-**The window**, also for the migration guide (decided on 2026-12-27; the
+**The window** (decided on 2026-12-27; the
 arrangement as a whole is in §3.1):
 
 | Where | Veusz 4.2.1 | Feusz | Why |

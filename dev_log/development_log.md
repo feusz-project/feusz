@@ -2081,9 +2081,9 @@ Items 1–4 of the next-stage defects from the UI review.
 
 ## 2026-12-27: The icons of parts and settings drawn anew
 
-After the opinions of Opus, Astra and Neon (`opinion_on_icon_design_by_*.md`):
-the icons from Veusz were of several styles, and seen in dark schemes only by
-white outlines.
+After the opinions of Opus, Astra and Neon (in Git's history, 1cf361c): the
+icons from Veusz were of several styles, and seen in dark schemes only by white
+outlines.
 
 - **89 icons redrawn** (39 of parts, 24 of settings, 26 of error bars), and the
   property editor's marks (shown, hidden, menu, linked): lines in the text's
@@ -2105,7 +2105,7 @@ white outlines.
 
 ## 2026-12-27: The new icons, after two reviews
 
-From `review_on_new_icons_v1_by_*.md` (Astra, Neon). The style stays; the owner
+From the reviews of Astra and Neon (in Git's history, 90def97). The style stays; the owner
 approved it as the base from here on.
 
 - **Seen at 16 px:** fills between contours, above and below a curve, and of
@@ -2122,6 +2122,9 @@ approved it as the base from here on.
   points in the 3D volume (its sides differ without colour too); two slashes
   for the broken axis (tried before, read worse); keeping drawn SVGs (no
   slowness seen); squares behind half-transparent gradients.
+- **Lines only stay so:** in the tree an axis and other parts without a colour
+  were blue, the colour of data.
+- Seen in the window at 125% and 150% on Windows 11, light and dark: sharp.
 - `iconsInSchemes` also counts the coloured pixels at 16 px. The drawings of
   before fail it, for the five fills and the key.
 - All 22 CTest targets' tests pass (the GUI's in ten parts).

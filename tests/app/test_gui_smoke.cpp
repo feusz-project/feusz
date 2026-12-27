@@ -13293,6 +13293,9 @@ private slots:
                 QVERIFY2(!icon.isNull(), qPrintable(name));
                 const QImage usual = icon.pixmap(48, 48).toImage();
                 const QImage chosen = icon.pixmap(QSize(48, 48), QIcon::Selected).toImage();
+                // (a tree draws them "on", and they keep their colours, or
+                // have none: an axis was blue, as data are)
+                QCOMPARE(icon.pixmap(QSize(48, 48), QIcon::Normal, QIcon::On).toImage(), usual);
                 for (const auto role : {QPalette::Window, QPalette::Base, QPalette::Button})
                     if (contrastOf(usual, pal.color(role)) < 4.5)
                         low << QLatin1String(scheme) + QLatin1Char(' ') + name;
@@ -13332,11 +13335,6 @@ private slots:
             for (const char* name : {"button_ellipse", "error_box", "button_line"}) {
                 const QImage image =
                     feusz::app::icon(QLatin1String(name)).pixmap(48, 48).toImage();
-                // (a tree draws them "on", and they keep their colours)
-                QCOMPARE(feusz::app::icon(QLatin1String(name))
-                             .pixmap(QSize(48, 48), QIcon::Normal, QIcon::On)
-                             .toImage(),
-                         image);
                 QSet<QRgb> colors;
                 for (int y = 0; y < image.height(); ++y)
                     for (int x = 0; x < image.width(); ++x)

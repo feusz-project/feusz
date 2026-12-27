@@ -13,8 +13,6 @@
 #include <QStyle>
 #include <QSvgRenderer>
 
-#include <algorithm>
-
 namespace feusz::app {
 
 namespace {
@@ -35,14 +33,13 @@ constexpr struct {
 // when they are drawn, so they follow the colour scheme
 class LineIcon : public QIconEngine {
 public:
-    explicit LineIcon(QByteArray svg, QColor own = {})
-        : m_svg(std::move(svg)), m_own(own), m_tells(std::ranges::any_of(kIconColors, [&](auto& c) {
-              return m_svg.contains(c.light);
-          })) {}
+    // `part`: of a part or a setting, not of a command
+    LineIcon(QByteArray svg, bool part, QColor own = {})
+        : m_svg(std::move(svg)), m_part(part), m_own(own) {}
 
     void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override {
-        // (those that tell a kind keep their colours: trees draw all "on")
-        const bool on = state == QIcon::On && !m_tells && mode != QIcon::Disabled &&
+        // (parts keep their colours, which tell the kind: trees draw all "on")
+        const bool on = state == QIcon::On && !m_part && mode != QIcon::Disabled &&
                         mode != QIcon::Selected;
         const bool own = m_own.isValid() && mode != QIcon::Disabled;
         const QColor text = iconColor(QIcon::Normal);
@@ -70,12 +67,12 @@ public:
         paint(&p, QRect(QPoint(), size), mode, state);
         return out;
     }
-    QIconEngine* clone() const override { return new LineIcon(m_svg, m_own); }
+    QIconEngine* clone() const override { return new LineIcon(m_svg, m_part, m_own); }
 
 private:
     QByteArray m_svg;
+    bool m_part;
     QColor m_own;
-    bool m_tells; // (has one of kIconColors)
 };
 
 } // namespace
@@ -144,14 +141,14 @@ QIcon icon(const QString& name) {
     const QString file = QStringLiteral(":/icons/") + name + QStringLiteral(".svg");
     QIcon icon;
     if (QFile f(file); f.open(QIODevice::ReadOnly))
-        icon = QIcon(new LineIcon(f.readAll()));
+        icon = QIcon(new LineIcon(f.readAll(), !name.startsWith(QLatin1String("feusz-"))));
     cache.insert(name, icon);
     return icon;
 }
 
 QIcon icon(const QString& name, const QColor& color) {
     QFile f(QStringLiteral(":/icons/") + name + QStringLiteral(".svg"));
-    return f.open(QIODevice::ReadOnly) ? QIcon(new LineIcon(f.readAll(), color)) : QIcon();
+    return f.open(QIODevice::ReadOnly) ? QIcon(new LineIcon(f.readAll(), false, color)) : QIcon();
 }
 
 QIcon appIcon() {

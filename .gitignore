@@ -23,3 +23,6 @@ Thumbs.db
 # omit a rough plan
 docs/plan
 CL*.md
+
+# written from spec/ by docs/_ext/widget_pages.py
+/docs/widgets/

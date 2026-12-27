@@ -2282,3 +2282,14 @@ approved it as the base from here on.
   `src/core/vszreader.cpp`, so a new command needs its description.
 - The guide has its script for an ordinary Python beside the one for the
   window. `test_guide_script` runs it on the examples.
+
+## 2026-12-27: the manual
+
+- `docs/` builds with Sphinx: the guide, the notes, the differences from Veusz,
+  the commands (from `feusz/commands.py`) and a page for each of the widgets
+  with its settings, their types, defaults and values, written from `spec/` by
+  `docs/_ext/widget_pages.py`. Feusz need not be built. `docs/python.md` tells
+  what differs between the window and the package.
+- `test_widget_pages` compares the settings of every widget with those of the
+  core. The workflow `docs.yml` builds the manual with warnings as errors; it is
+  not published yet.

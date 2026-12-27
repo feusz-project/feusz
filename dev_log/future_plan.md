@@ -87,14 +87,18 @@ themselves.
 
 ### High
 
-- **Documentation:** a Sphinx manual with the API generated (from
-  `feusz/commands.py`), and a web site at feusz.github.io. The first guide is there (`docs/getting-started.md`
-  with `examples/`, from the tree of widgets to a second measurement in the
-  same figure); others can follow it, each with its document in `examples/`.
+- **Documentation:** a web site at feusz.github.io with the manual, which
+  `docs/` builds and the CI checks (GitHub Pages is not set up). The first
+  guide is there (`docs/getting-started.md` with `examples/`, from the tree of
+  widgets to a second measurement in the same figure); others can follow it,
+  each with its document in `examples/`.
 - **`pip install feusz`:** wheels for Linux (`auditwheel`) and macOS
   (`delocate`); the `feusz` wheel on PyPI, tested beside PyQt and PySide and
   without a Qt development setup. It makes scripts equal to the window in
-  practice.
+  practice. Without a Qt setup, test installing, loading, fitting, export and
+  saving. Then, from the memo on the package (2026-12): a PNG file with its
+  document inside from `Export()`, and a plot window with `GetClick()` only if
+  a use for it comes up.
 - **General release (stage F):** the table of supported systems, and
   `docs/veusz.md` kept up to date.
 

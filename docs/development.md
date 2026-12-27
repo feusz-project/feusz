@@ -116,6 +116,20 @@ For editable Office plots on Windows, run
 `bin\feusz_ole.exe -regserverperuser` from the extracted folder.
 Run `bin\feusz_ole.exe -unregserverperuser` before deleting that folder.
 
+## Manual
+
+`docs/` is also a manual with search and a page for each widget and each
+command. The descriptions are those in `src/pymodule/feusz` and `spec/`; Feusz
+need not be built:
+
+```console
+python -m pip install -r docs/requirements.txt
+python -m sphinx -W -b html docs out/manual
+```
+
+`docs/index.md` and `docs/python.md` are for the manual; the other pages can be
+read on GitHub as well.
+
 ## Python package (prototype)
 
 `import feusz` builds documents with Veusz' commands from an ordinary

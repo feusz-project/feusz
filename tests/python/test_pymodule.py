@@ -14,6 +14,17 @@ import unittest
 import feusz
 
 
+def sorted_like(names):
+    """Settings before groups at each level, as NodeChildren is asked."""
+    names = list(names)
+    out = [n for n in names if "/" not in n]
+    groups = dict.fromkeys(n.split("/")[0] for n in names if "/" in n)
+    for g in groups:
+        out += [g + "/" + n for n in sorted_like([n[len(g) + 1:] for n in names
+                                                  if n.startswith(g + "/")])]
+    return out
+
+
 class TestModule(unittest.TestCase):
     def make(self):
         doc = feusz.Document()
@@ -115,6 +126,54 @@ class TestModule(unittest.TestCase):
             doc.SetData("x", [1], nothing=1)
         with self.assertRaises(RuntimeError):
             doc.NoCommand()
+
+    # the manual's pages of widgets: the settings there are
+    def test_widget_pages(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
+                                        "docs", "_ext"))
+        try:
+            import widget_pages
+        finally:
+            del sys.path[0]
+        widgets = widget_pages.merged()
+        pages = widget_pages.pages()
+        self.assertIn("implicit.md", pages)
+        doc = feusz.Document()
+
+        def settings(path):
+            for name in doc.NodeChildren(path, "setting"):
+                yield name
+            for group in doc.NodeChildren(path, "settinggroup"):
+                for name in settings(path.rstrip("/") + "/" + group):
+                    yield group + "/" + name
+
+        def described(items):
+            for i in items:
+                if i["kind"] == "setting":
+                    yield i["name"]
+                else:
+                    for name in described(i["items"]):
+                        yield i["name"] + "/" + name
+
+        checked = 0
+        made = {"document": "/"}
+        def make(kind):
+            if kind not in made:
+                parent = make(widgets[kind]["allowedparents"][0] if kind != "grid" else "page")
+                made[kind] = parent.rstrip("/") + "/" + doc.Add(kind, widget=parent, autoadd=False)
+            return made[kind]
+        for kind, w in widgets.items():
+            if kind != "document" and not w["allowedparents"]:
+                continue
+            path = make(kind)
+            self.assertEqual(list(settings(path)),
+                             sorted_like(described(w["settings"]["items"])), kind)
+            for name in described(w["settings"]["items"]):
+                text = pages[kind + ".md"]
+                group, _, leaf = name.rpartition("/")
+                if "`%s`" % leaf in text:
+                    checked += 1
+        self.assertGreater(checked, 2000)
 
     # docs/getting-started.md: its script for an ordinary Python, run on
     # copies of the examples

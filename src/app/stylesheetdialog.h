@@ -31,6 +31,7 @@ public:
     QString loadFrom(const QString& filename, QString* warning = nullptr);
 
 private:
+    void fillStyles();
     void showStyle();
 
     Document* m_doc;

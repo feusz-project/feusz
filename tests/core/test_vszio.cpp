@@ -391,6 +391,21 @@ private slots:
         Document back;
         QVERIFY(loadCommandScript(back, veusz).ok);
         QCOMPARE(saved(back), feusz);
+
+        // the default style of a widget type of Feusz' own
+        const QString style = QStringLiteral("/StyleSheet/implicit/Line/width");
+        const QString line = QStringLiteral("/page1/graph1/implicit1/Line/width");
+        QCOMPARE(doc.findSetting(line)->value().toString(), QStringLiteral("0.5pt"));
+        ci.To(QStringLiteral("/"));
+        ci.Set(style, QStringLiteral("3pt"));
+        QCOMPARE(doc.findSetting(line)->value().toString(), QStringLiteral("3pt"));
+        QVERIFY(feuszOnlyFeatures(doc).contains(style));
+        QVERIFY(saved(doc, Dialect::Veusz)
+                    .contains(QLatin1String("\n#feusz: Set('StyleSheet/implicit/Line/width', '3pt')\n")));
+        Document styled;
+        QVERIFY(loadCommandScript(styled, saved(doc, Dialect::Veusz)).ok);
+        QCOMPARE(saved(styled), saved(doc));
+        QCOMPARE(styled.findSetting(line)->value().toString(), QStringLiteral("3pt"));
     }
 
     // values and import arguments of Feusz' own: these were written as if

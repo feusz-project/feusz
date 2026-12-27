@@ -1475,6 +1475,14 @@ private slots:
         QCOMPARE(shown(fn, "fnx fny fnz"), QStringLiteral("fnz"));
         ci.Set(fn + QStringLiteral("/mode"), QStringLiteral("x,z=fns(y)"));
         QCOMPARE(shown(fn, "fnx fny fnz"), QStringLiteral("fnx fnz"));
+        ci.Set(fn + QStringLiteral("/mode"), QStringLiteral("x,y,z=fns(u,v)"));
+        QCOMPARE(shown(fn, "fnx fny fnz"), QStringLiteral("fnx fny fnz"));
+        // (each mode has a function to give)
+        const auto* mode = w.document()->findSetting(fn + QStringLiteral("/mode"));
+        for (const QVariant& v : mode->spec().choices) {
+            ci.Set(fn + QStringLiteral("/mode"), v);
+            QVERIFY2(!shown(fn, "fnx fny fnz").isEmpty(), qPrintable(v.toString()));
+        }
     }
 
     void dockSizesKept() {
@@ -11994,7 +12002,23 @@ private slots:
         feusz::app::StylesheetDialog d(&doc);
         auto* list = d.findChild<QListWidget*>(QStringLiteral("StylesList"));
         QVERIFY(list->count() > 10);
-        QCOMPARE(list->item(0)->data(Qt::UserRole).toString(), QStringLiteral("Line"));
+        QCOMPARE(list->currentItem()->data(Qt::UserRole).toString(), QStringLiteral("Line"));
+        // in groups as those of the Insert menu, with none under "Other"
+        QStringList headings, names;
+        for (int i = 0; i < list->count(); ++i) {
+            const QString name = list->item(i)->data(Qt::UserRole).toString();
+            QCOMPARE(name.isEmpty(), !(list->item(i)->flags() & Qt::ItemIsSelectable));
+            (name.isEmpty() ? headings : names)
+                << (name.isEmpty() ? list->item(i)->text() : name);
+        }
+        QCOMPARE(headings, (QStringList{"General", "Graph", "Axis", "Plot", "Annotate", "Shape",
+                                        "Picture"}));
+        // (one for each type that is drawn: Feusz' own too)
+        for (const QString& type : doc.spec().widgetTypeNames())
+            if (type != QLatin1String("generic") && type != QLatin1String("binding"))
+                QCOMPARE(names.count(type), 1);
+        QCOMPARE(names.indexOf(QStringLiteral("implicit")),
+                 names.indexOf(QStringLiteral("function")) + 1);
         auto paths = [&](const QString& editor) {
             QStringList out;
             auto* tabs = d.findChild<feusz::app::FormattingTabs*>(editor);
@@ -12014,6 +12038,10 @@ private slots:
         auto* tabs = d.findChild<feusz::app::FormattingTabs*>(QStringLiteral("StyleFormatting"));
         d.show();
         QVERIFY(QTest::qWaitForWindowExposed(&d));
+        if (const QString shot = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !shot.isEmpty())
+            QVERIFY(d.grab().save(QFileInfo(shot).path() + QLatin1Char('/') +
+                                  QFileInfo(shot).completeBaseName() +
+                                  QStringLiteral("-styles.png")));
         // (room for them: as much as for the properties)
         QVERIFY(tabs->height() * 5 >
                 d.findChild<PropertyEditor*>(QStringLiteral("StyleProperties"))->height() * 4);

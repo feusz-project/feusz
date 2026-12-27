@@ -51,6 +51,12 @@ def merged():
     widgets = spec["widgets"]
     for name, w in own["newWidgets"].items():
         widgets[name] = dict(w, feusz=True)
+        if w["isplotter"]:  # (its default style)
+            sheet = next(i for i in spec["root_settings"]["items"] if i["name"] == "StyleSheet")
+            items = [dict(i, feusz=True) for i in copy.deepcopy(w["settings"]["items"])
+                     if i["name"] not in ("dataScope", "Color")]
+            sheet["items"].append({"kind": "settings", "name": name, "usertext": name,
+                                   "class": w["settings"]["class"], "items": items})
     for name, rules in own["widgets"].items():
         items = widgets[name]["settings"]["items"]
         for rule in rules:

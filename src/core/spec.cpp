@@ -254,6 +254,22 @@ void Spec::addExtensions(const QByteArray& json) {
             throw Error(QStringLiteral("Spec extensions: widget type '%1' exists").arg(it.key()));
         WidgetTypeSpec t = parseWidgetType(it.key(), it.value().toObject());
         t.feuszOnly = true;
+        // Its default style, as Veusz has for each of its types: without
+        // the settings Feusz gives to all plotters, which have none
+        if (t.isPlotter) {
+            SpecNode style = t.settings;
+            style.groupName = style.groupUsertext = t.name;
+            style.groupPixmap = QStringLiteral("button_") + t.name;
+            std::erase_if(style.children, [](const SpecNode& n) {
+                return n.name() == QLatin1String("dataScope") || n.name() == QLatin1String("Color");
+            });
+            markFeuszOnly(style);
+            const auto sheet = std::find_if(
+                m_rootSettings.children.begin(), m_rootSettings.children.end(),
+                [](const SpecNode& n) { return n.isGroup && n.groupName == QLatin1String("StyleSheet"); });
+            if (sheet != m_rootSettings.children.end())
+                sheet->children.push_back(std::move(style));
+        }
         m_widgets.insert(t.name, std::move(t));
     }
     const QJsonObject widgets = doc.object().value(QStringLiteral("widgets")).toObject();

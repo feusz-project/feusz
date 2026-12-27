@@ -11,6 +11,7 @@
 #include "core/vszwriter.h"
 #include "core/widget.h"
 #include "icons.h"
+#include "insertgroups.h"
 #include "propertyeditor.h"
 #include "translation.h"
 
@@ -25,6 +26,9 @@
 #include <QSplitter>
 #include <QVBoxLayout>
 
+#include <algorithm>
+#include <utility>
+
 namespace feusz::app {
 
 StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(parent), m_doc(doc) {
@@ -36,21 +40,7 @@ StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(par
     m_styles = new QListWidget(this);
     m_styles->setObjectName(QStringLiteral("StylesList"));
     m_styles->setMinimumWidth(100);
-    for (const auto& node : m_doc->root()->settings().children()) {
-        if (!node->isGroup() || node->name() != QLatin1String("StyleSheet"))
-            continue;
-        for (const auto& style : static_cast<const SettingsGroup*>(node.get())->children()) {
-            if (!style->isGroup())
-                continue;
-            const auto* g = static_cast<const SettingsGroup*>(style.get());
-            auto* item = new QListWidgetItem(
-                g->usertext().isEmpty() ? g->name() : specText(g->usertext()), m_styles);
-            item->setData(Qt::UserRole, g->name());
-            // Veusz StylesheetDialog: each with its group's icon
-            if (!g->pixmap().isEmpty())
-                item->setIcon(icon(g->pixmap()));
-        }
-    }
+    fillStyles();
 
     m_properties = new PropertyEditor(m_doc, PropertyEditor::Mode::Properties, this);
     m_properties->setObjectName(QStringLiteral("StyleProperties"));
@@ -74,7 +64,7 @@ StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(par
     split->setStretchFactor(1, 1);
 
     connect(m_styles, &QListWidget::currentRowChanged, this, &StylesheetDialog::showStyle);
-    m_styles->setCurrentRow(0);
+    m_styles->setCurrentRow(1); // (after the first heading)
 
     auto* save = new QPushButton(tr("Save…"), this);
     save->setToolTip(tr("Save stylesheet to a file"));
@@ -131,6 +121,57 @@ StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(par
 }
 
 StylesheetDialog::~StylesheetDialog() = default;
+
+void StylesheetDialog::fillStyles() {
+    // (Veusz lists them by name; here as the Insert menu groups them)
+    QList<const SettingsGroup*> styles;
+    for (const auto& node : m_doc->root()->settings().children())
+        if (node->isGroup() && node->name() == QLatin1String("StyleSheet"))
+            for (const auto& style : static_cast<const SettingsGroup*>(node.get())->children())
+                if (style->isGroup())
+                    styles << static_cast<const SettingsGroup*>(style.get());
+
+    const auto add = [this, &styles](const QString& heading, const QStringList& names) {
+        bool first = true;
+        for (const QString& name : names) {
+            const auto at = std::find_if(styles.begin(), styles.end(),
+                                         [&](const SettingsGroup* g) { return g->name() == name; });
+            if (at == styles.end())
+                continue;
+            const SettingsGroup* g = *at;
+            styles.erase(at);
+            if (std::exchange(first, false)) {
+                auto* h = new QListWidgetItem(heading, m_styles);
+                h->setFlags(Qt::NoItemFlags);
+                QFont f = m_styles->font();
+                f.setBold(true);
+                h->setFont(f);
+            }
+            auto* item = new QListWidgetItem(
+                g->usertext().isEmpty() ? g->name() : specText(g->usertext()), m_styles);
+            item->setData(Qt::UserRole, g->name());
+            // Veusz StylesheetDialog: each with its group's icon
+            if (!g->pixmap().isEmpty())
+                item->setIcon(icon(g->pixmap()));
+        }
+    };
+    add(tr("General"), {QStringLiteral("Line"), QStringLiteral("Font"), QStringLiteral("document"),
+                        QStringLiteral("page")});
+    for (const InsertGroup& group : insertGroups()) {
+        QStringList names;
+        for (const auto& part : group.parts)
+            names += part.types;
+        // (no Insert command of its own: an operation adds it)
+        if (const qsizetype i = names.indexOf(QLatin1String("function")); i >= 0)
+            names.insert(i, QStringLiteral("fit"));
+        add(insertText(group.title), names);
+    }
+    // (none is left out, whatever the menu has)
+    QStringList rest;
+    for (const SettingsGroup* g : std::as_const(styles))
+        rest << g->name();
+    add(tr("Other"), rest);
+}
 
 void StylesheetDialog::showStyle() {
     // Veusz slotStyleItemChanged()

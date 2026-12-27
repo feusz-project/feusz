@@ -2311,3 +2311,15 @@ approved it as the base from here on.
   `FEUSZ_REQUIRE_QT_BINDINGS` it fails rather than being skipped.
 - Found by trying it in the slim image: `import feusz` failed, as `auditwheel`
   takes Expat for a library every Linux has. It is now in the wheel.
+
+## 2026-12-27: function3d's fields, and the list of default styles
+
+- `function3d` with the mode `x,y,z=fns(u,v)` showed none of its three
+  functions: Feusz' own mode was missing where fields a mode does not use are
+  hidden. The test now goes through every mode.
+- Edit → Default styles has `implicit`, which had no default style at all, as
+  the styles come from Veusz' specification. Feusz' own plotters now get one
+  (`StyleSheet/implicit/...`); in a `.vsz` it is a comment for Veusz.
+- The styles are listed in the groups of the Insert menu, not by name.
+- The owner's ideas on SVG files with their document, dropped files, plugins and
+  custom definitions are in `future_plan.md` §4 and §5.

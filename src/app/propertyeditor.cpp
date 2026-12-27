@@ -837,13 +837,13 @@ bool PropertyEditor::hiddenBySwitch(const Setting& s) const {
         add("whiskermode values", use("BoolSwitch", "calculate", on));
         add("boxmin whiskermin boxmax whiskermax mean median",
             use("BoolSwitch", "calculate", off));
-        // function3d.py
+        // function3d.py, and Feusz' surface of two variables (all three)
         add("fnx", use("ChoiceSwitch", "mode",
-                       QStringLiteral("x=fn(y,z)|x,y,z=fns(t)|x,y=fns(z)|x,z=fns(y)")));
+                       QStringLiteral("x=fn(y,z)|x,y,z=fns(t)|x,y,z=fns(u,v)|x,y=fns(z)|x,z=fns(y)")));
         add("fny", use("ChoiceSwitch", "mode",
-                       QStringLiteral("y=fn(x,z)|x,y,z=fns(t)|x,y=fns(z)|y,z=fns(x)")));
+                       QStringLiteral("y=fn(x,z)|x,y,z=fns(t)|x,y,z=fns(u,v)|x,y=fns(z)|y,z=fns(x)")));
         add("fnz", use("ChoiceSwitch", "mode",
-                       QStringLiteral("z=fn(x,y)|x,y,z=fns(t)|y,z=fns(x)|x,z=fns(y)")));
+                       QStringLiteral("z=fn(x,y)|x,y,z=fns(t)|x,y,z=fns(u,v)|y,z=fns(x)|x,z=fns(y)")));
         return out;
     }();
     for (const Use& u : uses.value(s.name())) {

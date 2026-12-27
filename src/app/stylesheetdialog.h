@@ -14,6 +14,7 @@ class Document;
 
 namespace feusz::app {
 
+class FormattingTabs;
 class PropertyEditor;
 
 class StylesheetDialog : public QDialog {
@@ -35,7 +36,7 @@ private:
     Document* m_doc;
     QListWidget* m_styles;
     PropertyEditor* m_properties;
-    PropertyEditor* m_formatting;
+    FormattingTabs* m_formatting;
 };
 
 } // namespace feusz::app

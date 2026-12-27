@@ -329,6 +329,8 @@ ExportDialog::ExportDialog(Document* doc, const QString& docFilename, int curren
     for (QAbstractButton* b : m_pageGroup->buttons())
         if (b->property("pages").toString() == m_pages)
             b->click();
+    // (Veusz' width: the end of a path at least is to be seen)
+    resize(sizeHint().expandedTo({540, 0}));
 }
 
 QString ExportDialog::status() const {
@@ -431,7 +433,8 @@ void ExportDialog::updateSingleMulti(bool force) {
     const QString templ = pref(multi ? "export_template_multi" : "export_template_single");
     QString name = templ;
     name.replace(QLatin1String("%DOCNAME%"), m_docname);
-    m_filename->setText(QDir(m_dirname).filePath(name + QLatin1Char('.') + m_format));
+    m_filename->setText(
+        QDir::toNativeSeparators(QDir(m_dirname).filePath(name + QLatin1Char('.') + m_format)));
 }
 
 void ExportDialog::browse() {
@@ -454,7 +457,7 @@ void ExportDialog::browse() {
     }
     QString chosenFilter = selected;
     const QString filename = QFileDialog::getSaveFileName(
-        this, tr("Export page"), m_filename->text(), filters.join(QStringLiteral(";;")),
+        this, tr("Export page"), QDir::fromNativeSeparators(m_filename->text()), filters.join(QStringLiteral(";;")),
         &chosenFilter, QFileDialog::DontConfirmOverwrite);
     if (filename.isEmpty())
         return;
@@ -467,7 +470,7 @@ void ExportDialog::browse() {
         if (k++ == index)
             ext = QLatin1String(f.ext);
     }
-    m_filename->setText(nameForFormat(filename, ext));
+    m_filename->setText(QDir::toNativeSeparators(nameForFormat(filename, ext)));
     for (QAbstractButton* b : m_formatGroup->buttons())
         if (b->property("format").toString() == ext)
             b->click();
@@ -497,7 +500,7 @@ bool ExportDialog::exportPages() {
         showMessage(tr("Error: no visible pages in document"));
         return false;
     }
-    QString filename = m_filename->text();
+    QString filename = QDir::fromNativeSeparators(m_filename->text());
     if (isMultiFile() && !render::hasPagePlaceholder(filename)) {
         showMessage(tr("Error: page name or number must be in filename"));
         return false;

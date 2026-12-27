@@ -606,6 +606,11 @@ void MainWindow::createActions() {
     QMenu* edit = menuBar()->addMenu(tr("&Edit"));
     m_undo = edit->addAction(tr("&Undo"), QKeySequence::Undo, this, [this] { document()->undo(); });
     m_redo = edit->addAction(tr("&Redo"), QKeySequence::Redo, this, [this] { document()->redo(); });
+    // (the system's, and Veusz' Ctrl+Shift+Z)
+    QList<QKeySequence> redoKeys = QKeySequence::keyBindings(QKeySequence::Redo);
+    if (const QKeySequence veusz(QStringLiteral("Ctrl+Shift+Z")); !redoKeys.contains(veusz))
+        redoKeys << veusz;
+    m_redo->setShortcuts(redoKeys);
     m_undo->setObjectName(QStringLiteral("EditUndo"));
     m_redo->setObjectName(QStringLiteral("EditRedo"));
     edit->addSeparator();
@@ -1718,6 +1723,8 @@ bool MainWindow::openFile(const QString& filename, bool interactive) {
     const auto& pages = document()->root()->children();
     selectPath(pages.empty() ? QStringLiteral("/") : pages.front()->path());
     updateActions();
+    // Veusz openFile()
+    statusBar()->showMessage(tr("Opened %1").arg(QFileInfo(filename).fileName()), 4000);
     if (interactive && !r.warnings.isEmpty())
         QMessageBox::information(
             this, tr("Open document"),

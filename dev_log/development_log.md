@@ -2203,3 +2203,18 @@ approved it as the base from here on.
 - 16 px, not 14: at 100 % the stroke through the eye is not told from the eye at 14.
 - For later: Alt+click to show one alone, dragging along the eyes.
 - Test: `treeEyes`.
+
+## 2026-12-27: differences from Veusz' UI settled
+
+- The eleven differences found on 2026-12-14 were checked again and decided. Kept
+  on purpose: `knowledge.md` §7.
+- As in Veusz now:
+  - Type in the Data pane is "1D", "2D", "Expression" and so on, in place of
+    "numeric" and the column Dims;
+  - the status bar tells which document was opened;
+  - the formatting of default styles is in tabs. `FormattingTabs::setGroup()`
+    shows a group of a widget's settings, here one of the style sheet;
+  - Export, Filter and Reload open wide enough for paths and columns;
+  - the path in Export is written as the system does;
+  - Redo has Ctrl+Shift+Z beside the system's keys.
+- Tests: `smallVeuszWays`, `stylesheetDialog`.

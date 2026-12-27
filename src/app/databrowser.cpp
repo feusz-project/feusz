@@ -56,7 +56,7 @@ namespace feusz::app {
 
 namespace {
 
-enum Column { Name, Dims, Type, Size, Tags, ColumnCount };
+enum Column { Name, Type, Size, Tags, ColumnCount };
 
 // the dataset a row is (empty for a group), and a group's file
 constexpr int kNameRole = Qt::UserRole;
@@ -323,7 +323,7 @@ DataBrowser::DataBrowser(Document* doc, QWidget* parent, bool checkable)
     options->addWidget(search);
     options->addWidget(m_filter, 1);
     m_view->setColumnCount(ColumnCount);
-    m_view->setHeaderLabels({tr("Name"), tr("Dims"), tr("Type"), tr("Size"), tr("Tags")});
+    m_view->setHeaderLabels({tr("Name"), tr("Type"), tr("Size"), tr("Tags")});
     m_view->setRootIsDecorated(false);
     m_view->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_view->setSortingEnabled(false);
@@ -332,7 +332,7 @@ DataBrowser::DataBrowser(Document* doc, QWidget* parent, bool checkable)
     // have what is left
     m_nameFit = new NameColumnFit(m_view);
     m_view->header()->setStretchLastSection(true);
-    for (int c = Dims; c < Tags; ++c)
+    for (int c = Type; c < Tags; ++c)
         m_view->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
 
     auto* del = new QAction(tr("&Delete"), m_view);
@@ -781,8 +781,7 @@ void DataBrowser::rebuild() {
             auto* item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(m_view);
             item->setData(Name, kNameRole, name);
             item->setText(Name, byFolder ? datapath::leafOf(name) : name);
-            item->setText(Dims, ds.dimensions() < 0 ? tr("nD") : QString::number(ds.dimensions()));
-            item->setText(Type, ds.dataType());
+            item->setText(Type, typeName(ds));
             item->setText(Size, size);
             // (dataset_editor.md §5: the size quiet, datasets not used dimmed)
             item->setIcon(Name, datasetIcon(look, m_view->palette().color(QPalette::Text)));

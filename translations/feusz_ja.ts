@@ -4696,16 +4696,8 @@ separated by |</source>
         <translation>名前</translation>
     </message>
     <message>
-        <source>Dims</source>
-        <translation>次元</translation>
-    </message>
-    <message>
         <source>&amp;Delete</source>
         <translation>削除(&amp;D)</translation>
-    </message>
-    <message>
-        <source>nD</source>
-        <translation>nD</translation>
     </message>
     <message>
         <source>Paste</source>
@@ -8344,6 +8336,10 @@ If not, you can access it later through the Help menu.</source>
     <message>
         <source>Feusz could not be started again. Close it and start it yourself.</source>
         <translation>Feusz を再起動できませんでした。いったん閉じてから、もう一度起動してください。</translation>
+    </message>
+    <message>
+        <source>Opened %1</source>
+        <translation>%1 を開きました</translation>
     </message>
 </context>
 <context>

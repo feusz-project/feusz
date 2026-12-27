@@ -60,6 +60,8 @@ ReloadDialog::ReloadDialog(Document* doc, QWidget* parent, const QSet<QString>* 
     layout->addWidget(m_output, 1);
     layout->addLayout(intervalRow);
     layout->addWidget(buttons);
+    // (Veusz' size: names of files and their datasets on a line)
+    resize(sizeHint().expandedTo({587, 381}));
 
     connect(m_intervalCheck, &QCheckBox::clicked, this, &ReloadDialog::intervalUpdate);
     connect(m_interval, &QSpinBox::valueChanged, this, &ReloadDialog::intervalUpdate);

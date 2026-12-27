@@ -342,14 +342,16 @@ void PropertyEditor::setWidgetPaths(const QStringList& paths) {
     m_others = others;
     m_widgetPath = paths.value(0);
     m_group.clear();
+    m_base.clear();
     m_tabbed = false;
     rebuild();
 }
 
-void PropertyEditor::setTab(const QStringList& paths, const QString& group) {
+void PropertyEditor::setTab(const QStringList& paths, const QString& group, const QString& base) {
     m_others = paths.mid(1);
     m_widgetPath = paths.value(0);
     m_group = group;
+    m_base = base;
     m_tabbed = true;
     rebuild();
 }
@@ -461,6 +463,7 @@ void PropertyEditor::setGroup(const QString& path, const QString& group) {
     m_others.clear();
     m_widgetPath = path;
     m_group = group;
+    m_base.clear();
     m_tabbed = false;
     rebuild();
 }
@@ -480,7 +483,8 @@ void PropertyEditor::rebuild() {
     }
 
     const SettingsGroup* top = &w->settings();
-    for (const QString& name : m_group.split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
+    const QString path = m_base + QLatin1Char('/') + m_group;
+    for (const QString& name : path.split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
         const SettingsGroup* next = nullptr;
         for (const auto& node : top->children())
             if (node->isGroup() && node->name() == name)
@@ -788,7 +792,8 @@ void PropertyEditor::addTitle(const Widget& w, const SettingsGroup& group) {
     auto* label = new QLabel(text);
     label->setToolTip(main ? tr("Main formatting") : text);
     layout->addWidget(label, 1);
-    cell->setToolTip(QStringLiteral("%1 (%2)").arg(w.name(), w.typeName()));
+    if (m_base.isEmpty()) // (not of a style: its widget is the document)
+        cell->setToolTip(QStringLiteral("%1 (%2)").arg(w.name(), w.typeName()));
     setItemWidget(item, 0, cell);
 }
 
@@ -3362,7 +3367,20 @@ FormattingTabs::FormattingTabs(Document* doc, QWidget* parent) : QTabWidget(pare
     connect(doc, &Document::changed, this, &FormattingTabs::updateIcons);
 }
 
-void FormattingTabs::setWidgetPaths(const QStringList& paths) {
+namespace {
+
+// the group `rel` of a widget's settings ("": all); nullptr if it has none
+const SettingsGroup* groupOf(const Widget& w, const QString& rel) {
+    const SettingsGroup* g = &w.settings();
+    for (const QString& name : rel.split(QLatin1Char('/'), Qt::SkipEmptyParts))
+        if (!(g = g->group(name)))
+            return nullptr;
+    return g;
+}
+
+} // namespace
+
+void FormattingTabs::setTabs(const QStringList& paths, const QString& base) {
     // Veusz FormatDock.selectedWidgets() and TabbedFormatting.__init__():
     // a Main tab if the widget has formatting settings of its own, then
     // a tab for each group the widgets all have
@@ -3372,7 +3390,7 @@ void FormattingTabs::setWidgetPaths(const QStringList& paths) {
         w = paths.isEmpty() ? nullptr : m_doc->resolveWidget(nullptr, paths.front());
     } catch (const Error&) {
     }
-    if (w) {
+    if (const SettingsGroup* top = w ? groupOf(*w, base) : nullptr) {
         const auto allHave = [&](const QString& rel) {
             for (const QString& other : paths.mid(1)) {
                 try {
@@ -3385,13 +3403,13 @@ void FormattingTabs::setWidgetPaths(const QStringList& paths) {
             return true;
         };
         bool main = false;
-        for (const auto& node : w->settings().children()) {
+        for (const auto& node : top->children()) {
             if (node->isGroup()) {
                 const auto& g = *static_cast<SettingsGroup*>(node.get());
                 if (!isGroupedSettings(g) &&
                     !(w->isRoot() && g.name() == QLatin1String("StyleSheet")) &&
                     allHave(g.relativePath()))
-                    groups << g.relativePath();
+                    groups << g.name();
             } else {
                 const auto* st = static_cast<Setting*>(node.get());
                 main = main || (st->spec().formatting && !st->spec().hidden);
@@ -3403,6 +3421,7 @@ void FormattingTabs::setWidgetPaths(const QStringList& paths) {
     const QString shown = currentIndex() >= 0 ? m_groups.value(currentIndex()) : QString();
     const int shownIndex = currentIndex();
     m_paths = paths;
+    m_base = base;
     {
         const QSignalBlocker block(this);
         if (groups != m_groups) {
@@ -3436,7 +3455,7 @@ void FormattingTabs::setWidgetPaths(const QStringList& paths) {
     updateIcons();
     if (currentIndex() >= 0) {
         if (PropertyEditor* e = m_editors[size_t(currentIndex())])
-            e->setTab(m_paths, m_groups[currentIndex()]);
+            e->setTab(m_paths, m_groups[currentIndex()], m_base);
         else
             loadTab(currentIndex());
     }
@@ -3466,7 +3485,7 @@ void FormattingTabs::loadTab(int index) {
     connect(e, &PropertyEditor::partRequested, this, &FormattingTabs::partRequested);
     m_editors[size_t(index)] = e;
     widget(index)->layout()->addWidget(e);
-    e->setTab(m_paths, m_groups[index]);
+    e->setTab(m_paths, m_groups[index], m_base);
 }
 
 void FormattingTabs::changeEvent(QEvent* event) {
@@ -3486,9 +3505,7 @@ void FormattingTabs::updateIcons() {
     }
     for (int i = 0; i < count(); ++i) {
         const QString& g = m_groups[i];
-        const SettingsGroup* group = !w            ? nullptr
-                                     : g.isEmpty() ? &w->settings()
-                                                   : w->settings().group(g);
+        const SettingsGroup* group = w ? groupOf(*w, m_base + QLatin1Char('/') + g) : nullptr;
         QString pixmap = g.isEmpty() ? QStringLiteral("settings_main")
                          : group     ? group->pixmap()
                                      : QString();

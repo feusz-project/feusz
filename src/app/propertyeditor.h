@@ -76,7 +76,8 @@ public:
     // the widgets at `paths`, under a title (with an eye for its hide
     // setting): the formatting settings of the widget itself for "" (Veusz
     // "Main"), else all the settings of group `group`
-    void setTab(const QStringList& paths, const QString& group);
+    // (`base`: the group of settings the tabs are of, if not the widgets')
+    void setTab(const QStringList& paths, const QString& group, const QString& base = {});
 
     // Veusz SettingLabel.settingMenu(): the menu of the setting at
     // `settingPath` (the caller owns it): reset to default, copy to
@@ -231,6 +232,7 @@ private:
     QString m_widgetPath;
     QStringList m_others; // the other widgets edited with it
     QString m_group;
+    QString m_base; // (setTab())
     bool m_tabbed = false;                       // (setTab())
     QStringList m_expanded;                      // relative group paths kept open across rebuilds
     std::unique_ptr<render::DocColors> m_colors; // the document's, per rebuild
@@ -249,7 +251,9 @@ public:
 
     // as PropertyEditor::setWidgetPaths(); the tab of the same group
     // stays shown
-    void setWidgetPaths(const QStringList& paths);
+    void setWidgetPaths(const QStringList& paths) { setTabs(paths, QString()); }
+    // the tabs of a group of a widget's settings: of a style
+    void setGroup(const QString& path, const QString& group) { setTabs({path}, group); }
     // the group of each tab ("" for Main)
     QStringList groups() const { return m_groups; }
     // the tab of group `group` shown (false if there is none)
@@ -268,11 +272,13 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    void setTabs(const QStringList& paths, const QString& base);
     void loadTab(int index);
     void updateIcons();
 
     Document* m_doc;
     QStringList m_paths;
+    QString m_base; // the group the tabs are of, "" for the widgets' settings
     QStringList m_groups;
     std::vector<PropertyEditor*> m_editors; // (null until shown)
 };

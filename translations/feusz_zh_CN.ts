@@ -4700,16 +4700,8 @@ separated by |</source>
         <translation>名称</translation>
     </message>
     <message>
-        <source>Dims</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&amp;Delete</source>
         <translation>删除(&amp;D)</translation>
-    </message>
-    <message>
-        <source>nD</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Paste</source>
@@ -8333,6 +8325,10 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Feusz could not be started again. Close it and start it yourself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

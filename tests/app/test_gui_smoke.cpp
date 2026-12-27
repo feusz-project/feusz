@@ -9852,7 +9852,7 @@ private slots:
         // (folders before datasets; rows show the last names, tips all)
         QCOMPARE(tree(), QStringLiteral("run1[sub[z],x,y],run2[x],t"));
         QVERIFY(item(QStringLiteral("run1/sub/z")));
-        QCOMPARE(item(QStringLiteral("run1"))->text(3), QStringLiteral("3 dataset(s)"));
+        QCOMPARE(item(QStringLiteral("run1"))->text(2), QStringLiteral("3 dataset(s)"));
 
         // a folder's menu
         view->clearSelection();
@@ -10924,7 +10924,8 @@ private slots:
         auto exists = [&](const char* file) {
             return QFileInfo::exists(tmp.filePath(QLatin1String(file)));
         };
-        QCOMPARE(name->text(), tmp.filePath(QStringLiteral("export-out.pdf")));
+        QCOMPARE(QDir::fromNativeSeparators(name->text()),
+                 tmp.filePath(QStringLiteral("export-out.pdf")));
         QCOMPARE(d->findChild<QLineEdit*>(QStringLiteral("PageList"))->text(),
                  QStringLiteral("1-2"));
         // (a list typed in is kept when the document changes)
@@ -10955,13 +10956,15 @@ private slots:
         QVERIFY(pdf.readAll().contains("/Count 2"));
         pdf.close();
         click("MultiPage");
-        QCOMPARE(name->text(), tmp.filePath(QStringLiteral("export_%PAGE00%.pdf")));
+        QCOMPARE(QDir::fromNativeSeparators(name->text()),
+                 tmp.filePath(QStringLiteral("export_%PAGE00%.pdf")));
         QVERIFY(d->exportPages());
         QVERIFY(exists("export_01.pdf") && exists("export_02.pdf"));
 
         // bitmaps at a DPI (the page is 15 cm square by default)
         click("FormatPNG");
-        QCOMPARE(name->text(), tmp.filePath(QStringLiteral("export_%PAGE00%.png")));
+        QCOMPARE(QDir::fromNativeSeparators(name->text()),
+                 tmp.filePath(QStringLiteral("export_%PAGE00%.png")));
         auto* dpi = d->findChild<QComboBox*>(QStringLiteral("DPI"));
         QVERIFY(!dpiBox->isHidden());
         QVERIFY(d->findChild<QSpinBox*>(QStringLiteral("Quality"))->isHidden());
@@ -11575,6 +11578,51 @@ private slots:
         QVERIFY(w.findChild<QAction*>(QStringLiteral("FileReload"))->isEnabled());
     }
 
+    // Small things as in Veusz: what was opened is told, Redo has its key,
+    // the kinds of datasets their names; paths as the system writes them, in
+    // dialogs with room for them
+    void smallVeuszWays() {
+        QTemporaryDir tmp;
+        const QString file = tmp.filePath(QStringLiteral("ways.vsz"));
+        {
+            QFile f(file);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("SetData('a', [1.,2.,3.])\nSetDataExpression('b', 'a*2', linked=True)\n"
+                    "SetDataText('t', ['x', 'y'])\nAdd('page', name='page1', autoadd=False)\n");
+        }
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QVERIFY(w.openFile(file, false));
+        QCOMPARE(w.statusBar()->currentMessage(), QStringLiteral("Opened ways.vsz"));
+
+        const auto keys = w.findChild<QAction*>(QStringLiteral("EditRedo"))->shortcuts();
+        QVERIFY(keys.contains(QKeySequence(QStringLiteral("Ctrl+Shift+Z"))));
+        QCOMPARE(keys.first(), QKeySequence::keyBindings(QKeySequence::Redo).value(0));
+
+        auto* list = w.findChild<QTreeWidget*>(QStringLiteral("DatasetList"));
+        int type = 0;
+        while (type < list->columnCount() &&
+               list->headerItem()->text(type) != QLatin1String("Type"))
+            ++type;
+        QVERIFY(type < list->columnCount());
+        QHash<QString, QString> types;
+        for (QTreeWidgetItemIterator it(list); *it; ++it)
+            types.insert((*it)->text(0), (*it)->text(type));
+        QCOMPARE(types.value(QStringLiteral("a")), QStringLiteral("1D"));
+        QCOMPARE(types.value(QStringLiteral("b")), QStringLiteral("Expression"));
+        QCOMPARE(types.value(QStringLiteral("t")), QStringLiteral("Text"));
+
+        feusz::app::ExportDialog d(w.document(), file, 0, &w);
+        const QString name = d.findChild<QLineEdit*>(QStringLiteral("FileName"))->text();
+        QCOMPARE(name, QDir::toNativeSeparators(name));
+        QVERIFY(QDir::fromNativeSeparators(name).startsWith(tmp.path()));
+        QVERIFY(d.width() >= 540);
+        QVERIFY(d.exportPages());
+        QVERIFY(QFileInfo::exists(name));
+        w.document()->setModified(false);
+    }
+
     // Veusz StylesheetDialog: the groups listed, the settings of the one
     // chosen shown for editing; saved and loaded again (.vst)
     void stylesheetDialog() {
@@ -11590,7 +11638,8 @@ private slots:
         QCOMPARE(list->item(0)->data(Qt::UserRole).toString(), QStringLiteral("Line"));
         auto paths = [&](const QString& editor) {
             QStringList out;
-            auto* p = d.findChild<PropertyEditor*>(editor);
+            auto* tabs = d.findChild<feusz::app::FormattingTabs*>(editor);
+            auto* p = tabs ? tabs->currentEditor() : d.findChild<PropertyEditor*>(editor);
             for (QTreeWidgetItemIterator it(p); *it; ++it)
                 if (const QString path = (*it)->data(0, Qt::UserRole + 1).toString();
                     !path.isEmpty())
@@ -11602,9 +11651,32 @@ private slots:
         for (int i = 0; i < list->count(); ++i)
             if (list->item(i)->data(Qt::UserRole).toString() == QLatin1String("xy"))
                 list->setCurrentRow(i);
-        const QStringList formatting = paths(QStringLiteral("StyleFormatting"));
+        // (Veusz: Main, then a tab for each group, as for a widget)
+        auto* tabs = d.findChild<feusz::app::FormattingTabs*>(QStringLiteral("StyleFormatting"));
+        d.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&d));
+        // (room for them: as much as for the properties)
+        QVERIFY(tabs->height() * 5 >
+                d.findChild<PropertyEditor*>(QStringLiteral("StyleProperties"))->height() * 4);
+        QCOMPARE(tabs->groups().value(0), QString());
+        QVERIFY(tabs->showGroup(QString()));
+        QStringList formatting = paths(QStringLiteral("StyleFormatting"));
         QVERIFY(formatting.contains(QStringLiteral("/StyleSheet/xy/marker")));
+        QVERIFY(!formatting.contains(QStringLiteral("/StyleSheet/xy/PlotLine/color")));
+        QVERIFY(tabs->showGroup(QStringLiteral("PlotLine")));
+        formatting += paths(QStringLiteral("StyleFormatting"));
         QVERIFY(formatting.contains(QStringLiteral("/StyleSheet/xy/PlotLine/color")));
+        QVERIFY(!tabs->tabIcon(tabs->currentIndex()).isNull());
+        QCOMPARE(tabs->tabToolTip(tabs->currentIndex()), QStringLiteral("Plot line"));
+        // edited there: the style, undone in one step
+        auto* color = tabs->currentEditor();
+        QVERIFY(color->findChild<QToolButton*>(QStringLiteral("VisibilityButton")));
+        color->findChild<QToolButton*>(QStringLiteral("VisibilityButton"))->click();
+        QTRY_COMPARE(
+            doc.findSetting(QStringLiteral("/StyleSheet/xy/PlotLine/hide"))->value().toBool(), true);
+        doc.undo();
+        QCOMPARE(doc.findSetting(QStringLiteral("/StyleSheet/xy/PlotLine/hide"))->value().toBool(),
+                 false);
         const QStringList properties = paths(QStringLiteral("StyleProperties"));
         QVERIFY(properties.contains(QStringLiteral("/StyleSheet/xy/xData")));
         for (const QString& path : formatting + properties)
@@ -13365,7 +13437,7 @@ private slots:
                                      QStringLiteral("dategrp/txtdate"),
                                      QStringLiteral("nd"), QStringLiteral("x")}));
         // (sliced to 2D)
-        QCOMPARE(data->topLevelItem(3)->text(1), QStringLiteral("2"));
+        QCOMPARE(data->topLevelItem(3)->text(1), QStringLiteral("2D"));
     }
 
     // Veusz Dataset.description()
@@ -13896,7 +13968,7 @@ private slots:
         QVERIFY(data);
         QCOMPARE(data->topLevelItemCount(), 2); // x, y
         QCOMPARE(data->topLevelItem(0)->text(0), QStringLiteral("x"));
-        QCOMPARE(data->topLevelItem(0)->text(3), QStringLiteral("16"));
+        QCOMPARE(data->topLevelItem(0)->text(2), QStringLiteral("16"));
         data->topLevelItem(1)->setSelected(true);
         data->setFocus();
         answerNextBox(QMessageBox::Yes); // (y is used by the plot)

@@ -93,6 +93,8 @@ FilterDialog::FilterDialog(Document* doc, QWidget* parent) : QDialog(parent), m_
     layout->addWidget(group, 1);
     layout->addWidget(m_status);
     layout->addWidget(buttons);
+    // (Veusz' size: room for all the columns)
+    resize(sizeHint().expandedTo({468, 528}));
 }
 
 FilterDialog::~FilterDialog() = default;

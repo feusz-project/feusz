@@ -30,7 +30,7 @@ namespace feusz::app {
 StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(parent), m_doc(doc) {
     setObjectName(QStringLiteral("StylesheetDialog"));
     setWindowTitle(tr("Edit default styles"));
-    resize(700, 500);
+    resize(760, 620);
 
     // Veusz fillStyleList(): the stylesheet's groups
     m_styles = new QListWidget(this);
@@ -54,7 +54,8 @@ StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(par
 
     m_properties = new PropertyEditor(m_doc, PropertyEditor::Mode::Properties, this);
     m_properties->setObjectName(QStringLiteral("StyleProperties"));
-    m_formatting = new PropertyEditor(m_doc, PropertyEditor::Mode::Formatting, this);
+    // Veusz: a TabbedFormatting, as for a widget
+    m_formatting = new FormattingTabs(m_doc, this);
     m_formatting->setObjectName(QStringLiteral("StyleFormatting"));
     auto* propertiesBox = new QGroupBox(tr("Properties"), this);
     (new QVBoxLayout(propertiesBox))->addWidget(m_properties);
@@ -63,6 +64,10 @@ StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(par
     auto* settings = new QSplitter(Qt::Vertical, this);
     settings->addWidget(propertiesBox);
     settings->addWidget(formattingBox);
+    // (halves: the tabs ask for less than they need)
+    settings->setStretchFactor(0, 1);
+    settings->setStretchFactor(1, 1);
+    settings->setSizes({1000, 1000});
     auto* split = new QSplitter(this);
     split->addWidget(m_styles);
     split->addWidget(settings);

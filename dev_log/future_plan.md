@@ -43,25 +43,9 @@ All jobs of `ci.yml` passed on 2026-12-26. Not seen yet:
 
 ## 2. Known differences from Veusz' UI
 
-From the side-by-side check on 2026-12-14, looked at again on 2026-12-27 in the
-code and on the screen (Windows, 100 %). The last column is a proposal: the owner
-has not decided yet. What stays goes to `knowledge.md`, for the migration guide.
-
-| # | Where | Now | Proposal |
-|---|---|---|---|
-| 1 | Properties | The blank strip at the left is there only if a row opens, and is 12 px wide. Veusz has a "+" in the label | Keep |
-| 2 | Data pane | The columns are Dims and Type, and Type is "numeric" also for expressions. Veusz' Type says "1D", "2D", "Expression", "Filtered"… The dataset editor and the groups by type use Veusz' names already | **Fix:** Veusz' names in Type. Dims can then go |
-| 3 | Status bar | Nothing is said when a document is opened. Veusz: "Opened <file>" | **Fix** |
-| 4 | Preferences | No "Override system locale", no Plugins tab; Colors is second, not fourth | Keep; Plugins comes with loading plugins from files (§4). Look at the locale when numbers in the UI follow it |
-| 5 | Default styles | Formatting in one list. Veusz has tabs, as has Feusz' own Formatting pane | **Fix:** the tabs of the Formatting pane |
-| 6 | Dialogs | Smaller than Veusz': Reload 301×296 (587×381), Export 363×368 (540×680), Filter 340×502 (468×528), Custom definitions 600×400 (621×644), Preferences 472×424 (763×389) | **Fix** Export and Filter, which cut off the path and the last column, and Reload, whose list of files needs width. Keep the others |
-| 7 | Export | File names with "/" on Windows | **Fix:** `\`, as elsewhere in Feusz |
-| 8 | Filter | The boxes are at the names, not in a column Select. The names' column fits them now | Keep; the width comes with 6 |
-| 9 | File menu | Export before Print | Keep: export is used more |
-| 10 | Shortcuts | Redo is Ctrl+Y only (Veusz: Ctrl+Shift+Z). Copy as Image is Ctrl+Shift+C (Ctrl+Alt+C). Rename has F2 (none) | **Fix** Redo: both. Keep the others; Ctrl+Alt is AltGr on many keyboards |
-| 11 | Help | Example documents are in the packages, not in development builds. Python Diagnostics is Feusz' own | Keep |
-
-The groups of the Insert menu are Feusz' own (`knowledge.md` §3.1).
+Those found on 2026-12-14 were decided on 2026-12-27: six are as in Veusz now,
+the others are kept on purpose (`knowledge.md` §7). To do with loading plugins
+from files (§4): a Plugins tab in the preferences.
 
 ## 3. Veusz' open issues
 

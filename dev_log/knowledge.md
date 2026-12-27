@@ -669,6 +669,21 @@ reason, and a row here, for the migration guide.
 | Lines and other parts with such a colour and a Transparency above 0 | The same | Transparency is added |
 | Links to files with an option that is false or 0 where its default is not, such as `mult=0.0` of the Gnuplot plugin | The option is not saved, so the default is used when the document is opened | Saved |
 
+**The window**, also for the migration guide (decided on 2026-12-27; the
+arrangement as a whole is in §3.1):
+
+| Where | Veusz 4.2.1 | Feusz | Why |
+|---|---|---|---|
+| Properties: settings that open | A "+" in the label | An arrow at the left, in a narrow strip there only if a row opens | As in other trees |
+| Preferences | "Override system locale", a Plugins tab, Colors fourth | A choice of language, no plugins from files yet, Colors second | The language is chosen by itself |
+| Dialogs Custom definitions and Preferences | Larger | The size of their contents | Nothing is cut off |
+| Data > Filter | Boxes in a column Select | Boxes at the names | Nearer to what is chosen |
+| Data pane | A column File | A column Tags; the file is in the tip, and datasets can be grouped by it | Tags have no other place |
+| File menu | Print before Export | Export before Print | Export is used more |
+| Copy as Image | Ctrl+Alt+C | Ctrl+Shift+C | Ctrl+Alt is AltGr on many keyboards |
+| Rename | No key | F2 | Usual |
+| Help | | Python Diagnostics | To find Python's faults |
+
 ## 8. Claims checked and dropped
 
 From the review of `a8a5a30`. Do not work on these again without new evidence.

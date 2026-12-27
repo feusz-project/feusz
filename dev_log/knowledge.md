@@ -688,7 +688,9 @@ arrangement as a whole is in §3.1):
 | Help | | Python Diagnostics | To find Python's faults |
 
 `docs/veusz.md` tells users of these and of all other differences, by category
-and size. Update it with the tables here.
+and size. Update it with the tables here, and with it the date and commit at
+its top: the last commit that changed the program (not the page's own, which
+cannot be known when it is written).
 
 ## 8. Claims checked and dropped
 

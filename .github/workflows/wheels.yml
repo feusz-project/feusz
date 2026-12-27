@@ -136,7 +136,7 @@ jobs:
         shell: bash
         run: >
           python tools/wheel/build_unix.py --qt "$QT_WORK/$UNIX_QT_VERSION" --vcpkg "$VCPKG_ROOT"
-          /opt/python/cp31{2,3,4,5}-cp31{2,3,4,5}/bin/python
+          /opt/python/{cp312-cp312,cp313-cp313,cp314-cp314,cp315-cp315}/bin/python
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

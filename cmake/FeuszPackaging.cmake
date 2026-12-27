@@ -38,7 +38,8 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/LICENSES" DESTINATION ${feusz_doc_dest}
 install(FILES "${PROJECT_SOURCE_DIR}/src/app/icons/LICENSE-icons"
         DESTINATION ${feusz_doc_dest}/LICENSES RENAME icons.txt COMPONENT app)
 
-# Veusz' example documents (Help > Example documents; app/fileopen.h
+# Feusz' own example (examples/, of docs/getting-started.md) and Veusz'
+# example documents (Help > Example documents; app/fileopen.h
 # exampleDirectory()), with their data. FDR_example is left out: its data
 # file (FDR_sample_data.csv, 2 MB) is not in Feusz' sources.
 if(WIN32)
@@ -49,6 +50,8 @@ else()
     set(feusz_examples_dest ${CMAKE_INSTALL_DATADIR}/feusz/examples)
 endif()
 file(GLOB feusz_examples
+     "${PROJECT_SOURCE_DIR}/examples/*.fsz"
+     "${PROJECT_SOURCE_DIR}/examples/*.csv"
      "${PROJECT_SOURCE_DIR}/tests/data/golden/*.vsz"
      "${PROJECT_SOURCE_DIR}/tests/data/golden/*.csv"
      "${PROJECT_SOURCE_DIR}/tests/data/golden/*.dat")

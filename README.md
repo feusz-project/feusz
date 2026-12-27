@@ -101,8 +101,10 @@ document. Two options currently support this workflow.
 
 1. [Download the desktop package](https://github.com/feusz/feusz/releases)
    for your system. Python and NumPy are included.
-2. Choose **Help → Tutorial** for a guided introduction, or open an editable
-   figure from **Help → Example documents**.
+2. Follow [Getting started](docs/getting-started.md) to make a figure with a
+   fit and its residuals, then put a second measurement into it. Or choose
+   **Help → Tutorial** for a guided introduction inside Feusz, or open an
+   editable figure from **Help → Example documents**.
 3. Select a plot in the **Editing** tree and change its line colour. Switch
    to **Data** to inspect the values behind the plot.
 4. Use **File → Save As** to keep an editable copy (`.fsz` or `.fszh5`).
@@ -110,6 +112,7 @@ document. Two options currently support this workflow.
 
 ## Documentation
 
+- [Getting started — a decay, its fit and the residuals](docs/getting-started.md)
 - [Reference notes — analysis, shortcuts and export options](docs/reference.md)
 - [Differences from Veusz and document compatibility](docs/veusz.md)
 - [Developer guide — building, testing and packaging](docs/development.md)

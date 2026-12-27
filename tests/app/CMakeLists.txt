@@ -14,6 +14,7 @@ endif()
 feusz_register_test(test_gui_smoke)
 target_compile_definitions(test_gui_smoke PRIVATE
     FEUSZ_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/data/golden"
+    FEUSZ_EXAMPLES_SOURCE_DIR="${PROJECT_SOURCE_DIR}/examples"
     FEUSZ_SELFTEST_DIR="${PROJECT_SOURCE_DIR}/tests/data/selftests")
 
 # The startup regression test launches the application (beside the test

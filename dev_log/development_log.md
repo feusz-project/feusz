@@ -2243,6 +2243,15 @@ approved it as the base from here on.
 - Owner's decision: no migration guide (D35). Stage F is now the general
   release, with the same conditions.
 - `docs/veusz.md` tells its date and the versions compared.
+- The first guide, `docs/getting-started.md`: points, a fit, its result in a
+  label, residuals below, a second measurement in the same figure, export and
+  a script for all measurements. Its files are in `examples/`; they are
+  installed, and Help > Example documents lists `.fsz` files before Veusz'
+  examples. The GUI test `gettingStarted` does the guide in the window, checks
+  the names of what it tells to use, compares the result with
+  `examples/decay.fsz` and runs the guide's script. With `FEUSZ_GUIDE_DIR` it
+  saves the guide's pictures and the document (run it with
+  `QT_QPA_PLATFORM=windows`: offscreen has no fonts on Windows).
 - Writing the guide showed that `Export()` and `Save()` were refused in the
   console and in Python files run in the window, though Veusz has them and the
   Python package too. They work now, for what the user runs (the console, a

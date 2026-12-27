@@ -5340,7 +5340,7 @@ private slots:
     void exampleDocuments() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        for (const char* name : {"zeta.vsz", "alpha.vsz", "data.csv"}) {
+        for (const char* name : {"zeta.vsz", "alpha.vsz", "data.csv", "own.fsz"}) {
             QFile f(dir.filePath(QString::fromLatin1(name)));
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("Add('page', name='page1', autoadd=False)\n");
@@ -5351,12 +5351,15 @@ private slots:
             auto* menu = w.findChild<QMenu*>(QStringLiteral("HelpExamples"));
             QVERIFY(menu);
             QVERIFY(menu->isEnabled());
+            // (Feusz' own before those of Veusz)
             const QList<QAction*> actions = menu->actions();
-            QCOMPARE(actions.size(), 2);
-            QCOMPARE(actions[0]->text(), QStringLiteral("alpha"));
-            QCOMPARE(actions[1]->text(), QStringLiteral("zeta"));
+            QCOMPARE(actions.size(), 4);
+            QCOMPARE(actions[0]->text(), QStringLiteral("own"));
+            QVERIFY(actions[1]->isSeparator());
+            QCOMPARE(actions[2]->text(), QStringLiteral("alpha"));
+            QCOMPARE(actions[3]->text(), QStringLiteral("zeta"));
             QVERIFY(w.isBlank());
-            actions[0]->trigger();
+            actions[2]->trigger();
             QVERIFY(!w.isBlank());
             QVERIFY(w.windowTitle().contains(QStringLiteral("alpha")));
         }
@@ -5504,6 +5507,252 @@ private slots:
         TutorialDock* t2 = other.showTutorial();
         QVERIFY(t2 && t2->window() != &other);
         t2->window()->close();
+    }
+
+    // docs/getting-started.md, done in the window step by step: what it tells
+    // is there under the names it tells, and gives examples/decay.fsz. With
+    // FEUSZ_GUIDE_DIR (a folder), its pictures and the document are saved.
+    void gettingStarted() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        const QString shots = qEnvironmentVariable("FEUSZ_GUIDE_DIR");
+        const QDir examples(QStringLiteral(FEUSZ_EXAMPLES_SOURCE_DIR));
+        MainWindow w;
+        w.resize(1180, 760);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        const auto shoot = [&](QWidget& of, const char* name) {
+            if (shots.isEmpty())
+                return;
+            QTest::qWait(300);
+            QVERIFY(of.grab().save(QDir(shots).filePath(QLatin1String(name))));
+        };
+        const auto trigger = [&](const char* name) {
+            auto* a = w.findChild<QAction*>(QLatin1String(name));
+            QVERIFY2(a && a->isEnabled(), name);
+            a->trigger();
+        };
+        const auto insert = [&](const char* type) {
+            for (QAction* a : w.findChildren<QAction*>())
+                if (a->data().toString() == QLatin1String(type) && a->isEnabled())
+                    return a->trigger();
+            QFAIL(type);
+        };
+        // a setting given in the panes, where the guide calls it `text`, in
+        // the formatting tab `tab`
+        const auto set = [&](const QString& path, const QString& text, const QVariant& value,
+                             const QString& tab = {}) {
+            const QString widget = path.section(QLatin1Char('/'), 0, -2);
+            const bool inGroup = doc.resolveSetting(nullptr, path) && !doc.findWidget(widget);
+            w.selectWidget(inGroup ? widget.section(QLatin1Char('/'), 0, -2) : widget,
+                           QStringLiteral("new"));
+            QString shown;
+            for (PropertyEditor* e : allEditors(w))
+                for (QTreeWidgetItemIterator it(e); *it; ++it)
+                    if ((*it)->data(0, Qt::UserRole + 1).toString() == path) {
+                        shown = (*it)->text(0);
+                        if (QWidget* cell = e->itemWidget(*it, 0); cell && shown.isEmpty())
+                            for (const QLabel* l : cell->findChildren<QLabel*>())
+                                shown += l->text();
+                    }
+            QCOMPARE(shown, text);
+            if (!tab.isEmpty()) {
+                auto* tabs = w.findChild<feusz::app::FormattingTabs*>();
+                QCOMPARE(tabs->tabToolTip(int(
+                             tabs->groups().indexOf(widget.section(QLatin1Char('/'), -1)))),
+                         tab);
+            }
+            ci.Set(path, value);
+        };
+        const auto import = [&](const char* file) {
+            trigger("DataImport");
+            auto* d = w.findChild<ImportDialog*>();
+            QVERIFY(d);
+            d->setFileName(examples.filePath(QLatin1String(file)));
+            d->guessTab();
+            QCOMPARE(d->tabs()->currentWidget()->objectName(), QStringLiteral("CsvTab"));
+            d->setFolder(QString());
+            d->findChild<QCheckBox*>(QStringLiteral("Linked"))->setChecked(false);
+            if (QLatin1String(file) == QLatin1String("decay-1.csv")) {
+                // (the picture without the folders of whoever makes it)
+                const QString path = d->fileName();
+                auto* name = d->findChild<QComboBox*>(QStringLiteral("FileName"));
+                QVERIFY(name);
+                const QSignalBlocker quiet(name);
+                const QSignalBlocker quietEdit(name->lineEdit());
+                name->lineEdit()->setText(QLatin1String(file));
+                shoot(*d, "import.png");
+                name->lineEdit()->setText(path);
+            }
+            d->importButton()->click();
+            QCOMPARE(d->lastResult(),
+                     (QStringList{QStringLiteral("Imported data for datasets:"),
+                                  QStringLiteral("intensity: 1D (length 41, symmetric errors)"),
+                                  QStringLiteral("time: 1D (length 41)")}));
+            d->close();
+        };
+
+        // 1: the measurements, plotted
+        import("decay-1.csv");
+        w.selectWidget(QStringLiteral("/page1/graph1"), QStringLiteral("new"));
+        trigger("InsertXY");
+        QString graph = QStringLiteral("/page1/graph1");
+        set(graph + QStringLiteral("/xy1/xData"), QStringLiteral("X data"), QStringLiteral("time"));
+        set(graph + QStringLiteral("/xy1/yData"), QStringLiteral("Y data"),
+            QStringLiteral("intensity"));
+        set(graph + QStringLiteral("/xy1/PlotLine/hide"), QStringLiteral("Hide"), true,
+            QStringLiteral("Plot line"));
+        set(graph + QStringLiteral("/x/label"), QStringLiteral("Label"), QStringLiteral("Time (ns)"));
+        set(graph + QStringLiteral("/y/label"), QStringLiteral("Label"),
+            QStringLiteral("Intensity (counts)"));
+        w.selectWidget(graph + QStringLiteral("/xy1"), QStringLiteral("new"));
+        shoot(w, "points.png");
+
+        // 2: the fit
+        trigger("InsertFit");
+        QCOMPARE(w.mode(), MainWindow::Mode::Analysis);
+        auto* pane = w.analysisPane();
+        QCOMPARE(pane->current(), QStringLiteral("fit1"));
+        auto* model = pane->findChild<QWidget*>(QStringLiteral("AnalysisFields"))
+                          ->findChild<QComboBox*>(QStringLiteral("model"));
+        model->lineEdit()->setFocus();
+        model->lineEdit()->selectAll();
+        QTest::keyClicks(model->lineEdit(), QStringLiteral("A*exp(-x/tau) + c"));
+        QTest::keyClick(model->lineEdit(), Qt::Key_Return);
+        auto* params = pane->findChild<QTableWidget*>(QStringLiteral("AnalysisParams"));
+        QTRY_COMPARE(params->rowCount(), 3);
+        const QHash<QString, QString> starts{{QStringLiteral("A"), QStringLiteral("1000")},
+                                             {QStringLiteral("tau"), QStringLiteral("5")},
+                                             {QStringLiteral("c"), QStringLiteral("0")}};
+        for (int i = 0; i < 3; ++i)
+            params->item(i, 1)->setText(starts.value(params->item(i, 0)->text()));
+        const auto number = [&](const char* name) {
+            return doc.variableValue(QLatin1String(name))->number;
+        };
+        trigger("AnalysisRun");
+        QTRY_VERIFY(!doc.outOfDate(QStringLiteral("fit1")));
+        const double first = number("fit1/tau");
+        QVERIFY2(std::abs(first - 3.2) < 0.15, qPrintable(QString::number(first)));
+        trigger("AnalysisPlot");
+        shoot(w, "fit.png");
+
+        // 3: a label that tells the decay time
+        trigger("ViewModePlot");
+        set(graph + QStringLiteral("/function1/Line/width"), QStringLiteral("Width"),
+            QStringLiteral("1.5pt"), QStringLiteral("Plot line"));
+        w.selectWidget(graph, QStringLiteral("new"));
+        insert("label");
+        set(graph + QStringLiteral("/label1/label"), QStringLiteral("Label"),
+            QStringLiteral("\\tau = %{{ fit1.tau }}% ns"));
+        ci.Set(graph + QStringLiteral("/label1/xPos"), QVariantList{0.55});
+        ci.Set(graph + QStringLiteral("/label1/yPos"), QVariantList{0.75});
+        shoot(w, "label.png");
+
+        // 4: a grid, the graph moved into it, and one for the residuals
+        w.selectWidget(QStringLiteral("/page1"), QStringLiteral("new"));
+        insert("grid");
+        auto* tree = w.findChild<feusz::app::WidgetTreeModel*>();
+        std::unique_ptr<QMimeData> mime(tree->mimeData({tree->indexForPath(graph)}));
+        const QModelIndex grid = tree->indexForPath(QStringLiteral("/page1/grid1"));
+        QVERIFY(tree->canDropMimeData(mime.get(), Qt::MoveAction, -1, 0, grid));
+        QVERIFY(tree->dropMimeData(mime.get(), Qt::MoveAction, -1, 0, grid));
+        graph = QStringLiteral("/page1/grid1/graph1");
+        QTRY_VERIFY(doc.findWidget(graph));
+        set(QStringLiteral("/page1/grid1/columns"), QStringLiteral("Number of columns"), 1);
+        w.selectWidget(QStringLiteral("/page1/grid1"), QStringLiteral("new"));
+        insert("graph");
+        const QString below = QStringLiteral("/page1/grid1/graph2");
+        QVERIFY(doc.findWidget(below));
+        trigger("InsertXY");
+        set(below + QStringLiteral("/xy1/xData"), QStringLiteral("X data"), QStringLiteral("time"));
+        set(below + QStringLiteral("/xy1/yData"), QStringLiteral("Y data"),
+            QStringLiteral("fit1/residuals"));
+        set(below + QStringLiteral("/xy1/PlotLine/hide"), QStringLiteral("Hide"), true);
+        set(below + QStringLiteral("/x/label"), QStringLiteral("Label"), QStringLiteral("Time (ns)"));
+        set(below + QStringLiteral("/y/label"), QStringLiteral("Label"), QStringLiteral("Residual"));
+        set(below + QStringLiteral("/x/match"), QStringLiteral("Match"), graph + QStringLiteral("/x"));
+        set(graph + QStringLiteral("/x/label"), QStringLiteral("Label"), QString());
+        set(QStringLiteral("/page1/grid1/scaleRows"), QStringLiteral("Row scalings"),
+            QVariantList{2.0, 1.0});
+        QPushButton* zero = nullptr;
+        for (QPushButton* b : w.findChildren<QPushButton*>())
+            if (b->text() == QStringLiteral("Zero margins"))
+                zero = b;
+        QVERIFY(zero);
+        zero->click();
+        QTRY_COMPARE(doc.resolveSetting(nullptr, graph + QStringLiteral("/bottomMargin"))
+                         ->value().toString(),
+                     QStringLiteral("0cm"));
+        set(graph + QStringLiteral("/x/TickLabels/hide"), QStringLiteral("Hide"), true,
+            QStringLiteral("Tick labels"));
+        w.selectWidget(QStringLiteral("/page1/grid1"), QStringLiteral("new"));
+        shoot(w, "residuals.png");
+
+        // examples/decay.fsz is this document
+        QTemporaryDir tmp;
+        const QString mine =
+            shots.isEmpty() ? tmp.filePath(QStringLiteral("decay.fsz"))
+                            : QDir(shots).filePath(QStringLiteral("decay.fsz"));
+        QVERIFY(w.saveFile(mine));
+        const auto widgets = [](const QString& path) {
+            QFile f(path);
+            if (!f.open(QIODevice::ReadOnly))
+                return QByteArray();
+            const QByteArray all = f.readAll();
+            return all.mid(all.indexOf("\nAdd('page'"));
+        };
+        if (shots.isEmpty()) {
+            QCOMPARE(widgets(mine), widgets(examples.filePath(QStringLiteral("decay.fsz"))));
+            // (opened as anyone's document: calculated without being trusted)
+            MainWindow other;
+            QVERIFY(other.openFile(examples.filePath(QStringLiteral("decay.fsz")), false));
+            QVERIFY(other.outOfDateOperations().isEmpty());
+            QVERIFY(std::abs(other.document()->variableValue(QStringLiteral("fit1/tau"))->number -
+                             first) < 1e-3);
+        }
+
+        // 5: another measurement in the same figure
+        import("decay-2.csv");
+        auto* told = w.findChild<QToolButton*>(QStringLiteral("OutOfDate"));
+        QTRY_VERIFY(told->isVisible());
+        QCOMPARE(number("fit1/tau"), first); // (kept until it is calculated)
+        shoot(w, "out-of-date.png");
+        told->click();
+        QCOMPARE(w.mode(), MainWindow::Mode::Analysis);
+        trigger("AnalysisRun");
+        QTRY_VERIFY(!doc.outOfDate(QStringLiteral("fit1")));
+        QVERIFY2(std::abs(number("fit1/tau") - 4.6) < 0.25,
+                 qPrintable(QString::number(number("fit1/tau"))));
+        trigger("ViewModePlot");
+        shoot(w, "second.png");
+
+        // 6: the guide's script, as it is written there, for both measurements
+        QFile guide(QStringLiteral(FEUSZ_EXAMPLES_SOURCE_DIR "/../docs/getting-started.md"));
+        QVERIFY(guide.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(guide.readAll()).remove(QLatin1Char('\r'));
+        const QString fence = QStringLiteral("```python\n");
+        QCOMPARE(text.count(fence), 1);
+        const QString script = text.section(fence, 1).section(QStringLiteral("```"), 0, 0);
+        QTemporaryDir runs;
+        for (const char* f : {"decay-1.csv", "decay-2.csv"})
+            QVERIFY(QFile::copy(examples.filePath(QLatin1String(f)),
+                                runs.filePath(QLatin1String(f))));
+        QFile py(runs.filePath(QStringLiteral("decay.py")));
+        QVERIFY(py.open(QIODevice::WriteOnly));
+        py.write(script.toUtf8());
+        py.close();
+        auto* console = w.findChild<feusz::app::ConsoleWindow*>();
+        console->runFile(py.fileName());
+        QTRY_VERIFY_WITH_TIMEOUT(!console->isRunning(), 30000);
+        const QString output = console->output()->toPlainText();
+        for (const char* f : {"decay-1.pdf", "decay-2.pdf"})
+            QVERIFY2(QFileInfo(runs.filePath(QLatin1String(f))).size() > 1000, qPrintable(output));
+        QVERIFY(doc.outOfDate(QStringLiteral("fit1")) == false);
+        doc.setModified(false);
+#endif
     }
 
     // Veusz askTutorial(): offered once (on the first start), whatever

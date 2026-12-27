@@ -1178,21 +1178,26 @@ void MainWindow::createActions() {
     tutorial->setStatusTip(tr("An interactive Feusz tutorial"));
     help->addSeparator();
     // Veusz help.examples (populateExamplesMenu()): the example documents
-    // installed with Feusz, each opened in a window of its own
+    // installed with Feusz, each opened in a window of its own; those of
+    // Feusz (examples/) before those of Veusz
     QMenu* examples = help->addMenu(tr("&Example documents"));
     examples->setObjectName(QStringLiteral("HelpExamples"));
     const QString exampleDir = exampleDirectory();
-    QStringList exampleFiles;
-    if (!exampleDir.isEmpty())
-        exampleFiles =
-            QDir(exampleDir).entryList({QStringLiteral("*.vsz")}, QDir::Files, QDir::Name);
-    for (const QString& f : std::as_const(exampleFiles)) {
-        const QString name = QFileInfo(f).completeBaseName();
-        const QString path = QDir(exampleDir).filePath(f);
-        examples->addAction(name, this, [path] { openInWindow(path); })
-            ->setStatusTip(tr("Open %1 example document").arg(name));
+    for (const char* kind : {"*.fsz", "*.vsz"}) {
+        if (exampleDir.isEmpty())
+            break;
+        const QStringList files =
+            QDir(exampleDir).entryList({QLatin1String(kind)}, QDir::Files, QDir::Name);
+        if (!files.isEmpty() && !examples->isEmpty())
+            examples->addSeparator();
+        for (const QString& f : files) {
+            const QString name = QFileInfo(f).completeBaseName();
+            const QString path = QDir(exampleDir).filePath(f);
+            examples->addAction(name, this, [path] { openInWindow(path); })
+                ->setStatusTip(tr("Open %1 example document").arg(name));
+        }
     }
-    examples->setEnabled(!exampleFiles.isEmpty());
+    examples->setEnabled(!examples->isEmpty());
     help->addSeparator();
 #ifdef FEUSZ_WITH_PYTHON
     help->addAction(tr("&Python Diagnostics"), this, [this] {

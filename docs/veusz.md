@@ -387,8 +387,10 @@ doc.Export("figure.pdf", strict=True)
   `.vszh5`.
 - Jupyter shows a document as a figure.
 - New commands include `MoveWidget`, `SetVariable`, `SetFunction`,
-  `AddOperation`, `RunOperation`, `SetToExpression`, `GetFolders` and
-  `RenameFolder`. Veusz 4.2.1 does not know them.
+  `AddOperation`, `RunOperation`, `SetToExpression`, `GetFolders`,
+  `RenameFolder`, `SetToDefault`, `RenameDataset`, `RemoveDatasets`,
+  `UnlinkDatasets` and `UntagDatasets`. `MoveWidget` takes `newname`, and
+  `RemoveCustom` the type as well. Veusz 4.2.1 does not know them.
 - **Tools → Run a Python file** runs a script on the open document. The console
   can save what you entered as a script.
 - `--translation` also takes a language, such as `ja`.

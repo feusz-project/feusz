@@ -413,6 +413,11 @@ void Document::beginBatch(const QString& descr) {
     m_batch = std::make_unique<OperationMultiple>(descr);
 }
 
+void Document::tellBatchAs(const QStringList& commands) {
+    if (m_batch)
+        m_batch->tellAs(commands);
+}
+
 void Document::endBatch() {
     if (!m_batch)
         return;

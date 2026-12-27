@@ -125,6 +125,7 @@ private:
     struct Retargeted {
         QString path; // of the binding's targets setting
         SettingState old;
+        QVariant now;
     };
     std::unique_ptr<Operation> m_inner;
     std::vector<Changed> m_changed;
@@ -184,10 +185,11 @@ private:
 class OperationDatasetsSet final : public Operation {
 public:
     using Datasets = std::map<QString, std::shared_ptr<const Dataset>>;
-    // New datasets get `tags` and are linked to `link` (imports).
+    // New datasets get `tags` and are linked to `link` (imports); not if
+    // `linked` is false, `link` then only tells how they were read.
     explicit OperationDatasetsSet(Datasets datasets, QString descr = QStringLiteral("set dataset"),
                                   QStringList tags = {},
-                                  std::shared_ptr<const LinkedFile> link = {});
+                                  std::shared_ptr<const LinkedFile> link = {}, bool linked = true);
     static std::unique_ptr<OperationDatasetsSet> one(const QString& name,
                                                      std::shared_ptr<const Dataset> ds);
     static std::unique_ptr<OperationDatasetsSet> remove(const QString& name);
@@ -203,6 +205,9 @@ private:
     QString m_descr;
     QStringList m_tags;
     std::shared_ptr<const LinkedFile> m_link;
+    bool m_linked;
+    QStringList m_derived; // the commands of those computed from others
+    bool m_untold = false; // (some have none)
     std::map<QString, std::optional<DatasetEntry>> m_old;
 };
 
@@ -211,9 +216,13 @@ private:
 class OperationDatasetEntriesSet final : public Operation {
 public:
     using Entries = std::map<QString, std::optional<DatasetEntry>>;
-    OperationDatasetEntriesSet(Entries entries, QString descr)
-        : m_new(std::move(entries)), m_descr(std::move(descr)) {}
+    // `told`: the commands that do it, if there are
+    OperationDatasetEntriesSet(Entries entries, QString descr, QStringList told = {})
+        : m_new(std::move(entries)), m_descr(std::move(descr)), m_told(std::move(told)) {}
     QString description() const override { return m_descr; }
+    QStringList commands() const override {
+        return m_told.isEmpty() ? Operation::commands() : m_told;
+    }
     QVariant apply(Document& doc) override;
     void revert(Document& doc) override;
     void heldDatasets(std::vector<const Dataset*>& out) const override;
@@ -221,6 +230,7 @@ public:
 private:
     Entries m_new;
     QString m_descr;
+    QStringList m_told;
     Entries m_old;
 };
 
@@ -245,6 +255,7 @@ public:
     OperationDataUntag(QString tag, QStringList names)
         : m_tag(std::move(tag)), m_names(std::move(names)) {}
     QString description() const override { return QStringLiteral("remove dataset tags"); }
+    QStringList commands() const override;
     QVariant apply(Document& doc) override;
     void revert(Document& doc) override;
 
@@ -260,6 +271,7 @@ public:
     OperationCustomsSet(CustomKind kind, CustomList list)
         : m_kind(kind), m_new(std::move(list)) {}
     QString description() const override { return QStringLiteral("set a custom definition"); }
+    QStringList commands() const override;
     QVariant apply(Document& doc) override;
     void revert(Document& doc) override;
 
@@ -321,6 +333,8 @@ public:
         m_group = group;
     }
     quint64 group() const { return m_group; }
+    // the commands that do all of it, shorter than those of its parts
+    void tellAs(QStringList commands) { m_told = std::move(commands); }
     void add(std::unique_ptr<Operation> op) { m_ops.push_back(std::move(op)); }
     // an operation already applied to the document (Document batches)
     void addApplied(std::unique_ptr<Operation> op) {
@@ -343,6 +357,7 @@ private:
     std::vector<std::unique_ptr<Operation>> m_ops;
     size_t m_applied = 0;
     quint64 m_group = 0;
+    QStringList m_told;
 };
 
 } // namespace feusz

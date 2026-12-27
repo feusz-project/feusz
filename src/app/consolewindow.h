@@ -123,6 +123,9 @@ public:
     // what was entered, and told, as a Python file; what failed or was
     // undone since as comments
     QString script() const;
+    // what was done in the window and not undone that script() has as
+    // comments only
+    QStringList untold() const;
     // a window like the main one, which may be behind it, or in it again
     void setDetached(bool on);
 
@@ -161,6 +164,7 @@ private:
         bool done = false;
         bool window = false; // (told, not entered)
         int steps = 0, undone = 0; // (of the document's history)
+        QStringList untold = {}; // (what has no command)
     };
     QList<Entered> m_entered;
     qsizetype m_running = -1; // (of m_entered)

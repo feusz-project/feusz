@@ -109,6 +109,8 @@ public:
         endBatch();
     }
     bool isBatching() const { return m_batch != nullptr; }
+    // (in a batch) OperationMultiple::tellAs()
+    void tellBatchAs(const QStringList& commands);
 
     // (Feusz, knowledge.md §3.1) Edits made one after another, recorded as one
     // undoable step (a command of the console). Unlike a batch each is told

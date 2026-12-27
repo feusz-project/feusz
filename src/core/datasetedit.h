@@ -111,6 +111,7 @@ public:
     OperationDatasetEdit(QString name, std::shared_ptr<const Dataset> ds, QString descr)
         : m_name(std::move(name)), m_new(std::move(ds)), m_descr(std::move(descr)) {}
     QString description() const override { return m_descr; }
+    QStringList commands() const override;
     QVariant apply(Document& doc) override;
     void revert(Document& doc) override;
     void heldDatasets(std::vector<const Dataset*>& out) const override {
@@ -133,6 +134,7 @@ class OperationDatasetUnlink final : public Operation {
 public:
     explicit OperationDatasetUnlink(QString name) : m_name(std::move(name)) {}
     QString description() const override { return QStringLiteral("unlink dataset"); }
+    QStringList commands() const override;
     QVariant apply(Document& doc) override;
     void revert(Document& doc) override;
     void heldDatasets(std::vector<const Dataset*>& out) const override {

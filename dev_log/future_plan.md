@@ -145,8 +145,9 @@ themselves.
   of single values, indexing and functions of the document. Datasets that
   come from one another (a dataset and its square, saved as datasets) still
   count as independent, as do errors given by an expression of their own.
-- **Operations shown as commands:** customs, imports, tags removed, data of
-  more than 100 values and going back to a default are comments.
+- **Operations shown as commands:** more than 10,000 values that are not from a
+  file, and edits of data that stay linked, are comments (`knowledge.md` §3.1).
+  Large data could be written to a file beside the script.
 - **Curves:** baselines other than a constant or a line, for the integral and
   under fitted peaks. Fitted peaks of other shapes (a true Voigt, one with
   unequal sides) or of several shapes at once: with "Fit" and a function of

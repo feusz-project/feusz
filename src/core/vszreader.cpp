@@ -581,6 +581,10 @@ CommandClass classify(const QString& f) {
         QStringLiteral("SetToExpression"),
         QStringLiteral("SetFunction"),    QStringLiteral("AddOperation"),
         QStringLiteral("RenamePart"),
+        // (Feusz, knowledge.md §3.1) what is done in the window
+        QStringLiteral("SetToDefault"),   QStringLiteral("RenameDataset"),
+        QStringLiteral("RemoveDatasets"), QStringLiteral("UnlinkDatasets"),
+        QStringLiteral("UntagDatasets"),
         QStringLiteral("SetData"),        QStringLiteral("SetDataText"),
         QStringLiteral("SetDataRange"),   QStringLiteral("ImportString"),
         QStringLiteral("SetData2D"),      QStringLiteral("ImportString2D"),
@@ -775,11 +779,33 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
         // (later Veusz; Veusz #432) the widget moved to place newindex
         // of newparent's children, -1 for the end
         Args a(st, {QStringLiteral("widget"), QStringLiteral("newparent"),
-                    QStringLiteral("newindex")});
+                    QStringLiteral("newindex"), QStringLiteral("newname")});
         strict(a);
         ci.MoveWidget(a.requiredString(QStringLiteral("widget")),
                       a.requiredString(QStringLiteral("newparent")),
-                      a.optionalInt(QStringLiteral("newindex"), -1));
+                      a.optionalInt(QStringLiteral("newindex"), -1),
+                      a.optionalString(QStringLiteral("newname")));
+    } else if (f == QLatin1String("SetToDefault")) {
+        Args a(st, {QStringLiteral("setting_path")});
+        strict(a);
+        ci.SetToDefault(a.requiredString(QStringLiteral("setting_path")));
+    } else if (f == QLatin1String("RenameDataset")) {
+        Args a(st, {QStringLiteral("oldname"), QStringLiteral("newname"),
+                    QStringLiteral("references")});
+        strict(a);
+        ci.RenameDataset(a.requiredString(QStringLiteral("oldname")),
+                         a.requiredString(QStringLiteral("newname")),
+                         a.optionalBool(QStringLiteral("references"), true));
+    } else if (f == QLatin1String("RemoveDatasets") || f == QLatin1String("UnlinkDatasets")) {
+        Args a(st, {QStringLiteral("datasets")});
+        strict(a);
+        const QVariant names = a.required(QStringLiteral("datasets"));
+        f == QLatin1String("RemoveDatasets") ? ci.RemoveDatasets(names) : ci.UnlinkDatasets(names);
+    } else if (f == QLatin1String("UntagDatasets")) {
+        Args a(st, {QStringLiteral("tag"), QStringLiteral("datasets")});
+        strict(a);
+        ci.UntagDatasets(a.requiredString(QStringLiteral("tag")),
+                         a.required(QStringLiteral("datasets")));
     } else if (f == QLatin1String("Rename")) {
         Args a(st, {QStringLiteral("widget"), QStringLiteral("newname")});
         strict(a);
@@ -892,9 +918,10 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
                      a.requiredString(QStringLiteral("name")), a.required(QStringLiteral("val")),
                      a.optionalString(QStringLiteral("mode"), QStringLiteral("appendalways")));
     } else if (f == QLatin1String("RemoveCustom")) {
-        Args a(st, {QStringLiteral("name")});
+        Args a(st, {QStringLiteral("name"), QStringLiteral("ctype")});
         strict(a);
-        ci.RemoveCustom(a.requiredString(QStringLiteral("name")));
+        ci.RemoveCustom(a.requiredString(QStringLiteral("name")),
+                        a.optionalString(QStringLiteral("ctype")));
     } else if (f == QLatin1String("ImportString")) {
         Args a(st, {QStringLiteral("descriptor"), QStringLiteral("dstring"),
                     QStringLiteral("useblocks")});
@@ -1650,7 +1677,9 @@ QStringList ScriptRunner::knownCommands() {
           "GetFolders", "RenameFolder", "MoveDatasets", "DeleteFolder", "DatasetReference",
           // (Feusz, plan §7.6)
           "SetVariable", "SetFunction", "GetVariable", "GetParts", "RemovePart", "RenamePart",
-          "AddOperation", "RunOperation", "SetToExpression"})
+          "AddOperation", "RunOperation", "SetToExpression",
+          // (Feusz, knowledge.md §3.1)
+          "SetToDefault", "RenameDataset", "RemoveDatasets", "UnlinkDatasets", "UntagDatasets"})
         out << QString::fromLatin1(c);
     return out;
 }

@@ -395,7 +395,12 @@ void ConsoleWindow::follow() {
                 return;
             whose = m_running;
         } else if (m_tells) {
-            const QString text = op.commands().join(QLatin1Char('\n'));
+            const QStringList commands = op.commands();
+            const QString text = commands.join(QLatin1Char('\n'));
+            QStringList untold;
+            for (const QString& t : commands)
+                if (t.startsWith(QLatin1Char('#')))
+                    untold << t.mid(1).trimmed();
             if (!text.isEmpty()) {
                 append((text.size() > 1000 ? text.left(1000) + QStringLiteral("…") : text) +
                            QLatin1Char('\n'),
@@ -403,9 +408,10 @@ void ConsoleWindow::follow() {
                 if (joined && !m_steps.isEmpty() && m_steps.last() >= 0 &&
                     m_entered[m_steps.last()].window) {
                     m_entered[m_steps.last()].text += QLatin1Char('\n') + text;
+                    m_entered[m_steps.last()].untold += untold;
                     return;
                 }
-                m_entered << Entered{text, true, true};
+                m_entered << Entered{text, true, true, 0, 0, untold};
                 whose = m_entered.size() - 1;
             }
         }
@@ -646,6 +652,9 @@ void ConsoleWindow::runFile(const QString& filename) {
 
 QString ConsoleWindow::script() const {
     QString out = QStringLiteral("# Feusz console\n");
+    // (paths and names of data are those there were)
+    if (std::any_of(m_entered.begin(), m_entered.end(), [](const Entered& e) { return e.window; }))
+        out += QStringLiteral("# Run it on the document as it was when the recording began.\n");
     for (const Entered& e : m_entered) {
         if (e.text.trimmed().isEmpty())
             continue;
@@ -663,15 +672,37 @@ QString ConsoleWindow::script() const {
     return out;
 }
 
+QStringList ConsoleWindow::untold() const {
+    QStringList out;
+    for (const Entered& e : m_entered)
+        if (e.steps == 0 || e.undone < e.steps)
+            out += e.untold;
+    return out;
+}
+
 void ConsoleWindow::saveScript() {
     const QString name = QFileDialog::getSaveFileName(this, tr("Save as Script"), {},
                                                       tr("Python scripts (*.py)"));
     if (name.isEmpty())
         return;
     QSaveFile f(name);
-    if (!f.open(QIODevice::WriteOnly) || f.write(script().toUtf8()) < 0 || !f.commit())
+    if (!f.open(QIODevice::WriteOnly) || f.write(script().toUtf8()) < 0 || !f.commit()) {
         QMessageBox::warning(this, tr("Error - Feusz"),
                              tr("Cannot save %1: %2").arg(name, f.errorString()));
+        return;
+    }
+    const QStringList missing = untold();
+    if (missing.isEmpty())
+        return;
+    QMessageBox box(QMessageBox::Warning, tr("Save as Script"),
+                    tr("The script is saved, but it does not do everything: %n thing(s) done in "
+                       "the window cannot be written as commands.",
+                       nullptr, int(missing.size())),
+                    QMessageBox::Ok, this);
+    box.setObjectName(QStringLiteral("ScriptUntoldBox"));
+    box.setInformativeText(tr("They are comments in the script, at their places."));
+    box.setDetailedText(missing.join(QLatin1Char('\n')));
+    box.exec();
 }
 
 CommandEdit::Completions ConsoleWindow::completions(const QString& before) const {

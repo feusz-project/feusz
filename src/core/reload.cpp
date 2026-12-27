@@ -90,7 +90,11 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
     result.read.sort();
     if (!changes.empty())
         doc.applyOperation(std::make_unique<OperationDatasetEntriesSet>(
-            std::move(changes), QStringLiteral("reload linked datasets")));
+            std::move(changes), QStringLiteral("reload linked datasets"),
+            // (there is none for the files of some only)
+            filenames && linkedFiles(doc).size() != linkedFiles(doc, filenames).size()
+                ? QStringList()
+                : QStringList{QStringLiteral("ReloadData()")}));
     return result;
 }
 

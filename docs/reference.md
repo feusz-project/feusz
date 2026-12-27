@@ -36,7 +36,10 @@ existing documents still work, and can be converted there.
 Ctrl+J opens a Python console along the bottom of the window. An entry can
 have several lines (Shift+Return), Tab completes, Esc stops what runs, and one
 Undo takes back what an entry did. Its "⋯" menu saves what was entered as a
-script, and can show what you do in the window as commands. Tools > "Run a
+script, and can show what you do in the window as commands; the saved script then
+has those too. Run it on the document as it was when you turned this on. What
+cannot be written as a command, such as a large table typed or pasted, is a
+comment in the script, and Feusz lists it when you save. Tools > "Run a
 Python file…" runs a script on the document. Scripts have the access to your
 files that any program has.
 

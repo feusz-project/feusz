@@ -82,8 +82,12 @@ public:
     void warn(const QString& message) { m_warnings << message; }
     QStringList takeWarnings() { return std::exchange(m_warnings, {}); }
     void Rename(const QString& path, const QString& newName);
+    // (Feusz) neither a value, a reference nor an expression any more
+    void SetToDefault(const QString& settingPath);
     // Move widget (MoveWidget in later Veusz versions); index -1 = append.
-    void MoveWidget(const QString& path, const QString& newParent, int index = -1);
+    // (Feusz) given `newName`, if not empty
+    void MoveWidget(const QString& path, const QString& newParent, int index = -1,
+                    const QString& newName = {});
 
     QString WidgetType(const QString& path) const;
     QString NodeType(const QString& path) const;
@@ -161,7 +165,8 @@ public:
     // "colormap"; mode is "appendalways", "append" or "replace".
     void AddCustom(const QString& ctype, const QString& name, const QVariant& val,
                    const QString& mode = QStringLiteral("appendalways"));
-    void RemoveCustom(const QString& name);
+    // (Feusz) of kind `ctype` only, if given
+    void RemoveCustom(const QString& name, const QString& ctype = {});
     // SetDataRange(name, numsteps, val, symerr, negerr, poserr, linked)
     // with (start, stop) ranges; linked keeps it as a range when saved.
     void SetDataRange(const QString& name, int numsteps, const QVariant& val,
@@ -284,6 +289,12 @@ public:
     QStringList ImportFileHDF5(const QString& filename, const Hdf5Import& args);
 
     void TagDatasets(const QString& tag, const QVariant& datasets);
+    // (Feusz) for what is done in the window: lists of names
+    void UntagDatasets(const QString& tag, const QVariant& datasets);
+    void RemoveDatasets(const QVariant& datasets);
+    void UnlinkDatasets(const QVariant& datasets); // from files, or from what made them
+    // `references`: what refers to it does so by the new name
+    void RenameDataset(const QString& oldname, const QString& newname, bool references = true);
 
     // Directories searched for files to import (Veusz importpath); the
     // directory of a loaded document comes first.

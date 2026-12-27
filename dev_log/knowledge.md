@@ -462,6 +462,20 @@ The owner reshaped this design several times. The final model:
   It acts at the next Python step, so a long call into C ends first; from
   Stop on, its commands are refused, so the document changes no more. Stop
   asks for the GIL on a thread of its own, as a call into C may keep it.
+- **What is done in the window told as commands** is `Operation::commands()`:
+  commands that make the same change in a document as it was before, or a
+  comment (`#`), never a command that does something else. A new operation
+  needs its own, and a case in `windowOperationsAsCommands` (`test_vszio`).
+  - Commands made for this: `SetToDefault`, `RenameDataset`,
+    `RemoveDatasets`, `UnlinkDatasets`, `UntagDatasets`, `MoveWidget(…,
+    newname=)` and `RemoveCustom(name, ctype)`.
+  - An import is told as the import, linked or not: the file is read again.
+  - Still comments: values not from a file if they are more than 10,000 (1,000
+    for each edit in the data table), edits of data that stay linked, and a
+    reload of some of the linked files.
+  - A script needs the document as it was when the recording began, which its
+    second line says. Saving it lists what is a comment
+    (`ConsoleWindow::untold()`).
 - **`import feusz` and threads:** Qt needs its `QGuiApplication` made on
   the main thread. Made on a worker, the process crashed in the first
   drawing (Windows platform) or at exit (offscreen). `ensureGui()`

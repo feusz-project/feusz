@@ -4,8 +4,12 @@
 #include "core/binding.h"
 #include "core/analysis.h"
 #include "core/datapath.h"
+#include "core/dataset.h"
+#include "core/datasetedit.h"
+#include "core/derived.h"
 #include "core/document.h"
 #include "core/error.h"
+#include "core/linkedfile.h"
 #include "core/pyrepr.h"
 #include "core/widget.h"
 
@@ -508,11 +512,12 @@ QVariant OperationFollowLinks::apply(Document& doc) {
         if (!changed)
             continue;
         Setting* s = b->settings().setting(QStringLiteral("targets"));
-        m_retargeted.push_back({s->path(), s->state()});
+        m_retargeted.push_back({s->path(), s->state(), {}});
         QVariantList items;
         for (const QString& p : paths)
             items << p;
         s->setValue(QVariant::fromValue(PyTuple{items}));
+        m_retargeted.back().now = s->value();
     }
     for (const Link& l : links) {
         if (l.setting->followReference(l.ref) == l.target)
@@ -665,9 +670,9 @@ void OperationSettingSet::revert(Document& doc) {
 // OperationDatasetsSet
 
 OperationDatasetsSet::OperationDatasetsSet(Datasets datasets, QString descr, QStringList tags,
-                                           std::shared_ptr<const LinkedFile> link)
+                                           std::shared_ptr<const LinkedFile> link, bool linked)
     : m_new(std::move(datasets)), m_descr(std::move(descr)), m_tags(std::move(tags)),
-      m_link(std::move(link)) {
+      m_link(std::move(link)), m_linked(linked) {
     m_tags.sort();
     m_tags.removeDuplicates();
 }
@@ -713,10 +718,22 @@ QVariant OperationDatasetsSet::apply(Document& doc) {
         auto it = doc.datasets().find(name);
         m_old[name] = it == doc.datasets().end() ? std::nullopt
                                                   : std::optional<DatasetEntry>(it->second);
-        doc.replaceDatasetEntry(name, ds ? std::optional<DatasetEntry>(DatasetEntry{ds, m_tags, m_link})
+        doc.replaceDatasetEntry(name, ds ? std::optional<DatasetEntry>(DatasetEntry{
+                                               ds, m_tags, m_linked ? m_link : nullptr})
                                          : std::nullopt);
         names << name;
     }
+    // (their commands name others of the document; one may make several)
+    m_derived.clear();
+    m_untold = false;
+    bool derived = false;
+    for (const auto& [name, ds] : m_new)
+        if (const auto* d = dynamic_cast<const DerivedDataset*>(ds.get())) {
+            derived = true;
+            if (const QString text = d->saveTextIn(doc, name).trimmed(); !text.isEmpty())
+                m_derived << text;
+        }
+    m_untold = derived && m_derived.isEmpty();
     return names;
 }
 
@@ -902,6 +919,14 @@ QString call(const char* command, const QStringList& args) {
     return QStringLiteral("%1(%2)").arg(QLatin1String(command), args.join(QStringLiteral(", ")));
 }
 
+// The values of a dataset as a command, or empty if they are more than
+// `most`: a script is read by people too
+QString valuesAsCommand(const Dataset& ds, const QString& name, qsizetype most) {
+    if (!dynamic_cast<const DatasetRange*>(&ds) && ds.size() > most)
+        return {};
+    return ds.saveText(name).trimmed();
+}
+
 } // namespace
 
 QStringList Operation::commands() const { return {comment(description())}; }
@@ -933,10 +958,11 @@ QStringList OperationWidgetRename::commands() const {
 }
 
 QStringList OperationWidgetMove::commands() const {
+    QStringList args{pyReprString(m_path), pyReprString(m_newParentPath),
+                     QString::number(m_newIndex)};
     if (!m_newName.isEmpty() && m_newName != m_oldName)
-        return {comment(QStringLiteral("move %1 to %2").arg(m_path, m_movedPath))};
-    return {call("MoveWidget", {pyReprString(m_path), pyReprString(m_newParentPath),
-                                QString::number(m_newIndex)})};
+        args << QStringLiteral("newname=") + pyReprString(m_newName);
+    return {call("MoveWidget", args)};
 }
 
 QStringList OperationFollowLinks::commands() const {
@@ -944,7 +970,8 @@ QStringList OperationFollowLinks::commands() const {
     for (const Changed& c : m_changed)
         out << call("SetToReference", {pyReprString(c.path), pyReprString(c.newRef)});
     for (const Retargeted& r : m_retargeted)
-        out << comment(QStringLiteral("the targets of %1 follow").arg(r.path));
+        out << (written(r.now) ? call("Set", {pyReprString(r.path), pyRepr(r.now)})
+                               : comment(QStringLiteral("the targets of %1 follow").arg(r.path)));
     return out;
 }
 
@@ -957,23 +984,113 @@ QStringList OperationSettingSet::commands() const {
         return {call("SetToReference", {pyReprString(m_path), pyReprString(*m_new.reference)})};
     if (m_new.expression)
         return {call("SetToExpression", {pyReprString(m_path), pyReprString(*m_new.expression)})};
-    return {comment(QStringLiteral("%1: %2").arg(
-        m_path, m_new.value ? QStringLiteral("changed") : QStringLiteral("back to its default")))};
+    if (m_new.value)
+        return {comment(QStringLiteral("%1: changed").arg(m_path))};
+    return {call("SetToDefault", {pyReprString(m_path)})};
 }
 
 QStringList OperationDatasetsSet::commands() const {
-    // (what is saved as commands, if it is short to look at)
-    constexpr qsizetype kMostValues = 100;
+    QStringList gone, out;
+    for (const auto& [name, ds] : m_new)
+        if (!ds)
+            gone << name;
+    if (!gone.isEmpty())
+        out << call("RemoveDatasets", {pyRepr(gone)});
+    // (read from a file: read from it again, whatever its size)
+    if (m_link)
+        out << m_link->saveText().trimmed();
+    else
+        for (const auto& [name, ds] : m_new) {
+            if (!ds || dynamic_cast<const DerivedDataset*>(ds.get()))
+                continue;
+            const QString text = valuesAsCommand(*ds, name, 10000);
+            out << (text.isEmpty() ? comment(QStringLiteral("%1: %2").arg(m_descr, name)) : text);
+        }
+    out += m_derived;
+    if (m_untold)
+        out << comment(m_descr);
+    QStringList made;
+    for (const auto& [name, ds] : m_new)
+        if (ds)
+            made << name;
+    if (!made.isEmpty())
+        for (const QString& tag : m_tags)
+            out << call("TagDatasets", {pyReprString(tag), pyRepr(made)});
+    return out;
+}
+
+QStringList OperationDatasetEdit::commands() const {
+    // (one still linked would be read from its file again; what is typed
+    // cell by cell is told each time)
+    const QString text = m_old && !m_old->link ? valuesAsCommand(*m_new, m_name, 1000) : QString();
+    if (text.isEmpty())
+        return {comment(QStringLiteral("%1: %2").arg(m_descr, m_name))};
+    QStringList out{text};
+    for (const QString& tag : m_old->tags)
+        out << call("TagDatasets", {pyReprString(tag), pyRepr(QStringList{m_name})});
+    return out;
+}
+
+QStringList OperationDatasetUnlink::commands() const {
+    return {call("UnlinkDatasets", {pyRepr(QStringList{m_name})})};
+}
+
+QStringList OperationDataUntag::commands() const {
+    return {call("UntagDatasets", {pyReprString(m_tag), pyRepr(m_names)})};
+}
+
+QStringList OperationCustomsSet::commands() const {
+    static const std::map<CustomKind, const char*> types = {{CustomKind::Import, "import"},
+                                                            {CustomKind::Definition, "definition"},
+                                                            {CustomKind::Color, "color"},
+                                                            {CustomKind::Colormap, "colormap"},
+                                                            {CustomKind::Palette, "palette"}};
+    const QString type = pyReprString(QLatin1String(types.at(m_kind)));
+    // the list as the commands leave it, the first of a name being the one
+    // they act on
+    CustomList list = m_old;
     QStringList out;
-    for (const auto& [name, ds] : m_new) {
-        const QString text = ds && !m_link && m_tags.isEmpty() && ds->size() <= kMostValues
-                                 ? ds->saveText(name).trimmed()
-                                 : QString();
-        if (!text.isEmpty() && !text.contains(QLatin1Char('#')))
-            out << text;
-        else
-            out << comment(QStringLiteral("%1: %2").arg(m_descr, name));
-    }
+    const auto find = [&](const QString& name) {
+        return std::find_if(list.begin(), list.end(),
+                            [&](const auto& d) { return d.first == name; });
+    };
+    const auto remove = [&](const QString& name) {
+        list.erase(find(name));
+        out << call("RemoveCustom", {pyReprString(name), type});
+    };
+    const auto add = [&](const std::pair<QString, QVariant>& d, bool replace) {
+        QStringList args{type, pyReprString(d.first), pyRepr(d.second)};
+        if (replace) {
+            args << QStringLiteral("mode='replace'");
+            find(d.first)->second = d.second;
+        } else {
+            list.push_back(d);
+        }
+        out << call("AddCustom", args);
+    };
+    // those that are gone, those with another value, and from the first out
+    // of its place on all again
+    const auto names = [](const CustomList& l, const QString& name) {
+        return std::any_of(l.begin(), l.end(), [&](const auto& d) { return d.first == name; });
+    };
+    for (const auto& d : m_old)
+        if (!names(m_new, d.first))
+            remove(d.first);
+    for (const auto& d : m_new)
+        if (const auto it = find(d.first); it != list.end() && it->second != d.second)
+            add(d, true);
+    size_t same = 0;
+    while (same < list.size() && same < m_new.size() && list[same] == m_new[same])
+        ++same;
+    while (list.size() > same)
+        remove(list.back().first);
+    for (size_t i = same; i < m_new.size(); ++i)
+        add(m_new[i], false);
+    const bool whole = std::all_of(m_new.begin(), m_new.end(), [](const auto& d) {
+        return written(d.second) && d.first == d.first.trimmed();
+    });
+    if (!whole || list != m_new)
+        return {comment(description())};
     return out;
 }
 
@@ -1015,6 +1132,8 @@ QStringList OperationPartsSet::commands() const {
 }
 
 QStringList OperationMultiple::commands() const {
+    if (!m_told.isEmpty())
+        return m_told;
     QStringList out;
     for (const auto& op : m_ops)
         out += op->commands();

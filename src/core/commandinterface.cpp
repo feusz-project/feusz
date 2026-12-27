@@ -13,6 +13,7 @@
 #include "core/derived.h"
 #include "core/document.h"
 #include "core/datapath.h"
+#include "core/datasetedit.h"
 #include "core/datasetrename.h"
 #include "core/dates.h"
 #include "core/error.h"
@@ -360,10 +361,16 @@ void CommandInterface::Rename(const QString& path, const QString& newName) {
         m_currentPath = newPath;
 }
 
-void CommandInterface::MoveWidget(const QString& path, const QString& newParent, int index) {
+void CommandInterface::SetToDefault(const QString& settingPath) {
+    Setting* s = m_doc.resolveSetting(currentWidget(), settingPath);
+    m_doc.applyOperation(OperationSettingSet::reset(s->path()));
+}
+
+void CommandInterface::MoveWidget(const QString& path, const QString& newParent, int index,
+                                  const QString& newName) {
     Widget* w = m_doc.resolveWidget(currentWidget(), path);
     Widget* p = m_doc.resolveWidget(currentWidget(), newParent);
-    m_doc.applyOperation(std::make_unique<OperationWidgetMove>(w->path(), p->path(), index));
+    m_doc.applyOperation(std::make_unique<OperationWidgetMove>(w->path(), p->path(), index, newName));
 }
 
 QString CommandInterface::WidgetType(const QString& path) const {
@@ -709,24 +716,29 @@ void checkColormap(const QVariant& v) {
 
 } // namespace
 
+namespace {
+Document::CustomKind customKind(const QString& ctype) {
+    using Kind = Document::CustomKind;
+    if (ctype == QLatin1String("definition") || ctype == QLatin1String("function") ||
+        ctype == QLatin1String("constant"))
+        return Kind::Definition;
+    if (ctype == QLatin1String("import"))
+        return Kind::Import;
+    if (ctype == QLatin1String("color"))
+        return Kind::Color;
+    if (ctype == QLatin1String("colormap"))
+        return Kind::Colormap;
+    if (ctype == QLatin1String("palette"))
+        return Kind::Palette; // (Feusz)
+    throw Error(QStringLiteral("Invalid type"));
+}
+} // namespace
+
 // Veusz CommandInterface.AddCustom()
 void CommandInterface::AddCustom(const QString& ctype, const QString& name, const QVariant& val,
                                  const QString& mode) {
     using Kind = Document::CustomKind;
-    Kind kind;
-    if (ctype == QLatin1String("definition") || ctype == QLatin1String("function") ||
-        ctype == QLatin1String("constant"))
-        kind = Kind::Definition;
-    else if (ctype == QLatin1String("import"))
-        kind = Kind::Import;
-    else if (ctype == QLatin1String("color"))
-        kind = Kind::Color;
-    else if (ctype == QLatin1String("colormap"))
-        kind = Kind::Colormap;
-    else if (ctype == QLatin1String("palette"))
-        kind = Kind::Palette; // (Feusz)
-    else
-        throw Error(QStringLiteral("Invalid type"));
+    const Kind kind = customKind(ctype);
     if (kind == Kind::Definition)
         if (const Part* p = m_doc.part(definitionName(name)))
             throw Error(QStringLiteral("There is a %1 named '%2' already")
@@ -759,9 +771,11 @@ void CommandInterface::AddCustom(const QString& ctype, const QString& name, cons
 }
 
 // Veusz CommandInterface.RemoveCustom()
-void CommandInterface::RemoveCustom(const QString& name) {
+void CommandInterface::RemoveCustom(const QString& name, const QString& ctype) {
     using Kind = Document::CustomKind;
     for (Kind kind : {Kind::Import, Kind::Definition, Kind::Color, Kind::Colormap, Kind::Palette}) {
+        if (!ctype.isEmpty() && kind != customKind(ctype))
+            continue;
         Document::CustomList list = m_doc.customs(kind);
         auto it = std::find_if(list.begin(), list.end(),
                                [&](const auto& p) { return p.first == name; });
@@ -1131,8 +1145,8 @@ QStringList CommandInterface::ImportFile(const QString& filename, const QString&
     SimpleReadResult r = simpleRead(descriptor, readTextFile(realname, encoding), opts);
     m_invalids = r.invalidConversions;
 
-    std::shared_ptr<const LinkedFile> link;
-    if (linked) {
+    std::shared_ptr<const LinkedFile> link; // (or only how it was read)
+    {
         // Veusz ImportParamsSimple
         const QVariantMap defaults{
             {QStringLiteral("descriptor"), QString()}, {QStringLiteral("useblocks"), false},
@@ -1157,7 +1171,7 @@ QStringList CommandInterface::ImportFile(const QString& filename, const QString&
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(r.datasets), renames), QStringLiteral("import data"), m_importTags,
-            std::move(link)))
+            std::move(link), linked))
         .toStringList();
 }
 
@@ -1165,8 +1179,8 @@ QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvIm
     const QString realname = findFileOnImportPath(filename);
     auto read = readCsv(readTextFile(realname, a.encoding), a.csv);
 
-    std::shared_ptr<const LinkedFile> link;
-    if (a.linked) {
+    std::shared_ptr<const LinkedFile> link; // (or only how it was read)
+    {
         // Veusz ImportParamsCSV
         const QVariantMap defaults{
             {QStringLiteral("readrows"), false},
@@ -1216,7 +1230,7 @@ QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvIm
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(read), a.renames), QStringLiteral("import CSV data"), m_importTags,
-            std::move(link)))
+            std::move(link), a.linked))
         .toStringList();
 }
 
@@ -1296,8 +1310,8 @@ QStringList CommandInterface::ImportFile2D(const QString& filename, const QVaria
     o.suffix = a.suffix;
     auto read = read2D(names, fileSource(readTextFile(realname, a.encoding), a), o);
 
-    std::shared_ptr<const LinkedFile> link;
-    if (a.linked) {
+    std::shared_ptr<const LinkedFile> link; // (or only how it was read)
+    {
         QVariantMap defaults{{QStringLiteral("datasetnames"), QVariant()},
                              {QStringLiteral("xrange"), QVariant()},
                              {QStringLiteral("yrange"), QVariant()},
@@ -1324,7 +1338,7 @@ QStringList CommandInterface::ImportFile2D(const QString& filename, const QVaria
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(read), a.renames), QStringLiteral("import 2D data"), m_importTags,
-            std::move(link)))
+            std::move(link), a.linked))
         .toStringList();
 }
 
@@ -1344,8 +1358,8 @@ QStringList CommandInterface::ImportFileND(const QString& filename, const QStrin
     }
     auto read = readND(dataset, fileSource(readTextFile(realname, a.encoding), a), o);
 
-    std::shared_ptr<const LinkedFile> link;
-    if (a.linked) {
+    std::shared_ptr<const LinkedFile> link; // (or only how it was read)
+    {
         QVariantMap defaults{{QStringLiteral("dataset"), QVariant()},
                              {QStringLiteral("shape"), QVariant()}};
         QVariantMap params{{QStringLiteral("dataset"), dataset},
@@ -1359,7 +1373,7 @@ QStringList CommandInterface::ImportFileND(const QString& filename, const QStrin
     OperationDatasetsSet::Datasets sets(read.begin(), read.end());
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
-            std::move(sets), QStringLiteral("import nD data"), m_importTags, std::move(link)))
+            std::move(sets), QStringLiteral("import nD data"), m_importTags, std::move(link), a.linked))
         .toStringList();
 }
 
@@ -1371,8 +1385,8 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
     for (auto& [name, ds] : importWithPlugin(plugin, realname, a.encoding, a.fields))
         read[a.prefix + name + a.suffix] = std::move(ds);
 
-    std::shared_ptr<const LinkedFile> link;
-    if (a.linked) {
+    std::shared_ptr<const LinkedFile> link; // (or only how it was read)
+    {
         // Veusz LinkedFilePlugin: ImportParamsBase's parameters, then the
         // plugin's fields as given
         QVariantMap defaults{{QStringLiteral("plugin"), QVariant()},
@@ -1410,7 +1424,7 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(read), a.renames), QStringLiteral("import using plugin"),
-            m_importTags, std::move(link)))
+            m_importTags, std::move(link), a.linked))
         .toStringList();
 }
 
@@ -1435,8 +1449,8 @@ QStringList CommandInterface::ImportFileFITS(const QString& filename, const Fits
     for (auto& [name, ds] : importFits(realname, p))
         read[a.prefix + name + a.suffix] = std::move(ds);
 
-    std::shared_ptr<const LinkedFile> link;
-    if (a.linked) {
+    std::shared_ptr<const LinkedFile> link; // (or only how it was read)
+    {
         // Veusz LinkedFileFITS and ImportParamsFITS
         QVariantMap defaults{{QStringLiteral("items"), QVariant()},
                              {QStringLiteral("namemap"), QVariant()},
@@ -1469,7 +1483,7 @@ QStringList CommandInterface::ImportFileFITS(const QString& filename, const Fits
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(read), a.renames), QStringLiteral("import FITS file"),
-            m_importTags, std::move(link)))
+            m_importTags, std::move(link), a.linked))
         .toStringList();
 }
 
@@ -1537,8 +1551,8 @@ QStringList CommandInterface::ImportFileHDF5(const QString& filename, const Hdf5
     for (auto& [name, ds] : importHdf5(realname, p))
         read[a.prefix + name + a.suffix] = std::move(ds);
 
-    std::shared_ptr<const LinkedFile> link;
-    if (a.linked) {
+    std::shared_ptr<const LinkedFile> link; // (or only how it was read)
+    {
         // Veusz LinkedFileHDF5 and ImportParamsHDF5
         QVariantMap defaults{{QStringLiteral("items"), QVariant()},
                              {QStringLiteral("namemap"), QVariant()},
@@ -1573,18 +1587,52 @@ QStringList CommandInterface::ImportFileHDF5(const QString& filename, const Hdf5
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(read), a.renames), QStringLiteral("import HDF5 file"),
-            m_importTags, std::move(link)))
+            m_importTags, std::move(link), a.linked))
         .toStringList();
 }
 
-void CommandInterface::TagDatasets(const QString& tag, const QVariant& datasets) {
+namespace {
+QStringList datasetNames(const QVariant& datasets, const char* command) {
     QVariantList items;
     if (!pySequence(datasets, &items))
-        throw Error(QStringLiteral("TagDatasets() needs a list of dataset names"));
+        throw Error(QStringLiteral("%1() needs a list of dataset names").arg(QLatin1String(command)));
     QStringList names;
     for (const QVariant& i : items)
         names << i.toString();
-    m_doc.applyOperation(std::make_unique<OperationDataTag>(tag, names));
+    return names;
+}
+} // namespace
+
+void CommandInterface::TagDatasets(const QString& tag, const QVariant& datasets) {
+    m_doc.applyOperation(
+        std::make_unique<OperationDataTag>(tag, datasetNames(datasets, "TagDatasets")));
+}
+
+void CommandInterface::UntagDatasets(const QString& tag, const QVariant& datasets) {
+    m_doc.applyOperation(
+        std::make_unique<OperationDataUntag>(tag, datasetNames(datasets, "UntagDatasets")));
+}
+
+void CommandInterface::RemoveDatasets(const QVariant& datasets) {
+    OperationDatasetsSet::Datasets gone;
+    for (const QString& n : datasetNames(datasets, "RemoveDatasets"))
+        gone[n] = nullptr;
+    if (!gone.empty())
+        m_doc.applyOperation(std::make_unique<OperationDatasetsSet>(
+            std::move(gone), QStringLiteral("delete datasets")));
+}
+
+void CommandInterface::UnlinkDatasets(const QVariant& datasets) {
+    auto op = std::make_unique<OperationMultiple>(QStringLiteral("unlink datasets"));
+    for (const QString& n : datasetNames(datasets, "UnlinkDatasets"))
+        op->add(std::make_unique<OperationDatasetUnlink>(n));
+    if (!op->isEmpty())
+        m_doc.applyOperation(std::move(op));
+}
+
+void CommandInterface::RenameDataset(const QString& oldname, const QString& newname,
+                                     bool references) {
+    m_doc.applyOperation(datasetRenameOperation(m_doc, oldname, newname, references));
 }
 
 QStringList CommandInterface::GetDatasets(const QString& folder, bool recursive) const {

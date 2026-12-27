@@ -9356,9 +9356,44 @@ private slots:
             QVERIFY(!script.contains(QStringLiteral("\nSet('/page1/graph1/y/max', 99")));
             QVERIFY(script.contains(QStringLiteral("\nSet('/page1/graph1/y/min', -1")));
             QVERIFY(!script.contains(QStringLiteral("\nSet('/page1/graph1/y/log'")));
-            // what has no command is a comment
-            gui.AddCustom(QStringLiteral("constant"), QStringLiteral("zz"), QStringLiteral("3"));
-            QVERIFY(c->script().endsWith(QStringLiteral("# set a custom definition\n")));
+            QVERIFY(c->untold().isEmpty());
+            QVERIFY(script.contains(QStringLiteral("# Run it on the document as it was")));
+            // what has no command is a comment, and said as the script is saved
+            const auto many = [&](const char* name) {
+                doc.applyOperation(feusz::OperationDatasetsSet::one(
+                    QLatin1String(name),
+                    std::make_shared<feusz::Dataset1D>(feusz::Column(20000, 1.0))));
+            };
+            many("undone");
+            doc.undo();
+            QVERIFY(c->untold().isEmpty());
+            many("many");
+            QVERIFY(c->script().endsWith(QStringLiteral("# set dataset: many\n")));
+            QCOMPARE(c->untold(), QStringList{QStringLiteral("set dataset: many")});
+            QTemporaryDir tmp;
+            const QString file = tmp.filePath(QStringLiteral("done.py"));
+            const bool native = QCoreApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+            QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+            QString said;
+            QTimer answers;
+            connect(&answers, &QTimer::timeout, &w, [&] {
+                QWidget* modal = QApplication::activeModalWidget();
+                if (auto* box = qobject_cast<QMessageBox*>(modal)) {
+                    said = box->text() + box->detailedText();
+                    box->accept();
+                } else if (auto* d = qobject_cast<QFileDialog*>(modal)) {
+                    d->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"))->setText(file);
+                    QMetaObject::invokeMethod(d, "accept");
+                }
+            });
+            answers.start(50);
+            action("ConsoleSave")->trigger();
+            answers.stop();
+            QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs, native);
+            QVERIFY2(said.contains(QStringLiteral("set dataset: many")), qPrintable(said));
+            QFile saved(file);
+            QVERIFY(saved.open(QIODevice::ReadOnly));
+            QCOMPARE(QString::fromUtf8(saved.readAll()), c->script());
             action("ConsoleTells")->setChecked(false);
             doc.setModified(false);
         }

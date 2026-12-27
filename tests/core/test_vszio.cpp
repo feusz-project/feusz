@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Parsing and running command scripts (.vsz / .fsz).
 #include "core/commandinterface.h"
+#include "core/dataset.h"
+#include "core/datasetedit.h"
+#include "core/datasetrename.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/operations.h"
 #include "core/pyrepr.h"
+#include "core/reload.h"
 #include "core/vszreader.h"
 #include "core/vszwriter.h"
 
@@ -16,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 using namespace feusz;
 
@@ -597,6 +602,181 @@ private slots:
         }
         qInfo("%d the same, %d with something that has no command", same, partly);
         QVERIFY(same > 20);
+    }
+
+    // (knowledge.md §3.1) ... and what is done in the window alone: the
+    // commands make the same change in another document like it
+    void windowOperationsAsCommands() {
+        QTemporaryDir tmp;
+        const auto write = [&](const char* name, const char* text) {
+            QFile f(tmp.filePath(QLatin1String(name)));
+            if (f.open(QIODevice::WriteOnly))
+                f.write(text);
+            return f.fileName();
+        };
+        const QString csv = write("a.csv", "p,q\n1,2\n3,4\n"), dat = write("b.dat", "1 2\n3 4\n");
+        const auto start = [&](Document& doc) {
+            CommandInterface ci(doc);
+            ci.Add(QStringLiteral("page"), {{QStringLiteral("name"), QStringLiteral("page1")}});
+            ci.To(QStringLiteral("page1"));
+            for (const char* g : {"graph1", "graph2"})
+                ci.Add(QStringLiteral("graph"), {{QStringLiteral("name"), QLatin1String(g)}});
+            for (const char* g : {"graph1", "graph2"})
+                ci.Add(QStringLiteral("xy"), {{QStringLiteral("name"), QStringLiteral("xy1")},
+                                              {QStringLiteral("widget"), QLatin1String(g)}});
+            ci.SetData(QStringLiteral("t"), QVariantList{1.0, 2.0, 3.0});
+            ci.SetData(QStringLiteral("run/v"), QVariantList{1.0, 4.0, 9.0});
+            ci.SetDataExpression(QStringLiteral("twice"), QStringLiteral("2*t"), {}, {}, {}, true);
+            ci.TagDatasets(QStringLiteral("good"), QStringList{QStringLiteral("t")});
+            ci.Set(QStringLiteral("graph1/xy1/xData"), QStringLiteral("t"));
+            ci.Set(QStringLiteral("graph1/x/label"), QStringLiteral("time"));
+            ci.SetToReference(QStringLiteral("graph1/y/label"), QStringLiteral("../x/label"));
+            for (const char* c : {"a", "b", "c"})
+                ci.AddCustom(QStringLiteral("constant"), QLatin1String(c), QStringLiteral("1"));
+            ci.AddCustom(QStringLiteral("color"), QStringLiteral("b"), QStringLiteral("#ff0000"));
+            ci.ImportFile(dat, QStringLiteral("f g"), false, true);
+        };
+        const auto textOf = [](const Document& d) {
+            return documentSaveText(d).section(u'\n', 2); // (not when it was saved)
+        };
+        // `what` done, and what is told done again: whether it is all told
+        const auto same = [&](const char* name, const std::function<void(Document&)>& what,
+                              const char* told, bool all = true) {
+            Document doc, again;
+            start(doc);
+            start(again);
+            const QString before = textOf(again);
+            QStringList commands;
+            connect(&doc, &Document::stepRecorded, &doc,
+                    [&](const Operation& op, bool) { commands += op.commands(); });
+            what(doc);
+            const QString text = commands.join(QLatin1Char('\n'));
+            QVERIFY2(text.contains(QLatin1String(told)), qPrintable(name + (u": " + text)));
+            const bool comments = std::any_of(commands.begin(), commands.end(), [](const auto& c) {
+                return c.startsWith(QLatin1Char('#'));
+            });
+            QVERIFY2(comments != all, qPrintable(name + (u": " + text.left(500))));
+            if (!all)
+                return;
+            const QString made = textOf(doc);
+            QVERIFY2(made != before, name);
+            ScriptRunner runner(again, ScriptRunner::Live{});
+            for (const ScriptStatement& st : parseCommandScript(text + QLatin1Char('\n')))
+                try {
+                    runner.run(st);
+                } catch (const Error& e) {
+                    QFAIL(qPrintable(name + (u": " + e.message()) + u'\n' + text.left(500)));
+                }
+            if (textOf(again) != made)
+                QFAIL(qPrintable(name + (u": " + text.left(500)) + u"\n--- made\n" + made +
+                                 u"\n--- again\n" + textOf(again)));
+            for (const auto& [n, e] : doc.datasets()) // (tags, links)
+                QCOMPARE(again.datasets().at(n).link != nullptr, e.link != nullptr);
+        };
+        const auto column = [](int n) {
+            Column c;
+            for (int i = 0; i < n; ++i)
+                c.push_back(i / 3.0);
+            return std::make_shared<Dataset1D>(c);
+        };
+        const auto apply = [](auto make) {
+            return [make](Document& d) { d.applyOperation(make()); };
+        };
+        const auto set = [&](const char* name, std::shared_ptr<const Dataset> ds, QStringList tags) {
+            return apply([=] {
+                return std::make_unique<OperationDatasetsSet>(
+                    OperationDatasetsSet::Datasets{{QLatin1String(name), ds}},
+                    QStringLiteral("set dataset"), tags);
+            });
+        };
+
+        same("default", apply([] {
+                 return OperationSettingSet::reset(QStringLiteral("/page1/graph1/x/label"));
+             }), "SetToDefault('/page1/graph1/x/label')");
+        same("default of a link", apply([] {
+                 return OperationSettingSet::reset(QStringLiteral("/page1/graph1/y/label"));
+             }), "SetToDefault('/page1/graph1/y/label')");
+        for (int n : {1, 99, 100, 101, 10000})
+            same("values", set("new", column(n), {}), "ImportString('new(numeric)'");
+        same("no values", set("new", column(0), {}), "SetData('new', [])");
+        same("too many values", set("new", column(10001), {}), "# set dataset: new", false);
+        same("same name", set("t", column(5), {}), "ImportString('t(numeric)'");
+        same("tags", set("new", column(5), {QStringLiteral("x"), QStringLiteral("y")}),
+             "TagDatasets('y', ['new'])");
+        same("text", set("new", std::make_shared<DatasetText>(QStringList{QStringLiteral("# a"),
+                                                                        QStringLiteral("'''\n")}), {}),
+             "SetDataText('new'");
+        same("deleted", apply([] {
+                 return std::make_unique<OperationDatasetsSet>(OperationDatasetsSet::Datasets{
+                     {QStringLiteral("t"), nullptr}, {QStringLiteral("run/v"), nullptr}});
+             }), "RemoveDatasets(['run/v', 't'])");
+        same("untagged", apply([] {
+                 return std::make_unique<OperationDataUntag>(QStringLiteral("good"),
+                                                             QStringList{QStringLiteral("t")});
+             }), "UntagDatasets('good', ['t'])");
+        for (const char* n : {"f", "twice"})
+            same("unlinked", apply([n] {
+                     return std::make_unique<OperationDatasetUnlink>(QLatin1String(n));
+                 }), "UnlinkDatasets([");
+        same("edited", apply([&] {
+                 return std::make_unique<OperationDatasetEdit>(QStringLiteral("t"), column(4),
+                                                               QStringLiteral("edit"));
+             }), "TagDatasets('good', ['t'])");
+        for (bool references : {true, false})
+            same("renamed", [=](Document& d) {
+                d.applyOperation(datasetRenameOperation(d, QStringLiteral("t"),
+                                                        QStringLiteral("time"), references));
+            }, "RenameDataset('t', 'time'");
+        same("moved to a folder", [](Document& d) {
+            applyRenames(d, moveRenames(d, {QStringLiteral("t"), QStringLiteral("f")},
+                                        QStringLiteral("run")),
+                         true, QStringLiteral("move"));
+        }, "RenameDataset('t', 'run/t')");
+        same("definition renamed", [](Document& d) {
+            renamePart(d, QStringLiteral("a"), QStringLiteral("other"));
+        }, "RenamePart('a', 'other')");
+        same("widget moved", apply([] {
+                 return std::make_unique<OperationWidgetMove>(
+                     QStringLiteral("/page1/graph1/xy1"), QStringLiteral("/page1/graph2"), 0,
+                     QStringLiteral("xy2"));
+             }), "newname='xy2'");
+        same("imported, not linked", [&](Document& d) {
+            CommandInterface ci(d);
+            ci.ImportFileCSV(csv, {});
+        }, "ImportFileCSV(");
+        same("text imported, not linked", [&](Document& d) {
+            CommandInterface ci(d);
+            ci.ImportFile(dat, QStringLiteral("h i"));
+        }, "ImportFile(");
+        write("b.dat", "5 6\n7 8\n9 9\n");
+        {
+            // (read again: the other one as it was is not to be had here)
+            Document d;
+            start(d);
+            QStringList commands;
+            connect(&d, &Document::stepRecorded, &d,
+                    [&](const Operation& op, bool) { commands += op.commands(); });
+            reloadLinkedDatasets(d);
+            QCOMPARE(commands, QStringList{QStringLiteral("ReloadData()")});
+        }
+
+        // the lists of customs as their dialog leaves them
+        const auto customs = [&](const CustomList& list) {
+            return apply([list] {
+                return std::make_unique<OperationCustomsSet>(CustomKind::Definition, list);
+            });
+        };
+        const auto def = [](const char* n, const char* v) {
+            return std::pair<QString, QVariant>(QLatin1String(n), QString::fromLatin1(v));
+        };
+        const auto a = def("a", "1"), b = def("b", "1"), c = def("c", "1");
+        same("custom added", customs({a, b, c, def("f(x)", "x+a")}), "AddCustom('definition', 'f(x)'");
+        same("custom changed", customs({a, def("b", "2"), c}), "mode='replace'");
+        same("custom removed", customs({a, c}), "RemoveCustom('b', 'definition')");
+        same("customs in another order", customs({c, a, b}), "AddCustom('definition', 'c'");
+        same("customs with two of a name", customs({a, b, c, def("a", "3")}), "AddCustom(");
+        same("all at once", customs({def("z", "0"), c, def("a", "5")}), "RemoveCustom('b'");
+        same("no customs", customs({}), "RemoveCustom('a'");
     }
 };
 

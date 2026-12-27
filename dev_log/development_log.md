@@ -2257,3 +2257,17 @@ approved it as the base from here on.
   Python package too. They work now, for what the user runs (the console, a
   Python file, tools plugins). In a document, a stylesheet or what is pasted
   they do nothing or are refused, as before (`ScriptRunner::allowFiles`).
+
+## 2026-12-27: what is done in the window recorded without gaps
+
+- After a memo on the recording: back to default, custom definitions, deleting,
+  untagging, unlinking and renaming datasets, imports, a move with a new name
+  and the targets of settings bindings were comments in the script. They are
+  commands now, some of them new (`knowledge.md` §3.1).
+- Up to 10,000 values are written, not 100, and with their tags.
+- Saving the script tells what it has as comments only. The script says that it
+  needs the document as it was when the recording began.
+- Tests: `windowOperationsAsCommands` does each operation in one document and
+  the commands told in another like it, and compares them (1, 99, 100, 101,
+  10,000 and 10,001 values among them). All 38 self test documents are now told
+  in full, before 34. `consoleTells` saves a script with something missing.

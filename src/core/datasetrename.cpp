@@ -750,6 +750,9 @@ std::unique_ptr<Operation> datasetRenameOperation(const Document& doc, const QSt
     entries[to] = moved;
 
     auto op = std::make_unique<OperationMultiple>(QStringLiteral("rename dataset"));
+    op->tellAs({QStringLiteral("RenameDataset(%1, %2%3)")
+                    .arg(pyReprString(from), pyReprString(to),
+                         references ? QString() : QStringLiteral(", references=False"))});
     if (references)
         renameInDatasets(doc, from, to, entries);
     op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries),
@@ -917,6 +920,12 @@ QString partsInScope(const Document& doc, QString expr, const QString& scope) {
     return expr;
 }
 
+namespace {
+QString partRenamed(const QString& from, const QString& to) {
+    return QStringLiteral("RenamePart(%1, %2)").arg(pyReprString(from), pyReprString(to));
+}
+} // namespace
+
 std::unique_ptr<Operation> partRenameOperation(const Document& doc, const QString& fromName,
                                                const QString& toName, bool references) {
     const Part* part = doc.part(fromName);
@@ -958,6 +967,7 @@ std::unique_ptr<Operation> partRenameOperation(const Document& doc, const QStrin
         op->add(std::make_unique<OperationPartsSet>(std::move(parts), descr));
     if (!references)
         return op;
+    op->tellAs({partRenamed(from, to)});
     renameOutsideParts(doc, from, to, *op);
     noteInputs(doc, *op);
     return op;
@@ -999,7 +1009,10 @@ void renamePart(Document& doc, const QString& fromName, const QString& toName) {
     if (doc.isBatching())
         edit();
     else
-        doc.applyBatch(QStringLiteral("rename operation"), edit);
+        doc.applyBatch(QStringLiteral("rename operation"), [&] {
+            edit();
+            doc.tellBatchAs({partRenamed(from, to)});
+        });
 }
 
 namespace {

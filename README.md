@@ -14,8 +14,6 @@ Feusz is an independent fork of [Veusz](https://veusz.github.io/).
 [Documentation](#documentation) ·
 [Report an issue](https://github.com/feusz/feusz/issues)
 
-![Two panels comparing observed X-ray spectra and model spectra on a shared wavelength scale](docs/figures/spectrum.png)
-
 *Exported from Feusz. Open **Help → Example documents → spectrum** to explore
 the data, axes and annotations behind this figure.*
 

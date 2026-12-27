@@ -2,6 +2,7 @@
 #include "batch.h"
 
 #include "core/document.h"
+#include "core/error.h"
 #include "core/pyrepr.h"
 #include "core/vszreader.h"
 #include "mainwindow.h"
@@ -19,6 +20,7 @@
 #include <QFileInfo>
 #include <QMetaType>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
@@ -45,6 +47,7 @@ void installDrawing() {
 #endif
     render::installColormapProvider();
     render::registerWidgetActions();
+    registerExportCommand(exportCommand);
 }
 
 namespace {
@@ -68,32 +71,17 @@ std::optional<bool> truth(const QVariant& v) {
 
 } // namespace
 
-std::optional<BatchExport> parseExportOptions(const QStringList& options, QString& error) {
+namespace {
+
+// Export()'s arguments after the first, the file name
+std::optional<BatchExport> exportArguments(const std::vector<ScriptArg>& args, QString& error) {
     BatchExport out;
-    if (options.isEmpty())
-        return out;
-    // Veusz export(): Export(filename, <the options joined by ", ">)
-    const QString call = QStringLiteral("Export('', %1)").arg(options.join(QStringLiteral(", ")));
-    std::vector<ScriptStatement> statements;
-    try {
-        statements = parseCommandScript(call);
-    } catch (const ScriptSyntaxError& e) {
-        error = QStringLiteral("Invalid export options: %1").arg(e.message());
-        return std::nullopt;
-    }
-    if (statements.size() != 1 || !statements.front().isLiteralCall) {
-        error = QStringLiteral("Invalid export options: %1 (only names given values, such as "
-                               "dpi=300, are allowed)")
-                    .arg(options.join(QStringLiteral(", ")));
-        return std::nullopt;
-    }
     // Veusz CommandInterface.Export()'s arguments after the file name
     static const std::array<const char*, 9> names = {"color",     "page",    "dpi",
                                                      "antialias", "quality", "backcolor",
                                                      "pdfdpi",    "svgdpi",  "svgtextastext"};
     QStringList given;
     bool named = false;
-    const std::vector<ScriptArg>& args = statements.front().args;
     for (size_t i = 1; i < args.size(); ++i) {
         const ScriptArg& a = args[i];
         QString name = a.keyword;
@@ -184,6 +172,117 @@ std::optional<BatchExport> parseExportOptions(const QStringList& options, QStrin
     return out;
 }
 
+// Pages of `doc` written to `output`, with %PAGE% and such in it to one file
+// each if `naming` is so. Returns the problem, if any; `document` names it.
+QString exportPages(Document& doc, const QString& document, const QString& output,
+                    const BatchExport& how, render::ExportNaming naming, QStringList& warnings) {
+    const std::vector<const Widget*> pages = render::pages(doc);
+    for (int page : how.pages) {
+        if (page < 0 || size_t(page) >= pages.size())
+            return QStringLiteral("Could not export %1: it has no page %2 (pages are counted "
+                                  "from 0, and it has %3)")
+                .arg(document)
+                .arg(page)
+                .arg(pages.size());
+    }
+    const auto plan = render::planExport(output, how.pages, pages, naming);
+    if (!plan.error.isEmpty())
+        return QStringLiteral("Could not export %1 to %2: %3").arg(document, output, plan.error);
+    std::vector<render::DisplayList> lists;
+    lists.reserve(how.pages.size());
+    for (int page : how.pages) {
+        auto result = render::renderPage(doc, *pages[size_t(page)]);
+        if (!result.error.isEmpty())
+            return result.error;
+        if (!result.skippedTypes.isEmpty()) {
+            const QString reason = QStringLiteral("%1 page %2: %3")
+                                       .arg(document).arg(page)
+                                       .arg(result.skippedTypes.join(QStringLiteral("; ")));
+            if (how.strict)
+                return reason;
+            warnings << reason;
+        }
+        // (drawn, with a problem in the data: not an error, even when strict)
+        for (const QString& w : result.warnings)
+            warnings << QStringLiteral("%1 page %2: %3").arg(document).arg(page).arg(w);
+        lists.push_back(std::move(result.list));
+    }
+    render::ExportOptions o;
+    o.dpi = how.dpi;
+    o.antialias = how.antialias;
+    o.quality = how.quality;
+    o.background = render::DocColors(doc).get(how.backcolor);
+    if (!o.background.isValid())
+        return QStringLiteral("Could not export %1: %2 is not a colour")
+            .arg(document, how.backcolor);
+    // (as the export dialog)
+    o.title = QFileInfo(document).completeBaseName();
+    QString error;
+    if (naming == render::ExportNaming::PerPage) {
+        for (size_t i = 0; i < lists.size() && error.isEmpty(); ++i)
+            error = render::exportList(lists[i], plan.targets[i].files.front(), o);
+    } else {
+        std::vector<const render::DisplayList*> pointers;
+        for (const render::DisplayList& l : lists)
+            pointers.push_back(&l);
+        error = render::exportLists(pointers, output, o);
+    }
+    if (!error.isEmpty())
+        return QStringLiteral("Could not export %1 to %2: %3").arg(document, output, error);
+    return {};
+}
+
+} // namespace
+
+std::optional<BatchExport> parseExportOptions(const QStringList& options, QString& error) {
+    if (options.isEmpty())
+        return BatchExport();
+    // Veusz export(): Export(filename, <the options joined by ", ">)
+    const QString call = QStringLiteral("Export('', %1)").arg(options.join(QStringLiteral(", ")));
+    std::vector<ScriptStatement> statements;
+    try {
+        statements = parseCommandScript(call);
+    } catch (const ScriptSyntaxError& e) {
+        error = QStringLiteral("Invalid export options: %1").arg(e.message());
+        return std::nullopt;
+    }
+    if (statements.size() != 1 || !statements.front().isLiteralCall) {
+        error = QStringLiteral("Invalid export options: %1 (only names given values, such as "
+                               "dpi=300, are allowed)")
+                    .arg(options.join(QStringLiteral(", ")));
+        return std::nullopt;
+    }
+    return exportArguments(statements.front().args, error);
+}
+
+QStringList exportCommand(Document& doc, const std::vector<ScriptArg>& args) {
+    // (the name is the first, or by its keyword: put first)
+    std::vector<ScriptArg> given = args;
+    const auto name = std::find_if(given.begin(), given.end(), [&](const ScriptArg& a) {
+        return a.keyword == QLatin1String("filename") || (&a == &given.front() && a.keyword.isEmpty());
+    });
+    if (name == given.end() || name->value.typeId() != QMetaType::QString ||
+        name->value.toString().isEmpty())
+        throw Error(QStringLiteral("Export(): a file name is needed, as text"));
+    std::rotate(given.begin(), name, name + 1);
+    QString error;
+    const auto how = exportArguments(given, error);
+    if (!how)
+        throw Error(error);
+    if (how->pages.empty())
+        throw Error(QStringLiteral("Export(): no page to export"));
+    const QString file = given.front().value.toString();
+    QStringList warnings;
+    error = exportPages(doc, doc.fileName().isEmpty() ? QStringLiteral("document") : doc.fileName(),
+                        file, *how,
+                        render::hasPagePlaceholder(file) ? render::ExportNaming::PerPage
+                                                         : render::ExportNaming::Literal,
+                        warnings);
+    if (!error.isEmpty())
+        throw Error(error);
+    return warnings;
+}
+
 QString exportDocument(const QString& document, const QString& output, const BatchExport& how,
                        bool unsafeMode) {
     installDrawing();
@@ -215,53 +314,12 @@ QString exportDocument(const QString& document, const QString& output, const Bat
     for (const QString& w : r.warnings)
         qWarning().noquote() << QStringLiteral("%1: %2").arg(document, w);
 
-    const std::vector<const Widget*> pages = render::pages(*doc);
-    for (int page : how.pages) {
-        if (page < 0 || size_t(page) >= pages.size())
-            return QStringLiteral("Could not export %1: it has no page %2 (pages are counted "
-                                  "from 0, and it has %3)")
-                .arg(document)
-                .arg(page)
-                .arg(pages.size());
-    }
-    const auto plan = render::planExport(output, how.pages, pages, render::ExportNaming::Literal);
-    if (!plan.error.isEmpty())
-        return QStringLiteral("Could not export %1 to %2: %3").arg(document, output, plan.error);
-    std::vector<render::DisplayList> lists;
-    lists.reserve(how.pages.size());
-    for (int page : plan.targets.front().pages) {
-        auto result = render::renderPage(*doc, *pages[size_t(page)]);
-        if (!result.error.isEmpty())
-            return result.error;
-        if (!result.skippedTypes.isEmpty()) {
-            const QString reason = QStringLiteral("%1 page %2: %3")
-                                       .arg(document).arg(page)
-                                       .arg(result.skippedTypes.join(QStringLiteral("; ")));
-            if (how.strict)
-                return reason;
-            qWarning().noquote() << reason;
-        }
-        // (drawn, with a problem in the data: not an error, even when strict)
-        for (const QString& w : result.warnings)
-            qWarning().noquote() << QStringLiteral("%1 page %2: %3").arg(document).arg(page).arg(w);
-        lists.push_back(std::move(result.list));
-    }
-    render::ExportOptions o;
-    o.dpi = how.dpi;
-    o.antialias = how.antialias;
-    o.quality = how.quality;
-    o.background = render::DocColors(*doc).get(how.backcolor);
-    if (!o.background.isValid())
-        return QStringLiteral("Could not export %1: %2 is not a colour")
-            .arg(document, how.backcolor);
-    // (as the export dialog)
-    o.title = QFileInfo(document).completeBaseName();
-    std::vector<const render::DisplayList*> pointers;
-    for (const render::DisplayList& l : lists)
-        pointers.push_back(&l);
-    if (const QString error = render::exportLists(pointers, output, o); !error.isEmpty())
-        return QStringLiteral("Could not export %1 to %2: %3").arg(document, output, error);
-    return {};
+    QStringList warnings;
+    const QString error =
+        exportPages(*doc, document, output, how, render::ExportNaming::Literal, warnings);
+    for (const QString& w : std::as_const(warnings))
+        qWarning().noquote() << w;
+    return error;
 }
 
 } // namespace feusz::app

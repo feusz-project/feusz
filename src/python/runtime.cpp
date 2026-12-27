@@ -1299,6 +1299,7 @@ public:
         nb::gil_scoped_acquire gil;
         // the plugin's commands act on the document, as typed in the console
         ScriptRunner runner(doc, ScriptRunner::Live{});
+        runner.allowFiles();
         QScopedValueRollback<ScriptRunner*> context(g_runner, &runner);
         nb::list commands;
         for (const QString& c : ScriptRunner::knownCommands())
@@ -1689,6 +1690,7 @@ struct FEUSZ_HIDDEN Console::Impl {
 Console::Console(Document& doc) : d(std::make_unique<Impl>()) {
     d->doc = &doc;
     d->runner = std::make_unique<ScriptRunner>(doc, ScriptRunner::Live{});
+    d->runner->allowFiles();
     if (!initialize(&d->error)) {
         d->error = QStringLiteral("Python is not available: %1").arg(d->error);
         return;
@@ -1726,6 +1728,7 @@ void Console::setDocument(Document& doc) {
     }
     d->doc = &doc;
     d->runner = std::make_unique<ScriptRunner>(doc, ScriptRunner::Live{});
+    d->runner->allowFiles();
 }
 
 QString Console::startError() const {

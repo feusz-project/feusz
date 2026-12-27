@@ -13,6 +13,7 @@
 #include "core/pyrepr.h"
 #include "core/readhdf5.h"
 #include "core/reload.h"
+#include "core/vszwriter.h"
 #include "core/widget.h"
 
 #include <QFile>
@@ -1546,6 +1547,7 @@ struct ScriptRunner::Impl {
     CommandInterface ci;
     bool python;
     bool live = false; // (a console)
+    bool files = false; // (allowFiles())
     QStringList allowed; // (all if empty)
     // preserved statements, with the dataset each defines (if known)
     std::vector<std::pair<QString, std::optional<QString>>> preserved;
@@ -1653,6 +1655,45 @@ QStringList ScriptRunner::knownCommands() {
     return out;
 }
 
+namespace {
+
+ExportCommand& exportCommand() {
+    static ExportCommand fn;
+    return fn;
+}
+
+// Export() and Save(); false for others
+bool writeFile(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
+    if (st.function == QLatin1String("Export") && exportCommand()) {
+        for (const QString& w : exportCommand()(doc, st.args))
+            ci.warn(w);
+        return true;
+    }
+    if (st.function != QLatin1String("Save"))
+        return false;
+    const Args a(st, {QStringLiteral("filename"), QStringLiteral("mode")});
+    const QString file = a.optionalString(QStringLiteral("filename"));
+    const QString mode = a.optionalString(QStringLiteral("mode"));
+    if (file.isEmpty())
+        throw Error(QStringLiteral("Save(): a file name is needed"));
+    if (!mode.isEmpty() && mode != QLatin1String("vsz") && mode != QLatin1String("hdf5"))
+        throw Error(QStringLiteral("Save(): mode must be 'vsz' or 'hdf5', not '%1'").arg(mode));
+    saveDocumentFile(doc, file,
+                     mode.isEmpty()                    ? SaveFormat::ByName
+                     : mode == QLatin1String("hdf5") ? SaveFormat::Hdf5
+                                                     : SaveFormat::Text);
+    if (dialectOfFile(file) == Dialect::Veusz)
+        if (const QStringList only = feuszOnlyFeatures(doc); !only.isEmpty())
+            ci.warn(QStringLiteral("Veusz will ignore what only Feusz has (kept for Feusz as "
+                                   "comments): %1")
+                        .arg(only.join(QStringLiteral(", "))));
+    return true;
+}
+
+} // namespace
+
+void registerExportCommand(ExportCommand fn) { exportCommand() = std::move(fn); }
+
 QVariant ScriptRunner::run(const ScriptStatement& st) {
     Document& doc = d->doc;
     if (!d->allowed.isEmpty() && !d->allowed.contains(st.function))
@@ -1731,6 +1772,8 @@ QVariant ScriptRunner::run(const ScriptStatement& st) {
             throw Error(QStringLiteral("%1() is not supported by Feusz yet").arg(st.function));
         [[fallthrough]];
     case CommandClass::Skip:
+        if (d->live && d->files && writeFile(doc, d->ci, st))
+            return {};
         if (d->live)
             throw Error(QStringLiteral("%1() is not supported by Feusz yet").arg(st.function));
         ++d->ignoredCounts[st.function];
@@ -1738,6 +1781,8 @@ QVariant ScriptRunner::run(const ScriptStatement& st) {
     }
     return {};
 }
+
+void ScriptRunner::allowFiles() { d->files = true; }
 
 void ScriptRunner::finish(LoadResult& r) {
     Document& doc = d->doc;

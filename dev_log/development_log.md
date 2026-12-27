@@ -2243,3 +2243,8 @@ approved it as the base from here on.
 - Owner's decision: no migration guide (D35). Stage F is now the general
   release, with the same conditions.
 - `docs/veusz.md` tells its date and the versions compared.
+- Writing the guide showed that `Export()` and `Save()` were refused in the
+  console and in Python files run in the window, though Veusz has them and the
+  Python package too. They work now, for what the user runs (the console, a
+  Python file, tools plugins). In a document, a stylesheet or what is pasted
+  they do nothing or are refused, as before (`ScriptRunner::allowFiles`).

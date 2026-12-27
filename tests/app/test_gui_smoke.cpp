@@ -4532,8 +4532,8 @@ private slots:
         // errors
         c->enter(QStringLiteral("1/0"));
         QVERIFY(newOutput().contains(QLatin1String("ZeroDivisionError: division by zero")));
-        c->enter(QStringLiteral("Export('x.pdf')"));
-        QVERIFY(newOutput().contains(QLatin1String("Export() is not supported by Feusz yet")));
+        c->enter(QStringLiteral("Print()"));
+        QVERIFY(newOutput().contains(QLatin1String("Print() is not supported by Feusz yet")));
         c->enter(QStringLiteral("input()"));
         QVERIFY(newOutput().contains(QLatin1String("Interactive input not supported")));
 
@@ -9125,6 +9125,74 @@ private slots:
     }
 
     // (knowledge.md §3.1) a Python file run on the document shown, and again
+    // Export() and Save() in the console (Veusz' "unsafe" commands), and
+    // nowhere the user did not run them
+    void consoleWritesFiles() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        ci.To(QStringLiteral("/"));
+        ci.Add(QStringLiteral("page"));
+        auto* c = w.findChild<feusz::app::ConsoleWindow*>();
+        QTemporaryDir tmp;
+        const auto run = [&](const QString& text) {
+            QFile f(tmp.filePath(QStringLiteral("s.py")));
+            if (!f.open(QIODevice::WriteOnly))
+                return QString();
+            f.write(text.toUtf8());
+            f.close();
+            const auto before = c->output()->toPlainText().size();
+            c->runFile(f.fileName());
+            for (int i = 0; c->isRunning() && i < 300; ++i)
+                QTest::qWait(100);
+            return c->output()->toPlainText().mid(before);
+        };
+        const QString here = feusz::pyRepr(tmp.path() + QLatin1Char('/'));
+        const auto written = [&](const char* name) {
+            return QFileInfo(tmp.filePath(QLatin1String(name))).size() > 0;
+        };
+        const auto steps = doc.undoDescriptions().size();
+        QString out = run(QStringLiteral("Export(%1 + 'a.pdf', page=[0, 1])\n"
+                                         "Export(filename=%1 + 'b.png', dpi=50)\n"
+                                         "Export(%1 + 'c%PAGE%.svg', page=[0, 1])\n"
+                                         "Save(%1 + 'd.fsz')\nSave(%1 + 'e.vsz')\n")
+                              .arg(here));
+        for (const char* f : {"a.pdf", "b.png", "c1.svg", "c2.svg", "d.fsz", "e.vsz"})
+            QVERIFY2(written(f), qPrintable(QLatin1String(f) + QLatin1Char('\n') + out));
+        QCOMPARE(QImage(tmp.filePath(QStringLiteral("b.png"))).dotsPerMeterX(),
+                 qRound(50 / 0.0254));
+        QCOMPARE(doc.undoDescriptions().size(), steps); // (nothing changed)
+        QVERIFY(doc.isModified()); // (a copy: the window's document is not saved)
+        for (const char* bad :
+             {"Export(%1 + 'x.pdf', page=7)", "Export(%1 + 'x.png', page=[0, 1])",
+              "Export(%1 + 'x.pdf', color=False)", "Export(%1 + 'x.pdf', nothing=1)", "Export()",
+              "Export(%1 + 'x.abc')", "Save()", "Save(%1 + 'x.fsz', mode='x')", "Print()"}) {
+            const QString text = QString::fromLatin1(bad);
+            out = run(text.contains(QLatin1String("%1")) ? text.arg(here) : text);
+            QVERIFY2(out.contains(QLatin1String("Traceback")), qPrintable(text + out));
+        }
+        for (const char* f : {"x.pdf", "x.png", "x.abc", "x.fsz"})
+            QVERIFY2(!written(f), f);
+        // commands from a file that is not run as Python
+        for (const char* text : {"Export(%1 + 'x.pdf')", "Save(%1 + 'x.fsz')"}) {
+            const QString literal =
+                QString::fromLatin1(text).replace(QLatin1String("%1 + '"),
+                                                  QLatin1Char('\'') + tmp.path() +
+                                                      QLatin1Char('/'));
+            QVERIFY_THROWS_EXCEPTION(feusz::Error,
+                                     feusz::runCommandsOnDocument(doc, literal,
+                                                                  QStringLiteral("style")));
+        }
+        QVERIFY(!written("x.pdf") && !written("x.fsz"));
+        doc.setModified(false);
+#endif
+    }
+
     void consoleRunFile() {
 #ifndef FEUSZ_WITH_PYTHON
         QSKIP("built without Python");

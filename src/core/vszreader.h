@@ -128,6 +128,10 @@ public:
     QVariant run(const ScriptStatement& statement);
     // Refuse all commands but these (what is pasted: only what is copied)
     void allowOnly(const QStringList& commands);
+    // (for a live runner) Export() and Save() write files: for what the user
+    // runs, the console and tools plugins; refused elsewhere, as in a
+    // stylesheet or what is pasted
+    void allowFiles();
     // Store the kept statements, report warnings in `result`, clear the
     // undo history and mark the document unmodified.
     void finish(LoadResult& result);
@@ -148,6 +152,11 @@ private:
     struct Impl;
     std::unique_ptr<Impl> d;
 };
+
+// Export() (Veusz CommandInterface.Export()), done by the renderer: `args`
+// are its arguments. Gives the warnings; throws feusz::Error.
+using ExportCommand = std::function<QStringList(Document& doc, const std::vector<ScriptArg>& args)>;
+void registerExportCommand(ExportCommand fn);
 
 // Veusz OperationLoadStyleSheet / OperationLoadCustom: the commands of
 // `text` run on `doc`, keeping what it has, as one undo step `descr`.

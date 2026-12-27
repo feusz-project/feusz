@@ -3,6 +3,7 @@
 // the command line (--export), and what drawing needs set up once.
 #pragma once
 
+#include "core/vszreader.h"
 #include "render/export.h"
 
 #include <QString>
@@ -36,6 +37,11 @@ struct BatchExport {
 // positional or unknown arguments, values of the wrong type, and
 // color=False (Feusz writes no greyscale files).
 std::optional<BatchExport> parseExportOptions(const QStringList& options, QString& error);
+
+// Export() of the console and of tools plugins, for registerExportCommand():
+// the same arguments after the file name, which may have %PAGE% and such for
+// one file each. Gives the warnings; throws feusz::Error.
+QStringList exportCommand(Document& doc, const std::vector<ScriptArg>& args);
 
 // Veusz export(): `document` loaded and its pages exported to `output`
 // (several pages: PDF only; the name is used as given). A document that

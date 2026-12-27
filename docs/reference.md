@@ -40,6 +40,12 @@ script, and can show what you do in the window as commands. Tools > "Run a
 Python file…" runs a script on the document. Scripts have the access to your
 files that any program has.
 
+`Export("figure.pdf")` writes the page to a file and `Save("copy.fsz")` a copy
+of the document. `Export` takes the options of
+[`--export-option`](#command-line), and `%PAGE%` in the name for one file a page.
+Give whole paths: a name alone goes to the folder Feusz was started in. In a
+script, `Path(__file__).parent` is its own folder.
+
 | Keys | |
 |---|---|
 | Ctrl+Shift+P | Find a command, a widget, data, a variable or a function |

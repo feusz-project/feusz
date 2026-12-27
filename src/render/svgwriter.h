@@ -11,8 +11,8 @@
 namespace feusz::render {
 
 struct SvgOptions {
-    QString title;    // <title>, if any
-    QString document; // embedded in it (core/svgembed.h), if any
+    QString title{};    // <title>, if any
+    QString document{}; // embedded in it (core/svgembed.h), if any
 };
 
 QByteArray writeSvg(const DisplayList& list, const SvgOptions& options = {});

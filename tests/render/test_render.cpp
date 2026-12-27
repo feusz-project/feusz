@@ -1748,7 +1748,7 @@ private slots:
     }
 
     void svgStructure() {
-        const QByteArray svg = writeSvg(sampleList(), SvgOptions{QStringLiteral("Sample")});
+        const QByteArray svg = writeSvg(sampleList(), SvgOptions{QStringLiteral("Sample"), {}});
         QXmlStreamReader r(svg);
         QVERIFY(r.readNextStartElement());
         QCOMPARE(r.name(), QStringLiteral("svg"));

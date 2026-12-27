@@ -79,7 +79,7 @@ QVariant PageImageMime::retrieveData(const QString& mimeType, QMetaType type) co
     if (made == m_made.end()) {
         QByteArray bytes;
         if (mimeType == kSvg) {
-            bytes = render::writeSvg(m_list, render::SvgOptions{m_options.title});
+            bytes = render::writeSvg(m_list, render::SvgOptions{m_options.title, {}});
         } else if (mimeType == kEmf) {
             bytes = render::writeEmf(m_list, render::EmfOptions{m_options.title});
         } else if (mimeType == kPng || mimeType == kPngName) {

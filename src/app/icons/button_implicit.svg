@@ -3,6 +3,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
   <g stroke-linecap="round" stroke-linejoin="round">
     <path d="M4 3v17h17" fill="none" stroke="currentColor" stroke-width="1.7"/>
-    <path d="M12 11.2c0 2.3-1.2 3.5-2.5 3.5S6.8 13.3 6.8 11.2 8 7.7 9.5 7.7 12 8.9 12 11.2zM20.5 3.5c-1.5 4.2-5.2 5-5.2 7.7s3.7 3.5 5.2 6.3" fill="none" stroke="#047857" stroke-width="1.9"/>
+    <ellipse cx="10" cy="13.7" rx="4.2" ry="2.9" transform="rotate(-35 10 13.7)" fill="none" stroke="#047857" stroke-width="1.9"/>
+    <path d="M14 3c-.4 4.2 2.5 6.3 7 5.6" fill="none" stroke="#047857" stroke-width="1.9"/>
   </g>
 </svg>

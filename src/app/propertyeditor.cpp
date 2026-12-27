@@ -3472,8 +3472,19 @@ void FormattingTabs::updateIcons() {
         QIcon ic = pixmap.isEmpty() ? QIcon() : icon(pixmap);
         const Setting* hide = group ? group->setting(QStringLiteral("hide")) : nullptr;
         const bool hidden = hide && !g.isEmpty() && hide->value().toBool();
-        if (hidden && !ic.isNull())
-            ic = QIcon(ic.pixmap(iconSize(), devicePixelRatioF(), QIcon::Disabled));
+        if (hidden && !ic.isNull()) {
+            // (faint, not of one colour: which part is coloured tells the axis
+            // line from its ticks)
+            const QPixmap full = ic.pixmap(iconSize(), devicePixelRatioF());
+            QPixmap faint(full.size());
+            faint.setDevicePixelRatio(full.devicePixelRatio());
+            faint.fill(Qt::transparent);
+            QPainter p(&faint);
+            p.setOpacity(0.45);
+            p.drawPixmap(0, 0, full);
+            p.end();
+            ic = QIcon(faint);
+        }
         setTabIcon(i, ic);
         const QString name = g.isEmpty()                             ? tr("Main")
                              : group && !group->usertext().isEmpty() ? specText(group->usertext())

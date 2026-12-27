@@ -63,6 +63,8 @@ public:
     }
     QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override {
         QPixmap out(size);
+        if (size.isEmpty())
+            return out;
         out.fill(Qt::transparent);
         QPainter p(&out);
         paint(&p, QRect(QPoint(), size), mode, state);

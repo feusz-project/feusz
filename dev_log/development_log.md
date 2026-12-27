@@ -2102,3 +2102,26 @@ white outlines.
   used any more removed), nor is the LGPL notice for KDE's.
 - Tests: `iconsInSchemes` (all there, contrast in Breeze light and dark),
   `settingIcons`. All 22 CTest targets' tests pass (the GUI's in ten parts).
+
+## 2026-12-27: The new icons, after two reviews
+
+From `review_on_new_icons_v1_by_*.md` (Astra, Neon). The style stays; the owner
+approved it as the base from here on.
+
+- **Seen at 16 px:** fills between contours, above and below a curve, and of
+  error bars are wider or more opaque; those of error bars are clearly tall or
+  wide. The key's samples are larger (found by the new check, not the reviews).
+- **Not misread:** implicit is a slanted loop and a bent branch, no longer
+  "0 <". A hidden eye keeps its pupil, no longer an empty set. Bars are filled
+  and apart, a histogram outlined and joined. Round graphs have ticks.
+- **Drawn right:** 3D axes leave more room, the surface is a sheet, and the
+  curve of an SVG file touches its handle. A graph's ticks are longer.
+- **Tabs of what is hidden** are faint but keep their colour, which tells the
+  axis line from its ticks. They were all of one grey.
+- Not taken: a surface for the 3D function (its default is a curve in space);
+  points in the 3D volume (its sides differ without colour too); two slashes
+  for the broken axis (tried before, read worse); keeping drawn SVGs (no
+  slowness seen); squares behind half-transparent gradients.
+- `iconsInSchemes` also counts the coloured pixels at 16 px. The drawings of
+  before fail it, for the five fills and the key.
+- All 22 CTest targets' tests pass (the GUI's in ten parts).

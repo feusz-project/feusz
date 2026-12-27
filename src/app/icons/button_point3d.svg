@@ -2,10 +2,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later (Feusz: points in space) -->
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
   <g stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 3v12h13M8 15l-5 5.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
-    <circle cx="12" cy="10.5" r="1.8" fill="#2563eb" stroke="none"/>
-    <circle cx="14.5" cy="5.5" r="1.8" fill="#2563eb" stroke="none"/>
-    <circle cx="18.5" cy="9" r="1.8" fill="#2563eb" stroke="none"/>
-    <circle cx="11" cy="18.5" r="1.8" fill="#2563eb" stroke="none"/>
+    <path d="M6 3v14h15M6 17l-3.5 4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <circle cx="10.5" cy="11.5" r="1.8" fill="#2563eb" stroke="none"/>
+    <circle cx="13.5" cy="5.5" r="1.8" fill="#2563eb" stroke="none"/>
+    <circle cx="18.5" cy="9.5" r="1.8" fill="#2563eb" stroke="none"/>
+    <circle cx="14.5" cy="14" r="1.8" fill="#2563eb" stroke="none"/>
+    <circle cx="10" cy="20" r="1.8" fill="#2563eb" stroke="none"/>
   </g>
 </svg>

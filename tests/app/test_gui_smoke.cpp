@@ -113,6 +113,7 @@
 #include <QWidgetAction>
 #include <QPdfWriter>
 #include <QProgressDialog>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QProcess>
@@ -9754,6 +9755,16 @@ private slots:
                         ->value()
                         .toBool());
         QVERIFY(tabs->tabToolTip(line).contains(QStringLiteral("hidden")));
+        // (faint, but what it sets still has its colour)
+        const QImage faint = tabs->tabIcon(line).pixmap(tabs->iconSize()).toImage();
+        int colored = 0;
+        for (int y = 0; y < faint.height(); ++y)
+            for (int x = 0; x < faint.width(); ++x) {
+                const QColor c = faint.pixelColor(x, y);
+                QCOMPARE_LE(c.alpha(), 140);
+                colored += c.alpha() > 60 && c.hsvSaturationF() > 0.4f;
+            }
+        QVERIFY(colored > 5);
         // another widget: the same tab
         w.selectWidget(QStringLiteral("/page1/graph1/xy2"), QStringLiteral("new"));
         QCOMPARE(tabs->currentIndex(), line);
@@ -13290,6 +13301,32 @@ private slots:
                 if (contrastOf(chosen, row) <
                     feusz::app::contrastRatio(pal.color(QPalette::HighlightedText), row) - 0.1)
                     low << QLatin1String(scheme) + QStringLiteral(" chosen ") + name;
+            }
+            // as small as lists show them, what is coloured is seen too, on
+            // its own (not only the lines or the point beside it)
+            const QColor base = pal.color(QPalette::Base);
+            for (const QString& name : std::as_const(names)) {
+                const auto small = [&](QIcon::Mode mode) {
+                    QImage image(16, 16, QImage::Format_RGB32);
+                    image.fill(base);
+                    QPainter p(&image);
+                    p.drawPixmap(0, 0, feusz::app::icon(name).pixmap(QSize(16, 16), mode));
+                    return image;
+                };
+                QFile f(QStringLiteral(":/icons/%1.svg").arg(name));
+                QVERIFY(f.open(QIODevice::ReadOnly));
+                if (!f.readAll().contains("\"#"))
+                    continue; // (lines only)
+                const QImage image = small(QIcon::Normal);
+                int seen = 0;
+                for (int y = 0; y < 16; ++y)
+                    for (int x = 0; x < 16; ++x) {
+                        const QColor c = image.pixelColor(x, y);
+                        seen += c.hsvSaturationF() > 0.35f &&
+                                feusz::app::contrastRatio(c, base) >= 2.5;
+                    }
+                if (seen < 8)
+                    low << QStringLiteral("%1 small %2: %3").arg(QLatin1String(scheme), name).arg(seen);
             }
             // the colours themselves, of the parts that are only coloured
             for (const char* name : {"button_ellipse", "error_box", "button_line"}) {

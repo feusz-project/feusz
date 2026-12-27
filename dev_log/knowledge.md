@@ -275,7 +275,9 @@ dev_log/UI_plan.md`.)
   statistics, pink texts, shapes and pictures; none for what holds others
   (pages, graphs, axes). In a setting's icon, blue is what is set.
   `kIconColors` (`icons.cpp`) has each colour for dark schemes: a new colour
-  must be added there. The names `button_<type>` and `settings_…` are Veusz',
+  must be added there. What is coloured must be seen at 16 px by itself: a
+  filled part without an edge is at least 0.65 opaque (`iconsInSchemes`
+  counts its pixels). The names `button_<type>` and `settings_…` are Veusz',
   as its specs refer to them.
 - Windows' styles draw a chosen row pale with the usual text, although the
   palette's `HighlightedText` is white: ask `iconColor()`.

@@ -3,6 +3,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
   <g stroke-linecap="round" stroke-linejoin="round">
     <path d="M4 3v17h17" fill="none" stroke="currentColor" stroke-width="1.7"/>
-    <path d="M7.5 12h3v8h-3zM13 6h3v14h-3zM18.5 10h2.5v10h-2.5z" fill="#2563eb" fill-opacity="0.25" stroke="#2563eb" stroke-width="1.7"/>
+    <path d="M6.8 13H10v7H6.8zM12 6.5h3.2V20H12zM17.2 10h3.2v10h-3.2z" fill="#2563eb" stroke="none"/>
   </g>
 </svg>

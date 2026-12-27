@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later (Feusz: errors: boxfill) -->
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
   <g stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 4h16v16H4z" fill="#2563eb" fill-opacity="0.35" stroke="#2563eb" stroke-width="1.7"/>
+    <path d="M4 4h16v16H4z" fill="#2563eb" fill-opacity="0.5" stroke="#2563eb" stroke-width="1.7"/>
     <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>
   </g>
 </svg>

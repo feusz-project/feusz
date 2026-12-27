@@ -59,6 +59,8 @@ public:
     }
     QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State) override {
         QPixmap out(size);
+        if (size.isEmpty())
+            return out;
         out.fill(Qt::transparent);
         QPainter p(&out);
         const double scale = std::min(double(size.width()) / m_size.width(),

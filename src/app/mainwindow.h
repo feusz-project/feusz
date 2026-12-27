@@ -7,6 +7,7 @@
 #include "render/export.h"
 
 #include <QMainWindow>
+#include <QPointF>
 #include <QByteArray>
 #include <QDateTime>
 #include <QHash>
@@ -17,6 +18,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class QAction;
@@ -121,6 +123,11 @@ public:
     void trustDocument();
     // Veusz _getVeuszDropFiles(): the documents among dropped files
     static QStringList droppedDocuments(const QMimeData* mime);
+    // (Feusz) What to do with files dropped: documents are opened, pictures
+    // put into the page or graph `path` is in, at `at` (points on the page),
+    // and data given to the import dialog
+    void takeFiles(const QStringList& files, const QString& path = {},
+                   std::optional<QPointF> at = std::nullopt);
     // Veusz PlotWindow.contextMenuEvent(): the page view's menu (zoom,
     // pages, drawing again, full screen, antialiasing); the caller owns it
     // (plan §8.2: as PowerPoint's for a shape) with `edit`, first the
@@ -259,7 +266,8 @@ signals:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
-    // Veusz dragEnterEvent() / dropEvent(): documents dropped are opened
+    // Veusz dragEnterEvent() / dropEvent(), mainwindow_drop.cpp: documents
+    // dropped are opened; (Feusz) pictures and data taken too
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
@@ -267,6 +275,7 @@ protected:
     bool eventFilter(QObject* o, QEvent* e) override;
 
 private:
+    void insertPictures(const QStringList& files, const QString& path, std::optional<QPointF> at);
     void setDocument(std::unique_ptr<Document> doc);
     // the document's session closed: what is bound to it deleted, and
     // capture sessions (which outlive the dialog starting them) stopped

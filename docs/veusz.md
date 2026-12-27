@@ -122,6 +122,7 @@ What a colleague sees in Veusz:
 - A PNG or SVG file can carry its document. Turn this on in the export dialog, or use
   `Export("figure.png", document=True)`, then open the picture in Feusz to edit
   the figure again.
+- Pictures and data files can be dropped on the window too, not only documents.
 - Feusz offers to reload a document that was changed on disk.
 - Opening a document that is already open shows its window.
 - A document that fails to load does not replace the one you have open.

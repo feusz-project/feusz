@@ -91,6 +91,11 @@ public:
     // in quotes ("a.csv" "b.csv"), each read the same way
     QStringList fileNames() const;
     void setFileNames(const QStringList& names);
+    // ... as when they are dropped: in the box's list, and the tab chosen
+    void useFiles(const QStringList& files);
+    // whether a tab reads files named so (.gz and .bz2 ignored)
+    static bool isDataFile(const QString& name);
+    QStringList fileTypes(int tab) const;
     // (Feusz, dataset hierarchy H2) the folder the datasets go to, with
     // $BASENAME, $FILENAME and $DIRNAME standing for each file's
     // ($BASENAME by default; empty: the top level)

@@ -99,6 +99,8 @@ public:
     // the page where nothing is; empty outside the page
     // Where the page is drawn (view coordinates)
     QRectF pageRect() const;
+    // where a page or graph drawn is (points on the page)
+    std::optional<QRectF> boxOf(const QString& path) const;
     QString widgetAtPos(QPointF pos) const;
     // Edit > Arrange (plan §8.2): lining up the widgets `paths` (those of
     // them that can be moved on the page) by their edges or centres, or

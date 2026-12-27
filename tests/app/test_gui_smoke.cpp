@@ -10523,8 +10523,214 @@ private slots:
         QVERIFY(!refused.isAccepted());
         QDropEvent drop(QPointF(10, 10), Qt::CopyAction, &mime, Qt::LeftButton, {});
         QApplication::sendEvent(&w, &drop);
-        QCOMPARE(QFileInfo(w.fileName()).fileName(), QStringLiteral("dropped.vsz"));
+        // (a copy, or a file manager would delete what was dropped)
+        QVERIFY(drop.isAccepted() && drop.dropAction() == Qt::CopyAction);
+        QTRY_COMPARE(QFileInfo(w.fileName()).fileName(), QStringLiteral("dropped.vsz"));
         QVERIFY(w.document()->resolveWidget(nullptr, QStringLiteral("/dropped")));
+
+        // (Feusz) several: each in a window; what is no document is left
+        const QString second = tmp.filePath(QStringLiteral("second.fsz"));
+        QVERIFY(QFile::copy(file, second));
+        w.takeFiles({second, file, tmp.filePath(QStringLiteral("data.csv"))});
+        QCOMPARE(QFileInfo(w.fileName()).fileName(), QStringLiteral("second.fsz"));
+        MainWindow* other = nullptr;
+        for (QWidget* t : QApplication::topLevelWidgets())
+            if (auto* m = qobject_cast<MainWindow*>(t); m && m != &w && m->isVisible())
+                other = m;
+        QVERIFY(other);
+        QTRY_COMPARE(QFileInfo(other->fileName()).fileName(), QStringLiteral("dropped.vsz"));
+        QVERIFY(w.findChildren<ImportDialog*>().isEmpty());
+        QVERIFY(w.statusBar()->currentMessage().contains(QStringLiteral("data.csv")));
+        const QPointer<MainWindow> gone = other;
+        other->close();
+        QTRY_VERIFY(!gone);
+    }
+
+    // (Feusz) pictures dropped are put where they are dropped, one with a
+    // document in it when that is chosen; data goes to the import dialog
+    void dropPicturesAndData() {
+        QTemporaryDir tmp;
+        const auto path = [&](const char* name) { return tmp.filePath(QLatin1String(name)); };
+        QImage picture(80, 40, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QVERIFY(picture.save(path("red.png")));
+        const auto write = [&](const char* name, const QByteArray& bytes) {
+            QFile f(path(name));
+            if (!f.open(QIODevice::WriteOnly))
+                qFatal("cannot write %s", name);
+            f.write(bytes);
+        };
+        write("bad.png", "no picture");
+        write("a.csv", "x\n1\n2\n");
+        write("b.csv.gz", "");
+        write("c.pdf", "%PDF");
+        write("d.svg", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4000 1000'>"
+                       "<rect width='4000' height='1000'/></svg>");
+        write("holds.svg", feusz::render::writeSvg(feusz::render::DisplayList(QSizeF(100, 100)),
+                                                   {{}, QStringLiteral("Add('page', name='in')\n")}));
+        write("doc.fsz", "Add('page', name='p', autoadd=False)\nTo('p')\n"
+                         "Add('graph', name='g', autoadd=False)\nTo('g')\n"
+                         "Set('leftMargin', '5cm')\nAdd('xy', name='a')\n");
+
+        MainWindow w;
+        w.resize(1100, 800);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QVERIFY(w.openFile(path("doc.fsz"), false));
+        feusz::Document* doc = w.document();
+        auto* view = w.findChild<feusz::app::PageView*>(QStringLiteral("PageView"));
+        if (!view)
+            for (auto* v : w.findChildren<feusz::app::PageView*>())
+                if (v->isVisible())
+                    view = v;
+        QVERIFY(view);
+        QTRY_VERIFY(view->boxOf(QStringLiteral("/p/g")));
+        view->finishDrawing();
+        const QRectF graph = *view->boxOf(QStringLiteral("/p/g"));
+
+        // as the system sends them: to the window, which finds what takes them
+        const auto drop = [&](const QStringList& files, const QWidget* on, QPointF pos) {
+            QMimeData mime;
+            QList<QUrl> urls;
+            for (const QString& f : files)
+                urls << QUrl::fromLocalFile(f);
+            mime.setUrls(urls);
+            const QPoint at = w.mapFromGlobal(on->mapToGlobal(pos)).toPoint();
+            QDragEnterEvent enter(at, Qt::CopyAction | Qt::MoveAction, &mime, Qt::LeftButton, {});
+            enter.ignore();
+            QApplication::sendEvent(w.windowHandle(), &enter);
+            if (!enter.isAccepted()) {
+                QDragLeaveEvent leave;
+                QApplication::sendEvent(w.windowHandle(), &leave);
+                return false;
+            }
+            QDropEvent event(at, Qt::CopyAction | Qt::MoveAction, &mime, Qt::LeftButton, {});
+            QApplication::sendEvent(w.windowHandle(), &event);
+            return event.isAccepted() && event.dropAction() == Qt::CopyAction;
+        };
+        const auto number = [&](const QString& setting) {
+            const QVariant v = doc->resolveSetting(nullptr, setting)->value();
+            const QVariantList all = v.toList(); // (a position for each, here one)
+            return all.isEmpty() ? v.toDouble() : all.front().toDouble();
+        };
+
+        // on the graph: in it, its middle where it was dropped
+        const QPointF point = graph.topLeft() + QPointF(graph.width() / 4, graph.height() / 4);
+        QVERIFY(drop({path("red.png")}, view, view->viewPos(point)));
+        QTRY_VERIFY(doc->findWidget(QStringLiteral("/p/g/imagefile1")));
+        QCOMPARE(view->selectedPath(), QStringLiteral("/p/g/imagefile1"));
+        QVERIFY(qAbs(number(QStringLiteral("/p/g/imagefile1/xPos")) - 0.25) < 0.01);
+        QVERIFY(qAbs(number(QStringLiteral("/p/g/imagefile1/yPos")) - 0.75) < 0.01);
+        QVERIFY(qAbs(number(QStringLiteral("/p/g/imagefile1/width")) - 60 / graph.width()) < 0.001);
+        QCOMPARE(doc->undoDescription(), QStringLiteral("insert pictures"));
+        // beside the graph: on the page; a large one is half of it at most
+        view->finishDrawing();
+        QTRY_VERIFY(view->boxOf(QStringLiteral("/p")));
+        QVERIFY(drop({path("d.svg"), path("red.png")}, view,
+                     view->viewPos(QPointF(graph.left() / 3, graph.center().y()))));
+        QTRY_VERIFY(doc->findWidget(QStringLiteral("/p/imagefile1")));
+        QVERIFY(doc->findWidget(QStringLiteral("/p/svgfile1")));
+        QCOMPARE(number(QStringLiteral("/p/svgfile1/width")), 0.5);
+        QVERIFY(number(QStringLiteral("/p/imagefile1/xPos")) >
+                number(QStringLiteral("/p/svgfile1/xPos")));
+        doc->undo();
+        QVERIFY(!doc->findWidget(QStringLiteral("/p/svgfile1")));
+        QVERIFY(!doc->findWidget(QStringLiteral("/p/imagefile1")));
+
+        // over the other panes, in each mode: taken by the window
+        QTreeView* tree = nullptr;
+        for (auto* t : w.findChild<QDockWidget*>(QStringLiteral("EditingDock"))->findChildren<QTreeView*>())
+            tree = t;
+        QVERIFY(tree);
+        QVERIFY(drop({path("a.csv")}, tree->viewport(), QPointF(20, 20)));
+        QTRY_VERIFY(w.findChild<ImportDialog*>());
+        auto* dialog = w.findChild<ImportDialog*>();
+        QCOMPARE(dialog->fileNames(), QStringList{QDir::toNativeSeparators(path("a.csv"))});
+        QCOMPARE(dialog->tabs()->currentIndex(), 1); // (CSV)
+        QVERIFY(doc->datasets().empty()); // (nothing without asking)
+        // (the dialog open takes the next ones)
+        QVERIFY(drop({path("a.csv"), path("b.csv.gz")}, tree->viewport(), QPointF(20, 20)));
+        QTRY_COMPARE(dialog->fileNames().size(), 2);
+        QCOMPARE(w.findChildren<ImportDialog*>().size(), 1);
+        dialog->close();
+        for (const auto mode : {MainWindow::Mode::Data, MainWindow::Mode::Variables,
+                                MainWindow::Mode::Functions, MainWindow::Mode::Analysis,
+                                MainWindow::Mode::Colors, MainWindow::Mode::Plot}) {
+            w.setMode(mode);
+            QTest::qWait(20);
+            QMimeData mime;
+            mime.setUrls({QUrl::fromLocalFile(path("a.csv"))});
+            // (all over the window)
+            for (int x = 30; x < w.width(); x += 120)
+                for (int y = 30; y < w.height(); y += 90) {
+                    QDragEnterEvent enter(QPoint(x, y), Qt::CopyAction, &mime, Qt::LeftButton, {});
+                    enter.ignore();
+                    QApplication::sendEvent(w.windowHandle(), &enter);
+                    QVERIFY2(enter.isAccepted(),
+                             qPrintable(QStringLiteral("mode %1 at %2, %3").arg(int(mode)).arg(x).arg(y)));
+                    QDragLeaveEvent leave;
+                    QApplication::sendEvent(w.windowHandle(), &leave);
+                }
+        }
+        // in another mode the page is shown, and the picture put into what is
+        // chosen
+        emit view->widgetClicked(QStringLiteral("/p/g"));
+        w.setMode(MainWindow::Mode::Variables);
+        QVERIFY(drop({path("red.png")}, &w, QPointF(w.width() / 2.0, w.height() / 2.0)));
+        QTRY_COMPARE(w.mode(), MainWindow::Mode::Plot);
+        QVERIFY(doc->findWidget(QStringLiteral("/p/g/imagefile2")));
+        // what no part of Feusz reads
+        QVERIFY(!drop({path("c.pdf")}, view, QPointF(50, 50)));
+
+        const auto answer = [](const char* button, bool* asked) {
+            auto* timer = new QTimer(qApp);
+            timer->start(20);
+            connect(timer, &QTimer::timeout, [timer, button, asked] {
+                auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+                if (!box)
+                    return;
+                timer->stop();
+                timer->deleteLater();
+                *asked = true;
+                auto* b = *button ? box->findChild<QPushButton*>(QLatin1String(button)) : nullptr;
+                if (b)
+                    b->click();
+                else
+                    box->close();
+            });
+        };
+        // no picture, whatever its name: told, and nothing is left behind
+        bool asked = false;
+        const QString before = documentSaveText(*doc).section(u'\n', 2);
+        answer("", &asked);
+        w.takeFiles({path("bad.png")});
+        QVERIFY(asked);
+        QCOMPARE(documentSaveText(*doc).section(u'\n', 2), before);
+        // a picture with a document: asked, and nothing done if cancelled
+        asked = false;
+        answer("", &asked);
+        w.takeFiles({path("holds.svg")});
+        QVERIFY(asked);
+        QCOMPARE(documentSaveText(*doc).section(u'\n', 2), before);
+        asked = false;
+        answer("InsertPicture", &asked);
+        w.takeFiles({path("holds.svg")});
+        QVERIFY(asked);
+        QVERIFY(doc->findWidget(QStringLiteral("/p/g/svgfile1")));
+        doc->setModified(false);
+        asked = false;
+        answer("OpenDocument", &asked);
+        w.takeFiles({path("holds.svg")});
+        QVERIFY(asked);
+        QVERIFY(w.document()->findWidget(QStringLiteral("/in")));
+        QVERIFY(w.fileName().isEmpty());
+
+        // the import dialog's tabs read what is taken for data
+        ImportDialog all(w.document());
+        for (int i = 0; i < all.tabs()->count(); ++i)
+            for (const QString& type : all.fileTypes(i))
+                QVERIFY2(ImportDialog::isDataFile(QStringLiteral("x") + type), qPrintable(type));
+        w.document()->setModified(false);
     }
 
     // Veusz' multiple selection: Edit > Select and Ctrl-click; the

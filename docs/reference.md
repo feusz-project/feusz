@@ -47,6 +47,20 @@ this off.
 A fit is made with Insert > Fit… and kept in Analysis. Fit widgets in
 existing documents still work, and can be converted there.
 
+## Files dropped on the window
+
+Drop files anywhere on the window:
+
+- **Documents** open, the first in this window and each other in its own.
+- **Pictures** go onto the page or graph they are dropped on, at that place. If
+  you drop them elsewhere, they go into the page or graph you have selected. The
+  document keeps the name of the file, not a copy, so keep the file.
+- **A picture that holds a document** can be opened or inserted. Feusz asks which.
+- **Data files** open the import dialog with the files filled in. Nothing is
+  imported until you choose the options there.
+
+If documents are among the files, only they are used.
+
 ## Documents in pictures
 
 With **Embed the document** in the export dialog, a PNG or SVG file also has the

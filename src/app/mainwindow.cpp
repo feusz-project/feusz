@@ -1384,37 +1384,6 @@ void MainWindow::updateTitle() {
         m_fileReload->setEnabled(!m_filename.isEmpty() && document()->isModified());
 }
 
-QStringList MainWindow::droppedDocuments(const QMimeData* mime) {
-    QStringList out;
-    if (!mime || !mime->hasUrls())
-        return out;
-    for (const QUrl& url : mime->urls()) {
-        const QString file = url.toLocalFile();
-        const QString suffix = QFileInfo(file).suffix().toLower();
-        // (Veusz takes .vsz; Feusz opens its own and Veusz' HDF5 ones too)
-        if (!file.isEmpty() && (suffix == QLatin1String("vsz") || suffix == QLatin1String("fsz") ||
-                                suffix == QLatin1String("vszh5") || suffix == QLatin1String("fszh5")))
-            out << file;
-    }
-    return out;
-}
-
-void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
-    if (!droppedDocuments(event->mimeData()).isEmpty())
-        event->acceptProposedAction();
-}
-
-void MainWindow::dropEvent(QDropEvent* event) {
-    // (Veusz opens the others in new windows; Feusz has one document
-    // open, so the first is opened, as File > Open would)
-    const QStringList files = droppedDocuments(event->mimeData());
-    if (files.isEmpty())
-        return;
-    event->acceptProposedAction();
-    if (maybeSave())
-        openFile(files.front());
-}
-
 namespace {
 
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)

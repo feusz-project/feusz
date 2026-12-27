@@ -105,18 +105,6 @@ themselves.
 
 - **Documents in images:** PNG and SVG have it (`svg_embedding.md`). PDF and WebP
   are to be decided.
-- **Files dropped on the window** (owner, 2026-12-27). Documents (`.vsz`,
-  `.vszh5`, `.fsz`, `.fszh5`) are opened already, and the import dialog takes
-  files dropped on it. To add, in the main window:
-  - PNG and SVG with a document in it: ask whether to open the document or
-    insert the picture;
-  - other pictures: an `imagefile` or `svgfile` in the page or graph under the
-    pointer;
-  - data (`.csv`, `.txt`, `.dat`, `.h5`, `.fits`, `.npy` and others the import
-    dialog knows): the import dialog with the files in it, not an import without
-    asking, as the options matter.
-
-  Test drops over every pane, and several files or mixed kinds at once.
 - **Signing:** Authenticode, Developer ID and notarisation (#831).
   Secrets in GitHub Environments. Sign the macOS bundle from the inside
   out before notarisation, instead of with `codesign --deep`.

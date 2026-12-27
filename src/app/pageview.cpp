@@ -451,6 +451,13 @@ QRectF PageView::pageRect() const {
     return QRectF(QPointF((width() - size.width()) / 2, (height() - size.height()) / 2), size);
 }
 
+std::optional<QRectF> PageView::boxOf(const QString& path) const {
+    for (const render::MarginBox& b : m_boxes)
+        if (b.path == path)
+            return b.bounds;
+    return std::nullopt;
+}
+
 QString PageView::widgetAtPos(QPointF pos) const {
     if (!m_hasPage || !pageRect().contains(pos))
         return QString();

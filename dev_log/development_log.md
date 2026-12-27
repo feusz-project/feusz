@@ -2351,3 +2351,16 @@ approved it as the base from here on.
   opens it as a new document that its folder does not make trusted.
 - The form and the reasons are in `svg_embedding.md`. Inkscape 1.4 keeps the
   document when it saves the file.
+
+## 2026-12-28: files dropped on the window
+
+- Anywhere on the main window (`mainwindow_drop.cpp`): documents are opened, all
+  of them (before, only the first); pictures are put where they are dropped, in
+  one undo step; data goes to the import dialog. For a PNG or SVG file with a
+  document in it, Feusz asks whether to open or insert it.
+- Pictures are linked, as when their file is chosen in Properties. Their size is
+  that at 96 dpi, at most half of the page or graph.
+- What was dropped is dealt with after the drop is over, as the program it comes
+  from waits for that, and always as a copy, so that no file manager deletes
+  the files.
+- A pane pulled out into a window of its own does not take files.

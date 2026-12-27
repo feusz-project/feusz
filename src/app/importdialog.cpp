@@ -1968,10 +1968,36 @@ void ImportDialog::dropEvent(QDropEvent* event) {
     const QStringList files = droppedFiles(event->mimeData());
     if (files.isEmpty())
         return;
-    setFileNames(files);
+    useFiles(files);
+    event->setDropAction(Qt::CopyAction); // (never moved: they would be deleted)
+    event->accept();
+}
+
+void ImportDialog::useFiles(const QStringList& files) {
+    QStringList names;
+    for (const QString& f : files)
+        names << QDir::toNativeSeparators(f);
+    setFileNames(names);
     DialogHistory::addToHistory(m_file, m_file->currentText());
     guessTab();
-    event->acceptProposedAction();
+}
+
+QStringList ImportDialog::fileTypes(int tab) const {
+    return static_cast<const ImportTab*>(m_tabs->widget(tab))->fileTypes();
+}
+
+bool ImportDialog::isDataFile(const QString& name) {
+    // (the tabs' fileTypes(): asked while files are dragged, with no dialog)
+    static const QStringList types = [] {
+        QStringList t{QStringLiteral(".dat"),  QStringLiteral(".txt"), QStringLiteral(".csv"),
+                      QStringLiteral(".tsv"),  QStringLiteral(".hdf"), QStringLiteral(".hdf5"),
+                      QStringLiteral(".h5"),   QStringLiteral(".he5"), QStringLiteral(".fits"),
+                      QStringLiteral(".fit")};
+        for (const ImportPluginInfo& p : importPlugins())
+            t << p.extensions;
+        return t;
+    }();
+    return types.contains(importExtension(name));
 }
 
 void ImportDialog::useClipboard() {

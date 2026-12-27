@@ -19,6 +19,7 @@ public:
     // whether the one shown can be written in a label
     bool hasValue() const;
     explicit VariablesPane(Document* doc, QWidget* parent = nullptr);
+    ~VariablesPane() override;
 
 signals:
     // (the definitions that are no variable are edited there)

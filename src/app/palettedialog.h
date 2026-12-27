@@ -31,6 +31,7 @@ class PaletteDialog : public QDialog {
 
 public:
     explicit PaletteDialog(Document* doc, QWidget* parent = nullptr);
+    ~PaletteDialog() override;
 
     // The folder of the user's library (one JSON file per palette)
     static QString libraryDir();

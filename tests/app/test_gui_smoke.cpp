@@ -2062,6 +2062,121 @@ private slots:
                     editorOf(w, QStringLiteral("/page1/graph1/xy1/yData"))->isEnabled());
     }
 
+    // a formatting setting of several widgets bound from its own menu, as a
+    // user does: the binding, chosen then, has no formatting, so the editor
+    // whose menu it was goes
+    void bindingFromFormatting() {
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        ci.To(QStringLiteral("/page1/graph1"));
+        for (int i = 0; i < 4; ++i)
+            ci.Add(QStringLiteral("xy"));
+        auto* tabs = w.findChild<feusz::app::FormattingTabs*>();
+        const QString first = QStringLiteral("/page1/graph1/xy1");
+        w.selectWidget(first, QStringLiteral("new"));
+        for (int i = 2; i <= 4; ++i)
+            w.selectWidget(QStringLiteral("/page1/graph1/xy%1").arg(i), QStringLiteral("add"));
+        const QString color = first + QStringLiteral("/PlotLine/color");
+        QTRY_VERIFY(tabs->count() > 1);
+        tabs->setCurrentIndex(int(tabs->groups().indexOf(QStringLiteral("PlotLine"))));
+        QTRY_VERIFY(editorOf(w, color));
+        // an entry of the colour's menu clicked
+        const auto choose = [&](const char* name) {
+            QPointer<PropertyEditor> props;
+            QPoint at;
+            for (PropertyEditor* e : tabs->currentWidget()->findChildren<PropertyEditor*>())
+                for (QTreeWidgetItemIterator it(e); *it; ++it)
+                    if (QWidget* cell = e->itemWidget(*it, 1);
+                        cell && (cell == editorOf(w, color) ||
+                                 cell->isAncestorOf(editorOf(w, color)))) {
+                        props = e;
+                        at = e->visualItemRect(*it).center();
+                    }
+            QVERIFY(props);
+            bool clicked = false;
+            QTimer::singleShot(100, qApp, [&] {
+                auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+                QVERIFY(menu);
+                auto* action = menu->findChild<QAction*>(QLatin1String(name));
+                QVERIFY(action);
+                clicked = true;
+                QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier,
+                                  menu->actionGeometry(action).center());
+            });
+            emit props->customContextMenuRequested(at);
+            QVERIFY(clicked);
+            // the binding shown, and the editor gone
+            QTRY_VERIFY(editorOf(w, QStringLiteral("/page1/graph1/binding1/values")));
+            QCOMPARE(tabs->count(), 0);
+            QVERIFY(!props);
+        };
+        choose("BindSetting");
+        const feusz::Widget* b = doc.resolveWidget(nullptr, QStringLiteral("/page1/graph1/binding1"));
+        QVERIFY(b);
+        QCOMPARE(feusz::binding::targetPaths(*b).size(), 4);
+        w.selectWidget(first, QStringLiteral("new"));
+        QTRY_VERIFY(tabs->count() > 1);
+        tabs->setCurrentIndex(int(tabs->groups().indexOf(QStringLiteral("PlotLine"))));
+        QTRY_VERIFY(editorOf(w, color));
+        choose("GoToBinding");
+
+        // a variable that a formatting setting follows, shown from its menu
+        ci.SetVariable(QStringLiteral("tone"), QStringLiteral("red"), {}, QStringLiteral("text"));
+        const QString line = QStringLiteral("/page1/graph1/xy2/MarkerLine/color");
+        doc.applyOperation(feusz::OperationSettingSet::expression(line, QStringLiteral("tone")));
+        w.selectWidget(QStringLiteral("/page1/graph1/xy2"), QStringLiteral("new"));
+        QTRY_VERIFY(tabs->count() > 1);
+        QVERIFY(tabs->showGroup(QStringLiteral("MarkerLine")));
+        std::unique_ptr<QMenu> menu(tabs->currentEditor()->settingMenu(line));
+        QVERIFY(menu->findChild<QAction*>(QStringLiteral("GoToVariable")));
+        menu->findChild<QAction*>(QStringLiteral("GoToVariable"))->trigger();
+        QCOMPARE(w.mode(), MainWindow::Mode::Variables);
+        QCOMPARE(w.variablesPane()->current(), QStringLiteral("tone"));
+        doc.setModified(false);
+    }
+
+    // a window closed by deleting it, with a field typed in: its field loses
+    // the focus then, and must not call what is gone
+    void deletedWhileTyping() {
+        feusz::Document doc;
+        feusz::CommandInterface ci(doc);
+        ci.SetData(QStringLiteral("x"), QVariantList{1.0, 2.0});
+        ci.SetVariable(QStringLiteral("v"), QStringLiteral("1"));
+        ci.Add(QStringLiteral("page"));
+        const auto typeAndDelete = [&](QWidget* top, QLineEdit* field) {
+            QVERIFY(field);
+            top->show();
+            top->activateWindow();
+            QVERIFY(QTest::qWaitForWindowActive(top));
+            field->setEnabled(true);
+            field->setFocus();
+            QTRY_VERIFY(field->hasFocus());
+            QTest::keyClicks(field, QStringLiteral("2"));
+            QVERIFY(field->isModified());
+            QSignalSpy changed(&doc, &feusz::Document::changed);
+            delete top;
+            QCOMPARE(changed.count(), 0);
+        };
+        DataBrowser browser(&doc);
+        auto* data = new feusz::app::DataEditor(&doc, &browser);
+        data->selectDatasets({QStringLiteral("x")});
+        typeAndDelete(data, data->findChild<QLineEdit*>(QStringLiteral("FormulaBar")));
+        auto* variables = new feusz::app::VariablesPane(&doc);
+        variables->select(QStringLiteral("v"));
+        typeAndDelete(variables, variables->nameEdit());
+        auto* functions = new feusz::app::FunctionsPane(&doc);
+        typeAndDelete(functions, functions->nameEdit());
+        auto* palettes = new feusz::app::PaletteDialog(&doc);
+        for (QLineEdit* e : palettes->findChildren<QLineEdit*>())
+            if (e->isVisibleTo(palettes)) {
+                typeAndDelete(palettes, e);
+                break;
+            }
+    }
+
     // (Feusz, dataset hierarchy H5) the data browser exports datasets, or
     // a folder, as HDF5 with the folders as groups
     void dataExportHdf5() {

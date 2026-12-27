@@ -32,6 +32,7 @@ add_library(feusz_gui STATIC
     stylesheetdialog.h stylesheetdialog.cpp
     fullscreenview.h fullscreenview.cpp
     preferencesdialog.h preferencesdialog.cpp
+    teardown.h
     tutorial.h tutorial.cpp
     uicolors.h uicolors.cpp
     shortcutsdialog.h shortcutsdialog.cpp

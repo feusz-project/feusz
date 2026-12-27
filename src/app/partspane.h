@@ -46,6 +46,7 @@ class PartsPane : public QWidget {
 
 public:
     PartsPane(Document* doc, QWidget* parent);
+    ~PartsPane() override;
 
     QTreeWidget* list() const { return m_list; }
     // where the part shown is used, and what it uses: a click goes there

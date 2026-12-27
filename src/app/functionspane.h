@@ -32,6 +32,7 @@ class FunctionsPane final : public PartsPane {
 
 public:
     explicit FunctionsPane(Document* doc, QWidget* parent = nullptr);
+    ~FunctionsPane() override;
 
     // The picture of the function shown, made when it is needed
     const QImage& preview();

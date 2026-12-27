@@ -13,6 +13,7 @@
 #include "render/colormap.h"
 #include "render/style.h"
 #include "settingicons.h"
+#include "teardown.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QColorDialog>
@@ -513,7 +514,7 @@ PluginFields::PluginFields(Document* document, const std::vector<Field>& fields,
     });
 }
 
-PluginFields::~PluginFields() = default;
+PluginFields::~PluginFields() { disconnectChildren(this); }
 
 QVariantMap PluginFields::values() const {
     QVariantMap out;

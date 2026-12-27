@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "variablespane.h"
 
+#include "teardown.h"
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
 #include "core/document.h"
@@ -95,6 +96,8 @@ VariablesPane::VariablesPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     connect(m_format, &QComboBox::activated, this, &VariablesPane::commit);
     refresh();
 }
+
+VariablesPane::~VariablesPane() { disconnectChildren(this); }
 
 bool VariablesPane::hasValue() const {
     return !current().isEmpty() && variableNamed(*document(), current());

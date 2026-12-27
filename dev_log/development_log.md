@@ -2156,3 +2156,35 @@ approved it as the base from here on.
   after the smoke test had written its files; probably `hdiutil`'s passing
   "Resource busy". It is tried up to five times now.
 - Not yet run on GitHub.
+
+## 2026-12-27: Crash on "Bind to dataset..." from Formatting
+
+- "Bind to dataset..." and "Go to binding" in a formatting setting's menu ended
+  Feusz: they choose the binding, which has no formatting, so all the tabs were
+  deleted, with the editor whose menu was still open. From Properties, whose
+  editor stays, they worked, and only that was tested.
+- The editor now asks for the widget once its menu is closed and what called
+  has returned (`PropertyEditor::runMenu()`, `requestWidget()`), and does not
+  touch itself if it was deleted while the menu was open.
+- Test: `bindingFromFormatting`, with real clicks in the menu; it crashes
+  without the change.
+- "Go to variable" in the same menus did nothing in Formatting: the tabs did not
+  pass the request on. They do now.
+
+## 2026-12-27: The CI's failures of 0.1.0
+
+- *Memory check:* a window deleted with a field typed in called its own functions
+  when most of it was gone: `~QWidget()` hides it, the field loses the focus and
+  tells that it was edited (`DataEditor`'s formula bar). `disconnectChildren()`
+  (`teardown.h`) in the destructor of each widget with such fields. In the program
+  these are deleted inside a window, where it does not happen, or closed before.
+  Test: `deletedWhileTyping`.
+- *Linux:* with Qt 6.13 too few pixels of two icons of plain error bars at 16 px were
+  coloured enough: the lines of all six are 2.2 wide now, not 1.8.
+- *macOS on Intel:* that runner took 7 to 12 times as long as Linux for every test,
+  so two time limits were exceeded, for code that had not changed. `test_perf`
+  runs alone now, and the limits that only tell a hang or a gross slowdown are 30 s
+  (SVG of 100k points, was 10) and 60 s (limits of untrusted Python, was 15).
+- Checked before the CI: Linux with GCC 13, Qt 6.13 and the CI's sanitizers (in
+  WSL, without HDF5). Nothing more was found, by the tests or by the fuzzers that
+  the CI had not reached. Windows: all 22 CTest targets' tests pass.

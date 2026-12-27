@@ -15,6 +15,7 @@
 #include "render/colormap.h"
 #include "render/style.h"
 #include "settingicons.h"
+#include "teardown.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -88,7 +89,7 @@ PluginDialog::PluginDialog(Document* doc, Info plugin, QWidget* parent, Kind kin
     addFields();
 }
 
-PluginDialog::~PluginDialog() = default;
+PluginDialog::~PluginDialog() { disconnectChildren(this); }
 
 QString PluginDialog::currentWidgetPath() const {
     return m_currentWidget ? m_currentWidget() : QStringLiteral("/");

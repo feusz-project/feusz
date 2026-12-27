@@ -6,6 +6,7 @@
 #include "insertgroups.h"
 #include "plugindialog.h"
 #include "pluginfields.h"
+#include "teardown.h"
 #include "uicolors.h"
 
 #include "core/analysis.h"
@@ -170,6 +171,8 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
     connect(newMenu(), &QMenu::aboutToShow, this, &AnalysisPane::fillNewMenu);
     refresh();
 }
+
+AnalysisPane::~AnalysisPane() { disconnectChildren(this); }
 
 const QList<AnalysisPane::NewGroup>& AnalysisPane::newGroups() {
     const auto list = [](std::initializer_list<const char*> kinds) {

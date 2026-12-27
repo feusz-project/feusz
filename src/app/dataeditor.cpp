@@ -21,6 +21,7 @@
 #include "plugindialog.h"
 #include "render/data2d.h"
 #include "tabletext.h"
+#include "teardown.h"
 #include "uicolors.h"
 
 #include <QAbstractTableModel>
@@ -1556,7 +1557,7 @@ DataEditor::DataEditor(Document* doc, DataBrowser* browser, QWidget* parent)
     updateSheets();
 }
 
-DataEditor::~DataEditor() = default;
+DataEditor::~DataEditor() { disconnectChildren(this); }
 
 bool DataEditor::canRecreate(const Document& doc, const QString& name) {
     return DataCreateDialog::canReEdit(doc, name) || DataCreate2DDialog::canReEdit(doc, name) ||

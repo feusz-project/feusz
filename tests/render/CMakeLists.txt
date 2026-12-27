@@ -32,4 +32,5 @@ feusz_set_warnings(test_perf)
 # without failing on them
 target_compile_definitions(test_perf PRIVATE $<$<CONFIG:Debug>:FEUSZ_PERF_UNOPTIMIZED>)
 feusz_register_test(test_perf)
-set_tests_properties(test_perf PROPERTIES LABELS perf)
+# (alone: other tests at the same time are not what it measures)
+set_tests_properties(test_perf PROPERTIES LABELS perf RUN_SERIAL ON)

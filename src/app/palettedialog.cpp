@@ -2,6 +2,7 @@
 #include "palettedialog.h"
 
 #include "customdialog.h"
+#include "teardown.h"
 
 #include "core/document.h"
 #include "core/operations.h"
@@ -389,6 +390,8 @@ PaletteDialog::PaletteDialog(Document* doc, QWidget* parent) : QDialog(parent), 
     m_source->setCurrentText(QStringLiteral("viridis"));
     refreshList();
 }
+
+PaletteDialog::~PaletteDialog() { disconnectChildren(this); }
 
 QString PaletteDialog::current() const {
     const QListWidgetItem* item = m_list->currentItem();

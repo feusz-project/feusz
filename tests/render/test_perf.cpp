@@ -87,7 +87,8 @@ private slots:
 
         t.restart();
         const QByteArray svg = writeSvg(page.list);
-        budget("SVG of 100k points", t.elapsed(), 10000);
+        // (1 s usually; 14 s was seen on a slow macOS runner)
+        budget("SVG of 100k points", t.elapsed(), 30000);
         // (a path element per marker, as before)
         QVERIFY(svg.count("<path") > n / 2);
     }

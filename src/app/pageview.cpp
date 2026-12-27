@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pageview.h"
 
+#include "teardown.h"
 #include "core/clipboard.h"
 #include "core/dates.h"
 #include "core/document.h"
@@ -954,6 +955,7 @@ void PageView::mousePressEvent(QMouseEvent* event) {
 }
 
 PageView::~PageView() {
+    disconnectChildren(this);
     // (the cursor not left as the scrolling one)
     if (m_scrolling)
         QApplication::restoreOverrideCursor();

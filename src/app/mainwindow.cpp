@@ -366,6 +366,7 @@ void MainWindow::createDocks() {
     connect(m_properties, &PropertyEditor::widgetRequested, this,
             [this](const QString& path) { selectWidget(path, QStringLiteral("new")); });
     connect(m_properties, &PropertyEditor::partRequested, this, &MainWindow::showPart);
+    connect(m_formatting, &FormattingTabs::partRequested, this, &MainWindow::showPart);
     connect(m_formatting, &FormattingTabs::widgetRequested, this,
             [this](const QString& path) { selectWidget(path, QStringLiteral("new")); });
 

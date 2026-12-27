@@ -33,6 +33,7 @@ class AnalysisPane final : public PartsPane {
 
 public:
     explicit AnalysisPane(Document* doc, QWidget* parent = nullptr);
+    ~AnalysisPane() override;
 
     // a new operation of a kind, chosen in the editor; its name
     QString addOperation(const QString& kind, const QVariantMap& settings = {});

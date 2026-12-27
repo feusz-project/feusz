@@ -198,6 +198,14 @@ private:
     // edited made (and asked for); the setting taken out of its binding
     void bindSetting(const QString& settingPath);
     void unbindSetting(const QString& settingPath);
+    // Shows a setting's menu, and deletes it
+    void runMenu(QMenu* menu, const QPoint& globalPos);
+    // widgetRequested(), once no menu of this editor is open and what called
+    // has returned: this editor may be deleted by it (a widget without
+    // formatting has no tabs)
+    void requestWidget(const QString& path);
+    bool m_menuOpen = false;
+    QString m_requested; // (when the menu closes)
     // Veusz controls Distance: the distance `text` in other units
     static QStringList distanceChoices(const QString& text, bool allowAuto, bool physical);
     // Veusz controls Axis: names of the axes up the tree from `s`

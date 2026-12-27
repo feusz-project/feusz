@@ -1033,7 +1033,8 @@ private slots:
         doc.setTrusted(true);
         ci.SetDataExpression(QStringLiteral("e"), QStringLiteral("f10(1)"), {}, {}, {}, true);
         QCOMPARE(valuesOf(doc, QStringLiteral("e")), (Column{1024}));
-        QVERIFY2(timer.elapsed() < 15000, qPrintable(QString::number(timer.elapsed())));
+        // (4 s usually, 24 s on a slow runner; without the deadline, days)
+        QVERIFY2(timer.elapsed() < 60000, qPrintable(QString::number(timer.elapsed())));
     }
 
     // review 9eb892f #12: work on another thread stops when cancelled,

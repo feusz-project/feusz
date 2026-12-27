@@ -3,6 +3,7 @@
 #include "icons.h"
 
 #include "pageview.h"
+#include "teardown.h"
 #include "uicolors.h"
 
 #include "core/analysis.h"
@@ -251,6 +252,8 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
     connect(m_doc, &Document::changed, this, &PartsPane::documentChanged);
     connect(m_doc, &Document::trustChanged, this, &PartsPane::documentChanged);
 }
+
+PartsPane::~PartsPane() { disconnectChildren(this); }
 
 QString PartsPane::problem() const { return m_problem->text(); }
 

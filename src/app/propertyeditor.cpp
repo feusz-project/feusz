@@ -24,6 +24,7 @@
 #include "render/palette.h"
 #include "render/style.h"
 #include "settingicons.h"
+#include "teardown.h"
 #include "textformat.h"
 #include "valuemenu.h"
 #include "translation.h"
@@ -80,6 +81,7 @@
 #include <functional>
 #include <map>
 #include <numeric>
+#include <utility>
 
 namespace feusz::app {
 
@@ -307,9 +309,7 @@ PropertyEditor::PropertyEditor(Document* doc, Mode mode, QWidget* parent)
         const QString path = item->data(0, kPathRole).toString();
         if (column != 0 || path.isEmpty())
             return;
-        std::unique_ptr<QMenu> menu(settingMenu(path));
-        if (menu)
-            menu->exec(QCursor::pos());
+        runMenu(settingMenu(path), QCursor::pos());
     });
     header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     header()->setStretchLastSection(true);
@@ -329,7 +329,7 @@ PropertyEditor::PropertyEditor(Document* doc, Mode mode, QWidget* parent)
     connect(doc, &Document::changed, this, &PropertyEditor::rebuild);
 }
 
-PropertyEditor::~PropertyEditor() = default;
+PropertyEditor::~PropertyEditor() { disconnectChildren(this); }
 
 void PropertyEditor::setWidgetPath(const QString& path) {
     setWidgetPaths(path.isEmpty() ? QStringList() : QStringList{path});
@@ -410,8 +410,8 @@ void PropertyEditor::bindSetting(const QString& settingPath) {
                                  ->applyOperation(std::make_unique<OperationWidgetAdd>(
                                      parentPath, binding::kType, QString(), true, -1, kw))
                                  .toString();
-        emit widgetRequested(parentPath == QLatin1String("/") ? parentPath + name
-                                                              : parentPath + QLatin1Char('/') + name);
+        requestWidget(parentPath == QLatin1String("/") ? parentPath + name
+                                                       : parentPath + QLatin1Char('/') + name);
     } catch (const Error& e) {
         emit errorMessage(e.message());
     }
@@ -2961,9 +2961,32 @@ void PropertyEditor::showContextMenu(const QPoint& pos) {
     const QString path = item->data(0, kPathRole).toString();
     if (path.isEmpty())
         return;
-    std::unique_ptr<QMenu> menu(settingMenu(path));
-    if (menu)
-        menu->exec(viewport()->mapToGlobal(pos));
+    runMenu(settingMenu(path), viewport()->mapToGlobal(pos));
+}
+
+void PropertyEditor::runMenu(QMenu* menu, const QPoint& globalPos) {
+    if (!menu)
+        return;
+    const QPointer<PropertyEditor> self(this);
+    m_menuOpen = true;
+    menu->exec(globalPos);
+    if (!self) // (and the menu with it)
+        return;
+    m_menuOpen = false;
+    delete menu;
+    if (!m_requested.isEmpty())
+        requestWidget(std::exchange(m_requested, QString()));
+}
+
+void PropertyEditor::requestWidget(const QString& path) {
+    if (m_menuOpen) {
+        m_requested = path;
+        return;
+    }
+    QTimer::singleShot(0, window(), [self = QPointer<PropertyEditor>(this), path] {
+        if (self)
+            emit self->widgetRequested(path);
+    });
 }
 
 void PropertyEditor::keyPressEvent(QKeyEvent* event) {
@@ -2971,9 +2994,8 @@ void PropertyEditor::keyPressEvent(QKeyEvent* event) {
     if (event->key() == Qt::Key_Space && currentItem() &&
         !currentItem()->data(0, kPathRole).toString().isEmpty()) {
         const QRect r = visualItemRect(currentItem());
-        std::unique_ptr<QMenu> menu(settingMenu(currentItem()->data(0, kPathRole).toString()));
-        if (menu)
-            menu->exec(viewport()->mapToGlobal(r.bottomLeft()));
+        runMenu(settingMenu(currentItem()->data(0, kPathRole).toString()),
+                viewport()->mapToGlobal(r.bottomLeft()));
         return;
     }
     QTreeWidget::keyPressEvent(event);
@@ -3215,7 +3237,7 @@ QMenu* PropertyEditor::settingMenu(const QString& settingPath) {
         QAction* go = menu->addAction(tr("Go to binding"));
         go->setObjectName(QStringLiteral("GoToBinding"));
         connect(go, &QAction::triggered, this,
-                [this, bindingPath] { emit widgetRequested(bindingPath); });
+                [this, bindingPath] { requestWidget(bindingPath); });
         QAction* unbind = menu->addAction(tr("Unbind (keep the value)"));
         unbind->setObjectName(QStringLiteral("Unbind"));
         connect(unbind, &QAction::triggered, this,
@@ -3441,6 +3463,7 @@ void FormattingTabs::loadTab(int index) {
     connect(e, &PropertyEditor::errorMessage, this, &FormattingTabs::errorMessage);
     connect(e, &PropertyEditor::showDataRequested, this, &FormattingTabs::showDataRequested);
     connect(e, &PropertyEditor::widgetRequested, this, &FormattingTabs::widgetRequested);
+    connect(e, &PropertyEditor::partRequested, this, &FormattingTabs::partRequested);
     m_editors[size_t(index)] = e;
     widget(index)->layout()->addWidget(e);
     e->setTab(m_paths, m_groups[index]);

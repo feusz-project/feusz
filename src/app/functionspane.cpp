@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "functionspane.h"
 #include "backgroundwork.h"
+#include "teardown.h"
 #include "uicolors.h"
 
 #include "core/commandinterface.h"
@@ -179,6 +180,8 @@ FunctionsPane::FunctionsPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     connect(m_format, &QLineEdit::editingFinished, this, &FunctionsPane::commit);
     refresh();
 }
+
+FunctionsPane::~FunctionsPane() { disconnectChildren(this); }
 
 void FunctionsPane::pictureShown() {
     if (m_timer)

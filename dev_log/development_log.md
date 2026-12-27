@@ -2191,13 +2191,14 @@ approved it as the base from here on.
 
 ## 2026-12-27: Eyes in the widget tree
 
-- The widget tree's check boxes became eyes, as in Formatting, in a column at the
-  right edge (what matters most is on the left). A check box may mean chosen, and
+- The widget tree's check boxes became eyes, as in Formatting, in a column of
+  their own at the left edge (at the right edge at first; changed after a trial
+  of it). A check box may mean chosen, and
   filled ones outweighed the icons of the types.
 - What is hidden, and all in it, is dimmed as in Veusz; before, a widget in a
   hidden graph looked as if it were shown. The rules are in knowledge.md.
-- `WidgetTreeView` (its own file now) draws the eyes over the rows at the view's
-  right edge, so they stay in a narrow pane that scrolls sideways. The model keeps
+- `WidgetTreeView` (its own file now) draws the eyes at the view's left edge, over
+  the names if these are scrolled under it in a narrow pane. The model keeps
   the check state, which screen readers and Space use.
 - 16 px, not 14: at 100 % the stroke through the eye is not told from the eye at 14.
 - For later: Alt+click to show one alone, dragging along the eyes.

@@ -1542,18 +1542,18 @@ private slots:
         QVERIFY(!tree->header()->stretchLastSection());
         // (Veusz #430) the names' width dragged by the user is kept
         QCOMPARE(tree->header()->sectionResizeMode(0), QHeaderView::Interactive);
-        QVERIFY(tree->columnWidth(0) >= tree->header()->minimumSectionSize());
+        // (never narrower than the indent of xy1, three levels down)
+        tree->header()->resizeSection(0, 5);
+        QVERIFY(tree->columnWidth(0) > tree->indentation() * 3);
         const int dragged = tree->columnWidth(0) + 77;
         tree->header()->resizeSection(0, dragged);
         w.findChild<QAction*>(QStringLiteral("EditRedo"))->trigger();
         QCOMPARE(tree->columnWidth(0), dragged);
-        // (xy1 is three levels down)
-        QVERIFY(tree->header()->minimumSectionSize() > tree->indentation() * 3);
         // (Feusz) a shallow indent; scrolling to a row leaves the tree's
         // sideways position, so its top levels stay in sight
         QVERIFY(tree->indentation() < tree->fontMetrics().height());
         tree->header()->resizeSection(0, tree->viewport()->width() * 3);
-        QVERIFY(tree->horizontalScrollBar()->maximum() > 0);
+        QTRY_VERIFY(tree->horizontalScrollBar()->maximum() > 0);
         tree->horizontalScrollBar()->setValue(0);
         tree->scrollTo(model->indexForPath(QStringLiteral("/page1/graph1/xy1")));
         QCOMPARE(tree->horizontalScrollBar()->value(), 0);
@@ -2063,7 +2063,7 @@ private slots:
                     editorOf(w, QStringLiteral("/page1/graph1/xy1/yData"))->isEnabled());
     }
 
-    // The eyes at the right of the widget tree: one click shows or hides,
+    // The eyes at the left of the widget tree: one click shows or hides,
     // all those chosen if it is one of them, in one step; what is hidden and
     // all in it is dimmed, with the reason told, and still chosen as usual
     void treeEyes() {
@@ -2141,12 +2141,15 @@ private slots:
         QTest::keyClick(tree, Qt::Key_Space);
         QVERIFY(!hidden(xy(1)));
 
+        // in line, before the names of any depth
+        QVERIFY(tree->visualRect(model->index(0, 0)).left() > tree->eyeRect(at(xy(1))).right());
         // the document has none; the others are in sight in a narrow pane too
         QVERIFY(tree->eyeRect(model->index(0, 0)).isEmpty());
         tree->header()->resizeSection(0, tree->viewport()->width() * 2);
+        QTRY_VERIFY(tree->horizontalScrollBar()->maximum() > 0);
         for (const int x : {0, tree->horizontalScrollBar()->maximum()}) {
             tree->horizontalScrollBar()->setValue(x);
-            QCOMPARE(tree->eyeRect(at(xy(2))).right(), tree->viewport()->width() - 1);
+            QCOMPARE(tree->eyeRect(at(xy(2))).left(), 0);
             const bool was = hidden(xy(2));
             click(xy(2));
             QCOMPARE(hidden(xy(2)), !was);

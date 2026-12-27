@@ -20,10 +20,10 @@ namespace {
 
 constexpr int kEyeSize = 16;
 
-// The rows without the model's check box, the types ending before the eyes
+// The rows without the model's check box
 class RowDelegate final : public QStyledItemDelegate {
 public:
-    explicit RowDelegate(QTreeView* view) : QStyledItemDelegate(view), m_view(view) {}
+    using QStyledItemDelegate::QStyledItemDelegate;
 
     bool editorEvent(QEvent*, QAbstractItemModel*, const QStyleOptionViewItem&,
                      const QModelIndex&) override {
@@ -34,17 +34,7 @@ protected:
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override {
         QStyledItemDelegate::initStyleOption(option, index);
         option->features &= ~QStyleOptionViewItem::HasCheckIndicator;
-        if (index.column() != 1)
-            return;
-        const int margin = m_view->style()->pixelMetric(QStyle::PM_FocusFrameHMargin) + 1;
-        const int end = std::min(option->rect.right() + 1,
-                                 m_view->viewport()->width() - WidgetTreeView::kEyeColumn);
-        option->text = option->fontMetrics.elidedText(
-            option->text, Qt::ElideRight, std::max(0, end - option->rect.left() - 2 * margin));
     }
-
-private:
-    QTreeView* m_view;
 };
 
 } // namespace
@@ -63,8 +53,14 @@ void WidgetTreeView::scrollTo(const QModelIndex& index, ScrollHint hint) {
     horizontalScrollBar()->setValue(x);
 }
 
-bool WidgetTreeView::overflows() const {
-    return header()->length() > viewport()->width();
+void WidgetTreeView::arrangeColumns() {
+    QHeaderView* h = header();
+    setTreePosition(WidgetTreeModel::NameColumn);
+    h->moveSection(h->visualIndex(WidgetTreeModel::EyeColumn), 0);
+    h->setSectionsMovable(false);
+    h->setMinimumSectionSize(kEyeColumn);
+    h->setSectionResizeMode(WidgetTreeModel::EyeColumn, QHeaderView::Fixed);
+    h->resizeSection(WidgetTreeModel::EyeColumn, kEyeColumn);
 }
 
 QRect WidgetTreeView::eyeRect(const QModelIndex& index) const {
@@ -75,11 +71,11 @@ QRect WidgetTreeView::eyeRect(const QModelIndex& index) const {
     // (one inside a closed row has none)
     if (row.height() <= 0)
         return {};
-    return {viewport()->width() - kEyeColumn, row.top(), kEyeColumn, row.height()};
+    return {0, row.top(), kEyeColumn, row.height()};
 }
 
 QModelIndex WidgetTreeView::eyeAt(const QPoint& pos) const {
-    if (pos.x() < viewport()->width() - kEyeColumn || pos.x() >= viewport()->width())
+    if (pos.x() < 0 || pos.x() >= kEyeColumn)
         return {};
     const QModelIndex i = indexAt({header()->sectionViewportPosition(0), pos.y()});
     return eyeRect(i).contains(pos) ? i.siblingAtColumn(0) : QModelIndex();
@@ -91,10 +87,13 @@ void WidgetTreeView::drawRow(QPainter* painter, const QStyleOptionViewItem& opti
     const bool selected = selectionModel()->isRowSelected(index.row(), index.parent());
     // (a row drawn in the highlight's colour, not Windows' pale grey)
     const bool onHighlight = selected && iconColor(QIcon::Selected) != iconColor(QIcon::Normal);
-    const QRect column(viewport()->width() - kEyeColumn, option.rect.top(), kEyeColumn,
-                       option.rect.height());
-    if (overflows())
+    const QRect column(0, option.rect.top(), kEyeColumn, option.rect.height());
+    // (over the names, once these are scrolled under it)
+    if (header()->offset() > 0) {
+        // (Windows 11's style has a Base that is partly clear)
+        painter->fillRect(column, palette().color(QPalette::Window).rgb());
         painter->fillRect(column, palette().brush(onHighlight ? QPalette::Highlight : QPalette::Base));
+    }
     if (!(index.siblingAtColumn(0).flags() & Qt::ItemIsUserCheckable))
         return;
     const bool shown =
@@ -122,7 +121,7 @@ bool WidgetTreeView::viewportEvent(QEvent* event) {
         if (!pos && !m_mouse)
             return;
         m_mouse = pos;
-        viewport()->update(viewport()->width() - kEyeColumn, 0, kEyeColumn, viewport()->height());
+        viewport()->update(0, 0, kEyeColumn, viewport()->height());
     };
     switch (event->type()) {
     case QEvent::MouseButtonPress:

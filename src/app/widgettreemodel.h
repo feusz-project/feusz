@@ -12,7 +12,7 @@ class Widget;
 
 namespace feusz::app {
 
-// Item model exposing the document's widget tree (Name, Type columns).
+// Item model exposing the document's widget tree (Name, Type and eye columns).
 // Widgets are dragged and dropped as in Veusz (windows/widgettree.py
 // WidgetTreeModel and WidgetTreeView): moved within the document, or
 // copied (with Ctrl, or from another window or Veusz) into a widget that
@@ -23,6 +23,8 @@ class WidgetTreeModel : public QAbstractItemModel {
     Q_OBJECT
 
 public:
+    // (the eyes' column is shown first: WidgetTreeView)
+    enum Column { NameColumn, TypeColumn, EyeColumn, ColumnCount };
     enum Role {
         InHiddenRole = Qt::UserRole + 1, // whether a widget it is in is hidden
         EyeTipRole,                      // what its eye tells (WidgetTreeView)

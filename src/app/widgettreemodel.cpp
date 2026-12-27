@@ -61,11 +61,13 @@ Widget* WidgetTreeModel::widgetAt(const QModelIndex& index) const {
 QModelIndex WidgetTreeModel::index(int row, int column, const QModelIndex& parent) const {
     if (!parent.isValid()) {
         // single top-level item: the document root
-        return (row == 0 && column >= 0 && column < 2) ? createIndex(0, column, m_doc->root())
-                                                       : QModelIndex();
+        return (row == 0 && column >= 0 && column < ColumnCount)
+                   ? createIndex(0, column, m_doc->root())
+                   : QModelIndex();
     }
     const Widget* p = widgetAt(parent);
-    if (row < 0 || row >= static_cast<int>(p->children().size()) || column < 0 || column >= 2)
+    if (row < 0 || row >= static_cast<int>(p->children().size()) || column < 0 ||
+        column >= ColumnCount)
         return {};
     return createIndex(row, column, p->children()[static_cast<size_t>(row)].get());
 }
@@ -88,7 +90,7 @@ int WidgetTreeModel::rowCount(const QModelIndex& parent) const {
 }
 
 int WidgetTreeModel::columnCount(const QModelIndex&) const {
-    return 2;
+    return ColumnCount;
 }
 
 QVariant WidgetTreeModel::data(const QModelIndex& index, int role) const {
@@ -119,7 +121,7 @@ QVariant WidgetTreeModel::data(const QModelIndex& index, int role) const {
     if (role == Qt::CheckStateRole && index.column() == 0 && !w->isRoot())
         if (const Setting* hide = w->settings().setting(QStringLiteral("hide")))
             return hide->value().toBool() ? Qt::Unchecked : Qt::Checked;
-    if (role != Qt::DisplayRole)
+    if (role != Qt::DisplayRole || index.column() == EyeColumn)
         return {};
     if (index.column() == 0)
         return w->isRoot() ? tr("Document") : w->name();
@@ -138,7 +140,7 @@ QIcon WidgetTreeModel::dimIcon(const QString& name) const {
 QVariant WidgetTreeModel::headerData(int section, Qt::Orientation o, int role) const {
     if (o != Qt::Horizontal || role != Qt::DisplayRole)
         return {};
-    return section == 0 ? tr("Name") : tr("Type");
+    return section == NameColumn ? tr("Name") : section == TypeColumn ? tr("Type") : QString();
 }
 
 QModelIndex WidgetTreeModel::indexForPath(const QString& path) const {

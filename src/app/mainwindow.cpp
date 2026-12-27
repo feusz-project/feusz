@@ -242,6 +242,7 @@ void MainWindow::createDocks() {
     // as they need; the types have what is left (Veusz: the names stretch
     // and neither can be dragged)
     m_tree->header()->setStretchLastSection(false);
+    tree->arrangeColumns();
     m_treeNameFit = new NameColumnFit(m_tree);
     m_tree->header()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -296,11 +297,9 @@ void MainWindow::createDocks() {
         };
         walk(QModelIndex(), 0);
         const int icon = m_tree->style()->pixelMetric(QStyle::PM_SmallIconSize);
-        m_treeNameFit->quietly([&] {
-            m_tree->header()->setMinimumSectionSize(
-                m_tree->indentation() * depth + icon +
-                m_tree->fontMetrics().horizontalAdvance(QStringLiteral("graph")));
-        });
+        m_treeNameFit->setMinimum(
+            m_tree->indentation() * depth + icon +
+            m_tree->fontMetrics().horizontalAdvance(QStringLiteral("graph")));
     };
     fitNames();
     connect(m_treeModel, &QAbstractItemModel::modelReset, this, [this, fitNames] {

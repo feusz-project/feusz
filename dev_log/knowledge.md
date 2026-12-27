@@ -279,8 +279,8 @@ dev_log/UI_plan.md`.)
   filled part without an edge is at least 0.65 opaque (`iconsInSchemes`
   counts its pixels). The names `button_<type>` and `settings_…` are Veusz',
   as its specs refer to them.
-- **The eyes of the widget tree** are at the right edge, as what matters most
-  is on the left. An open eye is faint, one struck through is in the text's
+- **The eyes of the widget tree** are at the left edge, in line at any depth
+  and near the names. An open eye is faint, one struck through is in the text's
   colour: what is hidden is what to notice. The name and icon of what is
   hidden, and of all in it, are dimmed, but are chosen and edited as usual. In a
   hidden widget the eyes, fainter, show each one's own setting: what would come

@@ -5,6 +5,8 @@
 #include <QObject>
 #include <QTreeView>
 
+#include <utility>
+
 namespace feusz::app {
 
 // (Feusz, Veusz #430) the first column of a tree, the names, dragged wider
@@ -17,8 +19,11 @@ public:
         QHeaderView* h = view->header();
         h->setSectionResizeMode(0, QHeaderView::Interactive);
         connect(h, &QHeaderView::sectionResized, this, [this](int logical, int, int) {
-            if (logical == 0 && !m_fitting)
+            if (logical != 0)
+                return;
+            if (!m_fitting)
                 m_userSized = true;
+            keepMinimum();
         });
     }
 
@@ -33,16 +38,23 @@ public:
 
     bool userSized() const { return m_userSized; }
 
-    // A change of size not made by the user (e.g. Qt keeping the column
-    // as wide as its minimum).
-    template <class F> void quietly(F&& f) {
-        m_fitting = true;
-        f();
-        m_fitting = false;
+    // the least width of the names (that of a header is for all columns)
+    void setMinimum(int width) {
+        m_minimum = width;
+        keepMinimum();
     }
 
 private:
+    void keepMinimum() {
+        if (m_view->columnWidth(0) >= m_minimum)
+            return;
+        const bool was = std::exchange(m_fitting, true);
+        m_view->header()->resizeSection(0, m_minimum);
+        m_fitting = was;
+    }
+
     QTreeView* m_view;
+    int m_minimum = 0;
     bool m_fitting = false;
     bool m_userSized = false;
 };

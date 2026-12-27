@@ -98,8 +98,8 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
            "Other authors and contributors to Veusz:<br/>Graham Bell, James Graham, "
            "Takuro Hosomi, Bryan Harris, Dave Hughes, Sebastian Koenig, Valerio Mussi, "
            "Benjamin K. Stuhl</p>"
-           "<p>Contains the following external resources: Danny Allen (icons), and "
-           "Veusz' icons, settings, examples and dataset plugins.</p>"
+           "<p>Contains the following external resources: "
+           "Veusz' settings, icon motifs, examples and dataset plugins.</p>"
            "<p>Feusz comes with ABSOLUTELY NO WARRANTY. Feusz is Free Software and you are "
            "entitled to distribute it under the terms of the GNU General Public License, "
            "version 3 or later. Click \"Show license\" for details.</p>")

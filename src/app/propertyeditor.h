@@ -256,6 +256,9 @@ signals:
     // (Feusz, plan §7.6) a part of the document to show in its mode
     void partRequested(const QString& name);
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     void loadTab(int index);
     void updateIcons();

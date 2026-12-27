@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The icons Feusz shows on its menus and toolbars: Veusz' (veusz/icons,
-// copied to src/app/icons with their licence, LICENSE-icons) by the names
-// Veusz gives them, e.g. "kde-document-open" or "button_graph"; and Feusz'
-// own, "feusz-...", lines of one colour that follow the colour scheme.
+// Feusz' icons (src/app/icons): lines in the text's colour, and in those of
+// parts and settings one more colour, which tells the kind (kIconColors in
+// icons.cpp). Both follow the colour scheme. Those of parts and settings have
+// the names Veusz gives them, e.g. "button_graph", which its specs refer to.
 #pragma once
 
 #include <QColor>
@@ -10,6 +10,10 @@
 #include <QString>
 
 namespace feusz::app {
+
+// The colour of an icon's lines where the palette is as now: of the text, of
+// what cannot be used, or of the text of a row chosen
+QColor iconColor(QIcon::Mode mode);
 
 // Veusz utils.getIcon(): the icon called `name`, null if there is none
 QIcon icon(const QString& name);

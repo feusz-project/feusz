@@ -2073,8 +2073,32 @@ Items 1–4 of the next-stage defects from the UI review.
   command chosen in the list is announced to screen readers; not tried with
   one.
 - **Icons:** 30 more drawn as lines in the text's colour, so that the menus no
-  longer mix two styles. Veusz' remain for widgets, settings and error bars.
+  longer mix two styles. Veusz' remain for widgets and settings.
 - **Japanese:** the window's and bars' new texts (88).
 - Tests: `slowPictures`; `listEditors`, `commandSearch` and
   `darkSchemeContrast` extended. All 22 CTest targets' tests pass (the GUI's in
   ten parts).
+
+## 2026-12-27: The icons of parts and settings drawn anew
+
+After the opinions of Opus, Astra and Neon (`opinion_on_icon_design_by_*.md`):
+the icons from Veusz were of several styles, and seen in dark schemes only by
+white outlines.
+
+- **89 icons redrawn** (39 of parts, 24 of settings, 26 of error bars), and the
+  property editor's marks (shown, hidden, menu, linked): lines in the text's
+  colour and one colour that tells the kind. The rules are in `knowledge.md`.
+- **Told apart better:** implicit is a loop and a branch without filling, not
+  an ellipse; covariance has points in its ellipse, and an ellipse no axes;
+  points on a round graph are on a round graph; an image is a grid of values,
+  a picture file a landscape. What is hidden has an eye struck through.
+- **Choices of line, marker, arrow, fill** have no white behind them and follow
+  the scheme.
+- **Error style** shows its icons, as in Veusz. They were in the program but
+  not used.
+- Chosen rows on Windows 11 keep the usual colours: the palette's colour for
+  them, white, would not be seen on the pale grey.
+- The icons from Veusz and KDE are no longer in the sources (61 files not
+  used any more removed), nor is the LGPL notice for KDE's.
+- Tests: `iconsInSchemes` (all there, contrast in Breeze light and dark),
+  `settingIcons`. All 22 CTest targets' tests pass (the GUI's in ten parts).

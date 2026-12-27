@@ -94,6 +94,9 @@
 #include <QIcon>
 #include <QImage>
 #include <QKeySequenceEdit>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QInputDialog>
 #include <QLayout>
@@ -9649,7 +9652,7 @@ private slots:
         // and the licences of what Feusz includes
         const QString others = feusz::app::AboutDialog::thirdPartyText();
         for (const char* part : {"Third-party components", "The HDF Group", "Mathis Rosenhauer",
-                                 "Wenzel Jakob", "Danny Allen", "GNU LESSER GENERAL PUBLIC LICENSE"})
+                                 "Wenzel Jakob", "Jeremy Sanders", "GNU LESSER GENERAL PUBLIC LICENSE"})
             QVERIFY2(others.contains(QLatin1String(part)), part);
         QVERIFY(d.findChild<QPushButton*>(QStringLiteral("ShowThirdParty")));
         const QString versions = feusz::app::AboutDialog::softwareVersions();
@@ -10180,7 +10183,7 @@ private slots:
     // their menus; the icon size and the window's state kept
     void toolbars() {
         auto& prefs = feusz::Preferences::instance();
-        QVERIFY(!feusz::app::icon(QStringLiteral("kde-document-open")).isNull());
+        QVERIFY(!feusz::app::icon(QStringLiteral("feusz-open")).isNull());
         QVERIFY(feusz::app::icon(QStringLiteral("no-such-icon")).isNull());
         // (drawn from the SVG)
         const QImage drawn =
@@ -13229,6 +13232,88 @@ private slots:
         QTRY_VERIFY(rowOf(values).first >= 4 * line);
     }
 
+    // the icons of parts and settings: there for all, and seen in every
+    // scheme, chosen or not
+    void iconsInSchemes() {
+        QStringList names;
+        std::function<void(const QJsonValue&)> collect = [&](const QJsonValue& v) {
+            for (const QJsonValue& x : v.toArray())
+                collect(x);
+            const QJsonObject o = v.toObject();
+            for (auto it = o.begin(); it != o.end(); ++it) {
+                if (it.key() == QLatin1String("pixmap") && !it->toString().isEmpty())
+                    names << it->toString();
+                collect(*it);
+            }
+        };
+        for (const char* spec : {"veusz-4.2.1.json", "feusz-extensions.json"}) {
+            QFile f(QStringLiteral(FEUSZ_GOLDEN_DIR "/../../../spec/") + QLatin1String(spec));
+            QVERIFY2(f.open(QIODevice::ReadOnly), spec);
+            collect(QJsonDocument::fromJson(f.readAll()).object());
+        }
+        names.removeDuplicates();
+        QVERIFY(names.size() > 15);
+        for (const QString& file : QDir(QStringLiteral(":/icons")).entryList(
+                 {QStringLiteral("button_*"), QStringLiteral("settings_*"),
+                  QStringLiteral("error_*")}))
+            names << file.chopped(4);
+        names.removeDuplicates();
+
+        const auto contrastOf = [](const QImage& image, const QColor& back) {
+            double most = 0;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (const QColor c = image.pixelColor(x, y); c.alpha() > 250)
+                        most = std::max(most, feusz::app::contrastRatio(c, back));
+            return most;
+        };
+        auto& prefs = feusz::Preferences::instance();
+        const auto restore = qScopeGuard([&] {
+            prefs.setValue(QStringLiteral("color_scheme"), QStringLiteral("default"));
+            feusz::app::applyColorScheme();
+        });
+        QStringList low;
+        for (const char* scheme : {"breeze-light", "breeze-dark"}) {
+            prefs.setValue(QStringLiteral("color_scheme"), QLatin1String(scheme));
+            feusz::app::applyColorScheme();
+            const QPalette pal = QApplication::palette();
+            for (const QString& name : std::as_const(names)) {
+                const QIcon icon = feusz::app::icon(name);
+                QVERIFY2(!icon.isNull(), qPrintable(name));
+                const QImage usual = icon.pixmap(48, 48).toImage();
+                const QImage chosen = icon.pixmap(QSize(48, 48), QIcon::Selected).toImage();
+                for (const auto role : {QPalette::Window, QPalette::Base, QPalette::Button})
+                    if (contrastOf(usual, pal.color(role)) < 4.5)
+                        low << QLatin1String(scheme) + QLatin1Char(' ') + name;
+                // (as the text beside it: Breeze light's is 2.4 to 1)
+                const QColor row = pal.color(QPalette::Highlight);
+                if (contrastOf(chosen, row) <
+                    feusz::app::contrastRatio(pal.color(QPalette::HighlightedText), row) - 0.1)
+                    low << QLatin1String(scheme) + QStringLiteral(" chosen ") + name;
+            }
+            // the colours themselves, of the parts that are only coloured
+            for (const char* name : {"button_ellipse", "error_box", "button_line"}) {
+                const QImage image =
+                    feusz::app::icon(QLatin1String(name)).pixmap(48, 48).toImage();
+                // (a tree draws them "on", and they keep their colours)
+                QCOMPARE(feusz::app::icon(QLatin1String(name))
+                             .pixmap(QSize(48, 48), QIcon::Normal, QIcon::On)
+                             .toImage(),
+                         image);
+                QSet<QRgb> colors;
+                for (int y = 0; y < image.height(); ++y)
+                    for (int x = 0; x < image.width(); ++x)
+                        if (const QColor c = image.pixelColor(x, y); c.alpha() == 255)
+                            colors << c.rgb();
+                for (const QRgb c : std::as_const(colors))
+                    if (feusz::app::contrastRatio(QColor(c), pal.color(QPalette::Window)) < 4)
+                        low << QLatin1String(scheme) + QStringLiteral(" colour ") +
+                                   QLatin1String(name);
+            }
+        }
+        QVERIFY2(low.isEmpty(), qPrintable(low.join(QStringLiteral("; "))));
+    }
+
     // Veusz' icons of style choices: drawn, not blank
     void settingIcons() {
         feusz::Document doc;
@@ -13237,13 +13322,12 @@ private slots:
             if (icon.isNull())
                 return -1;
             const QImage image = icon.pixmap(feusz::app::settingIconSize(cls))
-                                     .toImage()
-                                     .convertToFormat(QImage::Format_RGB32);
-            int dark = 0;
+                                     .toImage();
+            int marks = 0; // (nothing behind them: the list's colour is seen)
             for (int y = 0; y < image.height(); ++y)
                 for (int x = 0; x < image.width(); ++x)
-                    dark += qGray(image.pixel(x, y)) < 200;
-            return dark;
+                    marks += image.pixelColor(x, y).alpha() > 55;
+            return marks;
         };
         QVERIFY(drawn(QStringLiteral("LineStyle"), QStringLiteral("solid")) > 0);
         // dashes leave gaps
@@ -13257,6 +13341,11 @@ private slots:
         QVERIFY(drawn(QStringLiteral("FillStyleExtended"), QStringLiteral("forward 2")) > 0);
         QCOMPARE(drawn(QStringLiteral("Marker"), QStringLiteral("no such marker")), -1);
         QCOMPARE(drawn(QStringLiteral("Bool"), QStringLiteral("True")), -1);
+        const QVariantList errors = feusz::settingClassChoices(QStringLiteral("ErrorStyle"));
+        QVERIFY(errors.size() > 20);
+        for (const QVariant& v : errors)
+            QVERIFY2(drawn(QStringLiteral("ErrorStyle"), v.toString()) > 0,
+                     qPrintable(v.toString()));
         QCOMPARE(feusz::app::settingIconSize(QStringLiteral("LineStyle")), QSize(24, 8));
     }
 

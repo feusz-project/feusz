@@ -513,7 +513,7 @@ helps but is never assumed in estimates.
 
 - Feusz is GPL-3.0-or-later. Veusz is GPL-2.0-or-later, and its
   copyright notices stay on the parts derived from it.
-- Third-party parts keep their licences: `kde-*.svg` (LGPL-2.1), Qt
+- Third-party parts keep their licences: Qt
   (LGPL-3.0), nanobind (BSD-3), CPython (PSF), HDF5 (BSD-3), zlib and
   libaec. `qtmml` (LGPL-2.1) is not bundled yet (MathML is not drawn).
   Contours are traced by Feusz' own code, not matplotlib's nc_cntr.

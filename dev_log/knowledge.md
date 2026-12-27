@@ -269,6 +269,16 @@ dev_log/UI_plan.md`.)
 - **The accent colour** is for what is chosen and for the main action of a
   mode, so that the colours of the plots stand out. States also differ by
   shape or text, not by colour alone.
+- **Icons** are SVG lines on a 24 × 24 grid, about 1.7 wide, without outlines
+  or anything behind them. Lines are `currentColor`; at most one more colour
+  tells the kind: blue data, green functions, purple analysis, orange
+  statistics, pink texts, shapes and pictures; none for what holds others
+  (pages, graphs, axes). In a setting's icon, blue is what is set.
+  `kIconColors` (`icons.cpp`) has each colour for dark schemes: a new colour
+  must be added there. The names `button_<type>` and `settings_…` are Veusz',
+  as its specs refer to them.
+- Windows' styles draw a chosen row pale with the usual text, although the
+  palette's `HighlightedText` is white: ask `iconColor()`.
 - **The console is a dock along the bottom**, between the panes, as an entry
   and the plot it changes are looked at together. It never opens by itself;
   a mark on its button tells of errors. An entry is one step to undo, but only

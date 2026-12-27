@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "settingicons.h"
 
+#include "icons.h"
 #include "render/colormap.h"
 #include "render/palette.h"
 #include "render/displaylist.h"
@@ -10,9 +11,14 @@
 
 #include <QCoreApplication>
 #include <QHash>
+#include <QIconEngine>
 #include <QImage>
 #include <QPainter>
 #include <QPixmap>
+
+#include <algorithm>
+#include <functional>
+#include <memory>
 
 namespace feusz::app {
 
@@ -39,14 +45,45 @@ Qt::BrushStyle qtBrushStyle(const QString& name, bool& known) {
     return styles.value(name, Qt::NoBrush);
 }
 
-// a white pixmap with a display list drawn on it (points as pixels)
-QIcon listIcon(const render::DisplayList& list, QSize size) {
-    QPixmap pix(size);
-    pix.fill(Qt::white);
-    QPainter p(&pix);
-    render::replay(list, p);
-    p.end();
-    return QIcon(pix);
+// A picture drawn in black, shown in the text's colour of the scheme
+class DrawnIcon : public QIconEngine {
+public:
+    using Draw = std::function<void(QPainter&)>;
+    DrawnIcon(QSize size, Draw draw) : m_size(size), m_draw(std::move(draw)) {}
+
+    void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override {
+        const double ratio = painter->device()->devicePixelRatioF();
+        QPixmap pix = pixmap((QSizeF(rect.size()) * ratio).toSize(), mode, state);
+        pix.setDevicePixelRatio(ratio);
+        painter->drawPixmap(rect.topLeft(), pix);
+    }
+    QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State) override {
+        QPixmap out(size);
+        out.fill(Qt::transparent);
+        QPainter p(&out);
+        const double scale = std::min(double(size.width()) / m_size.width(),
+                                      double(size.height()) / m_size.height());
+        p.save();
+        p.translate((size.width() - m_size.width() * scale) / 2,
+                    (size.height() - m_size.height() * scale) / 2);
+        p.scale(scale, scale);
+        p.setClipRect(QRect(QPoint(), m_size));
+        m_draw(p);
+        p.restore();
+        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        p.fillRect(out.rect(), iconColor(mode));
+        return out;
+    }
+    QIconEngine* clone() const override { return new DrawnIcon(m_size, m_draw); }
+
+private:
+    QSize m_size;
+    Draw m_draw;
+};
+
+QIcon listIcon(render::DisplayList list, QSize size) {
+    const auto shown = std::make_shared<const render::DisplayList>(std::move(list));
+    return QIcon(new DrawnIcon(size, [shown](QPainter& p) { render::replay(*shown, p); }));
 }
 
 QIcon makeIcon(const Document& doc, const QString& cls, const QString& value) {
@@ -63,23 +100,20 @@ QIcon makeIcon(const Document& doc, const QString& cls, const QString& value) {
         s.cap = render::Cap::Flat;
         s.dashes = render::dashPattern(value); // (in units of the 1pt width)
         list.strokePath(line, s);
-        return listIcon(list, size);
+        return listIcon(std::move(list), size);
     }
     if (cls == QLatin1String("Marker")) {
-        // Veusz Marker._generateIcons(): dark grey, a black outline
+        // Veusz Marker._generateIcons(): a black outline, half filled
         const auto shape = render::markerShape(value, size.width() * 0.33, 1);
         if (!shape)
             return {};
-        QPixmap pix(size);
-        pix.fill(Qt::white);
-        QPainter p(&pix);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(Qt::black, 1));
-        p.setBrush(shape->fill ? QBrush(QColor(QStringLiteral("darkgrey"))) : Qt::NoBrush);
-        p.translate(size.width() * 0.5, size.height() * 0.5);
-        p.drawPath(shape->path);
-        p.end();
-        return QIcon(pix);
+        return QIcon(new DrawnIcon(size, [shape = *shape, size](QPainter& p) {
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(QPen(Qt::black, 1));
+            p.setBrush(shape.fill ? QBrush(QColor(0, 0, 0, 90)) : Qt::NoBrush);
+            p.translate(size.width() * 0.5, size.height() * 0.5);
+            p.drawPath(shape.path);
+        }));
     }
     if (cls == QLatin1String("Arrow")) {
         // Veusz Arrow._generateIcons(): from 0.4 of the width to beyond it
@@ -88,21 +122,20 @@ QIcon makeIcon(const Document& doc, const QString& cls, const QString& value) {
         render::Stroke s;
         render::plotLineArrow(list, size.width() * 0.4, size.height() * 0.5, size.width() * 2, 0,
                               size.width() * 0.2, value, value, s, render::Fill{Qt::black});
-        return listIcon(list, size);
+        return listIcon(std::move(list), size);
     }
     if (cls == QLatin1String("FillStyle")) {
-        // Veusz FillStyle._generateIcons(): Qt's pattern in grey
+        // Veusz FillStyle._generateIcons(): Qt's pattern
         bool known = false;
         const Qt::BrushStyle style = qtBrushStyle(value, known);
         if (!known)
             return {};
-        QPixmap pix(size);
-        pix.fill(Qt::white);
-        QPainter p(&pix);
-        p.fillRect(QRect(QPoint(0, 0), size), QBrush(QColor(QStringLiteral("grey")), style));
-        p.end();
-        return QIcon(pix);
+        return QIcon(new DrawnIcon(size, [style, size](QPainter& p) {
+            p.fillRect(QRect(QPoint(), size), QBrush(QColor(0, 0, 0, 170), style));
+        }));
     }
+    if (cls == QLatin1String("ErrorStyle")) // (Veusz ErrorStyle._generateIcons())
+        return icon(QStringLiteral("error_") + value);
     if (cls == QLatin1String("FillStyleExtended")) {
         // Veusz FillStyleExtended._generateIcons(): black, lines 0.5pt
         // apart 5pt (the values are the setting's choices)
@@ -116,7 +149,7 @@ QIcon makeIcon(const Document& doc, const QString& cls, const QString& value) {
         QPainterPath path;
         path.addRect(0, 0, size.width(), size.height());
         ctx.fillPath(list, brush, path);
-        return listIcon(list, size);
+        return listIcon(std::move(list), size);
     }
     return {};
 }
@@ -128,7 +161,8 @@ QSize settingIconSize(const QString& cls) {
         return {24, 8};
     if (cls == QLatin1String("Colormap") || cls == QLatin1String("Palette"))
         return {32, 12};
-    if (cls == QLatin1String("Marker") || cls == QLatin1String("Arrow"))
+    if (cls == QLatin1String("Marker") || cls == QLatin1String("Arrow") ||
+        cls == QLatin1String("ErrorStyle"))
         return {16, 16};
     return {12, 12};
 }

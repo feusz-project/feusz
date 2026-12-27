@@ -26,9 +26,8 @@ their licenses. Update it whenever a dependency or derived asset is added.
 | `src/python/toolsplugin.py` | Veusz 4.2.1 `veusz/plugins/toolsplugin.py`, adapted (its notice is in the file) | GPL-2.0-or-later (Veusz), redistributed under GPL-3.0-or-later |
 | `tests/data/selftests/*` | Copied from Veusz 4.2.1 `tests/selftests/` and `tests/comparison/` with `tools/spec_extract/copy_selftests.py` | GPL-2.0-or-later (Veusz), redistributed under GPL-3.0-or-later |
 | `src/python/plugin_field.py` | The field API of Veusz `veusz/plugins/field.py` (names and defaults) | GPL-2.0-or-later (Veusz), redistributed under GPL-3.0-or-later |
-| `src/app/icons/{button,error,settings,veusz}*.svg` | Copied from Veusz 4.2.1 `icons/` (menu and toolbar icons; see `src/app/icons/LICENSE-icons`) | GPL-2.0-or-later (Veusz icons, © 2008 Jeremy Sanders), redistributed under GPL-3.0-or-later |
+| `src/app/icons/{button,error,settings}*.svg` | Drawn for Feusz, with the names and many of the motifs of Veusz 4.2.1's `icons/` (see `src/app/icons/LICENSE-icons`) | GPL-2.0-or-later (Veusz icons, © 2008 Jeremy Sanders), redistributed under GPL-3.0-or-later |
 | `translations/feusz_*.ts` | Translations of Veusz 4.2.1 `translation/veusz-strings_*.ts` (by Veusz' translators), carried over to the same texts in Feusz by `tools/translations/import_veusz.py` | GPL-2.0-or-later (Veusz), redistributed under GPL-3.0-or-later |
-| `src/app/icons/kde-*.svg` | Copied from Veusz 4.2.1 `icons/`, which took them from the KDE project's Primary iconset (some adapted by Veusz) | LGPL-2.1 (© 2007 Danny Allen; notice in `src/app/icons/LICENSE-icons`) |
 
 Veusz: Copyright © 2003-2025 Jeremy Sanders and contributors,
 <https://github.com/veusz/veusz>.

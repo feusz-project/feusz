@@ -10,29 +10,51 @@
 #include <QIconEngine>
 #include <QPainter>
 #include <QPalette>
+#include <QStyle>
 #include <QSvgRenderer>
+
+#include <algorithm>
 
 namespace feusz::app {
 
 namespace {
 
-// Feusz' own icons are lines of one colour ("currentColor"): the text's as
-// the palette has it when they are drawn, so they follow the colour scheme
+// The colours that tell kinds of parts, as the SVG files have them, and what
+// they are in dark schemes
+constexpr struct {
+    const char *light, *dark;
+} kIconColors[] = {
+    {"#2563eb", "#60a5fa"}, // data; in the icons of settings, what is set
+    {"#047857", "#34d399"}, // functions
+    {"#9333ea", "#c084fc"}, // analysis
+    {"#b45309", "#fbbf24"}, // statistics
+    {"#be185d", "#f472b6"}, // texts, shapes and pictures
+};
+
+// The lines are of the text's colour ("currentColor") as the palette has it
+// when they are drawn, so they follow the colour scheme
 class LineIcon : public QIconEngine {
 public:
-    explicit LineIcon(QByteArray svg, QColor own = {}) : m_svg(std::move(svg)), m_own(own) {}
+    explicit LineIcon(QByteArray svg, QColor own = {})
+        : m_svg(std::move(svg)), m_own(own), m_tells(std::ranges::any_of(kIconColors, [&](auto& c) {
+              return m_svg.contains(c.light);
+          })) {}
 
     void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override {
-        const QPalette pal = QApplication::palette();
-        const QPalette::ColorGroup group =
-            mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active;
-        const QColor color = m_own.isValid() && mode != QIcon::Disabled ? m_own
-                             : mode == QIcon::Selected ? pal.color(group, QPalette::HighlightedText)
-                             : state == QIcon::On && mode != QIcon::Disabled
-                                 ? accentColor()
-                                 : pal.color(group, QPalette::WindowText);
+        // (those that tell a kind keep their colours: trees draw all "on")
+        const bool on = state == QIcon::On && !m_tells && mode != QIcon::Disabled &&
+                        mode != QIcon::Selected;
+        const bool own = m_own.isValid() && mode != QIcon::Disabled;
+        const QColor text = iconColor(QIcon::Normal);
+        const QColor color = own ? m_own : on ? accentColor() : iconColor(mode);
+        // (all of one colour where that says more: cannot be used, chosen)
+        const bool plain = own || on || color != text;
         QByteArray svg = m_svg;
         svg.replace("currentColor", color.name().toLatin1());
+        const bool dark = darkScheme();
+        if (plain || dark)
+            for (const auto& c : kIconColors)
+                svg.replace(c.light, plain ? color.name().toLatin1() : QByteArray(c.dark));
         // (a colour let through, as Windows' of what is disabled)
         painter->save();
         painter->setOpacity(painter->opacity() * color.alphaF());
@@ -51,9 +73,22 @@ public:
 private:
     QByteArray m_svg;
     QColor m_own;
+    bool m_tells; // (has one of kIconColors)
 };
 
 } // namespace
+
+QColor iconColor(QIcon::Mode mode) {
+    const QPalette pal = QApplication::palette();
+    if (mode == QIcon::Disabled)
+        return pal.color(QPalette::Disabled, QPalette::WindowText);
+    // (Windows' styles draw a row chosen in a pale grey, with the usual text:
+    // the palette's HighlightedText, white, is not seen there)
+    if (mode == QIcon::Selected &&
+        !QApplication::style()->name().startsWith(QLatin1String("windows"), Qt::CaseInsensitive))
+        return pal.color(QPalette::Active, QPalette::HighlightedText);
+    return pal.color(QPalette::Active, QPalette::WindowText);
+}
 
 QColor accentColor() {
     // (the highlight, dark or light enough to be read on the window's
@@ -106,12 +141,8 @@ QIcon icon(const QString& name) {
         return *it;
     const QString file = QStringLiteral(":/icons/") + name + QStringLiteral(".svg");
     QIcon icon;
-    if (name.startsWith(QLatin1String("feusz-"))) {
-        if (QFile f(file); f.open(QIODevice::ReadOnly))
-            icon = QIcon(new LineIcon(f.readAll()));
-    } else if (QFile::exists(file)) {
-        icon = QIcon(file);
-    }
+    if (QFile f(file); f.open(QIODevice::ReadOnly))
+        icon = QIcon(new LineIcon(f.readAll()));
     cache.insert(name, icon);
     return icon;
 }

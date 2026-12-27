@@ -109,15 +109,17 @@ public:
         const bool active =
             (option.state & QStyle::State_MouseOver) ||
             ((option.state & QStyle::State_Selected) && (option.state & QStyle::State_HasFocus));
-        const char* name = active                           ? "veusz-dropdown"
-                           : index.data(kLinkRole).toBool() ? "veusz-dropdown-link"
+        const char* name = active                           ? "feusz-dropdown"
+                           : index.data(kLinkRole).toBool() ? "feusz-linked"
                                                             : nullptr;
         if (!name)
             return;
         const int side = std::min(option.rect.height(), 16);
         const QRect mark(option.rect.right() - side, option.rect.center().y() - side / 2, side,
                          side);
-        icon(QLatin1String(name)).paint(painter, mark);
+        icon(QLatin1String(name))
+            .paint(painter, mark, Qt::AlignCenter,
+                   option.state & QStyle::State_Selected ? QIcon::Selected : QIcon::Normal);
     }
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         // (room for the mark)
@@ -770,9 +772,9 @@ void PropertyEditor::addTitle(const Widget& w, const SettingsGroup& group) {
         eye->setObjectName(QStringLiteral("VisibilityButton"));
         eye->setAutoRaise(true);
         eye->setFocusPolicy(Qt::NoFocus);
-        eye->setIconSize(QSize(24, 12));
+        eye->setIconSize(QSize(18, 18));
         const bool hidden = hide->value().toBool();
-        eye->setIcon(icon(hidden ? QStringLiteral("veusz-eye-grey") : QStringLiteral("veusz-eye")));
+        eye->setIcon(icon(hidden ? QStringLiteral("feusz-eye-off") : QStringLiteral("feusz-eye")));
         eye->setToolTip(hidden ? tr("Hidden (click to show; set hide to False)")
                                : tr("Visible (click to hide; set hide to True)"));
         const QString path = hide->path();
@@ -3444,6 +3446,13 @@ void FormattingTabs::loadTab(int index) {
     e->setTab(m_paths, m_groups[index]);
 }
 
+void FormattingTabs::changeEvent(QEvent* event) {
+    QTabWidget::changeEvent(event);
+    // (those of what is hidden are pictures)
+    if (event->type() == QEvent::PaletteChange)
+        updateIcons();
+}
+
 void FormattingTabs::updateIcons() {
     // Veusz TabbedFormatting.updateIcon(): the group's icon, greyed while
     // it is hidden; its name as the tip (and as the text if it has none)
@@ -3464,7 +3473,7 @@ void FormattingTabs::updateIcons() {
         const Setting* hide = group ? group->setting(QStringLiteral("hide")) : nullptr;
         const bool hidden = hide && !g.isEmpty() && hide->value().toBool();
         if (hidden && !ic.isNull())
-            ic = QIcon(ic.pixmap(iconSize(), QIcon::Disabled));
+            ic = QIcon(ic.pixmap(iconSize(), devicePixelRatioF(), QIcon::Disabled));
         setTabIcon(i, ic);
         const QString name = g.isEmpty()                             ? tr("Main")
                              : group && !group->usertext().isEmpty() ? specText(group->usertext())

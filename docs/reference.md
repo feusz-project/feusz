@@ -1,0 +1,150 @@
+# Feusz reference notes
+
+These notes cover selected details of the [desktop application](../README.md).
+For building, packaging and the Python module, see [Developing Feusz](development.md).
+
+## Variables, functions and analysis
+
+The bar on the left (Alt+1 to Alt+5) switches between Plot, Data, Variables,
+Functions and Analysis. For file exchange, see
+[Differences from Veusz](veusz.md).
+
+- **Variables**: a number with an error, a text or a date, also from data
+  (`mean(y)`).
+- **Functions**: with parameters and a domain, for plots, expressions and fits.
+- **Analysis**: fits, filters, histograms, statistics, smoothing,
+  derivatives, integrals, peaks and plugins. Results of
+  a manual operation, as fits are by default, stay as they are until you
+  calculate again, and are marked when they are out of date.
+- In labels: `%{{ fit1.a }}%` (a value with its error),
+  `%{{ EQ(fit1.model) }}%` (the equation), `%{{ SUMMARY(fit1) }}%`.
+- In Properties, a number, distance or colour can follow a variable:
+  type `= limit*1.1`. Switches, choices and lists can too, from the menu
+  of the setting: `n > 3`, `'dashed' if n > 3 else 'solid'`.
+
+These modes show a preview of the item beside the editor, or the page
+instead. "Add to:" on the toolbar only chooses a graph; the buttons beside it
+(Add curve, Add equation, Add results) add to that graph. The preview of a
+function has x and y to one scale, so a circle is round; "Equal scales" turns
+this off.
+
+A fit is made with Insert > Fit… and kept in Analysis. Fit widgets in
+existing documents still work, and can be converted there.
+
+## Console and shortcuts
+
+Ctrl+J opens a Python console along the bottom of the window. An entry can
+have several lines (Shift+Return), Tab completes, Esc stops what runs, and one
+Undo takes back what an entry did. Its "⋯" menu saves what was entered as a
+script, and can show what you do in the window as commands. Tools > "Run a
+Python file…" runs a script on the document. Scripts have the access to your
+files that any program has.
+
+| Keys | |
+|---|---|
+| Ctrl+Shift+P | Find a command, a widget, data, a variable or a function |
+| Alt+1 to Alt+5 | The modes; Ctrl+E goes between Plot and the last one |
+| Alt+Left, Alt+Right | Back and forward through what you looked at |
+| Ctrl+F5 | Run the last Python file again |
+
+## Dataset folders and colour maps
+
+Use the folder tree in Create, Filter and dataset plugins to pick values.
+In an expression, refer to `run1/x` as `run1.x` or with backticks, as in
+`` `run1/x` * 2 ``. A dataset named `run1` takes precedence over a folder
+of that name. Use the backtick form to disambiguate. When importing a
+batch, check the preview for different extensions. All files use the
+same settings and each needs a unique destination folder.
+
+To import a matplotlib colour map, save evenly spaced RGB or RGBA
+samples to JSON in a Python environment with matplotlib and numpy.
+Choose **Import** in the palette editor and select the JSON file.
+
+```python
+import json
+from pathlib import Path
+import matplotlib as mpl
+import numpy as np
+
+samples = mpl.colormaps["viridis"](np.linspace(0, 1, 256))
+Path("viridis.json").write_text(json.dumps(samples.tolist()), encoding="utf-8")
+```
+
+Each row must have the same number of channels, all between 0 and 1.
+Feusz uses the filename as the palette name and interpolates between
+samples. Sampling does not preserve a colour map's original function.
+
+## Checking scientific output
+
+- Batch exports warn when the renderer skips a plot. Use
+  `feusz --export-option strict=True --export figure.svg document.fsz`
+  to fail that export. In Python, use `doc.Export("figure.svg", strict=True)`.
+  This catches unresolved XY series and other reported skips. It cannot
+  detect a valid expression that selects the wrong observations.
+- Problems with the data drawn are reported as warnings, but the export
+  still succeeds. Examples are values that a log colour scale cannot show,
+  or log colour limits that are not positive. Batch exports print them,
+  the export dialog shows them, and Python raises them as `RuntimeWarning`.
+  On a log colour scale, values that are not positive are transparent.
+  The rest of the image keeps its colours, as in Veusz.
+- Box-plot whiskers follow Tukey's rule: a value at Q3 + 1.5·IQR is inside
+  the whisker. Histogram bins with automatic limits end exactly at the
+  largest value, so it is counted. Infinite values are left out of
+  automatic axis ranges.
+- Fractional fit errors use the absolute observation magnitude with a
+  minimum uncertainty of `1e-8`. Invalid uncertainties and insufficient
+  observations after filtering stop the fit. A failed fit leaves previous
+  results in place. Weighted R² uses inverse-variance weights and is
+  undefined (NaN) for constant observations. With zero degrees of freedom,
+  reduced chi-square is reported as `-1`.
+- Normalized weighted histograms require nonnegative weights and positive
+  finite total weight in the bins. Changing weight units leaves fractions
+  and densities unchanged.
+- EMF export uses a 300 dpi raster of the page when gradients or
+  translucent paths require compositing. This preserves overlapping
+  colors but limits detail when enlarging the result.
+
+## Command line
+
+`feusz` takes Veusz' options (`feusz --help` lists them):
+
+```sh
+feusz a.vsz b.vsz                     # each document in a window
+feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
+```
+
+- `--export FILE` (one for each document) exports without a window and
+  exits: 0 when done, 1 when an export failed, 2 for wrong options. The
+  file's extension gives the format (`pdf`, `svg`, `emf`, `png`, `jpg`,
+  `bmp`, `tiff`, `webp`); several pages go to PDF only. PNG, TIFF and
+  WebP files are transparent by default (see `backcolor`). WebP is
+  lossless with `quality=100`, and does not keep the resolution.
+- `--export-option` values are the arguments of Veusz' `Export` command
+  (`page=[0, 1]`, `dpi`, `antialias`, `quality`, `backcolor`), read as
+  values and never run as Python. `color=False` (grey scale) is refused;
+  `pdfdpi`, `svgdpi` and `svgtextastext` are accepted but change nothing
+  (Feusz writes exact coordinates, and SVG text as text).
+- A document that is a Python program is run only with `--unsafe-mode`
+  or from a trusted folder; Veusz runs any document exported
+  from the command line as Python. `--unsafe-mode` also trusts every
+  document opened in a window, as in Veusz.
+- Expressions in documents you have not trusted are also limited in what
+  they can compute. Each evaluation stops after 10 seconds; set
+  `FEUSZ_UNTRUSTED_TIMEOUT` before starting Feusz to change this. Arrays,
+  ranges and repeated sequences larger than about four million elements,
+  or than the document's own data, are refused before they are made.
+  Integers beyond 63 bits become floats, and string formatting with `%`
+  is refused. Trust the document to lift these limits.
+- Export from the export dialog runs in the background on a copy of the
+  document, with a **Cancel** button. Cancelling stops the rendering and
+  any Python evaluation it is waiting for.
+- `--translation` loads a translation (a `.qm` file, or a language Feusz
+  has, such as `ja`). `--veusz-plugin` is accepted, but plugins are not
+  loaded from files yet (Feusz says so).
+  Veusz' `--listen` and `--quiet` (veusz_listen) are not kept:
+  use `feusz.embed` from Python.
+- Documents opened from the Finder or the Dock (macOS) while Feusz runs
+  go into a window that has no document yet, or else a new one.
+- On Windows, messages go to the console Feusz was started from; as for
+  any windowed program, `cmd` does not wait for it unless it is started
+  with `start /wait` or from a script.

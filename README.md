@@ -1,47 +1,100 @@
 # Feusz
 
-Feusz is a free, open-source desktop application for creating publication-quality
-scientific figures on Windows, macOS and Linux.
+Feusz is a free, open-source scientific figure editor for Windows, macOS and Linux.
 
-Build a figure panel by panel, from the first scatter plot to the final
-annotations. Feusz keeps your data, equations, analysis results and page
-layout together in one editable document. When new measurements arrive,
-you can update the data and repeat a fit without rebuilding the figure.
+Design publication-quality figures with your data, equations, analysis results
+and page layout in one editable document. Arrange panels visually, connect
+labels to fitted values and use Python to repeat the same analysis and figure
+design across experiments.
 
 Feusz is an independent fork of [Veusz](https://veusz.github.io/).
 
 **[Download Feusz](https://github.com/feusz/feusz/releases)** ·
-[Documentation](#documentation) ·
+[Get started](#get-started) · [Documentation](#documentation) ·
 [Report an issue](https://github.com/feusz/feusz/issues)
 
-*Exported from Feusz. Open **Help → Example documents → spectrum** to explore
-the data, axes and annotations behind this figure.*
+## How Feusz works
 
-## What you can do
+### Design the whole figure
 
-- **Compose multi-panel figures.** Arrange graphs on a page, link axes across
-  panels and edit each curve, legend or label in the object tree.
-- **Plot measurements and models.** Combine data points, error bars and
-  fitted curves. Explore distributions with histograms and box plots, or
-  visualise fields with contours, vector plots and 3D surfaces.
-- **Connect analysis to the figure.** Import data from CSV or HDF5, define
-  functions and fit them to your measurements. Use fitted parameters and
-  their uncertainties directly in labels. Feusz flags results that need
-  recalculation when the inputs change.
-- **Repeat a workflow.** Try commands in the built-in Python console, save
-  them as a script or export a batch of documents from the command line.
-- **Prepare figures for publication.** Set the page dimensions, fonts and
-  line widths, then export to PDF, SVG, EMF or raster formats including PNG
-  and TIFF.
+You can start with the space your journal allows, even before you have all
+your data. Set the page dimensions, arrange graphs in a grid and link axes
+across panels. For example, place a measured signal and its fitted curve
+above a smaller panel showing the residuals on the same time scale.
+
+### Build with editable objects
+
+The **Editing** tree shows how the parts of a figure fit together. Each
+graph has its own axes, plots and annotations. Select any of them to change
+its properties, or hide a curve temporarily to inspect the data beneath it.
+
+```text
+Document
+└── Page
+    └── Grid
+        ├── Graph (a) — Signal
+        │   ├── Axes — time and intensity
+        │   ├── XY plot — measurements with error bars
+        │   ├── Function — fitted decay curve
+        │   └── Label — decay time and uncertainty
+        └── Graph (b) — Residuals
+            ├── Axes — time and residual
+            └── XY plot — measured minus fitted intensity
+```
+
+### Define what depends on what
+
+A label can refer to a fitted parameter, just as a curve can refer to a
+function or an axis limit to a variable. Feusz saves these relationships
+with the figure.
+
+```mermaid
+flowchart LR
+    data["Measurements"] --> fit["Fit"]
+    model["Decay model"] --> fit
+    fit --> curve["Fitted curve"]
+    fit --> label["Decay time ± uncertainty"]
+    data --> residuals["Residuals"]
+    curve --> residuals
+```
+
+When you replace the measurements, Feusz flags the old fit as out of date.
+Run the fit again and the linked curve and label update together. You can
+keep the panel layout and formatting for the next experiment.
+
+### Switch between visual editing and Python
+
+The graphical editor and Python commands work on the same document. You
+can lay out a figure with the mouse, run a script to replace the data and
+repeat the fit, then adjust a label in the editor before exporting.
+
+```mermaid
+flowchart LR
+    gui["Graphical editor"] <--> doc["Editable Feusz document"]
+    python["Python console or script"] <--> doc
+    doc --> exportFig["PDF, SVG or image"]
+```
+
+## Features
+
+| Task | What you can do |
+| --- | --- |
+| **Plot in 2D and 3D** | Combine scatter plots, lines and error bars. Draw implicit curves, contours, vector fields and 3D surfaces. |
+| **Prepare data** | Import CSV and HDF5 files, edit values in a spreadsheet, filter observations and derive datasets with expressions. |
+| **Define variables and functions** | Reuse constants, uncertainties and parameterised functions across plots, calculations and labels. |
+| **Analyse measurements** | Fit models, calculate summary statistics, build histograms, smooth signals and find peaks. |
+| **Publish and automate** | Set fonts and line widths, export to PDF, SVG, EMF, PNG or TIFF, and batch-export documents from the command line. |
 
 ## Get started
 
-1. Choose a package for your system from [GitHub Releases](https://github.com/feusz/feusz/releases).
-   The desktop packages include Python and NumPy.
-2. Open **Help → Tutorial** for a guided introduction, or start with an
-   editable figure under **Help → Example documents**.
-3. Save your own copy with **File → Save As** (`.fsz` or `.fszh5`). Use
-   **File → Export** to create a figure for your paper.
+1. [Download the desktop package](https://github.com/feusz/feusz/releases)
+   for your system. Python and NumPy are included.
+2. Choose **Help → Tutorial** for a guided introduction, or open an editable
+   figure from **Help → Example documents**.
+3. Select a plot in the **Editing** tree and change its line colour. Switch
+   to **Data** to inspect the values behind the plot.
+4. Use **File → Save As** to keep an editable copy (`.fsz` or `.fszh5`).
+   Choose **File → Export** to create a figure for your paper.
 
 ## Documentation
 
@@ -58,4 +111,4 @@ See [third-party licenses](THIRD_PARTY_LICENSES.md) for individual components.
 
 Thank you to Jeremy Sanders and the [Veusz](https://veusz.github.io/)
 contributors for the original application, its plotting model and the
-example documents, including the spectrum shown above.
+example documents.

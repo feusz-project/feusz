@@ -4,6 +4,7 @@
 // loaded, and drawn without a screen.
 #include "python/module.h"
 
+#include "core/vszwriter.h"
 #include "python/runtime.h"
 #include "render/colormap.h"
 #include "render/export.h"
@@ -14,6 +15,7 @@
 
 #include <QBuffer>
 #include <QColor>
+#include <QFileInfo>
 #include <QGuiApplication>
 
 #include <cmath>
@@ -145,7 +147,7 @@ NB_MODULE(_core, m) {
             // one file (PDF), or with %PAGE% in the name one file each
             [](python::ScriptedDocument& d, const std::string& filename,
                const std::vector<int>& pages, double dpi, bool antialias, int quality,
-               const std::string& background, bool strict) {
+               const std::string& background, bool strict, bool document) {
                 if (pages.empty())
                     throw std::invalid_argument("no page to export");
                 checkDpi(dpi);
@@ -159,6 +161,11 @@ NB_MODULE(_core, m) {
                 if (!o.background.isValid())
                     throw std::invalid_argument("not a colour: " + background);
                 const QString name = QString::fromStdString(filename);
+                if (document) {
+                    if (!render::carriesDocument(name))
+                        throw std::invalid_argument("only PNG files can have the document in them");
+                    o.document = documentSaveText(*d.doc, QFileInfo(name).absolutePath());
+                }
                 const auto all = render::pages(*d.doc);
                 for (int page : pages)
                     if (page < 0 || size_t(page) >= all.size())
@@ -188,7 +195,8 @@ NB_MODULE(_core, m) {
                     throw std::runtime_error(err.toStdString());
             },
             "filename"_a, "pages"_a, "dpi"_a = 100.0, "antialias"_a = true, "quality"_a = 85,
-            "background"_a = "#ffffff00", "strict"_a = false)
+            "background"_a = "#ffffff00", "strict"_a = false,
+            "document"_a = false)
         .def(
             "fit_statistics",
             // (Feusz, plan §8.4) render::fitStatistics() named as lmfit's

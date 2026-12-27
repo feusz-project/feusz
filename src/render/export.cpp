@@ -109,6 +109,10 @@ QString writePdf(const std::vector<const DisplayList*>& lists, const QString& fi
 
 } // namespace
 
+bool carriesDocument(const QString& filename) {
+    return QFileInfo(filename).suffix().compare(QLatin1String("png"), Qt::CaseInsensitive) == 0;
+}
+
 QString exportList(const DisplayList& list, const QString& filename, const ExportOptions& o) {
     return exportLists({&list}, filename, o);
 }

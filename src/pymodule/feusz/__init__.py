@@ -91,7 +91,8 @@ class Document(Commands):
         raise AttributeError(name)
 
     def Export(self, filename, color=True, page=0, dpi=100, antialias=True, quality=85,
-               backcolor="#ffffff00", pdfdpi=150, svgdpi=96, svgtextastext=False, strict=False):
+               backcolor="#ffffff00", pdfdpi=150, svgdpi=96, svgtextastext=False, strict=False,
+               document=False):
         """Write page `page` (from 0), or the pages in a list, to
         `filename`; the format follows its extension (pdf, svg, emf, png,
         jpg, tiff, webp, ...). Several pages go to one PDF file, or with %PAGE% (or
@@ -99,7 +100,9 @@ class Document(Commands):
         Characters of a page's name that file names cannot have, such as
         ":" and "?", become "_".
 
-        With strict=True, unresolved series prevent export.
+        With strict=True, unresolved series prevent export. With
+        document=True a PNG file has the document in it: Load reads it from
+        the picture, and Feusz opens it.
 
         `quality` (0 to 100) is for JPEG and WebP. `backcolor` is a colour's
         name or "#RRGGBBAA", as in Veusz: transparent unless given, where
@@ -122,7 +125,7 @@ class Document(Commands):
         except TypeError:
             pages = [int(page)]
         self._doc.export(os.fspath(filename), pages, float(dpi), bool(antialias), int(quality),
-                         backcolor, bool(strict))
+                         backcolor, bool(strict), bool(document))
 
     def Save(self, filename, mode=None):
         """Save HDF5 for .fszh5 or .vszh5, otherwise a command script; or

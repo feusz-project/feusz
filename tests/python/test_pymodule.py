@@ -127,6 +127,23 @@ class TestModule(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             doc.NoCommand()
 
+    # a PNG file with its document in it, as the export dialog writes
+    def test_document_in_png(self):
+        doc = self.make()
+        with tempfile.TemporaryDirectory() as folder:
+            file = os.path.join(folder, "a.PNG")
+            doc.Export(file, document=True)
+            again = feusz.Document(file)
+            self.assertEqual(again.Get("/page1/graph1/xy1/xData"), "x")
+            self.assertEqual(list(again.GetData("y")[0]), [1.0, 4.0, 9.0])
+            doc.Export(file)
+            with self.assertRaises(RuntimeError):
+                feusz.Document(file)
+            for name in ("a.pdf", "a.svg"):
+                with self.assertRaises(ValueError):
+                    doc.Export(os.path.join(folder, name), document=True)
+                self.assertFalse(os.path.exists(os.path.join(folder, name)))
+
     # the manual's pages of widgets: the settings there are
     def test_widget_pages(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",

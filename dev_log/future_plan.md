@@ -96,9 +96,7 @@ themselves.
   (`delocate`); the `feusz` wheel on PyPI, tested beside PyQt and PySide and
   without a Qt development setup. It makes scripts equal to the window in
   practice. Without a Qt setup, test installing, loading, fitting, export and
-  saving. Then, from the memo on the package (2026-12): a PNG file with its
-  document inside from `Export()`, and a plot window with `GetClick()` only if
-  a use for it comes up.
+  saving. A plot window with `GetClick()` only if a use for it comes up.
 - **General release (stage F):** the table of supported systems, and
   `docs/veusz.md` kept up to date.
 

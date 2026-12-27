@@ -5,6 +5,7 @@
 #include "core/error.h"
 #include "core/pyrepr.h"
 #include "core/vszreader.h"
+#include "core/vszwriter.h"
 #include "mainwindow.h"
 #include "render/colormap.h"
 #include "render/fit.h"
@@ -142,6 +143,11 @@ std::optional<BatchExport> exportArguments(const std::vector<ScriptArg>& args, Q
             if (!t)
                 return wrong("not True or False");
             out.strict = *t;
+        } else if (name == QLatin1String("document")) {
+            const auto t = truth(v);
+            if (!t)
+                return wrong("not True or False");
+            out.document = *t;
         } else if (name == QLatin1String("antialias")) {
             const auto t = truth(v);
             if (!t)
@@ -188,6 +194,9 @@ QString exportPages(Document& doc, const QString& document, const QString& outpu
     const auto plan = render::planExport(output, how.pages, pages, naming);
     if (!plan.error.isEmpty())
         return QStringLiteral("Could not export %1 to %2: %3").arg(document, output, plan.error);
+    if (how.document && !render::carriesDocument(output))
+        return QStringLiteral("Could not export %1 to %2: only PNG files can have the document "
+                              "in them").arg(document, output);
     std::vector<render::DisplayList> lists;
     lists.reserve(how.pages.size());
     for (int page : how.pages) {
@@ -217,6 +226,8 @@ QString exportPages(Document& doc, const QString& document, const QString& outpu
             .arg(document, how.backcolor);
     // (as the export dialog)
     o.title = QFileInfo(document).completeBaseName();
+    if (how.document)
+        o.document = documentSaveText(doc, QFileInfo(output).absolutePath());
     QString error;
     if (naming == render::ExportNaming::PerPage) {
         for (size_t i = 0; i < lists.size() && error.isEmpty(); ++i)

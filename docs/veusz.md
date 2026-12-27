@@ -119,8 +119,9 @@ What a colleague sees in Veusz:
 
 ### Minor
 
-- A PNG file can carry its document. Turn this on in the export dialog, then
-  open the picture in Feusz to edit the figure again.
+- A PNG file can carry its document. Turn this on in the export dialog, or use
+  `Export("figure.png", document=True)`, then open the picture in Feusz to edit
+  the figure again.
 - Feusz offers to reload a document that was changed on disk.
 - Opening a document that is already open shows its window.
 - A document that fails to load does not replace the one you have open.

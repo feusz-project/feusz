@@ -25,7 +25,6 @@ doc.Export("figure.pdf", strict=True)
 | Undo | One step for each entry or file | None |
 | Python in expressions | If you trust the document | In new documents; in files with `trusted=True` |
 | `Load()` | Not there: use File > Open | Reads a file into the document |
-| PNG file with its document inside | In the export dialog | Not yet: save the document too |
 | Plot window, `GetClick()` | The window itself | None |
 
 What the commands name is in [Widgets and their settings](widgets/index.md).

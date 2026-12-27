@@ -9448,13 +9448,20 @@ private slots:
                               .arg(here));
         for (const char* f : {"a.pdf", "b.png", "c1.svg", "c2.svg", "d.fsz", "e.vsz"})
             QVERIFY2(written(f), qPrintable(QLatin1String(f) + QLatin1Char('\n') + out));
+        // (the document in the picture)
+        out = run(QStringLiteral("Export(%1 + 'g.png', document=True)\n").arg(here));
+        feusz::Document read;
+        const auto loaded = feusz::loadDocumentFile(read, tmp.filePath(QStringLiteral("g.png")), {});
+        QVERIFY2(loaded.ok, qPrintable(loaded.error + out));
+        QCOMPARE(feusz::documentSaveText(read).section(u'\n', 2),
+                 feusz::documentSaveText(doc).section(u'\n', 2));
         QCOMPARE(QImage(tmp.filePath(QStringLiteral("b.png"))).dotsPerMeterX(),
                  qRound(50 / 0.0254));
         QCOMPARE(doc.undoDescriptions().size(), steps); // (nothing changed)
         QVERIFY(doc.isModified()); // (a copy: the window's document is not saved)
         for (const char* bad :
              {"Export(%1 + 'x.pdf', page=7)", "Export(%1 + 'x.png', page=[0, 1])",
-              "Export(%1 + 'x.pdf', color=False)", "Export(%1 + 'x.pdf', nothing=1)", "Export()",
+              "Export(%1 + 'x.pdf', color=False)", "Export(%1 + 'x.pdf', nothing=1)", "Export(%1 + 'x.pdf', document=True)", "Export()",
               "Export(%1 + 'x.abc')", "Save()", "Save(%1 + 'x.fsz', mode='x')", "Print()"}) {
             const QString text = QString::fromLatin1(bad);
             out = run(text.contains(QLatin1String("%1")) ? text.arg(here) : text);

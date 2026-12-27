@@ -62,6 +62,9 @@ struct ExportOptions {
     QString document;
 };
 
+// whether a file of this name can have ExportOptions::document in it
+bool carriesDocument(const QString& filename);
+
 // Writes `list` to `filename`; the format follows its extension. Returns
 // an empty string on success, otherwise the problem.
 QString exportList(const DisplayList& list, const QString& filename,

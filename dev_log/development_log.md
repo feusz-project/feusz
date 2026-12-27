@@ -2293,3 +2293,5 @@ approved it as the base from here on.
 - `test_widget_pages` compares the settings of every widget with those of the
   core. The workflow `docs.yml` builds the manual with warnings as errors; it is
   not published yet.
+- `Export()` and `--export-option` take `document=True`: a PNG file with the
+  document in it, as the export dialog writes. Other formats are refused.

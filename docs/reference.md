@@ -132,7 +132,10 @@ feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
   (`page=[0, 1]`, `dpi`, `antialias`, `quality`, `backcolor`), read as
   values and never run as Python. `color=False` (grey scale) is refused;
   `pdfdpi`, `svgdpi` and `svgtextastext` are accepted but change nothing
-  (Feusz writes exact coordinates, and SVG text as text).
+  (Feusz writes exact coordinates, and SVG text as text). Feusz' own are
+  `strict=True` ([above](#checking-scientific-output)) and `document=True`,
+  which puts the document, with its data, into a PNG file to open it again
+  from the picture.
 - A document that is a Python program is run only with `--unsafe-mode`
   or from a trusted folder; Veusz runs any document exported
   from the command line as Python. `--unsafe-mode` also trusts every

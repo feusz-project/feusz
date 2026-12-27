@@ -39,6 +39,7 @@ if sys.platform == "win32":
             os.add_dll_directory(_dir)
 
 from . import _core
+from .commands import Commands
 
 # (the Qt application Feusz made, before Qt's own data at exit)
 atexit.register(_core._shutdown)
@@ -66,9 +67,10 @@ def init_drawing():
     _core._init_drawing()
 
 
-class Document:
+class Document(Commands):
     """A Feusz document. Veusz' commands are its methods (Add, Set, Get,
-    To, SetData, ImportFile, ...); Export, Save and Load act on files.
+    To, SetData, ImportFile, ...; see help(feusz.Document)); Export, Save
+    and Load act on files.
 
     A document made here is trusted: its expressions may use all of Python,
     as the program making it may. One read from a file is not, unless
@@ -80,7 +82,7 @@ class Document:
             self.Load(filename, trusted=trusted)
 
     def __getattr__(self, name):
-        # Veusz' commands start with a capital letter
+        # (Commands has those there are; the core says what is not one)
         if name[:1].isupper():
             def command(*args, **kwargs):
                 return self._doc.call(name, args, kwargs)

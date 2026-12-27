@@ -139,6 +139,9 @@ runs such files, so scripts that load them need the argument in Feusz.
 To draw on other threads (a web server, a thread pool), call
 `feusz.init_drawing()` on the main thread first.
 
+`help(feusz.Document)` lists the commands with their arguments. Editors and
+Jupyter complete them.
+
 `Export()` takes the options of Veusz' command; pictures are transparent
 unless `backcolor` is given. Grey output (`color=False`), EPS and PostScript
 are not supported. `Save(name, mode='hdf5')` or `mode='vsz'` chooses the format

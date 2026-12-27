@@ -2,8 +2,11 @@
 """`import feusz` from an ordinary Python (plan D4 ②, Phase B): a document
 built with Veusz' commands, with an expression, saved, loaded and drawn."""
 
+import inspect
 import os
 import math
+import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -48,6 +51,92 @@ class TestModule(unittest.TestCase):
             doc.Set("/page1/graph1/nothing/x", 1)
         with self.assertRaises(AttributeError):
             doc.lowercase
+
+    # feusz/commands.py says what the core takes: each command, its
+    # arguments in their order and their defaults
+    def test_commands_described(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "core",
+                            "vszreader.cpp")
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+        known = source[source.index("QStringList ScriptRunner::knownCommands()"):]
+        known = re.sub("//.*", "", known[:known.index("out <<")])
+        known = set(re.findall(r'"(\w+)"', known))
+        self.assertGreater(len(known), 70)
+        own = {"Export", "Save", "Print", "List", "GetData", "GetColormap",
+               "SetDataDateTime"} # (Document's own)
+        described = {n for n in dir(feusz.commands.Commands) if n[0].isupper()}
+        self.assertEqual(described, known - own)
+        for name in described:
+            self.assertTrue(inspect.getdoc(getattr(feusz.Document, name)), name)
+            self.assertIn(name, dir(feusz.Document()))
+
+        checked = set()
+        for block in re.split(r"\n    (?:\} else )?if \((?=f == )", source)[1:]:
+            names = re.findall(r'f == QLatin1String\("(\w+)"\)', block[:block.index("{")]
+                               if "{" in block else block)
+            if "Args a(st, {" in block:
+                args = block[block.index("Args a(st, {"):]
+                args = args[:args.index("})")]
+            elif "QStringList params{" in block:
+                args = block[block.index("QStringList params{"):]
+                args = args[:args.index("}")]
+            else:
+                continue
+            args = re.findall(r'"(\w+)"', args)
+            defaults = dict(re.findall(
+                r'optional(?:String|Bool|Int)\(\s*QStringLiteral\("(\w+)"\),\s*'
+                r'(?:QStringLiteral\("((?:[^"\\]|\\.)*)"\)|[\w-]+)', block))
+            for name in names:
+                method = getattr(feusz.commands.Commands, name, None)
+                if method is None or name in ("Add", "SetVerbose", "ReloadData"):
+                    continue
+                params = inspect.signature(method).parameters
+                self.assertEqual([p.name for p in params.values()
+                                  if p.kind is not p.VAR_KEYWORD][1:], args, name)
+                for arg, default in defaults.items():
+                    if default:
+                        self.assertEqual(params[arg].default, default.replace('\\"', '"'),
+                                         (name, arg))
+                checked.add(name)
+        self.assertGreater(len(checked), 60, described - checked)
+        # (given as they are, by name or place)
+        doc = feusz.Document()
+        doc.SetData(name="x", val=[1, 2], symerr=[3, 4])
+        doc.To(doc.Add("page", name="p"))
+        self.assertEqual(doc.Add("graph", autoadd=False, widget="/p"), "graph1")
+        self.assertEqual(doc.GetChildren("/p/graph1"), [])
+        doc.Add("xy", widget="graph1", PlotLine__color="red")
+        self.assertEqual(doc.Get("graph1/xy1/PlotLine/color"), "red")
+        self.assertEqual(doc.NodeType("graph1/xy1/PlotLine"), "settinggroup")
+        doc.SetToDefault("graph1/xy1/PlotLine/color")
+        self.assertEqual(doc.Get("graph1/xy1/PlotLine/color"), "auto")
+        with self.assertRaises(RuntimeError):
+            doc.SetData("x", [1], nothing=1)
+        with self.assertRaises(RuntimeError):
+            doc.NoCommand()
+
+    # docs/getting-started.md: its script for an ordinary Python, run on
+    # copies of the examples
+    def test_guide_script(self):
+        top = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        with open(os.path.join(top, "docs", "getting-started.md"), encoding="utf-8") as f:
+            text = f.read()
+        script = [b for b in re.findall("```python\n(.*?)```", text, re.S) if "import feusz" in b]
+        self.assertEqual(len(script), 1)
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("decay.fsz", "decay-1.csv", "decay-2.csv"):
+                shutil.copy(os.path.join(top, "examples", name), folder)
+            file = os.path.join(folder, "decay-all.py")
+            exec(compile(script[0], file, "exec"), {"__file__": file, "__name__": "__main__"})
+            values = []
+            for run in ("decay-1", "decay-2"):
+                with open(os.path.join(folder, run + ".pdf"), "rb") as f:
+                    self.assertEqual(f.read(4), b"%PDF")
+                doc = feusz.Document(os.path.join(folder, run + ".fsz"))
+                values.append(doc.GetVariable("fit1/tau"))
+            self.assertAlmostEqual(values[1], 4.6, delta=0.25)
+            self.assertNotEqual(values[0], values[1]) # (each fitted anew)
 
     # (Feusz, dataset hierarchy H1) a dataset in a folder: kept by its
     # canonical name, found by any spelling, in expressions too

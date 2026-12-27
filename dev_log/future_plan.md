@@ -87,8 +87,8 @@ themselves.
 
 ### High
 
-- **Documentation:** a Sphinx manual with the API generated, and a web site
-  at feusz.github.io. The first guide is there (`docs/getting-started.md`
+- **Documentation:** a Sphinx manual with the API generated (from
+  `feusz/commands.py`), and a web site at feusz.github.io. The first guide is there (`docs/getting-started.md`
   with `examples/`, from the tree of widgets to a second measurement in the
   same figure); others can follow it, each with its document in `examples/`.
 - **`pip install feusz`:** wheels for Linux (`auditwheel`) and macOS

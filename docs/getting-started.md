@@ -195,6 +195,27 @@ With your figure open, choose **Tools → Run a Python file…** and select it. 
 makes a PDF for each measurement, both with the same design. One **Undo** takes
 back what the script did to the document.
 
+An ordinary Python can do the same without the window, with the
+[Python package](development.md#python-package-prototype), which you have to
+build for now. There, commands belong to a document that you open:
+
+```python
+from pathlib import Path
+
+import feusz
+
+here = Path(__file__).parent
+doc = feusz.Document(here / "decay.fsz")
+for run in ("decay-1", "decay-2"):
+    doc.ImportFileCSV(str(here / f"{run}.csv"), linked=False)
+    doc.RunOperation("fit1")
+    doc.Export(here / f"{run}.pdf", strict=True)
+    doc.Save(here / f"{run}.fsz")
+```
+
+`strict=True` stops with an error if data in the figure is missing. The saved
+documents open in Feusz, ready to be finished by hand.
+
 ## Where to go next
 
 - **Rename** widgets that you will look for later: select one and press F2.

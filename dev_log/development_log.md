@@ -2271,3 +2271,14 @@ approved it as the base from here on.
   the commands told in another like it, and compares them (1, 99, 100, 101,
   10,000 and 10,001 values among them). All 38 self test documents are now told
   in full, before 34. `consoleTells` saves a script with something missing.
+
+## 2026-12-27: the commands described in the Python package
+
+- `feusz/commands.py` has a method for each command of `feusz.Document`, with
+  its arguments, defaults and what it does. `help()`, Jupyter and editors show
+  them; before, the names were only looked up when called. What is called and
+  its errors are the same: only the arguments given are passed to the core.
+- `test_commands_described` compares the commands, arguments and defaults with
+  `src/core/vszreader.cpp`, so a new command needs its description.
+- The guide has its script for an ordinary Python beside the one for the
+  window. `test_guide_script` runs it on the examples.

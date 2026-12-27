@@ -5734,7 +5734,7 @@ private slots:
         QVERIFY(guide.open(QIODevice::ReadOnly));
         const QString text = QString::fromUtf8(guide.readAll()).remove(QLatin1Char('\r'));
         const QString fence = QStringLiteral("```python\n");
-        QCOMPARE(text.count(fence), 1);
+        QCOMPARE(text.count(fence), 2); // (the other: test_pymodule)
         const QString script = text.section(fence, 1).section(QStringLiteral("```"), 0, 0);
         QTemporaryDir runs;
         for (const char* f : {"decay-1.csv", "decay-2.csv"})

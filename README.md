@@ -72,8 +72,20 @@ repeat the fit, then adjust a label in the editor before exporting.
 flowchart LR
     gui["Graphical editor"] <--> doc["Editable Feusz document"]
     python["Python console or script"] <--> doc
-    doc --> exportFig["PDF, SVG or image"]
+    doc <--> exportFig["Raster or vector image"]
 ```
+
+You can reopen a figure in Feusz for editing when it includes the original
+document. Two options currently support this workflow.
+
+- **PNG with an embedded document.** Enable **Embed the document** when
+  exporting a PNG. Anyone can view the image, and you can reopen it in
+  Feusz to edit the figure using the document script stored inside.
+- **Microsoft Word and PowerPoint on Windows.** With
+  [OLE integration](docs/development.md#ole-plots-windows-prototype)
+  enabled, paste a figure as an embedded Feusz Plot object. Double-click
+  it to edit in Feusz, then save to update the figure in your document
+  or slides.
 
 ## Features
 

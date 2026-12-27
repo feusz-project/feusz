@@ -41,7 +41,10 @@ public:
         // (parts keep their colours, which tell the kind: trees draw all "on")
         const bool on = state == QIcon::On && !m_part && mode != QIcon::Disabled &&
                         mode != QIcon::Selected;
-        const bool own = m_own.isValid() && mode != QIcon::Disabled;
+        // (not on a row drawn in the highlight's colour)
+        const bool own = m_own.isValid() && mode != QIcon::Disabled &&
+                         (mode != QIcon::Selected ||
+                          iconColor(QIcon::Selected) == iconColor(QIcon::Normal));
         const QColor text = iconColor(QIcon::Normal);
         const QColor color = own ? m_own : on ? accentColor() : iconColor(mode);
         // (all of one colour where that says more: cannot be used, chosen)

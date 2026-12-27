@@ -10335,5 +10335,17 @@ If not, you can access it later through the Help menu.</source>
         <source>Type</source>
         <translation>类型</translation>
     </message>
+    <message>
+        <source>Hidden (click to show)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Visible (click to hide)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not shown, as it is in what is hidden: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 </TS>

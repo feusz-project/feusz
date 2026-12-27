@@ -2188,3 +2188,17 @@ approved it as the base from here on.
 - Checked before the CI: Linux with GCC 13, Qt 6.13 and the CI's sanitizers (in
   WSL, without HDF5). Nothing more was found, by the tests or by the fuzzers that
   the CI had not reached. Windows: all 22 CTest targets' tests pass.
+
+## 2026-12-27: Eyes in the widget tree
+
+- The widget tree's check boxes became eyes, as in Formatting, in a column at the
+  right edge (what matters most is on the left). A check box may mean chosen, and
+  filled ones outweighed the icons of the types.
+- What is hidden, and all in it, is dimmed as in Veusz; before, a widget in a
+  hidden graph looked as if it were shown. The rules are in knowledge.md.
+- `WidgetTreeView` (its own file now) draws the eyes over the rows at the view's
+  right edge, so they stay in a narrow pane that scrolls sideways. The model keeps
+  the check state, which screen readers and Space use.
+- 16 px, not 14: at 100 % the stroke through the eye is not told from the eye at 14.
+- For later: Alt+click to show one alone, dragging along the eyes.
+- Test: `treeEyes`.

@@ -64,6 +64,7 @@
 #include "variablespane.h"
 #include "updatecheck.h"
 #include "widgettreemodel.h"
+#include "widgettreeview.h"
 #ifdef FEUSZ_WITH_PYTHON
 #include "python/runtime.h"
 #endif
@@ -128,18 +129,6 @@
 namespace feusz::app {
 
 namespace {
-
-// (Feusz) the widget tree: scrolling to a row is up and down only. Qt
-// also scrolls sideways to the row's indent, which a click does after the
-// double-click interval, sliding the tree's top levels out of sight.
-class WidgetTreeView : public QTreeView {
-public:
-    void scrollTo(const QModelIndex& index, ScrollHint hint = EnsureVisible) override {
-        const int x = horizontalScrollBar()->value();
-        QTreeView::scrollTo(index, hint);
-        horizontalScrollBar()->setValue(x);
-    }
-};
 
 // (saveState(): raised when the bars or panes are others)
 constexpr int kLayoutVersion = 2;
@@ -241,7 +230,8 @@ MainWindow::~MainWindow() {
 }
 
 void MainWindow::createDocks() {
-    m_tree = new WidgetTreeView;
+    auto* tree = new WidgetTreeView;
+    m_tree = tree;
     m_treeModel = new WidgetTreeModel(document(), m_tree);
     m_tree->setObjectName(QStringLiteral("WidgetTree"));
     m_tree->setModel(m_treeModel);
@@ -263,6 +253,15 @@ void MainWindow::createDocks() {
     m_tree->setDragDropMode(QAbstractItemView::DragDrop);
     m_tree->setDefaultDropAction(Qt::MoveAction);
     connect(m_treeModel, &WidgetTreeModel::errorMessage, this, &MainWindow::showError);
+    // (Feusz) the eye of one of several chosen: all of them
+    connect(tree, &WidgetTreeView::visibilityToggled, this, [this](const QModelIndex& index) {
+        const Widget* w = m_treeModel->widgetAt(index);
+        const bool hide = index.data(Qt::CheckStateRole).value<Qt::CheckState>() == Qt::Checked;
+        std::vector<Widget*> widgets = selectedWidgets();
+        if (std::find(widgets.begin(), widgets.end(), w) == widgets.end())
+            widgets = {m_treeModel->widgetAt(index)};
+        setHidden(widgets, hide);
+    });
     // Veusz makeContextMenu()
     m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_tree, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
@@ -3076,10 +3075,12 @@ void MainWindow::moveSelected(int direction) {
     }
 }
 
-void MainWindow::setSelectedHidden(bool hidden) {
+void MainWindow::setSelectedHidden(bool hidden) { setHidden(selectedWidgets(), hidden); }
+
+void MainWindow::setHidden(const std::vector<Widget*>& widgets, bool hidden) {
     // Veusz slotWidgetHide() / slotWidgetShow()
     auto op = std::make_unique<OperationMultiple>(hidden ? tr("hide widgets") : tr("show widgets"));
-    for (const Widget* w : selectedWidgets())
+    for (const Widget* w : widgets)
         if (w->settings().findSetting(QStringLiteral("hide")))
             op->add(OperationSettingSet::value(
                 (w->isRoot() ? QString() : w->path()) + QStringLiteral("/hide"), hidden));

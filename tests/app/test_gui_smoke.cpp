@@ -69,6 +69,7 @@
 #include "variablespane.h"
 #include "updatecheck.h"
 #include "widgettreemodel.h"
+#include "widgettreeview.h"
 
 #include <QAction>
 #include <QApplication>
@@ -1524,7 +1525,7 @@ private slots:
         const QModelIndex xy = model->indexForPath(QStringLiteral("/page1/graph1/xy1"));
         QVERIFY(xy.isValid());
         QVERIFY(!model->data(xy, Qt::DecorationRole).value<QIcon>().isNull());
-        // (Veusz #401) a check box shows or hides the widget, undoably
+        // (Veusz #401) the check state shows or hides the widget, undoably
         QCOMPARE(model->data(xy, Qt::CheckStateRole).value<Qt::CheckState>(), Qt::Checked);
         QVERIFY(model->flags(xy) & Qt::ItemIsUserCheckable);
         QVERIFY(!(model->flags(model->index(0, 0)) & Qt::ItemIsUserCheckable));
@@ -2060,6 +2061,97 @@ private slots:
         QCOMPARE(get("/page1/graph1/xy2/yData").toString(), QStringLiteral("a"));
         QTRY_VERIFY(editorOf(w, QStringLiteral("/page1/graph1/xy1/yData")) &&
                     editorOf(w, QStringLiteral("/page1/graph1/xy1/yData"))->isEnabled());
+    }
+
+    // The eyes at the right of the widget tree: one click shows or hides,
+    // all those chosen if it is one of them, in one step; what is hidden and
+    // all in it is dimmed, with the reason told, and still chosen as usual
+    void treeEyes() {
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::CommandInterface ci(*w.document());
+        ci.To(QStringLiteral("/page1/graph1"));
+        for (int i = 0; i < 3; ++i)
+            ci.Add(QStringLiteral("xy"));
+        auto* tree = w.findChild<feusz::app::WidgetTreeView*>(QStringLiteral("WidgetTree"));
+        auto* model = qobject_cast<feusz::app::WidgetTreeModel*>(tree->model());
+        const QString graph = QStringLiteral("/page1/graph1");
+        const auto at = [&](const QString& path) { return model->indexForPath(path); };
+        const auto xy = [&](int i) { return graph + QStringLiteral("/xy%1").arg(i); };
+        const auto hidden = [&](const QString& path) {
+            return ci.Get(path + QStringLiteral("/hide")).toBool();
+        };
+        const auto click = [&](const QString& path) {
+            QTest::mouseClick(tree->viewport(), Qt::LeftButton, {},
+                              tree->eyeRect(at(path)).center());
+        };
+        const auto dim = [&](const QString& path) {
+            return at(path).data(Qt::ForegroundRole).isValid();
+        };
+        const auto steps = [&] { return w.document()->undoDescriptions().size(); };
+
+        // one not chosen: it alone, and the choice stays
+        w.selectWidget(xy(1), QStringLiteral("new"));
+        click(xy(2));
+        QVERIFY(hidden(xy(2)) && !hidden(xy(1)));
+        QCOMPARE(tree->currentIndex().data().toString(), QStringLiteral("xy1"));
+        QVERIFY(dim(xy(2)) && !dim(xy(1)));
+        QVERIFY(at(xy(2)).data(feusz::app::WidgetTreeModel::EyeTipRole).toString().startsWith(
+            QStringLiteral("Hidden")));
+        // one of several chosen: all as the one clicked, in one step
+        w.selectWidget(xy(2), QStringLiteral("add"));
+        auto before = steps();
+        click(xy(1));
+        QVERIFY(hidden(xy(1)) && hidden(xy(2)) && !hidden(xy(3)));
+        QCOMPARE(steps(), before + 1);
+        QCOMPARE(tree->selectionModel()->selectedRows().size(), 2);
+        click(xy(2));
+        QVERIFY(!hidden(xy(1)) && !hidden(xy(2)));
+        // released elsewhere: nothing; two quick clicks: twice
+        before = steps();
+        QTest::mousePress(tree->viewport(), Qt::LeftButton, {}, tree->eyeRect(at(xy(3))).center());
+        QTest::mouseRelease(tree->viewport(), Qt::LeftButton, {},
+                            tree->eyeRect(at(xy(1))).center());
+        QCOMPARE(steps(), before);
+        QTest::mouseClick(tree->viewport(), Qt::LeftButton, {}, tree->eyeRect(at(xy(3))).center());
+        QTest::mouseDClick(tree->viewport(), Qt::LeftButton, {}, tree->eyeRect(at(xy(3))).center());
+        QCOMPARE(hidden(xy(3)), (steps() - before) % 2 == 1);
+        ci.Set(xy(3) + QStringLiteral("/hide"), true);
+
+        // a graph: all in it dimmed, their own settings kept
+        click(graph);
+        QVERIFY(hidden(graph) && !hidden(xy(1)) && hidden(xy(3)));
+        for (const QString& p : {graph, xy(1), xy(3), graph + QStringLiteral("/x")})
+            QVERIFY2(dim(p), qPrintable(p));
+        QVERIFY(!dim(QStringLiteral("/page1")));
+        QVERIFY(at(xy(1)).data(Qt::ToolTipRole).toString().contains(QStringLiteral("graph1")));
+        QVERIFY(!at(graph).data(Qt::ToolTipRole).isValid());
+        QVERIFY(at(xy(1)).flags() & Qt::ItemIsEnabled);
+        QTest::mouseClick(tree->viewport(), Qt::LeftButton, {},
+                          tree->visualRect(at(xy(1))).center());
+        QCOMPARE(tree->currentIndex().data().toString(), QStringLiteral("xy1"));
+        click(graph);
+        QVERIFY(!dim(xy(1)) && dim(xy(3)));
+
+        // Space, as with a check box
+        w.selectWidget(xy(1), QStringLiteral("new"));
+        QTest::keyClick(tree, Qt::Key_Space);
+        QVERIFY(hidden(xy(1)));
+        QTest::keyClick(tree, Qt::Key_Space);
+        QVERIFY(!hidden(xy(1)));
+
+        // the document has none; the others are in sight in a narrow pane too
+        QVERIFY(tree->eyeRect(model->index(0, 0)).isEmpty());
+        tree->header()->resizeSection(0, tree->viewport()->width() * 2);
+        for (const int x : {0, tree->horizontalScrollBar()->maximum()}) {
+            tree->horizontalScrollBar()->setValue(x);
+            QCOMPARE(tree->eyeRect(at(xy(2))).right(), tree->viewport()->width() - 1);
+            const bool was = hidden(xy(2));
+            click(xy(2));
+            QCOMPARE(hidden(xy(2)), !was);
+        }
+        w.document()->setModified(false);
     }
 
     // a formatting setting of several widgets bound from its own menu, as a

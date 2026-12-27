@@ -310,6 +310,7 @@ private:
     void reorderSelected(bool front);
     void moveSelected(int direction);
     void setSelectedHidden(bool hidden);
+    void setHidden(const std::vector<Widget*>& widgets, bool hidden);
     // Veusz getClipboardWidgetMime(): the clipboard as widget mime text
     // (images only by type unless `convertImages`), or empty
     QString clipboardWidgetText(bool convertImages) const;

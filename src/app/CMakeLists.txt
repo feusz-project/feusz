@@ -6,6 +6,7 @@ add_library(feusz_gui STATIC
     commandsearch.h commandsearch.cpp
     documentsession.h documentsession.cpp
     widgettreemodel.h widgettreemodel.cpp
+    widgettreeview.h widgettreeview.cpp
     propertyeditor.h propertyeditor.cpp
     pageview.h pageview.cpp
     databrowser.h databrowser.cpp

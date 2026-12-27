@@ -2,6 +2,7 @@
 #include "widgettreemodel.h"
 
 #include "icons.h"
+#include "uicolors.h"
 
 #include "core/clipboard.h"
 #include "core/document.h"
@@ -28,6 +29,20 @@ QString documentId(const Document* doc) {
     return QStringLiteral("%1:%2")
         .arg(QCoreApplication::applicationPid())
         .arg(quintptr(doc), 0, 16);
+}
+
+bool isHidden(const Widget& w) {
+    const Setting* hide = w.isRoot() ? nullptr : w.settings().setting(QStringLiteral("hide"));
+    return hide && hide->value().toBool();
+}
+
+// the names of the hidden widgets `w` is in, from the outermost
+QStringList hiddenAround(const Widget& w) {
+    QStringList out;
+    for (const Widget* p = w.parent(); p; p = p->parent())
+        if (isHidden(*p))
+            out.prepend(p->name());
+    return out;
 }
 
 } // namespace
@@ -81,9 +96,26 @@ QVariant WidgetTreeModel::data(const QModelIndex& index, int role) const {
     if (!w)
         return {};
     // Veusz WidgetTreeModel.data(): the widget type's icon by its name
-    if (role == Qt::DecorationRole && index.column() == 0)
-        return icon(QStringLiteral("button_") + w->typeName());
-    // (Feusz) a check box showing or hiding the widget (Veusz #401)
+    if (role == Qt::DecorationRole && index.column() == 0) {
+        const QString name = QStringLiteral("button_") + w->typeName();
+        return isHidden(*w) || !hiddenAround(*w).isEmpty() ? dimIcon(name) : icon(name);
+    }
+    // Veusz: what is hidden, and all in it, dimmed (still read and edited)
+    if (role == Qt::ForegroundRole)
+        return isHidden(*w) || !hiddenAround(*w).isEmpty() ? QVariant(QBrush(dimTextColor()))
+                                                           : QVariant();
+    if (role == InHiddenRole)
+        return !hiddenAround(*w).isEmpty();
+    if (role == Qt::ToolTipRole || role == EyeTipRole) {
+        QStringList out;
+        if (role == EyeTipRole)
+            out << (isHidden(*w) ? tr("Hidden (click to show)") : tr("Visible (click to hide)"));
+        if (const QStringList around = hiddenAround(*w); !around.isEmpty())
+            out << tr("Not shown, as it is in what is hidden: %1")
+                       .arg(around.join(QStringLiteral(", ")));
+        return out.isEmpty() ? QVariant() : QVariant(out.join(QLatin1Char('\n')));
+    }
+    // (Feusz) whether it is shown, set by an eye (Veusz #401)
     if (role == Qt::CheckStateRole && index.column() == 0 && !w->isRoot())
         if (const Setting* hide = w->settings().setting(QStringLiteral("hide")))
             return hide->value().toBool() ? Qt::Unchecked : Qt::Checked;
@@ -92,6 +124,15 @@ QVariant WidgetTreeModel::data(const QModelIndex& index, int role) const {
     if (index.column() == 0)
         return w->isRoot() ? tr("Document") : w->name();
     return w->typeName();
+}
+
+QIcon WidgetTreeModel::dimIcon(const QString& name) const {
+    const QColor color = dimTextColor();
+    const QString key = name + color.name();
+    auto it = m_dimIcons.constFind(key);
+    if (it == m_dimIcons.constEnd())
+        it = m_dimIcons.insert(key, icon(name, color));
+    return *it;
 }
 
 QVariant WidgetTreeModel::headerData(int section, Qt::Orientation o, int role) const {

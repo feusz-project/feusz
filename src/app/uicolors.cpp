@@ -80,6 +80,22 @@ QColor edgeColor() {
                    pal.color(QPalette::Active, QPalette::Window), 3.0);
 }
 
+QColor textAtContrast(const QColor& back, const QColor& text, double contrast) {
+    if (contrastRatio(text, back) <= contrast)
+        return text;
+    const auto mixed = [&](float t) {
+        return QColor::fromRgbF(back.redF() + (text.redF() - back.redF()) * t,
+                                back.greenF() + (text.greenF() - back.greenF()) * t,
+                                back.blueF() + (text.blueF() - back.blueF()) * t);
+    };
+    float faint = 0, strong = 1;
+    for (int i = 0; i < 8; ++i) {
+        const float t = (faint + strong) / 2;
+        (contrastRatio(mixed(t), back) < contrast ? faint : strong) = t;
+    }
+    return mixed(strong);
+}
+
 QColor dimTextColor(QPalette::ColorRole back) {
     const QPalette pal = QGuiApplication::palette();
     const QColor on = pal.color(QPalette::Active, back);

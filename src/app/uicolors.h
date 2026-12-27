@@ -25,6 +25,9 @@ QColor edgeColor();
 // black or white, whichever is read more easily on `back`
 QColor textOn(const QColor& back);
 
+// `text` made as faint on `back` as `contrast` asks (21: as it is)
+QColor textAtContrast(const QColor& back, const QColor& text, double contrast);
+
 // (Feusz) text of less weight, still read easily on `back` (4.5 to 1)
 QColor dimTextColor(QPalette::ColorRole back = QPalette::Base);
 

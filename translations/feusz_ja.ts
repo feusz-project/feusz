@@ -9451,7 +9451,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Line style</source>
-        <translation type="unfinished">線のスタイル</translation>
+        <translation>線のスタイル</translation>
     </message>
     <message>
         <source>Fill style</source>
@@ -9459,7 +9459,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Line width</source>
-        <translation type="unfinished">線の太さ</translation>
+        <translation>線の太さ</translation>
     </message>
     <message>
         <source>&apos;%1&apos; is not a distance</source>
@@ -9543,11 +9543,11 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Hidden (click to show; set hide to False)</source>
-        <translation type="unfinished"></translation>
+        <translation>非表示(クリックで表示。hide を False にします)</translation>
     </message>
     <message>
         <source>Visible (click to hide; set hide to True)</source>
-        <translation type="unfinished"></translation>
+        <translation>表示中(クリックで非表示。hide を True にします)</translation>
     </message>
     <message>
         <source>Main</source>
@@ -10342,6 +10342,18 @@ If not, you can access it later through the Help menu.</source>
     <message>
         <source>Type</source>
         <translation>種類</translation>
+    </message>
+    <message>
+        <source>Hidden (click to show)</source>
+        <translation>非表示(クリックで表示)</translation>
+    </message>
+    <message>
+        <source>Visible (click to hide)</source>
+        <translation>表示中(クリックで非表示)</translation>
+    </message>
+    <message>
+        <source>Not shown, as it is in what is hidden: %1</source>
+        <translation>上位の %1 が非表示のため、図には表示されません</translation>
     </message>
 </context>
 </TS>

@@ -2,6 +2,8 @@
 #pragma once
 
 #include <QAbstractItemModel>
+#include <QHash>
+#include <QIcon>
 
 namespace feusz {
 class Document;
@@ -21,6 +23,11 @@ class WidgetTreeModel : public QAbstractItemModel {
     Q_OBJECT
 
 public:
+    enum Role {
+        InHiddenRole = Qt::UserRole + 1, // whether a widget it is in is hidden
+        EyeTipRole,                      // what its eye tells (WidgetTreeView)
+    };
+
     explicit WidgetTreeModel(Document* doc, QObject* parent = nullptr);
 
     QModelIndex index(int row, int column, const QModelIndex& parent = {}) const override;
@@ -49,7 +56,11 @@ signals:
     void errorMessage(const QString& msg);
 
 private:
+    // the icon of what is not shown, in the colour of its name
+    QIcon dimIcon(const QString& name) const;
+
     Document* m_doc;
+    mutable QHash<QString, QIcon> m_dimIcons;
 };
 
 } // namespace feusz::app

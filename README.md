@@ -125,5 +125,4 @@ See [third-party licenses](THIRD_PARTY_LICENSES.md) for individual components.
 ## Acknowledgements
 
 Thank you to Jeremy Sanders and the [Veusz](https://veusz.github.io/)
-contributors for the original application, its plotting model and the
-example documents.
+contributors for the original application.

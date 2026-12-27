@@ -80,9 +80,9 @@ if(SKBUILD)
         install(TARGETS feusz_pymodule LIBRARY DESTINATION feusz COMPONENT python)
     endif()
     install(FILES ${FEUSZ_PACKAGE_FILES} DESTINATION feusz COMPONENT python)
-    # Qt's plugins: drawing on a screen or none, and image formats
-    foreach(plugin QWindowsIntegrationPlugin QCocoaIntegrationPlugin QXcbIntegrationPlugin
-            QWaylandIntegrationPlugin QOffscreenIntegrationPlugin)
+    # Qt's plugins: drawing (offscreen, but on Windows; see ensureGui in
+    # module.cpp), and image formats
+    foreach(plugin QWindowsIntegrationPlugin QOffscreenIntegrationPlugin)
         if(TARGET Qt6::${plugin})
             install(FILES $<TARGET_FILE:Qt6::${plugin}> DESTINATION feusz/plugins/platforms
                 COMPONENT python)

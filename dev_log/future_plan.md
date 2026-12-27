@@ -92,11 +92,12 @@ themselves.
   guide is there (`docs/getting-started.md` with `examples/`, from the tree of
   widgets to a second measurement in the same figure); others can follow it,
   each with its document in `examples/`.
-- **`pip install feusz`:** wheels for Linux (`auditwheel`) and macOS
-  (`delocate`); the `feusz` wheel on PyPI, tested beside PyQt and PySide and
-  without a Qt development setup. It makes scripts equal to the window in
-  practice. Without a Qt setup, test installing, loading, fitting, export and
-  saving. A plot window with `GetClick()` only if a use for it comes up.
+- **`pip install feusz`:** the `feusz` wheel on PyPI. `wheels.yml` makes and
+  tests wheels for Windows, Linux (x86_64) and macOS (Intel; arm64 only when
+  started by hand); see that the macOS jobs pass on GitHub, as they cannot be
+  tried elsewhere. Then the release workflow, a source package, and the
+  project's page on PyPI. A plot window with `GetClick()` only if a use for it
+  comes up.
 - **General release (stage F):** the table of supported systems, and
   `docs/veusz.md` kept up to date.
 

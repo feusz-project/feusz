@@ -59,14 +59,19 @@ void ensureGui() {
         throw std::runtime_error("The first drawing cannot be made on this thread: call "
                                  "feusz.init_drawing() on the main thread before drawing on "
                                  "others");
-#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
-    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && qEnvironmentVariableIsEmpty("DISPLAY") &&
-        qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"))
-        qputenv("QT_QPA_PLATFORM", "offscreen");
-#endif
-    static int argc = 1;
     static char name[] = "feusz";
+#ifdef Q_OS_WIN
+    // (offscreen has no fonts there)
+    static int argc = 1;
     static char* argv[] = {name, nullptr};
+#else
+    // It shows nothing, so it needs no screen, and the wheel has no other
+    // platform. Before QT_QPA_PLATFORM, which may be set for a PyQt or
+    // PySide in the same process, and is left as it is for them.
+    static int argc = 3;
+    static char option[] = "-platform", platform[] = "offscreen";
+    static char* argv[] = {name, option, platform, nullptr};
+#endif
     // (until the interpreter exits: see _shutdown)
     g_ownApp = new QGuiApplication(argc, argv);
 }

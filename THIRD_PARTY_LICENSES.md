@@ -46,6 +46,7 @@ Their licence texts are in `LICENSES/`, or below.
 | NumPy (run time, in the embedded Python) | Names available to documents, as in Veusz | BSD-3-Clause |
 | HDF5 (via vcpkg, `vcpkg.json`) | Reading HDF5 files (Veusz `ImportFileHDF5`) | BSD-3-Clause |
 | zlib, libaec (HDF5's compression filters, via vcpkg) | Compressed HDF5 data | Zlib, BSD-2-Clause |
+| fontconfig, FreeType, Expat, libpng, bzip2, libuuid (Linux wheels, from the manylinux image) | Finding and reading fonts | MIT, FreeType License (or GPL-2.0-or-later), MIT, libpng, bzip2, BSD-3-Clause |
 | scikit-build-core (build time, `pyproject.toml`) | Building the `feusz` wheel | Apache-2.0 |
 | Microsoft Visual C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`; Windows wheels and packages) | C++ standard library of the extension | Microsoft Visual C++ redistributable terms |
 
@@ -108,7 +109,8 @@ libwebp's notice:
 The `feusz` Python wheel bundles Qt Core, Gui and Svg (built with a
 library infix by `tools/wheel/build_qt.py`, from Qt's unmodified sources
 at download.qt.io) with its platform and image-format plugins, HDF5,
-zlib, libaec and, on Windows, the C++ runtime; Qt is used under the
+zlib, libaec and, on Windows, the C++ runtime, or on Linux fontconfig,
+FreeType, Expat, libpng, bzip2 and libuuid; Qt is used under the
 LGPL-3.0 as shared libraries that can be replaced.
 
 The program packages (`.github/workflows/release.yml`,

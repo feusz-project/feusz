@@ -193,8 +193,8 @@ I/O: .vsz/.vszh5/.fsz/.fszh5, atomic saves
   process. `FEUSZ_PYTHONHOME` is checked before Python starts.
 - A diagnostics window shows the interpreter, version, paths and import
   failures.
-- `import feusz` works beside PyQt6 in one Python (tested on Windows;
-  Linux and macOS wheels are still to come, see `future_plan.md` §4).
+- `import feusz` works beside PyQt6 and PySide6 in one Python
+  (`wheels.yml` tests it on Windows, Linux and macOS).
 - `feusz.embed` provides Veusz' embedding interface, also under the name
   `veusz.embed`. A dropped feature that is called reports why and what
   to use instead.
@@ -473,7 +473,7 @@ SetToExpression('/page1/graph1/x/max', 'limit*1.1')
 | B: early GUI and risky prototypes | GUI on three systems, embedded CPython, HDF5, the full xy workflow, a minimal wheel, image embedding and OLE prototypes | Representative documents run on the new model, from the GUI and from Python | Done |
 | C: core alpha | Document, data, text, undo, basic GUI, 2D export, automated packages | GUI, Python and CLI give the same results; save and reload keep the meaning | Done (0.0.1–0.0.4) |
 | D: compatibility | All 2D and 3D widgets, data, fitting, compatibility level, `veusz.embed`, translations | All required features; no serious differences on old documents | Mostly done: GUI checks on macOS/Linux, MathML text, and one open Veusz-inherited doubt (`future_plan.md` §6) remain |
-| E: improved beta | Interaction, fitting, bars, implicit functions, colour API, #840/#842, signed packages | Each feature passes its tests | In progress: signing, and Linux/macOS wheels remain |
+| E: improved beta | Interaction, fitting, bars, implicit functions, colour API, #840/#842, signed packages | Each feature passes its tests | In progress: signing, and the wheels on PyPI remain |
 | F: general release | Supported systems, known differences, distribution channels | §9.3 | In progress: the differences are in `docs/veusz.md` |
 | G: extensions | Documents in images, OLE, plugins, icons, manual, web site | Each feature's acceptance tests | Partly done (PNG embedding, OLE) |
 | H: variables, functions and analysis | §7.6, plus the rearranged window, covariance errors, curve operations and peak fits (`future_plan.md` §5) | Each step can be released alone: its tests pass and existing documents give the same results | Built 2026-12-25–26; follow-up items in `future_plan.md` §5 |
@@ -545,7 +545,7 @@ helps but is never assumed in estimates.
 | A full rewrite is large for one person | The extracted spec, and stages with acceptance conditions |
 | Compatibility with arbitrary Python | Checked first (stage B, done) |
 | Running documents as Python | The three layers of §5 (in-process untrusted Python accepted for now: `future_plan.md` §7) |
-| Qt loaded twice in one process | Tested beside PyQt6; `wheels.yml` refuses a Qt without a library infix (elsewhere it is a warning) |
+| Qt loaded twice in one process | Tested beside PyQt6 and PySide6; `wheels.yml` refuses a Qt without a library infix (elsewhere it is a warning) |
 | New Qt or Python versions regress | Tried in CI first; versions fixed per release |
 | numpy wheels missing for the newest Python | CI detects it; the bundled Python waits |
 | Shared mutable state across snapshot workers & COM STA re-entrancy | Keep snapshots and caches immutable or synchronized; guard modal/COM re-entrancy (`knowledge.md` §3.5, §4.1) |

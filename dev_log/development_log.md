@@ -2295,3 +2295,19 @@ approved it as the base from here on.
   not published yet.
 - `Export()` and `--export-option` take `document=True`: a PNG file with the
   document in it, as the export dialog writes. Other formats are refused.
+
+## 2026-12-27: Python packages for Linux and macOS
+
+- `wheels.yml` makes wheels for Python 3.12 to 3.15: on Linux in the manylinux
+  image (glibc 2.28 or newer), on macOS for 14 or newer (Intel; arm64 only when
+  started by hand). `tools/wheel/build_unix.py` builds them and lets
+  `auditwheel` or `delocate` put the libraries in; it can be run by hand too.
+- Their Qt is 6.10.3, without widgets, network, OpenGL and X11. The package
+  draws offscreen there whatever `QT_QPA_PLATFORM` says, which may be set for a
+  PyQt in the same process.
+- The wheels are tested by jobs of their own: in Python's slim images, with no
+  Qt, and beside PyQt6 and PySide6 in both orders of import. The test looks for
+  the infix where the tools put the libraries, and with
+  `FEUSZ_REQUIRE_QT_BINDINGS` it fails rather than being skipped.
+- Found by trying it in the slim image: `import feusz` failed, as `auditwheel`
+  takes Expat for a library every Linux has. It is now in the wheel.

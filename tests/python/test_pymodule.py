@@ -2,6 +2,7 @@
 """`import feusz` from an ordinary Python (plan D4 ②, Phase B): a document
 built with Veusz' commands, with an expression, saved, loaded and drawn."""
 
+import importlib.util
 import inspect
 import os
 import math
@@ -916,8 +917,13 @@ def _first_pixel(path):
 
 
 def _has_infix_qt():
-    folder = os.path.dirname(feusz.__file__)
-    return any(name.startswith(("Qt6Core_", "libQt6Core_")) for name in os.listdir(folder))
+    """In the package, or where auditwheel and delocate put it."""
+    package = os.path.dirname(feusz.__file__)
+    for folder in (package, os.path.join(package, ".dylibs"), package + ".libs"):
+        if os.path.isdir(folder) and any(name.startswith(("Qt6Core_", "libQt6Core_"))
+                                         for name in os.listdir(folder)):
+            return True
+    return False
 
 
 class TestResourceFailures(unittest.TestCase):
@@ -1064,7 +1070,7 @@ def on_threads(n):
 
 
 class TestBesidePyQt(unittest.TestCase):
-    """Plan §5.4: Feusz and PyQt in one Python. Its Qt has a library infix
+    """Plan §5.4: Feusz and PyQt or PySide in one Python. Its Qt has a library infix
     (owner's decision), so the two Qts never meet; only a wheel built with
     such a Qt can pass, hence the condition."""
 
@@ -1076,7 +1082,9 @@ def use_feusz():
     p = os.path.join(tempfile.mkdtemp(), 'x.png'); d.Export(p, dpi=30)
     assert os.path.getsize(p) > 100
 def use_pyqt():
-    from PyQt6.QtWidgets import QApplication, QLabel
+    from importlib import import_module
+    widgets = import_module(sys.argv[2] + '.QtWidgets')
+    QApplication, QLabel = widgets.QApplication, widgets.QLabel
     app = QApplication.instance() or QApplication(sys.argv)
     QLabel('x').show(); app.processEvents()
 steps = [use_pyqt, use_feusz] if sys.argv[1] == 'pyqt' else [use_feusz, use_pyqt]
@@ -1085,18 +1093,37 @@ for step in steps + [use_feusz]:
 print('ok')
 """
 
-    @unittest.skipUnless(_has_infix_qt(), "Feusz' Qt has no library infix")
-    def test_both_orders(self):
-        try:
-            import PyQt6.QtWidgets  # noqa: F401 (only whether it is there)
-        except ImportError:
-            self.skipTest("PyQt6 is not installed")
+    def both_orders(self, binding):
+        # (FEUSZ_REQUIRE_QT_BINDINGS, for the CI: not skipped in silence)
+        required = os.environ.get("FEUSZ_REQUIRE_QT_BINDINGS")
+        if not required:
+            if not _has_infix_qt():
+                self.skipTest("Feusz' Qt has no library infix")
+            if importlib.util.find_spec(binding) is None:
+                self.skipTest(binding + " is not installed")
+        self.assertTrue(_has_infix_qt())
         import subprocess
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
         for first in ("pyqt", "feusz"):
-            r = subprocess.run([sys.executable, "-c", self.SCRIPT, first], env=env,
+            r = subprocess.run([sys.executable, "-c", self.SCRIPT, first, binding], env=env,
                                capture_output=True, text=True, timeout=120)
             self.assertEqual(r.stdout.strip(), "ok", first + " first: " + r.stderr[-2000:])
+
+    def test_pyqt(self):
+        self.both_orders("PyQt6")
+
+    def test_pyside(self):
+        self.both_orders("PySide6")
+
+    # (a platform set for PyQt that Feusz' Qt does not have)
+    @unittest.skipIf(sys.platform == "win32", "draws with the Windows platform")
+    def test_platform_of_others(self):
+        import subprocess
+        script = ("import feusz, os; d = feusz.Document(); d.Add('page'); d.svg(); "
+                  "print(os.environ['QT_QPA_PLATFORM'])")
+        r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                           env=dict(os.environ, QT_QPA_PLATFORM="xcb", DISPLAY=":99"), timeout=120)
+        self.assertEqual(r.stdout.strip(), "xcb", r.stderr[-2000:])
 
 
 if __name__ == "__main__":

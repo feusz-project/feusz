@@ -29,6 +29,36 @@ BASE_OPTIONS = [
     "-DQT_BUILD_EXAMPLES=OFF",
     "-DFEATURE_sql=OFF",
 ]
+# Linux and macOS: only what the wheel uses, which draws without a screen,
+# and the libraries in Qt's sources, not ones the machine has. Linux finds
+# its fonts with fontconfig, which needs the machine's FreeType: auditwheel
+# puts both in the wheel.
+UNIX_OPTIONS = [
+    "-DFEATURE_widgets=OFF",
+    "-DFEATURE_network=OFF",
+    "-DFEATURE_dbus=OFF",
+    "-DFEATURE_glib=OFF",
+    "-DFEATURE_icu=OFF",
+    "-DFEATURE_zstd=OFF",
+    "-DFEATURE_system_zlib=OFF",
+    "-DFEATURE_system_png=OFF",
+    "-DFEATURE_system_jpeg=OFF",
+    "-DFEATURE_system_pcre2=OFF",
+    "-DFEATURE_system_harfbuzz=OFF",
+    "-DFEATURE_system_doubleconversion=OFF",
+]
+LINUX_OPTIONS = [
+    "-DINPUT_opengl=no",
+    "-DFEATURE_vulkan=OFF",
+    "-DFEATURE_xcb=OFF",
+    "-DFEATURE_fontconfig=ON",
+    "-DFEATURE_system_freetype=ON",
+]
+# (libraries, not frameworks: delocate and the infix treat them as Linux')
+MACOS_OPTIONS = [
+    "-DFEATURE_framework=OFF",
+    "-DFEATURE_system_freetype=OFF",
+]
 # (the libtiff and libwebp in Qt's sources, not ones the machine has)
 IMAGE_FORMATS_OPTIONS = [
     "-DFEATURE_system_tiff=OFF",
@@ -81,6 +111,9 @@ def main():
         options = [f"-DCMAKE_INSTALL_PREFIX={prefix}"]
         if module == "qtbase":
             options += [f"-DQT_LIBINFIX={INFIX}"] + BASE_OPTIONS
+            if sys.platform != "win32":
+                options += UNIX_OPTIONS
+                options += MACOS_OPTIONS if sys.platform == "darwin" else LINUX_OPTIONS
         else:
             options += [f"-DCMAKE_PREFIX_PATH={prefix}", "-DQT_BUILD_TESTS=OFF",
                         "-DQT_BUILD_EXAMPLES=OFF"]

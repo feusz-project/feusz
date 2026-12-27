@@ -172,8 +172,17 @@ HDF5 and C++ runtime libraries the package needs and Qt's plugins.
 Build the Qt it bundles with `tools/wheel/build_qt.py`: its libraries
 carry an infix (`Qt6Core_feusz.dll`), so `import feusz` works beside PyQt
 or PySide in one Python; pass `-DFEUSZ_WHEEL_REQUIRE_QT_INFIX=ON` to
-refuse any other Qt. Linux and macOS wheels (auditwheel, delocate) are
-still to come.
+refuse any other Qt.
+
+On Linux and macOS, `tools/wheel/build_unix.py` makes wheels with the
+libraries they need in them, one for each Python given. Linux wheels are built
+in a manylinux image, for glibc 2.28 or newer; macOS wheels are for macOS 14 or
+newer. The workflow `wheels.yml` has the whole procedure and tests the wheels
+on machines without Qt, and beside PyQt6 and PySide6. They are not on PyPI yet.
+
+On Linux and macOS the package draws without a screen, whatever
+`QT_QPA_PLATFORM` says, unless the program has made its own Qt application
+with the same Qt.
 
 ## OLE plots (Windows prototype)
 

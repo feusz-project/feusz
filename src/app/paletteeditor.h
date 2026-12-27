@@ -54,7 +54,7 @@ QStringList colorUses(const Document& doc, const QString& name);
 void renameColor(Document& doc, const QString& from, const QString& to);
 
 // A small picture of a color, for a list or a button
-QIcon colorSwatch(const QColor& c);
+QIcon colorSwatch(const QColor& c, int width = 16);
 QIcon paletteSwatch(const render::PaletteDef& def);
 
 class PaletteEditor : public QWidget {

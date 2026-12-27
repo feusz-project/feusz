@@ -179,7 +179,7 @@ QList<PartsPane::Row> ColorsPane::rows() const {
             continue;
         seen << name;
         const QColor c = colors.get(name);
-        row(kColor + name, tr("Named colors"), colorValue(doc, name), colorSwatch(c));
+        row(kColor + name, tr("Named colors"), colorValue(doc, name), colorSwatch(c, 40));
         if (!c.isValid())
             out.last().problem = tr("“%1” is not a color").arg(colorValue(doc, name));
     }
@@ -197,7 +197,7 @@ QList<PartsPane::Row> ColorsPane::rows() const {
     for (const QString& name : colors.names())
         if (name != QLatin1String("auto") && !hasColor(doc, name))
             row(kOwn + kColor + name, tr("Built-in colors"),
-                render::colorName(colors.get(name)), colorSwatch(colors.get(name)));
+                render::colorName(colors.get(name)), colorSwatch(colors.get(name), 40));
     for (const QString& name : render::paletteNames(doc))
         if (!hasMap(doc, name))
             row(kOwn + kMap + name, tr("Built-in color maps"), {}, mapIcon(name));

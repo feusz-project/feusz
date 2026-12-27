@@ -12350,6 +12350,17 @@ private slots:
             return doc.resolveSetting(nullptr, QLatin1String(path))->value().toString();
         };
 
+        // (opened, the names are not cut off at the width of the closed list)
+        for (int i = 0; i < d.list()->topLevelItemCount(); ++i) {
+            QTreeWidgetItem* group = d.list()->topLevelItem(i);
+            group->setExpanded(true);
+            QVERIFY(group->childCount() > 10);
+            QVERIFY(d.list()->columnWidth(0) >= 40 + 2 * d.list()->indentation() +
+                                                    d.fontMetrics().horizontalAdvance(
+                                                        group->child(1)->text(0)));
+            group->setExpanded(false);
+        }
+
         // a named color, and what uses it when it is renamed
         d.addNew();
         QCOMPARE(d.currentColor(), QStringLiteral("color1"));

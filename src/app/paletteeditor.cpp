@@ -42,13 +42,17 @@ namespace {
 
 using Kind = CustomKind;
 
-QPixmap swatchPixmap(const QColor& c) {
-    QPixmap p(16, 12);
-    p.fill(Qt::transparent);
+// (a chequer under transparent colours)
+void drawChequer(QPainter& painter, int width) {
+    painter.fillRect(0, 0, width, 12, Qt::white);
+    for (int x = 0; x < width; x += 8)
+        painter.fillRect(x, x % 16 ? 6 : 0, 8, 6, Qt::lightGray);
+}
+
+QPixmap swatchPixmap(const QColor& c, int width) {
+    QPixmap p(width, 12);
     QPainter painter(&p);
-    // (a chequer under transparent colours)
-    painter.fillRect(0, 0, 8, 6, Qt::lightGray);
-    painter.fillRect(8, 6, 8, 6, Qt::lightGray);
+    drawChequer(painter, width);
     painter.fillRect(p.rect(), c);
     painter.setPen(Qt::black);
     painter.drawRect(p.rect().adjusted(0, 0, -1, -1));
@@ -95,7 +99,7 @@ QColor shownColor(const PaletteDef& def, double f) {
 
 } // namespace
 
-QIcon colorSwatch(const QColor& c) { return QIcon(swatchPixmap(c)); }
+QIcon colorSwatch(const QColor& c, int width) { return QIcon(swatchPixmap(c, width)); }
 
 QIcon paletteSwatch(const PaletteDef& def) {
     constexpr int w = 40, h = 12;
@@ -105,7 +109,12 @@ QIcon paletteSwatch(const PaletteDef& def) {
         for (int y = 0; y < h; ++y)
             img.setPixelColor(x, y, c);
     }
-    return QIcon(QPixmap::fromImage(img));
+    QPixmap p(w, h);
+    QPainter painter(&p);
+    drawChequer(painter, w);
+    painter.drawImage(0, 0, img);
+    painter.end();
+    return QIcon(p);
 }
 
 PaletteDef paletteDefinition(const Document& doc, const QString& name) {

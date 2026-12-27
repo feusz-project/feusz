@@ -283,6 +283,11 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
             [this](QTreeWidgetItem* i) {
                 if (!m_updating) // (not opened by the filter)
                     m_collapsed.removeAll(i->data(0, FolderRole).toString());
+                // (the names in it were not counted while it was closed)
+                const int width = m_list->columnWidth(0);
+                m_list->resizeColumnToContents(0);
+                if (m_list->columnWidth(0) < width)
+                    m_list->setColumnWidth(0, width);
             });
     const auto go = [this](QListWidgetItem* item) {
         if (const QString path = item->data(NameRole).toString(); !path.isEmpty())

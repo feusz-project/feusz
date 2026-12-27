@@ -2341,3 +2341,5 @@ approved it as the base from here on.
   gone.
 - Preferences have one list of files for new documents. The file of Veusz'
   `custom_default` is loaded as before and shown first in it.
+- After a trial: opening a group left the column as narrow as the closed list, so
+  that the built-in color maps vanished. It is now widened on opening.

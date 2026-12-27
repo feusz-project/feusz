@@ -2142,3 +2142,17 @@ approved it as the base from here on.
   anew: not done.
 - Test: `languageRestarts` (with something else started than Feusz). All 22
   CTest targets' tests pass (the GUI's in ten parts).
+
+## 2026-12-27: Version 0.1.0, without waiting for arm64 runners
+
+- 0.1.0 takes the place of 0.0.5, which was tagged but never published: its
+  Windows, Linux and Intel packages were made, but the arm64 job was cancelled
+  after 15 minutes without a runner, so there was no draft release.
+- `release.yml` makes Windows, Linux and macOS on Intel by itself. Started by
+  hand with a tag and "macOS arm64", it builds that tag for Apple silicon and
+  adds the disk image to the tag's release ("all": all four, kept in the run
+  only).
+- The Intel disk image failed once for a commit that passed in another run,
+  after the smoke test had written its files; probably `hdiutil`'s passing
+  "Resource busy". It is tried up to five times now.
+- Not yet run on GitHub.

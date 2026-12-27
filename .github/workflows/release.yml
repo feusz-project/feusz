@@ -7,10 +7,22 @@ name: Release
 # embeds (D17) and numpy. cmake/FeuszPackaging.cmake installs them, and
 # tools/packaging/smoke_test.py runs each as a user would before it is kept.
 # A tag v* also makes a draft GitHub release with them; the owner publishes
-# it. Not yet: signing (Authenticode, Developer ID and notarisation; their
+# it.
+# macOS on Apple silicon is made only when asked for, while GitHub is short of
+# arm64 runners (actions/runner-images#15291): their jobs are cancelled before
+# they start, and no draft would be made. To add it to a release: Actions >
+# Release > Run workflow, with the release's tag (not main) and "macOS arm64".
+# Once the shortage is over, add macos-latest to the last list of `os` below.
+# Not yet: signing (Authenticode, Developer ID and notarisation; their
 # secrets go in an environment), a Windows installer.
 on:
   workflow_dispatch:
+    inputs:
+      packages:
+        description: Packages (macOS arm64 on a tag is added to its release)
+        type: choice
+        options: ['macOS arm64', 'all']
+        default: 'macOS arm64'
   # (also on pushes to main that touch packaging: the owner pushes to main
   # directly, so pull_request alone would never run it)
   push:
@@ -34,28 +46,26 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}-${{ inputs.packages }}
   cancel-in-progress: true
 
 jobs:
   package:
-    name: ${{ matrix.name }}
+    name: >-
+      ${{ fromJSON('{"windows-latest": "Windows x64", "ubuntu-22.04": "Linux x86_64",
+      "macos-26-intel": "macOS x86_64", "macos-latest": "macOS arm64"}')[matrix.os] }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Windows x64
-            os: windows-latest
-          - name: macOS arm64
-            os: macos-latest
-          # (GitHub ends its Intel runners in autumn 2027)
-          - name: macOS x86_64
-            os: macos-26-intel
-          # the oldest supported Ubuntu: an AppImage runs on systems with
-          # the same or a newer C library
-          - name: Linux x86_64
-            os: ubuntu-22.04
+        # GitHub ends its Intel runners in autumn 2027. ubuntu-22.04 is the
+        # oldest supported Ubuntu: an AppImage runs on systems with the same
+        # or a newer C library.
+        os: >-
+          ${{ fromJSON(inputs.packages == 'macOS arm64' && '["macos-latest"]'
+          || inputs.packages == 'all'
+          && '["windows-latest", "ubuntu-22.04", "macos-26-intel", "macos-latest"]'
+          || '["windows-latest", "ubuntu-22.04", "macos-26-intel"]') }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -175,8 +185,13 @@ jobs:
           python -I tools/packaging/smoke_test.py "$program" smoke
           mv stage/feusz.app stage/Feusz.app
           ln -s /Applications stage/Applications
-          hdiutil create -volname "Feusz $FEUSZ_VERSION" -srcfolder stage -format UDZO \
-            "feusz-$FEUSZ_VERSION-macos-$arch.dmg"
+          # (now and then the system still holds the new image: "Resource busy")
+          for attempt in 1 2 3 4 5; do
+            hdiutil create -ov -volname "Feusz $FEUSZ_VERSION" -srcfolder stage -format UDZO \
+              "feusz-$FEUSZ_VERSION-macos-$arch.dmg" && break
+            test "$attempt" -lt 5
+            sleep 10
+          done
 
       # ---- Linux: linuxdeploy (and its Qt plugin) gathers the libraries,
       # then the Python is added (linuxdeploy must not rewrite numpy's) and
@@ -244,7 +259,7 @@ jobs:
 
   draft-release:
     name: Draft release
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -261,3 +276,23 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
           --draft --verify-tag --generate-notes --title "Feusz ${GITHUB_REF_NAME#v}"
           feusz-*
+
+  # (a file the release already has is not replaced: the job fails)
+  add-to-release:
+    name: Add to the release
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'tag'
+      && inputs.packages == 'macOS arm64'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: feusz-*
+          merge-multiple: true
+      - name: Add the package to the tag's release, draft or published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" feusz-*.dmg

@@ -30,8 +30,10 @@ done is in `development_log.md`, background in `knowledge.md`, the plan in
 All jobs of `ci.yml` passed on 2026-12-26. Not seen yet:
 - macOS on arm64: `ci.yml` uses `macos-26-intel`, as GitHub is short of
   arm64 runners (actions/runner-images#15291). Start the CI by hand to run
-  arm64 too, and have it pass before a release: one of the disk images is
-  for arm64, and differences in rounding show only there. Intel has Qt 6.12,
+  arm64 too: differences in rounding show only there. Releases have no disk
+  image for arm64 meanwhile (from v0.1.0). Once runners are free: CI by hand
+  on `main`, then "Release" by hand with the tag of the release and "macOS
+  arm64", which adds the image to it; then mention it in the release's notes. Intel has Qt 6.12,
   as 6.13 is for arm64 only, so no test runs with 6.13 on macOS. Go back to
   `macos-latest` when the shortage is over; GitHub ends macOS on Intel in
   autumn 2027.

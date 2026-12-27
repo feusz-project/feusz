@@ -668,6 +668,9 @@ reason, and a row here, for the migration guide.
 | Fills with a colour transparent by itself (`transparent`, `#rrggbbaa`) | Transparency takes the place of the colour's own, so at 0 `transparent` is white | See-through; Transparency is added |
 | Lines and other parts with such a colour and a Transparency above 0 | The same | Transparency is added |
 | Links to files with an option that is false or 0 where its default is not, such as `mult=0.0` of the Gnuplot plugin | The option is not saved, so the default is used when the document is opened | Saved |
+| Fits with relative default errors (`defErrType='relative'`) of negative values. y = -1.0, -2.1, -2.9, -4.2, 5.0 at x = 1 to 5, a line | `y*err`, raised to 1e-8, so these points decide the fit: slope 0.05 by this rule | `abs(y)*err`: slope -0.04 |
+| Whiskers of a box plot (`1.5IQR`), a value exactly at Q3 + 1.5·IQR | An outlier; with an IQR of 0 the whisker is below the median | Inside the whisker, as Tukey's rule |
+| Last edge of the automatic bins of a histogram | Rounding can put it below the largest value, which is then not counted | The largest value itself |
 
 **The window**, also for the migration guide (decided on 2026-12-27; the
 arrangement as a whole is in §3.1):
@@ -683,6 +686,9 @@ arrangement as a whole is in §3.1):
 | Copy as Image | Ctrl+Alt+C | Ctrl+Shift+C | Ctrl+Alt is AltGr on many keyboards |
 | Rename | No key | F2 | Usual |
 | Help | | Python Diagnostics | To find Python's faults |
+
+`docs/veusz.md` tells users of these and of all other differences, by category
+and size. Update it with the tables here.
 
 ## 8. Claims checked and dropped
 

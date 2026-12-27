@@ -2218,3 +2218,18 @@ approved it as the base from here on.
   - the path in Export is written as the system does;
   - Redo has Ctrl+Shift+Z beside the system's keys.
 - Tests: `smallVeuszWays`, `stylesheetDialog`.
+
+## 2026-12-27: the page on differences from Veusz written anew
+
+- `docs/veusz.md` was a selection. It now has every known difference, in
+  categories, each with the major ones before the minor ones, and what is
+  missing in Feusz in one place. Sources: `knowledge.md`, the spec extensions,
+  the fixed issues of the triage, and the sources of Veusz 4.2.1.
+- Corrected: it said that dragging 3D graphs is new. Veusz 4.2.1 rotates them
+  by handles; Feusz adds dragging inside the scene, moving, zooming and views.
+- Three differences in numbers were only in the code and are now in
+  `knowledge.md` §7: relative errors of negative values in fits, whiskers at
+  the limit and the last edge of histogram bins.
+- Checked by running the Python module: the fit, `Load()` of a program, methods
+  in untrusted expressions, `#feusz:` lines and what is not supported. The rest
+  was read in the sources. No code was changed and CTest was not run.

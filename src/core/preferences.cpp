@@ -37,8 +37,8 @@ struct Key {
 const std::vector<Key>& keys() {
     static const std::vector<Key> k = {
         {"main_recentfiles", QMetaType::QStringList, QStringList(), 10},
-        // the files last saved or loaded in the custom definitions and
-        // default styles dialogs (their Recent buttons)
+        // the files last saved or loaded in the dialogs of definitions and
+        // of default styles (their Recent buttons)
         {"customdialog_recent", QMetaType::QStringList, QStringList(), 10},
         {"stylesheetdialog_recent", QMetaType::QStringList, QStringList(), 10},
         // folders whose documents are trusted (Veusz secure_dirs)
@@ -48,7 +48,10 @@ const std::vector<Key>& keys() {
         {"trusted_documents", QMetaType::QStringList, QStringList(), 500},
         // files loaded into new documents, and their color theme
         {"stylesheet_default", QMetaType::QString, QString()},
+        // (as Veusz: all the commands of one file; and those whose variables,
+        // functions and colors are taken: DefinitionFile)
         {"custom_default", QMetaType::QString, QString()},
+        {"definitions_default", QMetaType::QStringList, QStringList(), 50},
         {"colortheme_default", QMetaType::QString, QStringLiteral("default-latest")},
         // the data picker (Veusz picker_*: its spin box takes 1 to 20)
         {"picker_to_console", QMetaType::Bool, true},

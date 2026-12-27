@@ -184,44 +184,6 @@ themselves.
   languages have what Veusz had. The names and settings of operations come
   from their definitions in the core and cannot be translated yet.
 
-### Custom definitions moved into the modes
-
-The owner's idea (2026-12-27): do without Edit → Custom definitions. It can be
-done, as the modes already show most definitions. The commands (`AddCustom`,
-`RemoveCustom`) and what is read from and written to Veusz files stay. Imports
-and colors are decided as below (owner, 2026-12-27); elsewhere, what is not
-marked as the owner's is a suggestion.
-
-- **Definitions** go to the Variables and Functions modes, each with an import
-  (owner).
-  - No new format is needed: a `.fsz` with only `SetVariable()` and
-    `SetFunction()` does it, and is read as commands, never run. The import
-    takes any `.fsz` or `.vsz`, lists what is in it, and lets one choose; names
-    that exist already are asked about. Veusz' definitions become variables and
-    functions (owner).
-  - "Other definitions" (arrays, `*args`) must first be editable in the modes as
-    they are written: now only the dialog can do that.
-- **Imports** (decided) stay in the document, in a group "From Python modules"
-  of the Functions mode, not in Preferences: a figure that uses
-  `from scipy.special import erf` would otherwise fail on another computer, or
-  change. The files for new documents may hold imports to start with.
-- **Colors** (decided): one new mode, "Colors", with the groups "Named colors"
-  (now "Colors", which says too little) and "Color maps" (now both "Colormaps"
-  and "Palettes": one word for one thing). It takes in Edit → Palettes. The
-  list, editor and preview of the other modes suit it.
-- **New documents** (owner): Preferences name the files for variables,
-  functions and color maps. As one file can hold all of them, a single list of
-  files may do instead of one box for each. They are copied into the document,
-  so it does not depend on them later. The present `custom_default` file must go
-  on working.
-- **Built-in names** (owner): the constants and functions that expressions know
-  (`pi`, `sin`, numpy's) in a group of their own in both modes, read-only, with a
-  search and what each does. The list has to come from the evaluator's own, so
-  that it is never out of date, and mark what an untrusted document may not use.
-
-Order: built-in names; other definitions editable in the modes; the import; the
-mode for colors; the preferences. The dialog goes last, when nothing needs it.
-
 ### UI improvements for daily use
 
 - **The eyes of the widget tree:** Alt+click to show one widget alone; dragging
@@ -231,8 +193,8 @@ mode for colors; the preferences. The dialog goes last, when nothing needs it.
 - **Gradients in `FillSet`** (bars and contours) need Veusz' 3/10-item format
   extended: a separate decision.
 - **Texts not translated into Japanese:** about 1300, most of them older:
-  the settings' names and descriptions, and dialogs such as Preferences,
-  Import, Export and Palettes. The other languages lack the new texts of the
+  the settings' names and descriptions, the Colors mode, and dialogs such as
+  Preferences, Import and Export. The other languages lack the new texts of the
   window too.
 
 ## 6. Doubts without a case

@@ -63,9 +63,6 @@ QString partsSaveText(const Document& doc, Dialect dialect, bool after);
 // custom definitions (imports, definitions, colors, colormaps; Feusz'
 // palettes, as comments for Veusz)
 QString customsSaveText(const Document& doc, Dialect dialect = Dialect::Feusz);
-// Veusz Evaluate.saveCustomFile(): a file of the custom definitions (.vsz,
-// so for Veusz)
-QString customsFileText(const Document& doc);
 
 // Veusz exportStyleSheet(): every setting of the document's stylesheet
 // (Set('StyleSheet/...') commands), and a file of them (.vst)

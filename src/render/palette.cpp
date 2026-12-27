@@ -610,8 +610,8 @@ std::optional<double> seriesValue(const Widget& w) {
 AutoColors::AutoColors(const Context& ctx,
                        const std::vector<std::pair<const Widget*, int>>& plotters) {
     const Document& doc = ctx.document();
-    // "auto", as Veusz: the theme's colours (Custom definitions → Colors,
-    // theme1, theme2, …) numbered over all the graph's plotters
+    // "auto", as Veusz: the theme's colours (theme1, theme2, …, or the
+    // document's named colors of these names) numbered over all the graph's plotters
     const Palette theme(doc, ctx.colors(), kThemePalette, false);
     struct Use {
         const Widget* w;

@@ -6,6 +6,7 @@
 #include "mainwindow.h"
 
 #include "analysispane.h"
+#include "colorspane.h"
 #include "commandsearch.h"
 #include "consolewindow.h"
 #include "core/analysis.h"
@@ -165,7 +166,6 @@ void MainWindow::createToolbars() {
         {"EditDelete", "feusz-delete"},
         {"EditRename", "feusz-rename"},
         {"EditPrefs", "feusz-preferences"},
-        {"EditCustom", "feusz-definitions"},
         {"EditStylesheet", "feusz-stylesheet"},
         {"ViewPrevPage", "feusz-previous"},
         {"ViewNextPage", "feusz-next"},
@@ -569,6 +569,7 @@ void MainWindow::createToolbars() {
     of(Mode::Analysis, newOperations + QList<QAction*>{separator(), m_calculate,
                                                        spare(m_calculateAll), separator(), target,
                                                        m_plotCurve, m_plotPeaks, m_showResults});
+    of(Mode::Colors, {});
     spare(exportPage);
     for (QAction* a : {m_calculate, m_plotCurve, m_plotPeaks, m_showResults, m_plotData})
         main(a);
@@ -627,6 +628,9 @@ void MainWindow::createToolbars() {
             tr("Functions, to plot, to use in expressions and to fit"), "ViewModeFunctions");
     addMode(Mode::Analysis, "ModeAnalysis", "feusz-mode-analysis", tr("Analysis"),
             tr("Fits, statistics and other calculations"), "ViewModeAnalysis");
+    m_modeBar->addSeparator();
+    addMode(Mode::Colors, "ModeColors", "feusz-mode-colors", tr("Colors"),
+            tr("Named colors and color maps"), "ViewModeColors");
     m_modeActions[size_t(m_mode)]->setChecked(true);
     // (marks at the corners of the buttons, by shape and not only colour)
     const auto badge = [this](QAction* a, const char* name) {
@@ -934,7 +938,8 @@ void MainWindow::updateBar() {
     m_targetButton->updateGeometry();
     if (PartsPane* pane = partsPane())
         pane->setPage(path.isEmpty() ? m_pageView->pagePath() : path.section(QLatin1Char('/'), 0, 1),
-                      path);
+                      // (nothing is added to it from the colors)
+                      m_mode == Mode::Colors ? QString() : path);
 }
 
 // --- back and forward ---
@@ -943,6 +948,7 @@ PartsPane* MainWindow::partsPane() const {
     return m_mode == Mode::Variables   ? static_cast<PartsPane*>(m_variables)
            : m_mode == Mode::Functions ? static_cast<PartsPane*>(m_functions)
            : m_mode == Mode::Analysis  ? static_cast<PartsPane*>(m_analysis)
+           : m_mode == Mode::Colors    ? static_cast<PartsPane*>(m_colors)
                                        : nullptr;
 }
 
@@ -987,11 +993,10 @@ void MainWindow::goPlace(int by) {
     // (a part of this mode renamed or deleted since: passed, if there is
     // another place that way)
     if (const PartsPane* pane = partsPane()) {
-        const QStringList names = pane->names();
         int on = to;
         while (inRange(on) && m_places[size_t(on)].mode == m_mode &&
                !m_places[size_t(on)].what.isEmpty() &&
-               !names.contains(m_places[size_t(on)].what.first()))
+               !pane->has(m_places[size_t(on)].what.first()))
             on += by;
         if (inRange(on))
             to = on;

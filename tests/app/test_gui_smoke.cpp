@@ -25,8 +25,9 @@
 #endif
 #include "aboutdialog.h"
 #include "capturedialog.h"
-#include "customdialog.h"
-#include "palettedialog.h"
+#include "colorspane.h"
+#include "definitionsdialog.h"
+#include "paletteeditor.h"
 #include "core/binding.h"
 #include "datacreate2ddialog.h"
 #include "datacreatedialog.h"
@@ -685,9 +686,9 @@ private slots:
                 }
             return false;
         };
-        QVERIFY(trigger(QStringLiteral("Custom definitions…")));
+        QVERIFY(trigger(QStringLiteral("Default styles…")));
         QVERIFY(trigger(QStringLiteral("&Export...")));
-        QVERIFY(!w.findChildren<feusz::app::CustomDialog*>().isEmpty());
+        QVERIFY(!w.findChildren<feusz::app::StylesheetDialog*>().isEmpty());
         QVERIFY(!w.findChildren<feusz::app::ExportDialog*>().isEmpty());
         auto* view = w.findChild<PageView*>();
         QVERIFY(view);
@@ -698,7 +699,7 @@ private slots:
         PageView::setRenderWait(-1);
         QVERIFY(w.document() != old);
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QVERIFY(w.findChildren<feusz::app::CustomDialog*>().isEmpty());
+        QVERIFY(w.findChildren<feusz::app::StylesheetDialog*>().isEmpty());
         QVERIFY(w.findChildren<feusz::app::ExportDialog*>().isEmpty());
         // the page of the new document is drawn (by a new view)
         auto* newView = w.findChild<PageView*>();
@@ -1033,15 +1034,14 @@ private slots:
     // to press without a palette
     void paletteRenameSets() {
         feusz::Document doc;
-        feusz::app::PaletteDialog d(&doc);
+        feusz::app::ColorsPane d(&doc);
+        d.show();
         for (const char* n : {"StopAdd", "StopRemove", "StopColor", "StopsEven", "PaletteInvert",
-                              "PaletteToLibrary", "RangeStart", "RangeEnd"})
-            QVERIFY2(!d.findChild<QWidget*>(QLatin1String(n))->isEnabled(), n);
-        d.findChild<QComboBox*>(QStringLiteral("PaletteSource"))
-            ->setCurrentText(QStringLiteral("viridis"));
-        d.findChild<QPushButton*>(QStringLiteral("PaletteAdd"))->click();
+                              "RangeStart", "RangeEnd"})
+            QVERIFY2(!d.findChild<QWidget*>(QLatin1String(n))->isVisible(), n);
+        QCOMPARE(d.addMap(), QStringLiteral("viridis_2"));
         QVERIFY(d.findChild<QWidget*>(QStringLiteral("StopAdd"))->isEnabled());
-        QCOMPARE(d.current(), QStringLiteral("viridis_2"));
+        QCOMPARE(d.currentMap(), QStringLiteral("viridis_2"));
         feusz::CommandInterface ci(doc);
         ci.To(ci.Add(QStringLiteral("page")));
         ci.To(ci.Add(QStringLiteral("graph")));
@@ -1061,11 +1061,10 @@ private slots:
         const QString lines = text("/page1/graph1/b/BarLine/lines");
         const QString fills = text("/page1/graph1/b/BarFill/fills");
         QVERIFY(lines.contains(QLatin1String("viridis_2")));
-        d.setCurrent(QStringLiteral("viridis_2"));
-        auto* name = d.findChild<QLineEdit*>(QStringLiteral("PaletteName"));
-        name->setText(QStringLiteral("mine"));
-        emit name->editingFinished();
-        QCOMPARE(d.current(), QStringLiteral("mine"));
+        QCOMPARE(d.usages()->count(), 2);
+        d.renameCurrent(QStringLiteral("mine"));
+        QCOMPARE(d.currentMap(), QStringLiteral("mine"));
+        QCOMPARE(d.usages()->count(), 2);
         QCOMPARE(text("/page1/graph1/b/BarLine/lines"),
                  QString(lines).replace(QLatin1String("viridis_2"), QLatin1String("mine")));
         QCOMPARE(text("/page1/graph1/b/BarFill/fills"),
@@ -1118,30 +1117,6 @@ private slots:
         QTRY_VERIFY(!t);
         QVERIFY(flashing);
         QCOMPARE(flashing->styleSheet(), QString());
-    }
-
-    // modules with digits in their names, imported as a whole
-    void customModules() {
-        feusz::Document doc;
-        feusz::app::CustomDialog d(&doc);
-        QAbstractItemModel* model = nullptr;
-        for (QTableView* v : d.findChildren<QTableView*>())
-            if (v->model()->headerData(0, Qt::Horizontal).toString() == QLatin1String("Module"))
-                model = v->model();
-        QVERIFY(model);
-        const auto set = [&](int row, int column, const char* text) {
-            return model->setData(model->index(row, column), QLatin1String(text), Qt::EditRole);
-        };
-        QVERIFY(!set(0, 1, "")); // (nothing entered)
-        QCOMPARE(model->rowCount(), 1);
-        QVERIFY(set(0, 0, "my_mod2.sub3"));
-        QVERIFY(!set(0, 0, "2mod") && !set(0, 0, "a..b"));
-        QVERIFY(set(0, 1, "f, g"));
-        QVERIFY(set(0, 1, ""));
-        const auto imports = doc.customs(feusz::CustomKind::Import);
-        QCOMPARE(imports.size(), size_t(1));
-        QCOMPARE(imports[0].first, QStringLiteral("my_mod2.sub3"));
-        QCOMPARE(imports[0].second.toString(), QString());
     }
 
     // the page exported as "the current one" is the one shown now
@@ -1611,13 +1586,12 @@ private slots:
             a->trigger();
         }
         for (QAction* a : w.findChildren<QAction*>())
-            if (a->text() == QStringLiteral("Custom definitions…") ||
-                a->text() == QStringLiteral("Default styles…") ||
+            if (a->text() == QStringLiteral("Default styles…") ||
                 a->text() == QStringLiteral("&Export..."))
                 a->trigger();
         for (const auto* type : {"ImportDialog", "DataCreateDialog", "DataCreate2DDialog",
                                  "HistoDataDialog", "FilterDialog", "ReloadDialog", "CaptureDialog",
-                                 "FullScreenView", "CustomDialog", "StylesheetDialog",
+                                 "FullScreenView", "StylesheetDialog",
                                  "ExportDialog", "TutorialDock"}) {
             bool open = false;
             for (QWidget* c : w.findChildren<QWidget*>())
@@ -2272,12 +2246,10 @@ private slots:
         typeAndDelete(variables, variables->nameEdit());
         auto* functions = new feusz::app::FunctionsPane(&doc);
         typeAndDelete(functions, functions->nameEdit());
-        auto* palettes = new feusz::app::PaletteDialog(&doc);
-        for (QLineEdit* e : palettes->findChildren<QLineEdit*>())
-            if (e->isVisibleTo(palettes)) {
-                typeAndDelete(palettes, e);
-                break;
-            }
+        auto* colors = new feusz::app::ColorsPane(&doc);
+        colors->addNew();
+        QVERIFY(!colors->currentColor().isEmpty());
+        typeAndDelete(colors, colors->findChild<QLineEdit*>(QStringLiteral("ColorValue")));
     }
 
     // (Feusz, dataset hierarchy H5) the data browser exports datasets, or
@@ -5243,10 +5215,23 @@ private slots:
         };
         write(vst, "Set('StyleSheet/Font/size', '16pt')\n");
         write(custom, "AddCustom('constant', 'k', '2')\n");
+        // (another one is a whole document: only its definitions are taken)
+        const QString own = tmp.filePath(QStringLiteral("own.fsz"));
+        write(own, "Add('page', name='mine')\nSetVariable('v', 3)\nSetFunction('f', 'v*x')\n"
+                   "AddCustom('import', 'math', 'erf')\nAddCustom('color', 'mine', 'red')\n");
+        prefs.setValue(QStringLiteral("custom_default"), custom);
         {
             feusz::app::PreferencesDialog d;
             d.findChild<QLineEdit*>(QStringLiteral("StylesheetDefault"))->setText(vst);
-            d.findChild<QLineEdit*>(QStringLiteral("CustomDefault"))->setText(custom);
+            auto* files = d.findChild<QListWidget*>(QStringLiteral("DefinitionFiles"));
+            QCOMPARE(files->count(), 1); // (the one there was)
+            QCOMPARE(files->item(0)->text(), custom);
+            files->addItem(own);
+            if (const QString shot = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT");
+                !shot.isEmpty()) {
+                d.findChild<QTabWidget*>()->setCurrentIndex(3);
+                QVERIFY(d.grab().save(shot));
+            }
             auto* theme = d.findChild<QComboBox*>(QStringLiteral("ColorThemeDefault"));
             QCOMPARE(theme->currentText(), QStringLiteral("default-latest"));
             QVERIFY(theme->findText(QStringLiteral("black")) >= 0);
@@ -5255,6 +5240,9 @@ private slots:
         }
         QCOMPARE(prefs.value(QStringLiteral("colortheme_default")).toString(),
                  QStringLiteral("black"));
+        QCOMPARE(prefs.value(QStringLiteral("custom_default")).toString(), custom);
+        QCOMPARE(prefs.value(QStringLiteral("definitions_default")).toStringList(),
+                 QStringList{own});
 
         MainWindow w;
         auto* doc = w.document();
@@ -5263,11 +5251,27 @@ private slots:
         QCOMPARE(doc->findSetting(QStringLiteral("/colorTheme"))->value().toString(),
                  QStringLiteral("black"));
         QCOMPARE(doc->customs(feusz::CustomKind::Definition).size(), size_t(1));
+        QVERIFY(doc->variable(QStringLiteral("v")) && doc->function(QStringLiteral("f")));
+        QCOMPARE(doc->customs(feusz::CustomKind::Import).size(), size_t(1));
+        QCOMPARE(doc->customs(feusz::CustomKind::Color).size(), size_t(1));
+        QVERIFY(!doc->findWidget(QStringLiteral("/mine")));
         QVERIFY(!doc->isModified());
         QVERIFY(!doc->canUndo());
 
         prefs.reset(QStringLiteral("stylesheet_default"));
+        {
+            // taken off the list, it is not loaded any more
+            feusz::app::PreferencesDialog d;
+            auto* files = d.findChild<QListWidget*>(QStringLiteral("DefinitionFiles"));
+            files->setCurrentRow(0);
+            d.findChild<QPushButton*>(QStringLiteral("RemoveDefinitionFile"))->click();
+            d.accept();
+        }
+        QCOMPARE(prefs.value(QStringLiteral("custom_default")).toString(), QString());
+        QCOMPARE(prefs.value(QStringLiteral("definitions_default")).toStringList(),
+                 QStringList{own});
         prefs.reset(QStringLiteral("custom_default"));
+        prefs.reset(QStringLiteral("definitions_default"));
         prefs.reset(QStringLiteral("colortheme_default"));
         QVERIFY(w.findChild<QAction*>(QStringLiteral("EditPrefs")));
     }
@@ -6788,10 +6792,10 @@ private slots:
         QVERIFY(!doc.function(QStringLiteral("f")));
         QCOMPARE(doc.customs(feusz::CustomKind::Definition).size(), size_t(3));
         doc.redo();
-        // one that is no single value is only shown
+        // one that is no single value is edited as it is written
         QVERIFY(pane->select(QStringLiteral("arr")));
         QVERIFY(!line("VariableValue")->isVisible());
-        QVERIFY(!pane->nameEdit()->isEnabled());
+        QVERIFY(line("DefinitionText")->isVisible() && pane->nameEdit()->isEnabled());
         // copied and deleted
         QVERIFY(pane->select(QStringLiteral("m")));
         pane->duplicateCurrent();
@@ -7427,6 +7431,136 @@ private slots:
             if (a->data().toString() == QLatin1String("EQ(f)"))
                 a->trigger();
         QTRY_COMPARE(setting("/p/g/l/label"), QStringLiteral("Fit: %{{ EQ(f) }}%"));
+        doc.setModified(false);
+#endif
+    }
+
+    // the names expressions know by themselves, in the Variables and
+    // Functions modes; and definitions edited there as they are written
+    void builtInNamesListed() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        w.setMode(MainWindow::Mode::Functions);
+        auto* pane = w.functionsPane();
+        const auto group = [](feusz::app::PartsPane* p, const QString& text) {
+            for (int i = 0; i < p->list()->topLevelItemCount(); ++i)
+                if (p->list()->topLevelItem(i)->text(0) == text)
+                    return p->list()->topLevelItem(i);
+            return static_cast<QTreeWidgetItem*>(nullptr);
+        };
+        const QString builtIn = QStringLiteral("Built-in");
+        QVERIFY(group(pane, builtIn));
+        QVERIFY(!group(pane, builtIn)->isExpanded());
+        QVERIFY(group(pane, builtIn)->childCount() > 100);
+        QVERIFY(pane->names().isEmpty());
+        // found by what it does; then told, and not changed
+        auto* filter = pane->findChildren<QLineEdit*>().value(0);
+        for (QLineEdit* e : pane->findChildren<QLineEdit*>())
+            if (e->placeholderText() == QLatin1String("Filter"))
+                filter = e;
+        filter->setText(QStringLiteral("hyperbolic sine"));
+        QVERIFY(group(pane, builtIn)->isExpanded());
+        QVERIFY(group(pane, builtIn)->childCount() < 10);
+        filter->clear();
+        QVERIFY(!group(pane, builtIn)->isExpanded());
+        QVERIFY(pane->select(QStringLiteral("sinh")));
+        QVERIFY(pane->isBuiltIn(pane->current()));
+        QVERIFY(pane->findChild<QLabel*>(QStringLiteral("BuiltInCall"))->text().startsWith(
+            QLatin1String("sinh(")));
+        QVERIFY(pane->findChild<QPlainTextEdit*>(QStringLiteral("BuiltInHelp"))->isVisible());
+        QVERIFY(!pane->nameEdit()->isEnabled());
+        QVERIFY(!pane->findChild<QPushButton*>(QStringLiteral("DeletePart"))->isEnabled());
+        QVERIFY(!pane->findChild<QPushButton*>(QStringLiteral("DuplicatePart"))->isEnabled());
+        pane->removeCurrent();
+        pane->duplicateCurrent();
+        QVERIFY(!doc.isModified());
+        QVERIFY(!pane->canPlot() && !pane->isFunction());
+        // (what only a trusted document may use)
+        QVERIFY(pane->select(QStringLiteral("open")));
+        const auto told = [&] {
+            return pane->findChild<QLabel*>(QStringLiteral("BuiltInText"))->text();
+        };
+        QVERIFY(told().contains(QLatin1String("trusted")));
+        QVERIFY(pane->select(QStringLiteral("EQ")));
+        QVERIFY(told().contains(QLatin1String("labels")));
+
+        // a definition as Python writes it
+        const auto action = [&](feusz::app::PartsPane* p, const char* n) {
+            return p->findChild<QAction*>(QLatin1String(n));
+        };
+        const auto line = [&](feusz::app::PartsPane* p, const char* n) {
+            return p->findChild<QLineEdit*>(QLatin1String(n));
+        };
+        const auto type = [&](QLineEdit* e, const QString& text) {
+            e->setFocus();
+            e->selectAll();
+            QTest::keyClicks(e, text);
+            QTest::keyClick(e, Qt::Key_Return);
+        };
+        const auto definitions = [&] { return doc.customs(feusz::CustomKind::Definition); };
+        action(pane, "NewWritten")->trigger();
+        QCOMPARE(pane->current(), QStringLiteral("f"));
+        QVERIFY(line(pane, "DefinitionArguments")->isVisible());
+        type(line(pane, "DefinitionArguments"), QStringLiteral("x, *more"));
+        type(line(pane, "DefinitionText"), QStringLiteral("x + len(more)"));
+        QCOMPARE(definitions().at(0).first, QStringLiteral("f(x, *more)"));
+        QCOMPARE(definitions().at(0).second.toString(), QStringLiteral("x + len(more)"));
+        type(line(pane, "DefinitionArguments"), QStringLiteral("x, 2"));
+        QVERIFY(!pane->problem().isEmpty());
+        QCOMPARE(definitions().at(0).first, QStringLiteral("f(x, *more)"));
+        type(pane->nameEdit(), QStringLiteral("count"));
+        QCOMPARE(pane->current(), QStringLiteral("count"));
+        QCOMPARE(definitions().at(0).first, QStringLiteral("count(x, *more)"));
+        pane->duplicateCurrent();
+        QCOMPARE(definitions().at(1).first, QStringLiteral("count2(x, *more)"));
+        // (without the star it is a function)
+        type(line(pane, "DefinitionArguments"), QStringLiteral("x, more"));
+        QVERIFY(line(pane, "FunctionExpr1")->isVisible());
+        pane->removeCurrent();
+        QCOMPARE(definitions().size(), size_t(1));
+
+        // from modules, one of them twice
+        const auto imports = [&] { return doc.customs(feusz::CustomKind::Import); };
+        action(pane, "NewImport")->trigger();
+        QVERIFY(line(pane, "ImportModule")->isVisible() && !pane->nameEdit()->isVisible());
+        QVERIFY2(pane->problem().isEmpty(), qPrintable(pane->problem()));
+        action(pane, "NewImport")->trigger();
+        QCOMPARE(imports().size(), size_t(2));
+        type(line(pane, "ImportSymbols"), QStringLiteral("gamma"));
+        QCOMPARE(imports().at(0).second.toString(), QStringLiteral("erf"));
+        QCOMPARE(imports().at(1).second.toString(), QStringLiteral("gamma"));
+        type(line(pane, "ImportModule"), QStringLiteral("no_such.module"));
+        QCOMPARE(imports().at(1).first, QStringLiteral("no_such.module"));
+        QVERIFY(!pane->problem().isEmpty());
+        QCOMPARE(group(pane, QStringLiteral("From Python modules"))->childCount(), 2);
+        type(line(pane, "ImportModule"), QStringLiteral("a b"));
+        QCOMPARE(imports().at(1).first, QStringLiteral("no_such.module"));
+        pane->removeCurrent();
+        QCOMPARE(imports().size(), size_t(1));
+        QCOMPARE(imports().at(0).second.toString(), QStringLiteral("erf"));
+
+        // constants, and one the document gives another value
+        w.setMode(MainWindow::Mode::Variables);
+        auto* variables = w.variablesPane();
+        QVERIFY(variables->select(QStringLiteral("pi")));
+        QVERIFY(variables->isBuiltIn(QStringLiteral("pi")) && !variables->hasValue());
+        feusz::CommandInterface ci(doc);
+        ci.SetVariable(QStringLiteral("pi"), 3);
+        QVERIFY(!variables->isBuiltIn(QStringLiteral("pi")) && variables->hasValue());
+        QVERIFY(variables->nameEdit()->isEnabled());
+        action(variables, "NewList")->trigger();
+        QCOMPARE(variables->current(), QStringLiteral("a"));
+        QVERIFY(line(variables, "DefinitionText")->isVisible());
+        QVERIFY2(variables->problem().isEmpty(), qPrintable(variables->problem()));
+        type(line(variables, "DefinitionText"), QStringLiteral("array([1, 2"));
+        QVERIFY(!variables->problem().isEmpty());
+        type(line(variables, "DefinitionText"), QStringLiteral("5"));
+        QVERIFY(line(variables, "VariableValue")->isVisible()); // (one value now)
         doc.setModified(false);
 #endif
     }
@@ -12091,87 +12225,81 @@ private slots:
         QVERIFY2(warning.contains(QLatin1String("not valid UTF-8")), qPrintable(warning));
     }
 
-    // Veusz CustomDialog: entries added on the empty last row and checked,
-    // moved and removed; saved and loaded again; a file that is not
-    // literal commands refused
-    void customDialog() {
-        {
-            MainWindow w;
-            w.findChild<QAction*>(QStringLiteral("EditCustom"))->trigger();
-            QVERIFY(w.findChild<feusz::app::CustomDialog*>());
-        }
-        using Kind = feusz::CustomKind;
-        feusz::Document doc;
-        feusz::app::CustomDialog d(&doc);
-        auto* defs = d.findChild<QTableView*>(QStringLiteral("DefinitionView"))->model();
-        QCOMPARE(defs->rowCount(), 1);
-        QVERIFY(!defs->setData(defs->index(0, 0), QStringLiteral("1bad")));
-        QVERIFY(defs->setData(defs->index(0, 0), QStringLiteral("f(x, y)")));
-        QVERIFY(defs->setData(defs->index(0, 1), QStringLiteral("x+y")));
-        QVERIFY(defs->setData(defs->index(1, 0), QStringLiteral("k")));
-        QVERIFY(!defs->setData(defs->index(1, 1), QStringLiteral("  ")));
-        QVERIFY(defs->setData(defs->index(1, 1), QStringLiteral("2")));
-        QCOMPARE(defs->rowCount(), 3);
-        QCOMPARE(doc.customs(Kind::Definition).size(), size_t(2));
-        QCOMPARE(defs->index(0, 1).data().toString(), QStringLiteral("x+y"));
-        QCOMPARE(doc.undoDescription(), QStringLiteral("set a custom definition"));
-
-        auto* maps = d.findChild<QTableView*>(QStringLiteral("ColormapView"))->model();
-        QVERIFY(maps->setData(maps->index(0, 0), QStringLiteral("grey")));
-        QCOMPARE(maps->index(0, 1).data().toString(),
-                 QStringLiteral("((0, 0, 0), (255, 255, 255))"));
-        QVERIFY(!maps->setData(maps->index(0, 1), QStringLiteral("((0,0")));
-        QVERIFY(maps->setData(maps->index(0, 1), QStringLiteral("((1,2,3),(4,5,6))")));
-        auto* imports = d.findChild<QTableView*>(QStringLiteral("ImportView"))->model();
-        QVERIFY(!imports->setData(imports->index(0, 0), QStringLiteral("a b")));
-        QVERIFY(imports->setData(imports->index(0, 0), QStringLiteral("scipy.special")));
-
-        // move "k" up, then remove "f"
-        auto* tabs = d.findChild<QTabWidget*>();
-        tabs->setCurrentIndex(0);
-        auto* view = d.findChild<QTableView*>(QStringLiteral("DefinitionView"));
-        view->setCurrentIndex(defs->index(1, 0));
-        d.findChild<QPushButton*>(QStringLiteral("UpButton"))->click();
-        QCOMPARE(doc.customs(Kind::Definition)[0].first, QStringLiteral("k"));
-        QCOMPARE(view->currentIndex().row(), 0);
-        view->setCurrentIndex(defs->index(1, 0));
-        d.findChild<QPushButton*>(QStringLiteral("RemoveButton"))->click();
-        QCOMPARE(doc.customs(Kind::Definition).size(), size_t(1));
-
-        // saved, then loaded into another document as one undo step
+    // definitions of another file, chosen from what is in it; with what they
+    // use, and names used already
+    void definitionsDialog() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("built without Python");
+#else
+        using Kind = feusz::DefinitionItem::Kind;
         QTemporaryDir tmp;
-        const QString file = tmp.filePath(QStringLiteral("c.vsz"));
-        QCOMPARE(d.saveTo(file), QString());
-        feusz::Document other;
-        feusz::app::CustomDialog d2(&other);
-        QCOMPARE(d2.loadFrom(file), QString());
-        QCOMPARE(other.customs(Kind::Definition), doc.customs(Kind::Definition));
-        QCOMPARE(other.customs(Kind::Colormap).size(), size_t(1));
-        QCOMPARE(other.customs(Kind::Import)[0].first, QStringLiteral("scipy.special"));
-        QCOMPARE(other.undoDescription(), QStringLiteral("load custom definitions"));
-        other.undo();
-        QVERIFY(other.customs(Kind::Definition).empty());
+        const auto write = [&](const char* name, const QByteArray& text) {
+            QFile f(tmp.filePath(QLatin1String(name)));
+            if (f.open(QIODevice::WriteOnly))
+                f.write(text);
+            return f.fileName();
+        };
+        const QString file = write("lib.vsz",
+                                   "AddCustom('import', 'math', 'erf')\n"
+                                   "AddCustom('constant', 'k', '2')\n"
+                                   "AddCustom('constant', 'other', '5')\n"
+                                   "AddCustom('definition', 'f(x)', 'k*erf(x)')\n"
+                                   "AddCustom('color', 'mine', '#102030')\n"
+                                   "import os\n");
+        feusz::Document doc;
+        feusz::CommandInterface ci(doc);
+        ci.SetVariable(QStringLiteral("k"), 7);
+        feusz::app::DefinitionsDialog d(&doc, {Kind::Function}, nullptr);
+        QCOMPARE(d.open(file), QString());
+        const auto row = [&](const char* name) {
+            const auto all = d.list()->findItems(QLatin1String(name),
+                                                 Qt::MatchExactly | Qt::MatchRecursive);
+            return all.value(0);
+        };
+        const auto checked = [&](const char* name) {
+            return row(name)->checkState(0) == Qt::Checked;
+        };
+        // the functions first, with what they use
+        QVERIFY(checked("f") && checked("k") && checked("math"));
+        QVERIFY(!checked("other") && !checked("mine"));
+        QVERIFY(!row("k")->text(2).isEmpty() && row("f")->text(2).isEmpty());
+        auto* there = d.findChild<QComboBox*>(QStringLiteral("DefinitionsThere"));
+        QVERIFY(!there->isHidden());
+        row("k")->setCheckState(0, Qt::Unchecked);
+        QVERIFY(there->isHidden());
+        row("f")->setCheckState(0, Qt::Unchecked);
+        row("f")->setCheckState(0, Qt::Checked);
+        QVERIFY(checked("k") && !there->isHidden());
+        // a whole heading
+        row("mine")->parent()->setCheckState(0, Qt::Checked);
+        QVERIFY(checked("mine"));
+        there->setCurrentIndex(there->findData(int(feusz::IfThere::Rename)));
+        if (const QString shot = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !shot.isEmpty())
+            QVERIFY(d.grab().save(shot));
+        d.accept();
+        QCOMPARE(d.taken(), 4);
+        QCOMPARE(d.first(), QStringLiteral("f"));
+        QCOMPARE(doc.variable(QStringLiteral("k"))->value, QStringLiteral("7"));
+        QCOMPARE(doc.function(QStringLiteral("f"))->exprs.first(), QStringLiteral("k2*erf(x)"));
+        QVERIFY(!doc.variable(QStringLiteral("other")));
+        QCOMPARE(doc.undoDescription(), QStringLiteral("import definitions"));
+        doc.undo();
+        QCOMPARE(doc.parts().size(), size_t(1));
 
-        // not literal commands: refused, nothing changed
-        {
-            QFile f(file);
-            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
-            f.write("AddCustom('constant', 'a', '1')\nimport os\n");
-        }
-        QVERIFY(!d2.loadFrom(file).isEmpty());
-        QVERIFY(other.customs(Kind::Definition).empty());
+        // nothing in it, and no file
+        feusz::app::DefinitionsDialog empty(&doc, {Kind::Variable}, nullptr);
+        QCOMPARE(empty.open(write("empty.fsz", "Add('page')\n")), QString());
+        QVERIFY(!empty.findChild<QLabel*>(QStringLiteral("DefinitionsWarnings"))->text().isEmpty());
+        QVERIFY(!empty.open(tmp.filePath(QStringLiteral("gone.fsz"))).isEmpty());
 
-        // Veusz recentButton: the files last used here; one chosen is loaded.
-        // (Feusz) They are not looked for before, which is slow on network
-        // drives: one that is gone is left out once chosen
-        const QString saved = tmp.filePath(QStringLiteral("r.vsz"));
-        QCOMPARE(d.saveTo(saved), QString());
+        // Veusz recentButton: the files last used. (Feusz) They are not looked
+        // for before, which is slow on network drives: one that is gone is left
+        // out once chosen
         feusz::Preferences& prefs = feusz::Preferences::instance();
         const QString gone = tmp.filePath(QStringLiteral("gone.vsz"));
-        prefs.setValue(QStringLiteral("customdialog_recent"), QStringList{gone, saved, saved});
-        feusz::Document third;
-        feusz::app::CustomDialog d3(&third);
-        auto* recent = d3.findChild<QPushButton*>(QStringLiteral("RecentFiles"));
+        prefs.setValue(QStringLiteral("customdialog_recent"), QStringList{gone, file, file});
+        feusz::app::DefinitionsDialog again(&doc, {Kind::Variable}, nullptr);
+        auto* recent = again.findChild<QPushButton*>(QStringLiteral("RecentFiles"));
         QVERIFY(recent && recent->isEnabled());
         QCOMPARE(recent->menu()->actions().size(), 2);
         QTimer::singleShot(0, [] {
@@ -12180,42 +12308,91 @@ private slots:
         });
         recent->menu()->actions()[0]->trigger();
         QCOMPARE(prefs.value(QStringLiteral("customdialog_recent")).toStringList(),
-                 QStringList{saved});
+                 QStringList{file});
         QTRY_COMPARE(recent->menu()->actions().size(), 1);
-        QCOMPARE(recent->menu()->actions()[0]->text(), QStringLiteral("r.vsz"));
         recent->menu()->actions()[0]->trigger();
-        QCOMPARE(third.customs(Kind::Definition), doc.customs(Kind::Definition));
+        QCOMPARE(again.list()->topLevelItemCount(), 4);
         prefs.reset(QStringLiteral("customdialog_recent"));
-        feusz::app::CustomDialog d4(&third);
-        QVERIFY(!d4.findChild<QPushButton*>(QStringLiteral("RecentFiles"))->isEnabled());
+        // in the menus of the modes
+        MainWindow w;
+        for (feusz::app::PartsPane* p : std::initializer_list<feusz::app::PartsPane*>{
+                 w.variablesPane(), w.functionsPane(), w.colorsPane()})
+            for (const char* n : {"ImportDefinitions", "SaveDefinitions"})
+                QVERIFY2(p->findChild<QAction*>(QLatin1String(n)), n);
+        QVERIFY(!w.findChild<QAction*>(QStringLiteral("EditCustom")));
+#endif
     }
 
-    // (Feusz, colour design §1.3.4) Palettes: palettes added, edited (one
-    // undo step each), renamed and removed; files and the library. The
-    // named colours and the theme's (theme1, …: the automatic colours) are
-    // in the custom definitions, as Veusz
-    void paletteDialog() {
-        {
-            MainWindow w;
-            w.findChild<QAction*>(QStringLiteral("EditPalettes"))->trigger();
-            QVERIFY(w.findChild<feusz::app::PaletteDialog*>());
-        }
+    // (Feusz, colour design §1.3.4) The Colors mode: named colors, and color
+    // maps added, edited (one undo step each), renamed and removed; files and
+    // the library
+    void colorsMode() {
         using Kind = feusz::CustomKind;
-        feusz::Document doc;
-        QVERIFY(feusz::loadCommandScript(doc, QStringLiteral("Set('colorTheme', 'default-latest')\n")).ok);
-        feusz::app::PaletteDialog d(&doc);
-        // (none yet: nothing to edit)
-        QCOMPARE(d.current(), QString());
-        QVERIFY(!d.findChild<QPushButton*>(QStringLiteral("PaletteRemove"))->isEnabled());
-        auto* stops = d.findChild<QTableWidget*>(QStringLiteral("PaletteStops"));
-        QCOMPARE(stops->rowCount(), 0);
-        QVERIFY(!stops->isEnabled());
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.findChild<QAction*>(QStringLiteral("ViewModeColors"))->trigger();
+        QCOMPARE(w.mode(), MainWindow::Mode::Colors);
+        QVERIFY(w.findChild<QAction*>(QStringLiteral("ModeColors"))->isChecked());
+        feusz::Document& doc = *w.document();
+        auto& d = *w.colorsPane();
+        QVERIFY(d.isVisible());
+        feusz::CommandInterface ci(doc);
+        ci.Set(QStringLiteral("/colorTheme"), QStringLiteral("default-latest"));
+        const auto line = [&](const char* n) { return d.findChild<QLineEdit*>(QLatin1String(n)); };
+        const auto type = [&](QLineEdit* e, const QString& text) {
+            e->setFocus();
+            e->selectAll();
+            QTest::keyClicks(e, text);
+            QTest::keyClick(e, Qt::Key_Return);
+        };
+        const auto setting = [&](const char* path) {
+            return doc.resolveSetting(nullptr, QLatin1String(path))->value().toString();
+        };
 
-        // a copy of viridis (named apart from the built-in one)
-        d.findChild<QComboBox*>(QStringLiteral("PaletteSource"))->setCurrentText(
-            QStringLiteral("viridis"));
-        d.findChild<QPushButton*>(QStringLiteral("PaletteAdd"))->click();
-        QCOMPARE(d.current(), QStringLiteral("viridis_2"));
+        // a named color, and what uses it when it is renamed
+        d.addNew();
+        QCOMPARE(d.currentColor(), QStringLiteral("color1"));
+        type(line("ColorValue"), QStringLiteral("#102030"));
+        QCOMPARE(doc.customs(Kind::Color).at(0).second.toString(), QStringLiteral("#102030"));
+        type(line("ColorValue"), QStringLiteral("no color"));
+        QVERIFY(!d.problem().isEmpty());
+        QCOMPARE(line("ColorValue")->text(), QStringLiteral("#102030"));
+        ci.To(ci.Add(QStringLiteral("page"), {{QStringLiteral("name"), QStringLiteral("p")}}));
+        ci.To(ci.Add(QStringLiteral("graph"), {{QStringLiteral("name"), QStringLiteral("g")}}));
+        ci.Add(QStringLiteral("xy"), {{QStringLiteral("name"), QStringLiteral("a")}});
+        ci.Set(QStringLiteral("a/PlotLine/color"), QStringLiteral("color1"));
+        QCOMPARE(d.usages()->count(), 1);
+        type(d.nameEdit(), QStringLiteral("deep blue"));
+        QCOMPARE(d.currentColor(), QStringLiteral("deep blue"));
+        QCOMPARE(setting("/p/g/a/PlotLine/color"), QStringLiteral("deep blue"));
+        d.addNew();
+        type(d.nameEdit(), QStringLiteral("deep blue"));
+        QVERIFY(!d.problem().isEmpty()); // (there is one)
+        QCOMPARE(d.currentColor(), QStringLiteral("color1"));
+        d.removeCurrent();
+        QCOMPARE(doc.customs(Kind::Color).size(), size_t(1));
+        // the theme's, seen and replaced
+        QVERIFY(d.select(QStringLiteral("built-in color theme2")));
+        QVERIFY(!d.nameEdit()->isEnabled() && line("ColorValue")->isReadOnly());
+        d.removeCurrent();
+        const QString theme2 = line("ColorValue")->text();
+        d.findChild<QPushButton*>(QStringLiteral("ColorReplace"))->click();
+        QCOMPARE(d.currentColor(), QStringLiteral("theme2"));
+        QCOMPARE(line("ColorValue")->text(), theme2);
+        type(line("ColorValue"), QStringLiteral("deep blue"));
+        QCOMPARE(feusz::render::DocColors(doc).get(QStringLiteral("theme2")),
+                 QColor(QStringLiteral("#102030")));
+        d.removeCurrent();
+        QVERIFY(d.select(QStringLiteral("built-in color theme2")));
+
+        // the maps of every document: seen, and copied
+        auto* stops = d.findChild<QTableWidget*>(QStringLiteral("PaletteStops"));
+        QVERIFY(d.select(QStringLiteral("built-in map viridis")));
+        QVERIFY(stops->isVisible() && !stops->isEnabled() && stops->rowCount() > 1);
+        QVERIFY(!d.findChild<QPushButton*>(QStringLiteral("DeletePart"))->isEnabled());
+        d.duplicateCurrent();
+        QCOMPARE(d.currentMap(), QStringLiteral("viridis_2"));
         QCOMPARE(doc.customs(Kind::Colormap).size(), size_t(1));
         QCOMPARE(doc.customs(Kind::Palette).size(), size_t(1));
         QCOMPARE(feusz::render::colorMap(doc, QStringLiteral("viridis_2"), false),
@@ -12252,54 +12429,37 @@ private slots:
         QVERIFY(!space->isEnabled());
 
         // (used by a widget, and in the style sheet)
-        {
-            feusz::CommandInterface ci(doc);
-            ci.To(ci.Add(QStringLiteral("page")));
-            ci.To(ci.Add(QStringLiteral("graph")));
-            ci.Add(QStringLiteral("xy"));
-            ci.Set(QStringLiteral("xy1/color"), QStringLiteral("auto:-viridis_2"));
-            ci.Set(QStringLiteral("xy1/MarkerFill/colorMap"), QStringLiteral("viridis_2"));
-            ci.Set(QStringLiteral("xy1/PlotLine/color"), QStringLiteral("auto:viridis_2"));
-            ci.Set(QStringLiteral("/StyleSheet/xy/MarkerFill/colorMap"),
-                   QStringLiteral("viridis_2"));
-        }
-        // renamed, saved to the library and added back, removed
-        auto* name = d.findChild<QLineEdit*>(QStringLiteral("PaletteName"));
-        name->setText(QStringLiteral("mine"));
-        emit name->editingFinished();
+        ci.Set(QStringLiteral("a/color"), QStringLiteral("auto:-viridis_2"));
+        ci.Set(QStringLiteral("a/MarkerFill/colorMap"), QStringLiteral("viridis_2"));
+        ci.Set(QStringLiteral("a/PlotLine/color"), QStringLiteral("auto:viridis_2"));
+        ci.Set(QStringLiteral("/StyleSheet/xy/MarkerFill/colorMap"), QStringLiteral("viridis_2"));
+        QVERIFY(d.usages()->count() >= 4);
+        // renamed, kept in the library and added back, removed
+        d.renameCurrent(QStringLiteral("mine"));
         // (no name read as reversed or as the colour theme's)
-        name->setText(QStringLiteral("-theme:mine"));
-        emit name->editingFinished();
-        QCOMPARE(d.current(), QStringLiteral("mine"));
+        d.renameCurrent(QStringLiteral("-theme:mine"));
+        QCOMPARE(d.currentMap(), QStringLiteral("mine"));
+        QCOMPARE(d.nameEdit()->text(), QStringLiteral("mine"));
         QCOMPARE(doc.customs(Kind::Palette).front().first, QStringLiteral("mine"));
         // (the settings follow it)
-        for (const char* p :
-             {"/page1/graph1/xy1/MarkerFill/colorMap",
-              "/StyleSheet/xy/MarkerFill/colorMap"})
-            QCOMPARE(doc.resolveSetting(nullptr, QLatin1String(p))->value().toString(),
-                     QStringLiteral("mine"));
-        QCOMPARE(doc.resolveSetting(nullptr, QStringLiteral("/page1/graph1/xy1/PlotLine/color"))
-                     ->value()
-                     .toString(),
-                 QStringLiteral("auto:mine"));
+        QCOMPARE(setting("/p/g/a/MarkerFill/colorMap"), QStringLiteral("mine"));
+        QCOMPARE(setting("/StyleSheet/xy/MarkerFill/colorMap"), QStringLiteral("mine"));
+        QCOMPARE(setting("/p/g/a/PlotLine/color"), QStringLiteral("auto:mine"));
         // (Veusz' master colour, hidden: the parts following it)
-        QCOMPARE(doc.resolveSetting(nullptr, QStringLiteral("/page1/graph1/xy1/MarkerFill/color"))
-                     ->value()
-                     .toString(),
-                 QStringLiteral("auto:-mine"));
-        QDir(feusz::app::PaletteDialog::libraryDir()).removeRecursively();
-        QCOMPARE(d.saveToLibrary(), QString());
-        const auto lib = feusz::app::PaletteDialog::libraryPalettes();
+        QCOMPARE(setting("/p/g/a/MarkerFill/color"), QStringLiteral("auto:-mine"));
+        QDir(feusz::app::paletteLibraryDir()).removeRecursively();
+        d.findChild<QAction*>(QStringLiteral("KeepColorMap"))->trigger();
+        const auto lib = feusz::app::libraryPalettes();
         QCOMPARE(lib.size(), size_t(1));
         QCOMPARE(lib[0].first, QStringLiteral("mine"));
         QCOMPARE(d.importFile(lib[0].second), QString());
-        QCOMPARE(d.current(), QStringLiteral("mine_2"));
+        QCOMPARE(d.currentMap(), QStringLiteral("mine_2"));
         QCOMPARE(feusz::render::documentPaletteDef(doc, QStringLiteral("mine_2")),
                  feusz::render::documentPaletteDef(doc, QStringLiteral("mine")));
-        d.findChild<QPushButton*>(QStringLiteral("PaletteRemove"))->click();
+        d.removeCurrent();
         QVERIFY(!feusz::render::documentPaletteDef(doc, QStringLiteral("mine_2")));
         QCOMPARE(doc.customs(Kind::Palette).size(), size_t(1));
-        QDir(feusz::app::PaletteDialog::libraryDir()).removeRecursively();
+        QDir(feusz::app::paletteLibraryDir()).removeRecursively();
         QVERIFY(!d.importFile(QStringLiteral("/no/such.gpl")).isEmpty());
         QTemporaryDir sampled;
         QFile table(sampled.filePath(QStringLiteral("sampled.json")));
@@ -12307,18 +12467,16 @@ private slots:
         table.write("[[0,0,1,1],[1,0,0,0.5]]");
         table.close();
         QCOMPARE(d.importFile(table.fileName()), QString());
-        QCOMPARE(d.current(), QStringLiteral("sampled"));
-        const auto imported = feusz::render::documentPaletteDef(doc, d.current());
+        QCOMPARE(d.currentMap(), QStringLiteral("sampled"));
+        const auto imported = feusz::render::documentPaletteDef(doc, d.currentMap());
         QVERIFY(imported && imported->stops.size() == 2);
         QCOMPARE(imported->stops.back().color.alpha(), 128);
         doc.undo();
         QVERIFY(!feusz::render::documentPaletteDef(doc, QStringLiteral("sampled")));
-
-        // named colours: among the custom definitions, as Veusz
-        QVERIFY(!d.findChild<QTableView*>(QStringLiteral("ColorView")));
-        feusz::app::CustomDialog custom(&doc);
-        QVERIFY(custom.findChild<QTableView*>(QStringLiteral("ColorView")));
-        QVERIFY(custom.findChild<QTableView*>(QStringLiteral("ColormapView")));
+        QVERIFY(d.selectMap(QStringLiteral("mine")));
+        if (const QString shot = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !shot.isEmpty())
+            QVERIFY(w.grab().save(shot));
+        doc.setModified(false);
     }
 
     // Veusz DataCreateDialog: ranges (linked or as values), parametric

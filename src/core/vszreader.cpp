@@ -1971,31 +1971,43 @@ LoadResult loadVszh5File(Document& doc, const QString& filename, const LoadOptio
 
 } // namespace
 
+QString documentCommands(const QString& filename, QString* invalid) {
+    if (invalid)
+        invalid->clear();
+    if (isHdf5File(filename)) {
+        const Vszh5Document h5 = readVszh5Document(filename);
+        if (invalid)
+            *invalid = h5.invalidText.join(QStringLiteral("; "));
+        return h5.script;
+    }
+    QFile f(filename);
+    if (!f.open(QIODevice::ReadOnly))
+        throw Error(QStringLiteral("Cannot open '%1': %2").arg(filename, f.errorString()));
+    // (Feusz reads and saves only UTF-8, whatever encoding is declared)
+    const QByteArray bytes = f.readAll();
+    if (isPng(bytes)) {
+        // (plan §7.4) the document embedded in an exported PNG
+        const PngDocument embedded = documentFromPng(bytes);
+        if (!embedded.error.isEmpty())
+            throw Error(embedded.error);
+        return embedded.text;
+    }
+    if (invalid)
+        *invalid = invalidUtf8(bytes);
+    return QString::fromUtf8(bytes);
+}
+
 LoadResult loadDocumentFile(Document& doc, const QString& filename,
                             const LoadOptions& options) {
     if (isHdf5File(filename))
         return loadVszh5File(doc, filename, options);
-    QFile f(filename);
-    if (!f.open(QIODevice::ReadOnly)) {
-        LoadResult r;
-        r.error = QStringLiteral("Cannot open '%1': %2").arg(filename, f.errorString());
-        return r;
-    }
-    // (Feusz reads and saves only UTF-8, whatever encoding is declared)
-    const QByteArray bytes = f.readAll();
     QString text, invalid;
-    if (isPng(bytes)) {
-        // (plan §7.4) the document embedded in an exported PNG
-        const PngDocument embedded = documentFromPng(bytes);
-        if (!embedded.error.isEmpty()) {
-            LoadResult r;
-            r.error = embedded.error;
-            return r;
-        }
-        text = embedded.text;
-    } else {
-        text = QString::fromUtf8(bytes);
-        invalid = invalidUtf8(bytes);
+    try {
+        text = documentCommands(filename, &invalid);
+    } catch (const Error& e) {
+        LoadResult r;
+        r.error = e.message();
+        return r;
     }
     text = restoreFeuszStatements(text);
     const QString dir = QFileInfo(filename).absolutePath();

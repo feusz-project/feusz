@@ -20,7 +20,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPushButton>
+#include <QMenu>
 #include <QTableWidget>
 #include <QTimer>
 #include <QToolButton>
@@ -42,6 +42,39 @@ std::optional<Function> functionNamedIn(const Document& doc, const QString& name
             if (const auto part = definitionPart(n, value.toString()))
                 return std::get<Function>(*part);
     return std::nullopt;
+}
+
+// Old definition `name` as it is written ("f(x, *more)"), with where it is
+// in the list; -1: none
+int definitionAt(const Document& doc, const QString& name) {
+    const CustomList& list = doc.customs(CustomKind::Definition);
+    for (size_t i = 0; i < list.size(); ++i)
+        if (definitionName(list[i].first) == name && list[i].first.contains(QLatin1Char('(')))
+            return int(i);
+    return -1;
+}
+
+// What the imports are called in the list (no name of a part has a space),
+// in their order
+QStringList importKeys(const Document& doc) {
+    QStringList out;
+    for (const auto& [module, symbols] : doc.customs(CustomKind::Import)) {
+        const QString key = QStringLiteral("import ") + module;
+        QString name = key;
+        for (int i = 2; out.contains(name); ++i)
+            name = QStringLiteral("%1 (%2)").arg(key).arg(i);
+        out << name;
+    }
+    return out;
+}
+
+// what is wrong with each of the imports and definitions
+ExpressionEvaluator::CustomProblems customProblems(const Document& doc) {
+    ExpressionEvaluator* evaluator = expressionEvaluator();
+    if (!evaluator || (doc.customs(CustomKind::Definition).empty() &&
+                       doc.customs(CustomKind::Import).empty()))
+        return {};
+    return evaluator->customProblems(doc);
 }
 
 struct Kind {
@@ -91,6 +124,7 @@ FunctionsPane::FunctionsPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     setObjectName(QStringLiteral("FunctionsPane"));
     setEmptyText(tr("A function is an expression such as a*x + b, with values for a and b. It can "
                     "be plotted, used in expressions and fitted to data.\n\n“New” makes one."));
+    listBuiltIns(true);
     list()->setHeaderLabels({tr("Name"), tr("Expression")});
     m_kind = new QComboBox(this);
     m_kind->setObjectName(QStringLiteral("FunctionKind"));
@@ -134,14 +168,55 @@ FunctionsPane::FunctionsPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     m_format->setPlaceholderText(tr("from the expression, or such as y = {a}x + {b}"));
     m_format->setToolTip(tr("How EQ() writes it in labels; {a} is the value of parameter a"));
     editorForm()->addRow(tr("Shown as"), m_format);
+    const auto field = [this](const char* name, const QString& label, const QString& tip,
+                              void (FunctionsPane::*done)()) {
+        auto* e = new QLineEdit(this);
+        e->setObjectName(QLatin1String(name));
+        e->setToolTip(tip);
+        editorForm()->addRow(label, e);
+        connect(e, &QLineEdit::editingFinished, this, done);
+        return e;
+    };
+    m_arguments = field("DefinitionArguments", tr("Arguments"),
+                        tr("As Python writes them: x, *more"), &FunctionsPane::commitWritten);
+    m_written = field("DefinitionText", tr("Definition"), tr("An expression of Python"),
+                      &FunctionsPane::commitWritten);
+    m_module = field("ImportModule", tr("Module"), tr("Such as scipy.special"),
+                     &FunctionsPane::commitImport);
+    m_symbols = field("ImportSymbols", tr("Names"),
+                      tr("Those to use from it, with commas between, such as erf, gamma; * for all. "
+                         "Empty: the module by its own name"),
+                      &FunctionsPane::commitImport);
+    m_symbols->setPlaceholderText(tr("erf, gamma; * for all"));
     m_other = new QLabel(this);
     m_other->setWordWrap(true);
-    m_other->setText(tr("This definition cannot be a function here. It is edited as it is in "
-                        "Custom definitions."));
     editorLayout()->addWidget(m_other);
-    m_custom = new QPushButton(tr("Custom definitions…"), this);
-    editorLayout()->addWidget(m_custom, 0, Qt::AlignLeft);
-    connect(m_custom, &QPushButton::clicked, this, &FunctionsPane::customDefinitionsRequested);
+    QAction* helper = moreMenu()->addAction(tr("New function as Python writes it"), this, [this] {
+        addMade([this] {
+            const QString name = uniquePartName(*document(), QStringLiteral("f"));
+            changeDefinition(*document(), {}, name + QStringLiteral("(*values)"),
+                             QStringLiteral("sum(values)"));
+            return name;
+        });
+    });
+    helper->setObjectName(QStringLiteral("NewWritten"));
+    helper->setToolTip(tr("With any number of arguments (*values), for expressions"));
+    QAction* import = moreMenu()->addAction(tr("New from a Python module"), this, [this] {
+        const QString made = addMade([this] {
+            CustomList list = document()->customs(CustomKind::Import);
+            list.emplace_back(QStringLiteral("math"), QStringLiteral("erf"));
+            document()->applyOperation(
+                std::make_unique<OperationCustomsSet>(CustomKind::Import, std::move(list)));
+            return importKeys(*document()).last();
+        });
+        if (!made.isEmpty()) {
+            m_module->setFocus();
+            m_module->selectAll();
+        }
+    });
+    import->setObjectName(QStringLiteral("NewImport"));
+    import->setToolTip(tr("Functions of a module such as scipy.special, for expressions"));
+    addFileActions({DefinitionItem::Kind::Function, DefinitionItem::Kind::Import});
 
     m_picture = new QLabel(this);
     m_picture->setObjectName(QStringLiteral("FunctionPreview"));
@@ -216,15 +291,28 @@ QList<PartsPane::Row> FunctionsPane::rows() const {
     for (const auto& [name, part] : doc.parts())
         if (const auto* f = std::get_if<Function>(&part))
             out << Row{name, f->exprs.join(QStringLiteral(", "))};
+    const ExpressionEvaluator::CustomProblems problems = customProblems(doc);
+    qsizetype i = -1;
     for (const auto& [name, value] : doc.customs(CustomKind::Definition)) {
+        ++i;
         if (!name.contains(QLatin1Char('(')))
             continue; // (a constant)
         Row r{definitionName(name), value.toString()};
-        r.note = tr("%1 (in Custom definitions)").arg(name);
+        r.note = tr("%1 (written as Veusz does)").arg(name);
         if (!definitionPart(name, value.toString())) {
             r.group = tr("Other definitions");
-            r.editable = false;
+            r.problem = problems.definitions.value(i);
         }
+        out << r;
+    }
+    const QStringList keys = importKeys(doc);
+    const CustomList& imports = doc.customs(CustomKind::Import);
+    for (qsizetype n = 0; n < keys.size(); ++n) {
+        Row r{keys[n], imports[size_t(n)].second.toString(), problems.imports.value(n)};
+        r.label = imports[size_t(n)].first;
+        r.group = tr("From Python modules");
+        r.note = r.value.isEmpty() ? QStringLiteral("import %1").arg(r.label)
+                                   : QStringLiteral("from %1 import %2").arg(r.label, r.value);
         out << r;
     }
     return out;
@@ -233,10 +321,36 @@ QList<PartsPane::Row> FunctionsPane::rows() const {
 void FunctionsPane::load(const QString& name) {
     const Document& doc = *document();
     const std::optional<Function> f = functionNamedIn(doc, name);
-    const bool other = !name.isEmpty() && !f;
-    m_other->setVisible(other);
-    m_custom->setVisible(other);
-    nameEdit()->setEnabled(!other);
+    const auto put = [](QLineEdit* e, const QString& text) {
+        // (not under the user's hands)
+        if (!e->hasFocus() || !e->isModified())
+            e->setText(text);
+    };
+    const qsizetype import = name.isEmpty() ? -1 : importKeys(doc).indexOf(name);
+    const int written = !f && import < 0 && !name.isEmpty() ? definitionAt(doc, name) : -1;
+    m_other->setVisible(import >= 0 || written >= 0);
+    for (QWidget* w : {m_arguments, m_written})
+        editorForm()->setRowVisible(w, written >= 0);
+    for (QWidget* w : {m_module, m_symbols})
+        editorForm()->setRowVisible(w, import >= 0);
+    editorForm()->setRowVisible(nameEdit(), import < 0);
+    if (written >= 0) {
+        const auto& [call, value] = doc.customs(CustomKind::Definition)[size_t(written)];
+        put(m_arguments, call.section(QLatin1Char('('), 1).section(QLatin1Char(')'), 0, 0));
+        put(m_written, value.toString());
+        m_other->setText(tr("This is kept as it is written, in Python. It can use other "
+                            "definitions and what is imported, but not datasets, and cannot be "
+                            "plotted or fitted by itself."));
+        showProblem(customProblems(doc).definitions.value(written));
+    } else if (import >= 0) {
+        const auto& [module, symbols] = doc.customs(CustomKind::Import)[size_t(import)];
+        put(m_module, module);
+        put(m_symbols, symbols.toString());
+        m_other->setText(tr("Expressions can use these names of the module. It must be there on "
+                            "each computer the document is opened on. A document that is not "
+                            "trusted can only use a few of numpy and math."));
+        showProblem(customProblems(doc).imports.value(import));
+    }
     const int kind = f ? kindOf(*f) : -1;
     const QList<Kind> all = kinds();
     for (QWidget* w :
@@ -259,11 +373,6 @@ void FunctionsPane::load(const QString& name) {
     for (QWidget* w : std::initializer_list<QWidget*>{m_kind, m_over, m_format, m_params, m_domain,
                                                       m_exprs[0], m_exprs[1], m_exprs[2]})
         w->setEnabled(f->from.isEmpty());
-    // (not under the user's hands)
-    const auto put = [](QLineEdit* e, const QString& text) {
-        if (!e->hasFocus() || !e->isModified())
-            e->setText(text);
-    };
     put(m_over, f->over.join(QStringLiteral(", ")));
     put(m_format, f->format);
     for (size_t i = 0; i < 3 && qsizetype(i) < f->exprs.size(); ++i) {
@@ -620,6 +729,7 @@ void FunctionsPane::apply(const Function& f) {
                             d = {QStringLiteral("%1(%2)").arg(
                                      name, f.over.join(QStringLiteral(", "))),
                                  f.exprs.first()};
+                    list = orderedDefinitions(list);
                     doc.applyOperation(std::make_unique<OperationCustomsSet>(
                         CustomKind::Definition, std::move(list)));
                     return;
@@ -629,6 +739,49 @@ void FunctionsPane::apply(const Function& f) {
         }))
         load(name); // (the fields as it is)
 }
+
+void FunctionsPane::commitWritten() {
+    if (!m_arguments->isModified() && !m_written->isModified())
+        return;
+    for (QLineEdit* e : {m_arguments, m_written})
+        e->setModified(false);
+    const QString name = current();
+    if (const int at = definitionAt(*document(), name); at >= 0) {
+        const QString from = document()->customs(CustomKind::Definition)[size_t(at)].first;
+        attempt([&] {
+            changeDefinition(*document(), from,
+                             QStringLiteral("%1(%2)").arg(name, m_arguments->text().trimmed()),
+                             m_written->text());
+        });
+    }
+}
+
+void FunctionsPane::commitImport() {
+    if (!m_module->isModified() && !m_symbols->isModified())
+        return;
+    for (QLineEdit* e : {m_module, m_symbols})
+        e->setModified(false);
+    const qsizetype at = importKeys(*document()).indexOf(current());
+    if (at < 0)
+        return;
+    const QString module = m_module->text().trimmed();
+    const bool done = attempt([&] {
+        if (!validModuleName(module))
+            throw Error(QStringLiteral("'%1' is not the name of a module").arg(module));
+        CustomList list = document()->customs(CustomKind::Import);
+        list[size_t(at)] = {module, m_symbols->text().trimmed()};
+        document()->applyOperation(
+            std::make_unique<OperationCustomsSet>(CustomKind::Import, std::move(list)));
+    });
+    if (done) // (its key is its module's name)
+        select(importKeys(*document()).value(at));
+}
+
+bool FunctionsPane::canCopy(const QString& name) const {
+    return !importKeys(*document()).contains(name);
+}
+
+bool FunctionsPane::tellsUses(const QString& name) const { return canCopy(name); }
 
 QString FunctionsPane::create() {
     const QString name = uniquePartName(*document(), QStringLiteral("f"));
@@ -642,6 +795,10 @@ void FunctionsPane::copy(const QString& name, const QString& copy) {
     if (auto f = functionNamedIn(*document(), name)) {
         f->from.clear();
         document()->applyOperation(OperationPartsSet::one(copy, *f));
+    } else if (const int at = definitionAt(*document(), name); at >= 0) {
+        const auto [call, value] = document()->customs(CustomKind::Definition)[size_t(at)];
+        changeDefinition(*document(), {}, copy + call.mid(call.indexOf(QLatin1Char('('))),
+                         value.toString());
     }
 }
 
@@ -649,6 +806,13 @@ void FunctionsPane::remove(const QString& name) {
     CommandInterface ci(*document());
     if (document()->part(name)) {
         ci.RemovePart(name);
+        return;
+    }
+    if (const qsizetype at = importKeys(*document()).indexOf(name); at >= 0) {
+        CustomList list = document()->customs(CustomKind::Import);
+        list.erase(list.begin() + at);
+        document()->applyOperation(
+            std::make_unique<OperationCustomsSet>(CustomKind::Import, std::move(list)));
         return;
     }
     for (const auto& [n, value] : document()->customs(CustomKind::Definition))

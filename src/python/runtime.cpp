@@ -1214,6 +1214,60 @@ public:
         }
     }
 
+    const std::vector<BuiltInName>& builtInNames() override {
+        if (!m_builtIns.empty() || !initialize())
+            return m_builtIns;
+        nb::gil_scoped_acquire gil;
+        try {
+            std::vector<BuiltInName> names;
+            for (nb::handle h : nb::list(driverFunction("builtin_names")())) {
+                const nb::tuple row = nb::borrow<nb::tuple>(h);
+                BuiltInName n;
+                n.name = toQString(row[0]);
+                n.function = nb::cast<bool>(row[1]);
+                n.value = toQString(row[2]);
+                n.signature = toQString(row[3]);
+                n.summary = toQString(row[4]);
+                n.untrusted = nb::cast<bool>(row[5]);
+                n.labels = nb::cast<bool>(row[6]);
+                names.push_back(std::move(n));
+            }
+            m_builtIns = std::move(names);
+        } catch (const nb::python_error&) {
+        }
+        return m_builtIns;
+    }
+
+    CustomProblems customProblems(const Document& doc) override {
+        CustomProblems out;
+        if (!initialize())
+            return out;
+        nb::gil_scoped_acquire gil;
+        QScopedValueRollback<const Document*> context(g_evalDoc, &doc);
+        try {
+            const nb::tuple r = nb::borrow<nb::tuple>(driverFunction("custom_problems")(
+                customList(doc, Document::CustomKind::Import),
+                customList(doc, Document::CustomKind::Definition), doc.isTrusted()));
+            for (nb::handle h : nb::borrow<nb::list>(r[0]))
+                out.imports << toQString(h);
+            for (nb::handle h : nb::borrow<nb::list>(r[1]))
+                out.definitions << toQString(h);
+        } catch (const nb::python_error&) {
+        }
+        return out;
+    }
+
+    QString builtInHelp(const QString& name) override {
+        if (!initialize())
+            return {};
+        nb::gil_scoped_acquire gil;
+        try {
+            return toQString(driverFunction("builtin_help")(toPyStr(name)));
+        } catch (const nb::python_error&) {
+            return {};
+        }
+    }
+
     QString expandedForVeusz(const Document& doc, const QString& expr,
                              const QStringList& own) override {
         QString error;
@@ -1318,6 +1372,7 @@ public:
     }
 
 private:
+    std::vector<BuiltInName> m_builtIns;
     std::vector<PluginInfo> pluginList(const char* function) {
         QString error;
         if (!initialize(&error))

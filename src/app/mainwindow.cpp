@@ -7,6 +7,7 @@
 #include "core/clipboard.h"
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
+#include "core/definitionfile.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
@@ -28,8 +29,7 @@
 #endif
 #include "aboutdialog.h"
 #include "capturedialog.h"
-#include "customdialog.h"
-#include "palettedialog.h"
+#include "colorspane.h"
 #include "datacreate2ddialog.h"
 #include "datacreatedialog.h"
 #include "dataeditor.h"
@@ -122,6 +122,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <numeric>
 #include <map>
 #include <functional>
 #include <tuple>
@@ -205,6 +206,8 @@ DataEditor* MainWindow::dataEditor() const { return m_dataEditor; }
 VariablesPane* MainWindow::variablesPane() const { return m_variables; }
 
 FunctionsPane* MainWindow::functionsPane() const { return m_functions; }
+
+ColorsPane* MainWindow::colorsPane() const { return m_colors; }
 
 AnalysisPane* MainWindow::analysisPane() const { return m_analysis; }
 
@@ -449,19 +452,18 @@ void MainWindow::createDocks() {
     // (plan §7.6) the modes of the document's other parts
     m_variables = new VariablesPane(document());
     m_modes->addWidget(m_variables);
-    connect(m_variables, &VariablesPane::customDefinitionsRequested, this,
-            [this] { findChild<QAction*>(QStringLiteral("EditCustom"))->trigger(); });
     connectPane(m_variables);
     m_functions = new FunctionsPane(document());
     m_modes->addWidget(m_functions);
-    connect(m_functions, &FunctionsPane::customDefinitionsRequested, this,
-            [this] { findChild<QAction*>(QStringLiteral("EditCustom"))->trigger(); });
     connectPane(m_functions);
     m_analysis = new AnalysisPane(document());
     m_modes->addWidget(m_analysis);
     m_analysis->setFitSettings([this] { return fitSettings({}); });
     connect(m_analysis, &AnalysisPane::editDatasetRequested, this, &MainWindow::recreateDataset);
     connectPane(m_analysis);
+    m_colors = new ColorsPane(document());
+    m_modes->addWidget(m_colors);
+    connectPane(m_colors);
     // (dataset_editor.md §4) under the Data pane, in both modes: where
     // the selected datasets are used, and the buttons to add datasets
     auto* dataPane = new QWidget;
@@ -743,32 +745,6 @@ void MainWindow::createActions() {
                     })
         ->setObjectName(QStringLiteral("EditShortcuts"));
     prefs->setStatusTip(tr("Edit preferences"));
-    // Veusz edit.custom
-    QAction* custom = edit->addAction(tr("Custom definitions…"), this, [this] {
-        auto* d = findChild<CustomDialog*>();
-        if (!d) {
-            d = m_session->make<CustomDialog>(this);
-            d->setAttribute(Qt::WA_DeleteOnClose);
-        }
-        d->show();
-        d->raise();
-        d->activateWindow();
-    });
-    custom->setObjectName(QStringLiteral("EditCustom"));
-    // (Feusz, colour design §1.3.4) palettes (named colours and the
-    // colour theme: Custom definitions → Colors, as Veusz)
-    QAction* palettes = edit->addAction(tr("Palettes…"), this, [this] {
-        auto* d = findChild<PaletteDialog*>();
-        if (!d) {
-            d = m_session->make<PaletteDialog>(this);
-            d->setAttribute(Qt::WA_DeleteOnClose);
-        }
-        d->show();
-        d->raise();
-        d->activateWindow();
-    });
-    palettes->setObjectName(QStringLiteral("EditPalettes"));
-    palettes->setStatusTip(tr("Edit the document's palettes and named colors"));
     // Veusz edit.stylesheet
     QAction* styles = edit->addAction(tr("Default styles…"), this, [this] {
         auto* d = findChild<StylesheetDialog*>();
@@ -782,7 +758,6 @@ void MainWindow::createActions() {
     });
     styles->setObjectName(QStringLiteral("EditStylesheet"));
     styles->setStatusTip(tr("Edit the default styles of the document"));
-    custom->setStatusTip(tr("Edit custom functions, constants, colors and colormaps"));
     connect(QApplication::clipboard(), &QClipboard::dataChanged, this, &MainWindow::updateActions);
 
     // Veusz PlotWindow's view actions (and shortcuts)
@@ -796,6 +771,7 @@ void MainWindow::createActions() {
         {Mode::Variables, "ViewModeVariables", tr("&Variables"), QKeySequence(tr("Alt+3"))},
         {Mode::Functions, "ViewModeFunctions", tr("&Functions"), QKeySequence(tr("Alt+4"))},
         {Mode::Analysis, "ViewModeAnalysis", tr("&Analysis"), QKeySequence(tr("Alt+5"))},
+        {Mode::Colors, "ViewModeColors", tr("&Colors"), QKeySequence(tr("Alt+6"))},
     };
     for (const auto& entry : modeEntries) {
         const Mode mode = std::get<0>(entry);
@@ -1311,6 +1287,7 @@ void MainWindow::setDocument(std::unique_ptr<Document> doc) {
     m_session->bind(m_variables.data());
     m_session->bind(m_functions.data());
     m_session->bind(m_analysis.data());
+    m_session->bind(m_colors.data());
     setMode(m_mode); // (the new panes as the mode wants them)
     m_tree->expandAll();
     m_treeNameFit->fit();
@@ -1645,7 +1622,7 @@ void MainWindow::resetLayout() {
     m_dataShown = {};
     m_dataShown[size_t(Mode::Plot)] = true;
     m_dataWidth = 0;
-    for (PartsPane* p : std::initializer_list<PartsPane*>{m_variables, m_functions, m_analysis})
+    for (PartsPane* p : std::initializer_list<PartsPane*>{m_variables, m_functions, m_analysis, m_colors})
         if (p)
             p->resetLayout();
     if (m_console)
@@ -2167,6 +2144,8 @@ QWidget* MainWindow::modeWidget(Mode mode) const {
         return m_functions;
     case Mode::Analysis:
         return m_analysis;
+    case Mode::Colors:
+        return m_colors;
     case Mode::Plot:
         break;
     }
@@ -2790,6 +2769,20 @@ void MainWindow::newDocument(const QString& mode) {
                         .arg(QFileInfo(filename).fileName(), warning));
         } catch (const Error& e) {
             QMessageBox::warning(this, tr("Error - Feusz"), f.problem.arg(filename, e.message()));
+        }
+    }
+    // (Feusz) the definitions of other files, copied
+    for (const QString& filename :
+         prefs.value(QStringLiteral("definitions_default")).toStringList()) {
+        try {
+            const DefinitionFile file = readDefinitionFile(filename);
+            std::vector<size_t> all(definitionsOf(*file.contents).size());
+            std::iota(all.begin(), all.end(), size_t(0));
+            takeDefinitions(*document(), *file.contents, all, IfThere::Replace);
+        } catch (const Error& e) {
+            QMessageBox::warning(this, tr("Error - Feusz"),
+                                 tr("Unable to load the definitions of '%1'\n\n%2")
+                                     .arg(filename, e.message()));
         }
     }
     document()->clearHistory();

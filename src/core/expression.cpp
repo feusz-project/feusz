@@ -37,6 +37,17 @@ EvaluatorScope::~EvaluatorScope() {
     g_override = m_previous;
 }
 
+const std::vector<ExpressionEvaluator::BuiltInName>& ExpressionEvaluator::builtInNames() {
+    static const std::vector<BuiltInName> none;
+    return none;
+}
+
+QString ExpressionEvaluator::builtInHelp(const QString&) { return {}; }
+
+ExpressionEvaluator::CustomProblems ExpressionEvaluator::customProblems(const Document&) {
+    return {};
+}
+
 QStringList ExpressionEvaluator::toolsPlugin(Document&, const QString& name, const QVariantMap&) {
     throw Error(QStringLiteral("Cannot find tools plugin '%1'").arg(name));
 }

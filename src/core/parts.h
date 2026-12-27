@@ -16,6 +16,8 @@
 // top level can be used in every data scope.
 #pragma once
 
+#include "core/customs.h"
+
 #include <QString>
 #include <QMap>
 #include <QStringList>
@@ -93,6 +95,9 @@ struct Analysis {
     bool operator==(const Analysis&) const = default;
 };
 
+// The words of an expression that can be names, in order: not attributes,
+// the names of keyword arguments, or within strings
+QStringList expressionWords(const QString& expr);
 // The parameters of `f` as they first appear in its expressions
 QStringList parameterOrder(const Function& f);
 // Names in `f`'s expressions that nothing else has: likely parameters
@@ -198,7 +203,19 @@ std::optional<FunctionPlot> functionPlot(const QString& name, const Function& f)
 std::map<QString, std::optional<Part>> definitionsToParts(const Document& doc, const QString& name,
                                                           const Part& part);
 
-// `stem`, or it with a number ("a2"), that no part or dataset has
+// Whether `name` can be that of a definition written as Veusz does: a
+// constant, or a function with its arguments ("f(x, *more)"); and that of a
+// module for one that imports ("scipy.special")
+bool validDefinitionName(const QString& name);
+bool validModuleName(const QString& name);
+// `list` with each definition after those it uses, as Python reads them;
+// otherwise in its order
+CustomList orderedDefinitions(const CustomList& list);
+// Definition `from` ("f(x)"; empty: a new one) made `to` = `value`, as it is
+// written, in one undo step. Throws feusz::Error if it cannot be.
+void changeDefinition(Document& doc, const QString& from, const QString& to, const QString& value);
+
+// `stem`, or it with a number ("a2"), that no part, dataset or definition has
 QString uniquePartName(const Document& doc, const QString& stem);
 
 } // namespace feusz

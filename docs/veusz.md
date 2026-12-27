@@ -202,8 +202,12 @@ have examples with numbers for many of these. See also
 ### Major
 
 - **Modes in one window.** The bar on the left switches between Plot, Data,
-  Variables, Functions and Analysis (Alt+1 to Alt+5). Veusz edits data in a
-  dialog and has no counterpart for the last three.
+  Variables, Functions, Analysis and Colors (Alt+1 to Alt+6). Veusz edits data
+  in a dialog and has no counterpart for Variables, Functions and Analysis.
+- **No dialog for custom definitions.** Constants, functions and imports are in
+  Variables and Functions, colors and colormaps in Colors. Those modes also list
+  the names expressions know by themselves, and copy definitions from other
+  documents.
 - **One toolbar that follows the mode** replaces the separate toolbars.
 - **Shapes and pictures are edited as in a presentation program.** They snap to
   the page, to ticks and to each other. You can move, resize and turn several
@@ -312,7 +316,7 @@ See [Variables, functions and analysis](reference.md#variables-functions-and-ana
 - **Three colour modes** for the parts of a plot: *Fixed*, *Series* (a place on
   a palette for each plot) and *Points* (a colour for each point). The main
   colour of a plot is no longer shown, but is kept in the file and still used.
-- **A palette editor** makes, imports and previews colour maps, also as people
+- **The Colors mode** makes, imports and previews colour maps, also as people
   with colour-vision deficiencies see them.
 - **Bindings.** The new widget `binding` gives one setting of several widgets
   the values of a dataset or list, and keeps them up to date.

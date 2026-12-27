@@ -354,7 +354,7 @@ The owner reshaped this design several times. The final model:
 - **Fixed:** a colour (`red`, `#rrggbb`, `theme3`, a custom name) or
   `auto`, which is Veusz' automatic colour. `auto` uses the theme
   colours, numbered over all plotters in the graph (`AutoColors`). Theme
-  colours and named colours are edited in Custom definitions → Colors.
+  colours and named colours are edited in the Colors mode.
 - **Series:** `auto:<palette>`, or `auto:-<palette>` for reversed.
   Plotters that use the same palette share it out in tree order,
   counted per palette, from 0.1 to 0.9 for continuous palettes. A
@@ -393,16 +393,28 @@ The owner reshaped this design several times. The final model:
   Transparency is added to them (`withTransparency()`); see §7.
 - **Palettes** are colour maps only. The categorical `theme:` palettes
   were removed, and old values are converted to `auto`.
-  - Edit → Palettes edits them: stops, interpolation in sRGB, OKLab,
+  - The Colors mode edits them: stops, interpolation in sRGB, OKLab,
     OKLCH or HSV, discrete or continuous, reverse, range.
   - Previews show three colour-vision types and greyscale.
   - Imports read GIMP `.gpl`, ParaView JSON and the library's JSON.
   - The library is `palettes/*.json` in the settings folder.
   - A JSON array of evenly spaced RGB or RGBA samples (channels 0–1)
-    imports as an sRGB map. See the matplotlib example in the README.
+    imports as an sRGB map. See the matplotlib example in
+    `docs/reference.md`.
   - In a document, a palette is a Veusz colormap plus Feusz' custom
     `palette` definition. Renaming a palette updates the settings that
     use it.
+
+- **Definitions in the modes (2026-12-27).** There is no dialog for custom
+  definitions or palettes.
+  - The names expressions know come from the evaluator (`builtInNames()`,
+    `driver.py`), so the list cannot be out of date. It is asked for only once
+    Variables or Functions is shown, as that starts Python.
+  - Definitions of another file are read as commands (`definitionfile.h`), never
+    run, and copied in one undo step. Of two with one name the user chooses
+    which stays, or a new name, which what is taken with it follows.
+  - Preferences keep Veusz' `custom_default` (all commands of that file) beside
+    Feusz' list `definitions_default` (only definitions are taken).
 
 ### 3.4 Bindings (2026-12-22 and 12-23)
 
@@ -693,7 +705,7 @@ arrangement as a whole is in §3.1):
 |---|---|---|---|
 | Properties: settings that open | A "+" in the label | An arrow at the left, in a narrow strip there only if a row opens | As in other trees |
 | Preferences | "Override system locale", a Plugins tab, Colors fourth | A choice of language, no plugins from files yet, Colors second | The language is chosen by itself |
-| Dialogs Custom definitions and Preferences | Larger | The size of their contents | Nothing is cut off |
+| Dialog Preferences | Larger | The size of their contents | Nothing is cut off |
 | Data > Filter | Boxes in a column Select | Boxes at the names | Nearer to what is chosen |
 | Data pane | A column File | A column Tags; the file is in the tip, and datasets can be grouped by it | Tags have no other place |
 | File menu | Print before Export | Export before Print | Export is used more |

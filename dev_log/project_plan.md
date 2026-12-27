@@ -441,11 +441,11 @@ as in Veusz.
   are given.
 
 **Screen.** The bar on the left switches between Plot, Data, Variables,
-Functions and Analysis (Alt+1 to Alt+5). The three new modes are laid out alike: a list
+Functions, Analysis and Colors (Alt+1 to Alt+6). The four new modes are laid out alike: a list
 with folders and states on the left, the editor in the middle, the page
 (or a preview of the part alone) and the uses on the right. The menus of today, such as Data → Operations,
-stay and lead to the new modes. Custom definitions keeps the imports and
-colours.
+stay and lead to the new modes. There is no dialog Custom definitions (2026-12-27):
+the imports are in Functions, the colours and palettes in Colors.
 
 **Files and commands**
 
@@ -460,7 +460,8 @@ SetToExpression('/page1/graph1/x/max', 'limit*1.1')
   keep their meaning (§3, principle 6), and what they make appears in
   the new modes.
 - Old definitions are shown as variables or functions. Others, such as
-  arrays, are kept as they are under "Other definitions".
+  arrays, are kept as they are under "Other definitions", and edited as
+  written.
 - Saving as `.vsz` writes variables and functions with `AddCustom`, the
   outputs of operations Veusz lacks as values, and the label functions as
   their present text. What is lost is reported.

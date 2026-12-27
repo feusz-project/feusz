@@ -8674,7 +8674,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
 </context>
 <context>
-    <name>feusz::app::PaletteDialog</name>
+    <name>feusz::app::PaletteEditor</name>
     <message>
         <source>Palettes</source>
         <translation type="unfinished"></translation>

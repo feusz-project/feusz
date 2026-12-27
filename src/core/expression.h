@@ -122,6 +122,29 @@ class ExpressionEvaluator {
 public:
     virtual ~ExpressionEvaluator() = default;
 
+    // (Feusz) The names expressions know without the document giving them:
+    // Python's and numpy's, and those of labels alone
+    struct BuiltInName {
+        QString name;
+        bool function = false; // (else a constant)
+        QString value;         // of a constant
+        QString signature;     // "sin(x, /, ...)"
+        QString summary;       // what it does, in a line
+        bool untrusted = false; // also in a document that is not trusted
+        bool labels = false;    // only in labels
+    };
+    // (by name; the same each time. Empty: no Python)
+    virtual const std::vector<BuiltInName>& builtInNames();
+    // all that is told of one of them
+    virtual QString builtInHelp(const QString& name);
+
+    // (Feusz) What is wrong with each of the document's imports and
+    // definitions (AddCustom()), in their order; empty: nothing
+    struct CustomProblems {
+        QStringList imports, definitions;
+    };
+    virtual CustomProblems customProblems(const Document& doc);
+
     // (Feusz) Runs `wait`, a wait for work on other threads that may
     // evaluate expressions, letting them: Python's evaluator releases the
     // GIL during it if this thread holds it (as in the console)

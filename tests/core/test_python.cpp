@@ -6,6 +6,7 @@
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
 #include "core/dataset.h"
+#include "core/definitionfile.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
@@ -2071,6 +2072,184 @@ private slots:
         const auto old = definitionPart(QStringLiteral("f(x, a)"), QStringLiteral("a*x"));
         QCOMPARE(std::get<Function>(*old).over, (QStringList{QStringLiteral("x"), QStringLiteral("a")}));
         QVERIFY(!definitionPart(QStringLiteral("f(*x)"), QStringLiteral("x")));
+    }
+
+    // the names expressions know by themselves, with what each does
+    void builtInNames() {
+        ExpressionEvaluator* ev = expressionEvaluator();
+        QVERIFY(ev);
+        const auto& names = ev->builtInNames();
+        const auto named = [&](const char* n) {
+            const auto it = std::find_if(names.begin(), names.end(), [&](const auto& b) {
+                return b.name == QLatin1String(n);
+            });
+            return it == names.end() ? ExpressionEvaluator::BuiltInName{} : *it;
+        };
+        const auto pi = named("pi");
+        QVERIFY(!pi.function && pi.untrusted && pi.value.startsWith(QLatin1String("3.14159")));
+        const auto sin = named("sin");
+        QVERIFY(sin.function && sin.untrusted && !sin.labels);
+        QVERIFY2(sin.signature.startsWith(QLatin1String("sin(x")), qPrintable(sin.signature));
+        QVERIFY2(sin.summary.contains(QLatin1String("sine")), qPrintable(sin.summary));
+        QVERIFY(ev->builtInHelp(QStringLiteral("sin")).size() > sin.summary.size());
+        QVERIFY(named("open").function && !named("open").untrusted);
+        QVERIFY(named("EQ").labels);
+        QVERIFY(named("nothing_such").name.isEmpty());
+        // (as they are used: each known to an expression, or not)
+        Document doc;
+        for (const auto& b : names)
+            if (!b.labels)
+                QVERIFY2(!b.untrusted || ev->knowsName(doc, b.name), qPrintable(b.name));
+        doc.setTrusted(true);
+        for (const auto& b : names)
+            if (!b.labels)
+                QVERIFY2(ev->knowsName(doc, b.name), qPrintable(b.name));
+    }
+
+    // definitions kept as they are written, each after those it uses, and
+    // what is wrong with each
+    void writtenDefinitions() {
+        Document doc;
+        using K = CustomKind;
+        const auto list = [&] {
+            QStringList out;
+            for (const auto& [n, v] : doc.customs(K::Definition))
+                out << n + QLatin1Char('=') + v.toString();
+            return out;
+        };
+        changeDefinition(doc, {}, QStringLiteral("b"), QStringLiteral("[1, 2]"));
+        changeDefinition(doc, {}, QStringLiteral("a"), QStringLiteral("[3]"));
+        changeDefinition(doc, QStringLiteral("b"), QStringLiteral("b"), QStringLiteral("a + [2]"));
+        QCOMPARE(list(), (QStringList{QStringLiteral("a=[3]"), QStringLiteral("b=a + [2]")}));
+        changeDefinition(doc, {}, QStringLiteral("f(x, *more)"), QStringLiteral("x + len(more)"));
+        ExpressionEvaluator* ev = expressionEvaluator();
+        QCOMPARE(ev->customProblems(doc).definitions, (QStringList{QString(), QString(), QString()}));
+        for (const auto& [n, v] : std::initializer_list<std::pair<const char*, const char*>>{
+                 {"1x", "1"}, {"c", " "}, {"a", "2"}, {"f", "2"}, {"lambda", "1"}, {"g(x", "1"},
+                 {"g(x, 2)", "1"}})
+            QVERIFY_THROWS_EXCEPTION(Error, changeDefinition(doc, {}, QLatin1String(n),
+                                                             QLatin1String(v)));
+        CommandInterface ci(doc);
+        ci.SetVariable(QStringLiteral("v"), 1);
+        QVERIFY_THROWS_EXCEPTION(Error, changeDefinition(doc, {}, QStringLiteral("v(*x)"),
+                                                         QStringLiteral("1")));
+        ci.AddCustom(QStringLiteral("definition"), QStringLiteral("bad"), QStringLiteral("1 +"));
+        ci.AddCustom(QStringLiteral("import"), QStringLiteral("math"), QStringLiteral("erf"));
+        ci.AddCustom(QStringLiteral("import"), QStringLiteral("os"), QStringLiteral("remove"));
+        const auto told = ev->customProblems(doc);
+        QCOMPARE(told.definitions.size(), 4);
+        QVERIFY(!told.definitions[3].isEmpty() && told.definitions[0].isEmpty());
+        QVERIFY2(told.imports[0].isEmpty(), qPrintable(told.imports[0]));
+        QVERIFY(!told.imports[1].isEmpty());
+        QCOMPARE(uniquePartName(doc, QStringLiteral("a")), QStringLiteral("a2"));
+        QVERIFY(validModuleName(QStringLiteral("my_mod2.sub3")));
+        for (const char* n : {"2mod", "a..b", "a b", ""})
+            QVERIFY(!validModuleName(QLatin1String(n)));
+        // (a circle stays as it is)
+        const CustomList circle{{QStringLiteral("p"), QStringLiteral("q")},
+                                {QStringLiteral("q"), QStringLiteral("p")}};
+        QCOMPARE(orderedDefinitions(circle).size(), size_t(2));
+    }
+
+    // definitions of a file taken into another document: read and not run
+    void definitionsFromFiles() {
+        using K = DefinitionItem::Kind;
+        using C = CustomKind;
+        const QString veusz = QStringLiteral(
+            "import os\n"
+            "AddCustom('import', 'math', 'erf')\n"
+            "AddCustom('constant', 'k', '2')\n"
+            "AddCustom('definition', 'list1', '[k2, 3]')\n"
+            "AddCustom('constant', 'k2', '5')\n"
+            "AddCustom('definition', 'f(x)', 'k*erf(x)')\n"
+            "AddCustom('definition', 'any(*x)', 'len(x)')\n"
+            "AddCustom('color', 'mine', '#102030')\n"
+            "AddCustom('colormap', 'grey', ((0, 0, 0), (9, 9, 9)))\n"
+            "Add('page', name='page1')\n"
+            "SetData('x', [1, 2])\n"
+            "for i in range(3):\n    AddCustom('constant', 'c%i' % i, '1')\n");
+        const auto places = [](const std::vector<DefinitionItem>& all, const QStringList& names) {
+            std::vector<size_t> out;
+            for (size_t i = 0; i < all.size(); ++i)
+                if (names.contains(all[i].name))
+                    out.push_back(i);
+            return out;
+        };
+        DefinitionFile file = readDefinitions(veusz);
+        QCOMPARE(file.warnings.size(), 1); // (the loop)
+        QVERIFY(file.contents->root()->children().empty() && file.contents->datasets().empty());
+        // a constant and a function as Feusz' own; a list, what it uses and
+        // *args as they are written
+        QVERIFY(file.contents->variable(QStringLiteral("k")));
+        QVERIFY(file.contents->function(QStringLiteral("f")));
+        QCOMPARE(file.contents->customs(C::Definition).size(), size_t(3));
+        const auto all = definitionsOf(*file.contents);
+        QCOMPARE(all.size(), size_t(8));
+        const auto item = [&](const char* n) { return all[places(all, {QLatin1String(n)}).at(0)]; };
+        QVERIFY(item("k2").written && !item("k").written);
+        QCOMPARE(item("list1").uses, places(all, {QStringLiteral("k2")}));
+        QCOMPARE(item("f").uses, places(all, {QStringLiteral("k"), QStringLiteral("math")}));
+        QVERIFY(item("mine").kind == K::Color && item("grey").kind == K::ColorMap);
+
+        // all of it, in one step
+        Document doc;
+        std::vector<size_t> every(all.size());
+        for (size_t i = 0; i < every.size(); ++i)
+            every[i] = i;
+        QCOMPARE(takeDefinitions(doc, *file.contents, every, IfThere::Keep), 8);
+        QVERIFY(doc.variable(QStringLiteral("k")) && doc.function(QStringLiteral("f")));
+        QStringList log;
+        QCOMPARE(expressionEvaluator()->customProblems(doc).definitions,
+                 (QStringList{QString(), QString(), QString()}));
+        QCOMPARE(doc.customs(C::Colormap).size(), size_t(1));
+        doc.undo();
+        QVERIFY(doc.parts().empty() && doc.customs(C::Import).empty() && !doc.canUndo());
+        doc.redo();
+        // again: nothing to do
+        file = readDefinitions(veusz);
+        QCOMPARE(takeDefinitions(doc, *file.contents, every, IfThere::Keep), 0);
+
+        // names used already: left, replaced, or the new ones renamed, and
+        // what uses them with them
+        CommandInterface ci(doc);
+        ci.SetVariable(QStringLiteral("k"), 7);
+        const auto fromFile = [&](const QStringList& names, IfThere there) {
+            file = readDefinitions(veusz);
+            return takeDefinitions(doc, *file.contents, places(definitionsOf(*file.contents), names),
+                                   there);
+        };
+        const QStringList names{QStringLiteral("k"), QStringLiteral("f"), QStringLiteral("mine")};
+        QCOMPARE(fromFile(names, IfThere::Keep), 0);
+        QCOMPARE(fromFile(names, IfThere::Rename), 3);
+        QCOMPARE(doc.variable(QStringLiteral("k"))->value, QStringLiteral("7"));
+        QCOMPARE(doc.variable(QStringLiteral("k3"))->value, QStringLiteral("2")); // (k2 is there)
+        QCOMPARE(doc.function(QStringLiteral("f2"))->exprs.first(), QStringLiteral("k3*erf(x)"));
+        QCOMPARE(doc.customs(C::Color).back().first, QStringLiteral("mine_2"));
+        QCOMPARE(fromFile(names, IfThere::Replace), 3);
+        QCOMPARE(doc.variable(QStringLiteral("k"))->value, QStringLiteral("2"));
+        QCOMPARE(doc.customs(C::Color).size(), size_t(2));
+
+        // a dataset is not replaced; a definition gives way to a variable
+        Document other;
+        CommandInterface co(other);
+        co.SetData(QStringLiteral("k"), QVariantList{1.0});
+        co.AddCustom(QStringLiteral("definition"), QStringLiteral("f(x)"), QStringLiteral("x"));
+        file = readDefinitions(veusz);
+        QCOMPARE(takeDefinitions(other, *file.contents, places(definitionsOf(*file.contents), names),
+                                 IfThere::Replace), 3);
+        QVERIFY(other.dataset(QStringLiteral("k")) && other.customs(C::Definition).empty());
+        QCOMPARE(other.function(QStringLiteral("f"))->exprs.first(), QStringLiteral("k3*erf(x)"));
+
+        // written and read again, for either program
+        for (const Dialect dialect : {Dialect::Feusz, Dialect::Veusz}) {
+            const DefinitionFile again = readDefinitions(definitionsFileText(doc, dialect));
+            QVERIFY2(again.warnings.isEmpty(), qPrintable(again.warnings.join(QLatin1Char('\n'))));
+            QCOMPARE(again.contents->parts().size(), doc.parts().size());
+            for (const C kind : {C::Definition, C::Import, C::Color, C::Colormap})
+                QCOMPARE(again.contents->customs(kind), doc.customs(kind));
+        }
+        QVERIFY_THROWS_EXCEPTION(Error, readDefinitionFile(QStringLiteral("no such file.fsz")));
+        QVERIFY_THROWS_EXCEPTION(Error, readDefinitions(QStringLiteral("SetVariable('a', (1")));
     }
 
     // EQ(): functions as formulas

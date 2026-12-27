@@ -45,18 +45,6 @@ QString partKind(const Part& part) {
 
 namespace {
 
-// The words of an expression that can be names, in order: not attributes,
-// the names of keyword arguments, or within strings
-QStringList expressionWords(const QString& expr) {
-    static const QRegularExpression re(QStringLiteral(
-        R"re('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`[^`]*`|\.\s*[A-Za-z_]\w*|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|([A-Za-z_]\w*)(?!\w)(?!\s*=(?!=)))re"));
-    QStringList out;
-    for (auto it = re.globalMatch(expr); it.hasNext();)
-        if (const QString w = it.next().captured(1); !w.isEmpty() && !out.contains(w))
-            out << w;
-    return out;
-}
-
 bool pythonWord(const QString& word) {
     static const QStringList reserved = QStringLiteral(
         "False None True and as assert async await break class continue def del elif else except "
@@ -66,6 +54,16 @@ bool pythonWord(const QString& word) {
 }
 
 } // namespace
+
+QStringList expressionWords(const QString& expr) {
+    static const QRegularExpression re(QStringLiteral(
+        R"re('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`[^`]*`|\.\s*[A-Za-z_]\w*|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|([A-Za-z_]\w*)(?!\w)(?!\s*=(?!=)))re"));
+    QStringList out;
+    for (auto it = re.globalMatch(expr); it.hasNext();)
+        if (const QString w = it.next().captured(1); !w.isEmpty() && !out.contains(w))
+            out << w;
+    return out;
+}
 
 QStringList parameterOrder(const Function& f) {
     QStringList out;
@@ -571,8 +569,8 @@ std::map<QString, std::optional<Part>> definitionsToParts(const Document& doc, c
             if (definitionName(n) == user)
                 made = definitionPart(n, value.toString());
         if (!made)
-            throw Error(QStringLiteral("\u201c%1\u201d in Custom definitions uses it, and can only "
-                                       "use other definitions there")
+            throw Error(QStringLiteral("\u201c%1\u201d uses it, and is written as Veusz does "
+                                       "(AddCustom): it can only use what is written so too")
                             .arg(user));
         out.emplace(user, std::move(made));
         todo += definitionUsers(doc, user);
@@ -580,9 +578,82 @@ std::map<QString, std::optional<Part>> definitionsToParts(const Document& doc, c
     return out;
 }
 
+bool validDefinitionName(const QString& name) {
+    // Veusz identifier_re and function_re
+    static const QRegularExpression re(
+        QStringLiteral(R"(^([A-Za-z_][A-Za-z0-9_]*)[ ]*(\(()"
+                       R"((?:[ ]*,?[ ]*[A-Za-z_][A-Za-z0-9_]*)*)"
+                       R"((?:[ ]*,?[ ]*\*[A-Za-z_][A-Za-z0-9_]*)?)"
+                       R"((?:[ ]*,?[ ]*\*\*[A-Za-z_][A-Za-z0-9_]*)?)"
+                       R"([ ]*)\))?$)"));
+    const auto m = re.match(name);
+    return m.hasMatch() && !pythonWord(m.captured(1));
+}
+
+bool validModuleName(const QString& name) {
+    // Veusz module_re
+    static const QRegularExpression re(
+        QStringLiteral(R"(^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$)"));
+    return re.match(name).hasMatch();
+}
+
+CustomList orderedDefinitions(const CustomList& list) {
+    std::map<QString, size_t> at;
+    for (size_t i = 0; i < list.size(); ++i)
+        if (!at.emplace(definitionName(list[i].first), i).second)
+            return list; // (one name twice: the order says which is meant)
+    CustomList out;
+    std::vector<bool> seen(list.size());
+    const std::function<void(size_t)> put = [&](size_t i) {
+        if (seen[i])
+            return;
+        seen[i] = true;
+        for (const QString& w : expressionWords(list[i].second.toString()))
+            if (const auto it = at.find(w); it != at.end())
+                put(it->second);
+        out.push_back(list[i]);
+    };
+    for (size_t i = 0; i < list.size(); ++i)
+        put(i);
+    return out;
+}
+
+void changeDefinition(Document& doc, const QString& from, const QString& to,
+                      const QString& value) {
+    const QString name = to.trimmed();
+    if (!validDefinitionName(name))
+        throw Error(QStringLiteral("'%1' is not a name, or a function with its arguments, such as "
+                                   "f(x, *more)").arg(to));
+    if (value.trimmed().isEmpty())
+        throw Error(QStringLiteral("'%1' needs an expression").arg(name));
+    CustomList list = doc.customs(CustomKind::Definition);
+    const auto is = [](const QString& n) { return [n](const auto& d) { return d.first == n; }; };
+    const auto old = from.isEmpty() ? list.end() : std::find_if(list.begin(), list.end(), is(from));
+    if (!from.isEmpty() && old == list.end())
+        throw Error(QStringLiteral("There is no definition '%1'").arg(from));
+    if (from.isEmpty() || definitionName(from) != definitionName(name))
+        if (doc.nameTaken(definitionName(name)) ||
+            std::any_of(list.begin(), list.end(), [&](const auto& d) {
+                return definitionName(d.first) == definitionName(name);
+            }))
+            throw Error(QStringLiteral("The name '%1' is used already").arg(definitionName(name)));
+    if (old == list.end())
+        list.emplace_back(name, value);
+    else
+        *old = {name, value};
+    doc.applyOperation(std::make_unique<OperationCustomsSet>(CustomKind::Definition,
+                                                             orderedDefinitions(list)));
+}
+
 QString uniquePartName(const Document& doc, const QString& stem) {
     QString name = stem;
-    for (int i = 2; doc.nameTaken(name); ++i)
+    const auto taken = [&](const QString& n) {
+        const CustomList& definitions = doc.customs(CustomKind::Definition);
+        return doc.nameTaken(n) ||
+               std::any_of(definitions.begin(), definitions.end(),
+                           [&](const auto& d) { return definitionName(d.first) == n; });
+    };
+    for (int i = 2; taken(name); ++i)
         name = stem + QString::number(i);
     return name;
 }

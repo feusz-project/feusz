@@ -46,10 +46,6 @@ public:
     bool isFunction() const;
     bool canFit() const;
 
-signals:
-    // (the definitions that are no function are edited there)
-    void customDefinitionsRequested();
-
 protected:
     QList<Row> rows() const override;
     void load(const QString& name) override;
@@ -59,10 +55,14 @@ protected:
     void copy(const QString& name, const QString& copy) override;
     void remove(const QString& name) override;
     void rename(const QString& from, const QString& to) override;
+    bool canCopy(const QString& name) const override;
+    bool tellsUses(const QString& name) const override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
     void commit();
+    void commitWritten();
+    void commitImport();
     void kindChosen(int index);
     void apply(const Function& f);
     void drawPreview();
@@ -77,7 +77,8 @@ private:
     QTableWidget *m_params, *m_domain;
     QLineEdit* m_format;
     QLabel *m_picture, *m_other;
-    QPushButton* m_custom;
+    // (a definition that is no function here, and an import)
+    QLineEdit *m_arguments, *m_written, *m_module, *m_symbols;
     QTimer* m_timer = nullptr;
     QToolButton* m_equal = nullptr;
     bool m_undrawn = false; // (while it was not shown)

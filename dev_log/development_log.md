@@ -2323,3 +2323,21 @@ approved it as the base from here on.
 - The styles are listed in the groups of the Insert menu, not by name.
 - The owner's ideas on SVG files with their document, dropped files, plugins and
   custom definitions are in `future_plan.md` §4 and §5.
+
+## 2026-12-27: custom definitions in the modes
+
+- Edit → Custom definitions and Edit → Palettes are gone. What they did is in
+  the modes; `AddCustom` and Veusz' files are as before.
+- Variables and Functions list the names expressions know, read-only, with what
+  each does and a mark at those an untrusted document may not use. The list and
+  the marks come from the evaluator.
+- "Other definitions" (arrays, `*args`) are edited as written, and imports are in
+  "From Python modules" of the Functions mode.
+- Definitions can be taken from any `.fsz` or `.vsz` file, chosen from a list with
+  what they use, and saved to one. The file is read as commands, never run.
+- The mode Colors (Alt+6) has the named colors and the color maps, with the
+  editor and library of the palette dialog. Named colors can be renamed, with the
+  settings that use them; before, a renamed one left them with a color that was
+  gone.
+- Preferences have one list of files for new documents. The file of Veusz'
+  `custom_default` is loaded as before and shown first in it.

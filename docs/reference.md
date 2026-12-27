@@ -5,8 +5,8 @@ For building, packaging and the Python module, see [Developing Feusz](developmen
 
 ## Variables, functions and analysis
 
-The bar on the left (Alt+1 to Alt+5) switches between Plot, Data, Variables,
-Functions and Analysis. For file exchange, see
+The bar on the left (Alt+1 to Alt+6) switches between Plot, Data, Variables,
+Functions, Analysis and Colors. For file exchange, see
 [Differences from Veusz](veusz.md).
 
 - **Variables**: a number with an error, a text or a date, also from data
@@ -21,6 +21,22 @@ Functions and Analysis. For file exchange, see
 - In Properties, a number, distance or colour can follow a variable:
   type `= limit*1.1`. Switches, choices and lists can too, from the menu
   of the setting: `n > 3`, `'dashed' if n > 3 else 'solid'`.
+
+**Built-in** in Variables and Functions lists the names expressions know by
+themselves, such as `pi` and `sin`, with what each does; the filter searches
+them too. The menu beside **New** has the rest:
+
+- lists, arrays and functions with arguments such as `*args`, written as Python;
+- in Functions, an import from a Python module. It is saved with the document.
+  A document you do not trust can only import from modules Feusz knows to be
+  safe;
+- **Import from a file…**, which lists the definitions in a `.fsz` or `.vsz`
+  document and copies those you choose, with what they use. The document's
+  Python code is not run;
+- **Save all to a file…**, for such an import.
+
+To start new documents with definitions, list their files in Edit > Preferences,
+on the tab New documents.
 
 These modes show a preview of the item beside the editor, or the page
 instead. "Add to:" on the toolbar only chooses a graph; the buttons beside it
@@ -52,9 +68,17 @@ script, `Path(__file__).parent` is its own folder.
 | Keys | |
 |---|---|
 | Ctrl+Shift+P | Find a command, a widget, data, a variable or a function |
-| Alt+1 to Alt+5 | The modes; Ctrl+E goes between Plot and the last one |
+| Alt+1 to Alt+6 | The modes; Ctrl+E goes between Plot and the last one |
 | Alt+Left, Alt+Right | Back and forward through what you looked at |
 | Ctrl+F5 | Run the last Python file again |
+
+## Colours
+
+The Colors mode (Alt+6) has the named colors and the color maps of a document.
+Plots follow a named color or map when you change or rename it. The built-in
+color maps cannot be changed: **Duplicate** makes a copy that can. The menu
+beside **New** imports maps from files and keeps them in your library for other
+documents.
 
 ## Dataset folders and colour maps
 
@@ -67,7 +91,8 @@ same settings and each needs a unique destination folder.
 
 To import a matplotlib colour map, save evenly spaced RGB or RGBA
 samples to JSON in a Python environment with matplotlib and numpy.
-Choose **Import** in the palette editor and select the JSON file.
+In the Colors mode, choose **Import color maps…** from the menu beside **New**
+and select the JSON file.
 
 ```python
 import json

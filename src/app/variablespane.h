@@ -8,7 +8,6 @@
 #include "partspane.h"
 
 class QComboBox;
-class QPushButton;
 
 namespace feusz::app {
 
@@ -21,10 +20,6 @@ public:
     explicit VariablesPane(Document* doc, QWidget* parent = nullptr);
     ~VariablesPane() override;
 
-signals:
-    // (the definitions that are no variable are edited there)
-    void customDefinitionsRequested();
-
 protected:
     QList<Row> rows() const override;
     void load(const QString& name) override;
@@ -35,12 +30,13 @@ protected:
 
 private:
     void commit();
+    void commitWritten();
 
     QComboBox* m_kind;
     QLineEdit *m_value, *m_error;
     QComboBox* m_format;
     QLabel *m_shown, *m_other;
-    QPushButton* m_custom;
+    QLineEdit* m_written; // (a definition that is no variable)
 };
 
 } // namespace feusz::app

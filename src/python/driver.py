@@ -1524,6 +1524,8 @@ def _add_definition(ctx, name, val, trusted, log):
         log.append("Error evaluating '%s': '%s'" % (target, e))
 
 _contexts = {}
+# what is wrong with each import and each definition of these
+_context_problems = {}
 
 def _context(trusted, imports, definitions):
     key = (trusted, imports, definitions)
@@ -1531,13 +1533,19 @@ def _context(trusted, imports, definitions):
     if entry is None:
         if len(_contexts) > 32:
             _contexts.clear()
+            _context_problems.clear()
         log = []
         ctx = _base_context(trusted)
-        for module, val in imports:
-            _add_import(ctx, module, val, trusted, log)
-        for name, val in definitions:
-            _add_definition(ctx, name, val, trusted, log)
+        problems = ([], [])
+        for add, items, told in ((_add_import, imports, problems[0]),
+                                 (_add_definition, definitions, problems[1])):
+            for name, val in items:
+                own = []
+                add(ctx, name, val, trusted, own)
+                log += own
+                told.append('; '.join(own))
         entry = _contexts[key] = (ctx, log)
+        _context_problems[key] = problems
     return entry
 
 def _evaluate(ctx, names, trusted, expr, part, parametric=None, ds=None):
@@ -2141,6 +2149,103 @@ def evaluate_points(expr, variables, outputs, imports, definitions, trusted):
 def knows_name(name, imports, definitions, trusted):
     ctx = _context(bool(trusted), tuple(map(tuple, imports)), tuple(map(tuple, definitions)))[0]
     return name in _allowed_names(ctx) or hasattr(builtins, name)
+
+def custom_problems(imports, definitions, trusted):
+    key = (bool(trusted), tuple(map(tuple, imports)), tuple(map(tuple, definitions)))
+    _context(*key)
+    return _context_problems[key]
+
+# What labels have beside what every expression has (evaluate_text())
+_LABEL_FUNCTIONS = {
+    'BASENAME': ('BASENAME()', 'The name of the document\'s file, without its folder'),
+    'DATA': ("DATA(name, part='data')",
+             "The values of a dataset, or its errors ('serr', 'perr', 'nerr')"),
+    'DATE': ('DATE(fmt=None)', "Today, or as fmt says ('%d.%m.%Y')"),
+    'EQ': ("EQ(f, how='values')",
+           "A function as a formula; with how='symbols', its parameters by name"),
+    'ESCAPE': ('ESCAPE(text)', 'Text without the meaning of \\, _, ^, { and } in labels'),
+    'FILENAME': ('FILENAME()', "The name of the document's file, with its folder"),
+    'LANG': ('LANG({"en": ..., "de": ...})', 'The text for the language in use'),
+    'SETTING': ('SETTING(path)', "The value of a setting, such as '/page1/width'"),
+    'SUMMARY': ('SUMMARY(operation)', 'What an operation of the Analysis mode gives'),
+    'TIME': ('TIME(fmt=None)', "The time now, or as fmt says ('%H:%M')"),
+}
+_OWN_NAMES = {
+    'ENVIRON': ('', 'The environment variables of the computer, by name'),
+    'os_path_dirname': ('os_path_dirname(path)', 'The folder of a file'),
+    'os_path_join': ('os_path_join(folder, name)', 'The path of a file in a folder'),
+    'veusz_markercodes': ('', 'The names of the markers'),
+}
+# (for the console, not for an expression)
+_NOT_LISTED = frozenset(('breakpoint', 'copyright', 'credits', 'exit', 'help', 'input',
+                         'license', 'quit'))
+
+def _signature_and_summary(name, val):
+    """How `val` is called and what it does, from what it says of itself."""
+    import inspect
+    try:
+        lines = inspect.cleandoc(val.__doc__ or '').split('\n')
+    except Exception:
+        lines = ['']
+    signature = ''
+    # (numpy's begin with it, some on several lines or in several forms)
+    if lines[0].startswith(name + '('):
+        depth = 0
+        while lines:
+            line = lines.pop(0).strip()
+            if not signature or depth > 0:
+                signature += (' ' if signature else '') + line
+                depth += line.count('(') - line.count(')')
+            if not lines or not lines[0].strip():
+                break
+    if not signature:
+        try:
+            signature = name + str(inspect.signature(val))
+        except Exception:
+            signature = name + '(...)'
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    paragraph = []
+    for line in lines:
+        if not line.strip():
+            break
+        paragraph.append(line.strip())
+    return signature, ' '.join(paragraph)
+
+def builtin_names():
+    """The names expressions know by themselves: (name, whether it is a
+    function, its value, how it is called, what it does, whether an untrusted
+    document has it, whether only labels do)"""
+    every, safe = _base_context(True), _allowed_names(_base_context(False))
+    for name, val in builtins.__dict__.items():
+        if (callable(val) and name[:1].islower() and name not in _NOT_LISTED and
+                name not in every):
+            every[name] = val
+    out = []
+    for name, val in every.items():
+        if name[:1] == '_':
+            continue
+        if name in _OWN_NAMES:
+            signature, summary = _OWN_NAMES[name]
+        elif callable(val):
+            signature, summary = _signature_and_summary(name, val)
+        else:
+            signature, summary = '', ''
+        value = '' if callable(val) or name in _OWN_NAMES else repr(val)
+        out.append((name, callable(val), value, signature, summary, name in safe, False))
+    for name, (signature, summary) in _LABEL_FUNCTIONS.items():
+        out.append((name, True, '', signature, summary, True, True))
+    out.sort(key=lambda n: (n[0].lower(), n[0]))
+    return out
+
+def builtin_help(name):
+    import inspect
+    if name in _LABEL_FUNCTIONS or name in _OWN_NAMES:
+        return ''
+    val = _base_context(True).get(name, builtins.__dict__.get(name))
+    if not callable(val):
+        return ''
+    return inspect.cleandoc(val.__doc__ or '')
 
 def is_straight_line(expr, variable):
     """(Feusz, plan 7.6) whether `expr` is a + b*variable, by its text"""

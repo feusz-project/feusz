@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "palettedialog.h"
+#include "paletteeditor.h"
 
-#include "customdialog.h"
 #include "teardown.h"
 
 #include "core/document.h"
+#include "core/error.h"
 #include "core/operations.h"
 #include "core/pyrepr.h"
 #include "core/setting.h"
@@ -12,34 +12,23 @@
 #include "render/colormap.h"
 #include "render/style.h"
 
-#include <QAbstractTableModel>
 #include <QColorDialog>
 #include <QComboBox>
-#include <QDesktopServices>
-#include <QDialogButtonBox>
 #include <QDir>
 #include <QDoubleSpinBox>
-#include <QFileDialog>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QImage>
 #include <QLabel>
-#include <QLineEdit>
-#include <QListWidget>
-#include <QMenu>
-#include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
-#include <QTabWidget>
-#include <QTableView>
 #include <QTableWidget>
-#include <QToolButton>
-#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -53,7 +42,7 @@ namespace {
 
 using Kind = CustomKind;
 
-QIcon swatch(const QColor& c) {
+QPixmap swatchPixmap(const QColor& c) {
     QPixmap p(16, 12);
     p.fill(Qt::transparent);
     QPainter painter(&p);
@@ -63,7 +52,7 @@ QIcon swatch(const QColor& c) {
     painter.fillRect(p.rect(), c);
     painter.setPen(Qt::black);
     painter.drawRect(p.rect().adjusted(0, 0, -1, -1));
-    return QIcon(p);
+    return p;
 }
 
 // The list of a kind with `name`'s entry replaced (appended if none;
@@ -91,29 +80,48 @@ CustomList without(CustomList list, const QString& name) {
     return list;
 }
 
-// The definition of any palette name (render::paletteNames())
-PaletteDef anyDef(const Document& doc, const QString& name) {
-    if (auto def = render::documentPaletteDef(doc, name))
-        return *def;
-    return PaletteDef::fromColorMap(render::colorMap(doc, name, false));
-}
-
 void evenOut(PaletteDef& def) {
     const size_t n = def.stops.size();
     for (size_t i = 0; i < n; ++i)
         def.stops[i].place = n > 1 ? double(i) / double(n - 1) : 0.;
 }
 
+// The colour the preview and the lists show at `f` (0 to 1)
+QColor shownColor(const PaletteDef& def, double f) {
+    if (def.discrete && !def.stops.empty())
+        return def.stops[std::min(size_t(f * double(def.stops.size())), def.stops.size() - 1)].color;
+    return def.colorAt(f);
+}
+
 } // namespace
 
-QString PaletteDialog::libraryDir() {
+QIcon colorSwatch(const QColor& c) { return QIcon(swatchPixmap(c)); }
+
+QIcon paletteSwatch(const PaletteDef& def) {
+    constexpr int w = 40, h = 12;
+    QImage img(w, h, QImage::Format_ARGB32);
+    for (int x = 0; x < w; ++x) {
+        const QColor c = shownColor(def, (x + 0.5) / w);
+        for (int y = 0; y < h; ++y)
+            img.setPixelColor(x, y, c);
+    }
+    return QIcon(QPixmap::fromImage(img));
+}
+
+PaletteDef paletteDefinition(const Document& doc, const QString& name) {
+    if (auto def = render::documentPaletteDef(doc, name))
+        return *def;
+    return PaletteDef::fromColorMap(render::colorMap(doc, name, false));
+}
+
+QString paletteLibraryDir() {
     return QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
         .filePath(QStringLiteral("palettes"));
 }
 
-std::vector<std::pair<QString, QString>> PaletteDialog::libraryPalettes() {
+std::vector<std::pair<QString, QString>> libraryPalettes() {
     std::vector<std::pair<QString, QString>> out;
-    const QDir dir(libraryDir());
+    const QDir dir(paletteLibraryDir());
     for (const QString& f : dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
         QFile file(dir.filePath(f));
         if (!file.open(QIODevice::ReadOnly))
@@ -126,72 +134,9 @@ std::vector<std::pair<QString, QString>> PaletteDialog::libraryPalettes() {
     return out;
 }
 
-PaletteDialog::PaletteDialog(Document* doc, QWidget* parent) : QDialog(parent), m_doc(doc) {
-    setObjectName(QStringLiteral("PaletteDialog"));
-    setWindowTitle(tr("Palettes"));
-    resize(760, 520);
-
-    auto* tabs = new QTabWidget(this);
-
-    // ---- palettes
-    auto* page = new QWidget(tabs);
-    m_list = new QListWidget(page);
-    m_list->setObjectName(QStringLiteral("PaletteList"));
-    m_source = new QComboBox(page);
-    m_source->setObjectName(QStringLiteral("PaletteSource"));
-    m_source->setToolTip(tr("The palette a new one starts as"));
-    auto* add = new QPushButton(tr("&Add"), page);
-    add->setObjectName(QStringLiteral("PaletteAdd"));
-    add->setToolTip(tr("Add a palette to the document, a copy of the one chosen beside"));
-    m_remove = new QPushButton(tr("&Remove"), page);
-    m_remove->setObjectName(QStringLiteral("PaletteRemove"));
-    auto* import = new QPushButton(tr("&Import…"), page);
-    import->setObjectName(QStringLiteral("PaletteImport"));
-    import->setToolTip(tr("Import a GIMP palette (.gpl), ParaView map or sampled matplotlib "
-                          "RGB or RGBA table (.json, values from 0 to 1)"));
-    auto* toLibrary = new QPushButton(tr("Save to &library"), page);
-    toLibrary->setObjectName(QStringLiteral("PaletteToLibrary"));
-    toLibrary->setToolTip(tr("Keep this palette for other documents"));
-    m_fromLibrary = new QToolButton(page);
-    m_fromLibrary->setObjectName(QStringLiteral("PaletteFromLibrary"));
-    m_fromLibrary->setText(tr("From library"));
-    m_fromLibrary->setPopupMode(QToolButton::InstantPopup);
-    auto* libraryMenu = new QMenu(m_fromLibrary);
-    m_fromLibrary->setMenu(libraryMenu);
-    connect(libraryMenu, &QMenu::aboutToShow, this, [this, libraryMenu] {
-        libraryMenu->clear();
-        const auto palettes = libraryPalettes();
-        if (palettes.empty())
-            libraryMenu->addAction(tr("(none saved)"))->setEnabled(false);
-        for (const auto& [name, file] : palettes)
-            libraryMenu->addAction(name, this, [this, f = file] {
-                if (const QString e = importFile(f); !e.isEmpty())
-                    QMessageBox::warning(this, tr("Palettes"), e);
-            });
-        libraryMenu->addSeparator();
-        libraryMenu->addAction(tr("Open library folder"), this, [] {
-            QDir().mkpath(libraryDir());
-            QDesktopServices::openUrl(QUrl::fromLocalFile(libraryDir()));
-        });
-    });
-
-    auto* left = new QVBoxLayout;
-    left->addWidget(m_list, 1);
-    auto* addRow = new QHBoxLayout;
-    addRow->addWidget(m_source, 1);
-    addRow->addWidget(add);
-    left->addLayout(addRow);
-    auto* fileRow = new QHBoxLayout;
-    fileRow->addWidget(import);
-    fileRow->addWidget(m_remove);
-    left->addLayout(fileRow);
-    auto* libRow = new QHBoxLayout;
-    libRow->addWidget(toLibrary);
-    libRow->addWidget(m_fromLibrary);
-    left->addLayout(libRow);
-
-    m_name = new QLineEdit(page);
-    m_name->setObjectName(QStringLiteral("PaletteName"));
+PaletteEditor::PaletteEditor(Document* doc, QWidget* parent) : QWidget(parent), m_doc(doc) {
+    setObjectName(QStringLiteral("PaletteEditor"));
+    auto* page = this;
     m_kind = new QComboBox(page);
     m_kind->setObjectName(QStringLiteral("PaletteKind"));
     m_kind->addItem(tr("Continuous"));
@@ -210,6 +155,7 @@ PaletteDialog::PaletteDialog(Document* doc, QWidget* parent) : QDialog(parent), 
     m_stops->setObjectName(QStringLiteral("PaletteStops"));
     m_stops->setHorizontalHeaderLabels({tr("Place"), tr("Color")});
     m_stops->horizontalHeader()->setStretchLastSection(true);
+    m_stops->setMinimumHeight(260);
     m_stops->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_stops->setSelectionMode(QAbstractItemView::SingleSelection);
     auto* stopAdd = new QPushButton(tr("Add stop"), page);
@@ -223,9 +169,13 @@ PaletteDialog::PaletteDialog(Document* doc, QWidget* parent) : QDialog(parent), 
     even->setToolTip(tr("Space the stops evenly"));
     auto* invert = new QPushButton(tr("Invert"), page);
     invert->setObjectName(QStringLiteral("PaletteInvert"));
-    auto* stopButtons = new QHBoxLayout;
-    for (QPushButton* b : {stopAdd, stopRemove, stopColor, even, invert})
-        stopButtons->addWidget(b);
+    // (two in a row: the editor is narrow)
+    auto* stopButtons = new QGridLayout;
+    int place = 0;
+    for (QPushButton* b : {stopAdd, stopRemove, stopColor, even, invert}) {
+        stopButtons->addWidget(b, place / 2, place % 2);
+        ++place;
+    }
     m_start = new QDoubleSpinBox(page);
     m_start->setObjectName(QStringLiteral("RangeStart"));
     m_end = new QDoubleSpinBox(page);
@@ -241,8 +191,7 @@ PaletteDialog::PaletteDialog(Document* doc, QWidget* parent) : QDialog(parent), 
     range->addWidget(new QLabel(tr("to"), page));
     range->addWidget(m_end);
     range->addStretch();
-    m_onPalette = {m_name,  m_remove,   m_kind,    m_space, m_stops, stopAdd,  stopRemove,
-                   stopColor, even, invert, m_start, m_end,   toLibrary};
+    m_previewArea = new QWidget(page);
     m_vision = new QComboBox(page);
     m_vision->setObjectName(QStringLiteral("PreviewVision"));
     m_vision->addItem(tr("Normal vision"), QString());
@@ -254,48 +203,19 @@ PaletteDialog::PaletteDialog(Document* doc, QWidget* parent) : QDialog(parent), 
     m_preview->setObjectName(QStringLiteral("PalettePreview"));
     m_preview->setMinimumHeight(48);
 
-    auto* form = new QFormLayout;
-    form->addRow(tr("&Name:"), m_name);
+    auto* form = new QFormLayout(page);
+    form->setContentsMargins(0, 0, 0, 0);
     form->addRow(tr("&Kind:"), m_kind);
     form->addRow(tr("&Blending:"), m_space);
     form->addRow(tr("Stops:"), m_stops);
     form->addRow(QString(), stopButtons);
-    form->addRow(tr("Series &range:"), range);
-    form->addRow(tr("&Preview:"), m_vision);
-    form->addRow(QString(), m_preview);
-    auto* columns = new QHBoxLayout(page);
-    columns->addLayout(left, 2);
-    columns->addLayout(form, 3);
-    tabs->addTab(page, tr("Palettes"));
-
-
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::close);
-    auto* layout = new QVBoxLayout(this);
-    layout->addWidget(tabs, 1);
-    layout->addWidget(buttons);
+    form->addRow(tr("Series range:"), range);
+    auto* seen = new QVBoxLayout(m_previewArea);
+    seen->setContentsMargins(0, 0, 0, 0);
+    seen->addWidget(m_vision, 0, Qt::AlignLeft);
+    seen->addWidget(m_preview);
 
     // ---- behaviour
-    connect(m_list, &QListWidget::currentRowChanged, this, [this] { showCurrent(); });
-    connect(add, &QPushButton::clicked, this, [this] {
-        const QString src = m_source->currentText();
-        addPalette(src, anyDef(*m_doc, src));
-    });
-    connect(m_remove, &QPushButton::clicked, this, &PaletteDialog::removeCurrent);
-    connect(import, &QPushButton::clicked, this, [this] {
-        const QString f = QFileDialog::getOpenFileName(
-            this, tr("Import palettes"), {},
-            tr("Palettes (*.gpl *.json);;All files (*)"));
-        if (f.isEmpty())
-            return;
-        if (const QString e = importFile(f); !e.isEmpty())
-            QMessageBox::warning(this, tr("Palettes"), e);
-    });
-    connect(toLibrary, &QPushButton::clicked, this, [this] {
-        if (const QString e = saveToLibrary(); !e.isEmpty())
-            QMessageBox::warning(this, tr("Palettes"), e);
-    });
-    connect(m_name, &QLineEdit::editingFinished, this, [this] { rename(m_name->text().trimmed()); });
     auto edited = [this] {
         if (!m_updating)
             commit(editedDef());
@@ -312,13 +232,14 @@ PaletteDialog::PaletteDialog(Document* doc, QWidget* parent) : QDialog(parent), 
     connect(m_stops, &QTableWidget::itemChanged, this, [this, edited](QTableWidgetItem* item) {
         if (m_updating)
             return;
+        m_listed.reset(); // (listed as it is understood)
         if (item->column() == 1) {
             // a colour typed: kept if it is one
             const QColor c = render::DocColors::parse(item->text());
             m_updating = true;
             if (c.isValid()) {
                 item->setData(Qt::UserRole, c);
-                item->setIcon(swatch(c));
+                item->setIcon(colorSwatch(c));
             } else {
                 item->setText(render::colorName(item->data(Qt::UserRole).value<QColor>()));
             }
@@ -379,85 +300,50 @@ PaletteDialog::PaletteDialog(Document* doc, QWidget* parent) : QDialog(parent), 
         commit(editedDef().inverted());
         showCurrent();
     });
-    // (undo and other changes to the document show here)
-    connect(m_doc, &Document::changed, this, [this] {
-        if (m_updating)
-            return;
-        refreshList();
-    });
-
-    m_source->addItems(render::paletteNames(*m_doc));
-    m_source->setCurrentText(QStringLiteral("viridis"));
-    refreshList();
 }
 
-PaletteDialog::~PaletteDialog() { disconnectChildren(this); }
+PaletteEditor::~PaletteEditor() { disconnectChildren(this); }
 
-QString PaletteDialog::current() const {
-    const QListWidgetItem* item = m_list->currentItem();
-    return item ? item->data(Qt::UserRole).toString() : QString();
-}
-
-void PaletteDialog::setCurrent(const QString& name) {
-    for (int i = 0; i < m_list->count(); ++i)
-        if (m_list->item(i)->data(Qt::UserRole).toString() == name) {
-            m_list->setCurrentRow(i);
-            return;
-        }
-}
-
-void PaletteDialog::refreshList() {
-    const QString was = current();
-    const bool updating = m_updating;
-    m_updating = true;
-    m_list->clear();
-    QStringList seen;
-    for (const auto& [name, value] : m_doc->customs(Kind::Colormap)) {
-        if (seen.contains(name))
-            continue;
-        seen << name;
-        auto* item = new QListWidgetItem(name, m_list);
-        item->setData(Qt::UserRole, name);
+void PaletteEditor::setCurrent(const QString& name) {
+    if (m_updating) // (its own change)
+        return;
+    m_current = name;
+    setEnabled(!name.isEmpty());
+    if (!name.isEmpty()) {
+        showCurrent();
+        return;
     }
-    m_updating = updating;
-    // (the document's colour theme, Veusz' automatic colours, is edited
-    // in Custom definitions → Colors, theme1, theme2, …)
-    setCurrent(seen.contains(was) ? was : seen.value(0));
-    const bool any = !seen.isEmpty();
-    for (QWidget* e : m_onPalette)
-        e->setEnabled(any);
-    if (!any) {
-        m_name->clear();
-        m_stops->setRowCount(0);
-        m_preview->clear();
-    }
-    showCurrent();
+    m_stops->setRowCount(0);
+    m_listed.reset();
+    m_preview->clear();
 }
 
-void PaletteDialog::showCurrent() {
-    const QString name = current();
+void PaletteEditor::showCurrent() {
+    const QString& name = m_current;
     if (name.isEmpty())
         return;
-    m_def = anyDef(*m_doc, name);
+    m_def = paletteDefinition(*m_doc, name);
     const bool updating = m_updating;
     m_updating = true;
-    m_name->setText(name);
-    m_name->setEnabled(true);
-    m_remove->setEnabled(true);
     m_kind->setCurrentIndex(m_def.discrete ? 1 : 0);
-    m_kind->setEnabled(true);
     m_space->setCurrentIndex(m_space->findData(int(m_def.space)));
     m_space->setEnabled(!m_def.discrete);
     m_start->setValue(m_def.start);
     m_end->setValue(m_def.end);
     m_start->setEnabled(!m_def.discrete);
     m_end->setEnabled(!m_def.discrete);
+    if (m_listed == m_def) {
+        m_updating = updating;
+        updatePreview();
+        return;
+    }
+    m_listed = m_def;
     m_stops->setRowCount(int(m_def.stops.size()));
     m_stops->setColumnHidden(0, m_def.discrete);
     for (size_t i = 0; i < m_def.stops.size(); ++i) {
         const auto& s = m_def.stops[i];
         m_stops->setItem(int(i), 0, new QTableWidgetItem(QString::number(s.place, 'g', 6)));
-        auto* c = new QTableWidgetItem(swatch(s.color), render::colorName(s.color));
+        auto* c = new QTableWidgetItem(colorSwatch(s.color), render::colorName(s.color));
         c->setData(Qt::UserRole, s.color);
         m_stops->setItem(int(i), 1, c);
     }
@@ -465,7 +351,7 @@ void PaletteDialog::showCurrent() {
     updatePreview();
 }
 
-PaletteDef PaletteDialog::editedDef() const {
+PaletteDef PaletteEditor::editedDef() const {
     PaletteDef def = m_def;
     def.discrete = m_kind->currentIndex() == 1;
     def.space = PaletteDef::Space(m_space->currentData().toInt());
@@ -483,20 +369,14 @@ PaletteDef PaletteDialog::editedDef() const {
     return def;
 }
 
-void PaletteDialog::updatePreview() {
+void PaletteEditor::updatePreview() {
     const PaletteDef def = editedDef();
     const QString vision = m_vision->currentData().toString();
     constexpr int w = 320, h = 44, series = 6;
     QImage img(w, h, QImage::Format_ARGB32);
     img.fill(Qt::white);
     for (int x = 0; x < w; ++x) {
-        const double f = (x + 0.5) / w;
-        QColor c;
-        if (def.discrete && !def.stops.empty())
-            c = def.stops[std::min(size_t(f * double(def.stops.size())), def.stops.size() - 1)].color;
-        else
-            c = def.colorAt(f);
-        c = render::simulateVision(c, vision);
+        const QColor c = render::simulateVision(shownColor(def, (x + 0.5) / w), vision);
         for (int y = 0; y < 24; ++y)
             img.setPixelColor(x, y, c);
     }
@@ -515,13 +395,13 @@ void PaletteDialog::updatePreview() {
     m_preview->setPixmap(QPixmap::fromImage(img));
 }
 
-void PaletteDialog::commit(const PaletteDef& def) {
-    const QString name = current();
+void PaletteEditor::commit(const PaletteDef& def) {
+    const QString name = m_current;
     if (name.isEmpty() || def.stops.empty())
         return;
     m_updating = true;
     {
-        auto op = std::make_unique<OperationMultiple>(QStringLiteral("edit palette"));
+        auto op = std::make_unique<OperationMultiple>(QStringLiteral("edit color map"));
         op->add(std::make_unique<OperationCustomsSet>(
             Kind::Colormap, replaced(m_doc->customs(Kind::Colormap), name, def.colorMapValue())));
         op->add(std::make_unique<OperationCustomsSet>(
@@ -546,11 +426,9 @@ QString paletteBaseName(const QString& base) {
     return b.isEmpty() ? QStringLiteral("palette") : b;
 }
 
-} // namespace
-
-QString PaletteDialog::uniqueName(const QString& base) const {
+QString uniqueName(const Document& doc, const QString& base) {
     const QString b = paletteBaseName(base);
-    QStringList taken = render::paletteNames(*m_doc);
+    QStringList taken = render::paletteNames(doc);
     taken << render::kThemePalette;
     if (!taken.contains(b))
         return b;
@@ -561,131 +439,164 @@ QString PaletteDialog::uniqueName(const QString& base) const {
     }
 }
 
-QString PaletteDialog::addPalette(const QString& name, const PaletteDef& def) {
-    const QString unique = uniqueName(name);
-    m_updating = true;
-    auto op = std::make_unique<OperationMultiple>(QStringLiteral("add palette"));
-    CustomList maps = m_doc->customs(Kind::Colormap);
-    maps.emplace_back(unique, def.colorMapValue());
-    CustomList defs = m_doc->customs(Kind::Palette);
-    defs.emplace_back(unique, def.toVariant());
-    op->add(std::make_unique<OperationCustomsSet>(Kind::Colormap, std::move(maps)));
-    op->add(std::make_unique<OperationCustomsSet>(Kind::Palette, std::move(defs)));
-    m_doc->applyOperation(std::move(op));
-    m_updating = false;
-    refreshList();
-    setCurrent(unique);
-    m_source->clear();
-    m_source->addItems(render::paletteNames(*m_doc));
-    return unique;
-}
+using SettingChanges = std::vector<std::pair<QString, QVariant>>;
 
-void PaletteDialog::rename(const QString& to) {
-    const QString from = current();
-    if (from.isEmpty() || to.trimmed().isEmpty())
-        return;
-    if (paletteBaseName(to) == from) {
-        m_name->setText(from); // (as it is)
-        return;
-    }
-    const QString unique = uniqueName(to);
-    auto renamed = [&](CustomList list) {
-        for (auto& c : list)
-            if (c.first == from)
-                c.first = unique;
-        return list;
-    };
-    m_updating = true;
-    auto op = std::make_unique<OperationMultiple>(QStringLiteral("rename palette"));
-    op->add(std::make_unique<OperationCustomsSet>(Kind::Colormap,
-                                                  renamed(m_doc->customs(Kind::Colormap))));
-    op->add(std::make_unique<OperationCustomsSet>(Kind::Palette,
-                                                  renamed(m_doc->customs(Kind::Palette))));
-    // the settings that name it (palettes, colour maps, colours of an
-    // element's palette "auto:<name>", and those of the style sheet) name
-    // it still
-    const auto renamedColor = [&](const QString& v) {
-        const QString palette = render::elementPalette(v);
-        return palette == from                      ? QStringLiteral("auto:") + unique
-               : palette == QLatin1Char('-') + from ? QStringLiteral("auto:-") + unique
-                                                    : v;
-    };
-    // (the lists of lines and fills: tuples with a colour in each)
-    std::function<QVariant(const QVariant&)> renamedIn = [&](const QVariant& v) -> QVariant {
+// The settings of the widgets and of the style sheet with a value `changed`
+// gives another for: a color, or the name of a map (`map`). The lists of
+// lines and fills are tuples with a color in each.
+SettingChanges changedColors(const Document& doc, const QString& map, const QString& newMap,
+                             const std::function<QString(const QString&)>& changed) {
+    std::function<QVariant(const QVariant&)> changedIn = [&](const QVariant& v) -> QVariant {
         if (v.metaType() == QMetaType::fromType<QString>())
-            return renamedColor(v.toString());
+            return changed(v.toString());
         QVariantList items;
         if (!pySequence(v, &items))
             return v;
         for (QVariant& item : items)
-            item = renamedIn(item);
+            item = changedIn(item);
         if (v.metaType() == QMetaType::fromType<PyTuple>())
             return QVariant::fromValue(PyTuple{items});
         return items;
     };
-    std::vector<std::pair<QString, QVariant>> changes;
+    SettingChanges out;
     std::function<void(const Widget&)> walk = [&](const Widget& w) {
         w.settings().forEachSetting([&](const Setting* s) {
             if (s->state().reference || s->state().expression)
                 return;
             const QString cls = s->spec().cls;
             const QString v = s->value().toString();
-            if ((cls == QLatin1String("Palette") || cls == QLatin1String("Colormap")) && v == from)
-                changes.emplace_back(s->path(), unique);
-            else if (cls == QLatin1String("Color") && renamedColor(v) != v)
-                changes.emplace_back(s->path(), renamedColor(v));
-            else if (cls == QLatin1String("LineSet") || cls == QLatin1String("FillSet"))
-                if (const QVariant to = renamedIn(s->value()); pyRepr(to) != pyRepr(s->value()))
-                    changes.emplace_back(s->path(), to);
+            if (cls == QLatin1String("Palette") || cls == QLatin1String("Colormap")) {
+                if (!map.isEmpty() && v == map)
+                    out.emplace_back(s->path(), newMap);
+            } else if (cls == QLatin1String("Color")) {
+                if (changed(v) != v)
+                    out.emplace_back(s->path(), changed(v));
+            } else if (cls == QLatin1String("LineSet") || cls == QLatin1String("FillSet")) {
+                if (const QVariant to = changedIn(s->value()); pyRepr(to) != pyRepr(s->value()))
+                    out.emplace_back(s->path(), to);
+            }
         });
         for (const auto& c : w.children())
             walk(*c);
     };
-    walk(*m_doc->root());
-    for (const auto& [p, v] : changes)
-        op->add(OperationSettingSet::value(p, v));
-    m_doc->applyOperation(std::move(op));
-    m_updating = false;
-    refreshList();
-    setCurrent(unique);
+    walk(*doc.root());
+    return out;
 }
 
-void PaletteDialog::removeCurrent() {
-    const QString name = current();
-    if (name.isEmpty())
-        return;
-    m_updating = true;
-    auto op = std::make_unique<OperationMultiple>(QStringLiteral("remove palette"));
-    op->add(std::make_unique<OperationCustomsSet>(Kind::Colormap,
-                                                  without(m_doc->customs(Kind::Colormap), name)));
-    op->add(std::make_unique<OperationCustomsSet>(Kind::Palette,
-                                                  without(m_doc->customs(Kind::Palette), name)));
-    m_doc->applyOperation(std::move(op));
-    m_updating = false;
-    refreshList();
+// ... that name map `from`: palettes, color maps, and the colors of an
+// element's palette "auto:<name>"
+SettingChanges paletteChanges(const Document& doc, const QString& from, const QString& to) {
+    return changedColors(doc, from, to, [&](const QString& v) {
+        const QString palette = render::elementPalette(v);
+        return palette == from                      ? QStringLiteral("auto:") + to
+               : palette == QLatin1Char('-') + from ? QStringLiteral("auto:-") + to
+                                                    : v;
+    });
 }
 
-QString PaletteDialog::importFile(const QString& filename) {
+SettingChanges colorChanges(const Document& doc, const QString& from, const QString& to) {
+    return changedColors(doc, {}, {}, [&](const QString& v) { return v == from ? to : v; });
+}
+
+QStringList paths(const SettingChanges& changes) {
+    QStringList out;
+    for (const auto& [path, value] : changes)
+        out << path;
+    return out;
+}
+
+CustomList renamed(CustomList list, const QString& from, const QString& to) {
+    for (auto& c : list)
+        if (c.first == from)
+            c.first = to;
+    return list;
+}
+
+} // namespace
+
+QString addPalette(Document& doc, const QString& name, const PaletteDef& def) {
+    const QString unique = uniqueName(doc, name);
+    auto op = std::make_unique<OperationMultiple>(QStringLiteral("add color map"));
+    CustomList maps = doc.customs(Kind::Colormap);
+    maps.emplace_back(unique, def.colorMapValue());
+    CustomList defs = doc.customs(Kind::Palette);
+    defs.emplace_back(unique, def.toVariant());
+    op->add(std::make_unique<OperationCustomsSet>(Kind::Colormap, std::move(maps)));
+    op->add(std::make_unique<OperationCustomsSet>(Kind::Palette, std::move(defs)));
+    doc.applyOperation(std::move(op));
+    return unique;
+}
+
+QString renamePalette(Document& doc, const QString& from, const QString& to) {
+    if (to.trimmed().isEmpty() || paletteBaseName(to) == from)
+        return from; // (as it is)
+    const QString unique = uniqueName(doc, to);
+    auto op = std::make_unique<OperationMultiple>(QStringLiteral("rename color map"));
+    for (const Kind kind : {Kind::Colormap, Kind::Palette})
+        op->add(std::make_unique<OperationCustomsSet>(kind,
+                                                      renamed(doc.customs(kind), from, unique)));
+    for (const auto& [path, value] : paletteChanges(doc, from, unique))
+        op->add(OperationSettingSet::value(path, value));
+    doc.applyOperation(std::move(op));
+    return unique;
+}
+
+void renameColor(Document& doc, const QString& from, const QString& to) {
+    const QString name = to.trimmed();
+    const CustomList& colors = doc.customs(Kind::Color);
+    if (name.isEmpty() || name.startsWith(QLatin1Char('#')) || name == QLatin1String("auto") ||
+        name.startsWith(QLatin1String("auto:")))
+        throw Error(QStringLiteral("'%1' cannot be the name of a color").arg(to));
+    if (std::any_of(colors.begin(), colors.end(), [&](const auto& c) { return c.first == name; }))
+        throw Error(QStringLiteral("There is a color named '%1' already").arg(name));
+    CustomList list = renamed(colors, from, name);
+    for (auto& c : list) // (a color given as another)
+        if (c.second.toString() == from)
+            c.second = name;
+    auto op = std::make_unique<OperationMultiple>(QStringLiteral("rename color"));
+    op->add(std::make_unique<OperationCustomsSet>(Kind::Color, std::move(list)));
+    for (const auto& [path, value] : colorChanges(doc, from, name))
+        op->add(OperationSettingSet::value(path, value));
+    doc.applyOperation(std::move(op));
+}
+
+// (to a name nothing has: those that would change)
+QStringList paletteUses(const Document& doc, const QString& name) {
+    return paths(paletteChanges(doc, name, QStringLiteral("feusz another name")));
+}
+
+QStringList colorUses(const Document& doc, const QString& name) {
+    return paths(colorChanges(doc, name, QStringLiteral("feusz another name")));
+}
+
+void removePalette(Document& doc, const QString& name) {
+    auto op = std::make_unique<OperationMultiple>(QStringLiteral("remove color map"));
+    for (const Kind kind : {Kind::Colormap, Kind::Palette})
+        op->add(std::make_unique<OperationCustomsSet>(kind, without(doc.customs(kind), name)));
+    doc.applyOperation(std::move(op));
+}
+
+QString importPaletteFile(Document& doc, const QString& filename, QStringList* added) {
     const render::ImportedPalettes got = render::importPalettes(filename);
     if (!got.error.isEmpty())
         return got.error;
-    for (const auto& [name, def] : got.palettes)
-        addPalette(name, def);
+    for (const auto& [name, def] : got.palettes) {
+        const QString made = addPalette(doc, name, def);
+        if (added)
+            *added << made;
+    }
     return {};
 }
 
-QString PaletteDialog::saveToLibrary() {
-    const QString name = current();
-    if (name.isEmpty())
-        return tr("No palette chosen");
-    if (!QDir().mkpath(libraryDir()))
-        return tr("Cannot make the folder '%1'").arg(libraryDir());
+QString savePaletteToLibrary(const Document& doc, const QString& name) {
+    if (!QDir().mkpath(paletteLibraryDir()))
+        return PaletteEditor::tr("Cannot make the folder '%1'").arg(paletteLibraryDir());
     QString file = name;
     file.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.-]")), QStringLiteral("_"));
-    QSaveFile f(QDir(libraryDir()).filePath(file + QStringLiteral(".json")));
+    QSaveFile f(QDir(paletteLibraryDir()).filePath(file + QStringLiteral(".json")));
     if (!f.open(QIODevice::WriteOnly))
         return f.errorString();
-    f.write(editedDef().toJson(name));
+    f.write(paletteDefinition(doc, name).toJson(name));
     if (!f.commit())
         return f.errorString();
     return {};

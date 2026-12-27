@@ -25,8 +25,9 @@ add_library(feusz_gui STATIC
     analysispane.h analysispane.cpp
     reloaddialog.h reloaddialog.cpp
     capturedialog.h capturedialog.cpp
-    customdialog.h customdialog.cpp
-    palettedialog.h palettedialog.cpp
+    definitionsdialog.h definitionsdialog.cpp
+    paletteeditor.h paletteeditor.cpp
+    colorspane.h colorspane.cpp
     recentfilesbutton.h recentfilesbutton.cpp
     exportdialog.h exportdialog.cpp
     backgroundwork.h backgroundwork.cpp

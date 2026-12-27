@@ -2,6 +2,7 @@
 #include "partspane.h"
 #include "icons.h"
 
+#include "definitionsdialog.h"
 #include "pageview.h"
 #include "teardown.h"
 #include "uicolors.h"
@@ -17,6 +18,7 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QEvent>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -24,8 +26,12 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QFontDatabase>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSaveFile>
 #include <QScopeGuard>
 #include <QScopedValueRollback>
 #include <QScrollArea>
@@ -89,7 +95,16 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
     m_duplicate->setObjectName(QStringLiteral("DuplicatePart"));
     m_remove = new QPushButton(tr("Delete"), left);
     m_remove->setObjectName(QStringLiteral("DeletePart"));
-    for (QPushButton* b : {m_new, m_duplicate, m_remove})
+    m_more = new QToolButton(left);
+    m_more->setObjectName(QStringLiteral("MoreParts"));
+    m_more->setAutoRaise(true);
+    m_more->setText(QStringLiteral("⋯"));
+    m_more->setPopupMode(QToolButton::InstantPopup);
+    m_more->setStyleSheet(QStringLiteral("QToolButton::menu-indicator{image:none}"));
+    m_more->setToolTip(tr("What else can be made here, and files"));
+    m_more->setAccessibleName(tr("More"));
+    m_more->hide();
+    for (QWidget* b : std::initializer_list<QWidget*>{m_new, m_more, m_duplicate, m_remove})
         buttons->addWidget(b);
     ll->addLayout(buttons);
     m_filter = new QLineEdit(left);
@@ -130,6 +145,29 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
             [this] { emit nameRequested(madeBy(*m_doc, m_current)); });
     m_editorLayout->addLayout(m_form);
     ml->addWidget(m_editor);
+    // what is told of a name expressions know by themselves
+    m_builtIn = new QWidget(middle);
+    m_builtIn->setObjectName(QStringLiteral("BuiltInName"));
+    auto* bl = new QVBoxLayout(m_builtIn);
+    bl->setContentsMargins(0, 0, 0, 0);
+    m_builtInCall = new QLabel(m_builtIn);
+    m_builtInCall->setObjectName(QStringLiteral("BuiltInCall"));
+    m_builtInCall->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    m_builtInText = new QLabel(m_builtIn);
+    m_builtInText->setObjectName(QStringLiteral("BuiltInText"));
+    for (QLabel* l : {m_builtInCall, m_builtInText}) {
+        l->setTextFormat(Qt::PlainText);
+        l->setWordWrap(true);
+        l->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+        bl->addWidget(l);
+    }
+    m_builtInHelp = new QPlainTextEdit(m_builtIn);
+    m_builtInHelp->setObjectName(QStringLiteral("BuiltInHelp"));
+    m_builtInHelp->setReadOnly(true);
+    m_builtInHelp->setFont(m_builtInCall->font());
+    m_builtInHelp->setMinimumHeight(300);
+    bl->addWidget(m_builtInHelp, 1);
+    ml->addWidget(m_builtIn, 1);
     m_problem = new QLabel(middle);
     m_problem->setObjectName(QStringLiteral("PartProblem"));
     m_problem->setWordWrap(true);
@@ -236,11 +274,16 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
         loadCurrent();
     });
     connect(m_list, &QTreeWidget::itemCollapsed, this, [this](QTreeWidgetItem* i) {
+        if (m_updating)
+            return;
         if (const QString f = i->data(0, FolderRole).toString(); !m_collapsed.contains(f))
             m_collapsed << f;
     });
     connect(m_list, &QTreeWidget::itemExpanded, this,
-            [this](QTreeWidgetItem* i) { m_collapsed.removeAll(i->data(0, FolderRole).toString()); });
+            [this](QTreeWidgetItem* i) {
+                if (!m_updating) // (not opened by the filter)
+                    m_collapsed.removeAll(i->data(0, FolderRole).toString());
+            });
     const auto go = [this](QListWidgetItem* item) {
         if (const QString path = item->data(NameRole).toString(); !path.isEmpty())
             emit widgetRequested(path);
@@ -268,10 +311,66 @@ QMenu* PartsPane::newMenu() {
     return m_new->menu();
 }
 
+QMenu* PartsPane::moreMenu() {
+    if (!m_more->menu()) {
+        m_more->setMenu(new QMenu(m_more));
+        m_more->menu()->setObjectName(QStringLiteral("MorePartsMenu"));
+        m_more->menu()->setToolTipsVisible(true);
+        m_more->show();
+        // (the list is as wide as its buttons need)
+        m_more->parentWidget()->layout()->activate();
+        resetLayout();
+    }
+    return m_more->menu();
+}
+
+void PartsPane::addFileActions(const QList<DefinitionItem::Kind>& kinds) {
+    if (!moreMenu()->isEmpty())
+        moreMenu()->addSeparator();
+    QAction* in = moreMenu()->addAction(tr("Import from a file…"), this, [this, kinds] {
+        finishTyping();
+        const QString f = QFileDialog::getOpenFileName(this, tr("Import definitions"), {},
+                                                       DefinitionsDialog::filter());
+        if (f.isEmpty())
+            return;
+        DefinitionsDialog d(m_doc, kinds, this);
+        if (const QString e = d.open(f); !e.isEmpty()) {
+            QMessageBox::warning(this, tr("Error - Feusz"),
+                                 tr("Unable to load '%1'\n\n%2").arg(f, e));
+            return;
+        }
+        if (d.exec() != QDialog::Accepted)
+            return;
+        emit message(tr("%n definition(s) imported (undo takes them back).", nullptr, d.taken()));
+        selectTaken(d.first());
+    });
+    in->setObjectName(QStringLiteral("ImportDefinitions"));
+    in->setToolTip(tr("Variables, functions and colors of another document of Feusz or Veusz"));
+    QAction* out = moreMenu()->addAction(tr("Save all to a file…"), this, [this] {
+        finishTyping();
+        const QString f = QFileDialog::getSaveFileName(
+            this, tr("Save definitions"), {},
+            tr("Feusz document (*.fsz)") + QStringLiteral(";;") + tr("Veusz document (*.vsz)"));
+        if (f.isEmpty())
+            return;
+        QSaveFile file(f);
+        if (!file.open(QIODevice::WriteOnly) ||
+            file.write(definitionsFileText(*m_doc, dialectOfFile(f)).toUtf8()) < 0 ||
+            !file.commit()) {
+            QMessageBox::critical(this, tr("Error - Feusz"),
+                                  tr("Unable to save '%1'\n\n%2").arg(f, file.errorString()));
+            return;
+        }
+        emit message(tr("The document's variables, functions and colors were saved."));
+    });
+    out->setObjectName(QStringLiteral("SaveDefinitions"));
+    out->setToolTip(tr("This document's variables, functions, imports and colors, for others"));
+}
+
 QStringList PartsPane::names() const {
     QStringList out;
     forEachItem(m_list->invisibleRootItem(), [&](QTreeWidgetItem* i) {
-        if (i->data(0, NameRole).isValid())
+        if (i->data(0, NameRole).isValid() && !isBuiltIn(i->data(0, NameRole).toString()))
             out << i->data(0, NameRole).toString();
     });
     return out;
@@ -286,6 +385,10 @@ void PartsPane::documentChanged() {
 
 void PartsPane::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
+    if (m_listBuiltIns == BuiltIns::Wanted) {
+        m_listBuiltIns = BuiltIns::Listed;
+        m_dirty = true;
+    }
     if (m_dirty)
         refresh();
     else
@@ -374,7 +477,8 @@ void PartsPane::updatePage() {
     m_page->setPagePath(shown);
     m_page->setPreview(m_usedIn, m_target);
     m_pageTitle->setText(shown.isEmpty()      ? tr("No page yet")
-                         : m_current.isEmpty() ? shown.mid(1)
+                         : m_current.isEmpty() || isBuiltIn(m_current) || !tellsUses(m_current)
+                             ? shown.mid(1)
                          : m_usedIn.isEmpty()  ? tr("%1 (it is not on it)").arg(shown.mid(1))
                                                : shown.mid(1));
 }
@@ -385,11 +489,99 @@ void PartsPane::refresh() {
     loadCurrent();
 }
 
+void PartsPane::listBuiltIns(bool functions) {
+    m_listBuiltIns = BuiltIns::Wanted;
+    m_builtInFunctions = functions;
+    collapseAtFirst(tr("Built-in"));
+}
+
+QTreeWidgetItem* PartsPane::builtInItem(const QString& filter) {
+    ExpressionEvaluator* evaluator = expressionEvaluator();
+    if (m_listBuiltIns != BuiltIns::Listed || !evaluator)
+        return nullptr;
+    const auto& all = evaluator->builtInNames();
+    if (m_allBuiltIns.isEmpty())
+        for (const auto& b : all)
+            if (b.function == m_builtInFunctions)
+                m_allBuiltIns << b.name;
+    // (the document's own go before them)
+    QSet<QString> taken;
+    const auto take = [&](const QString& name) {
+        if (m_allBuiltIns.contains(name))
+            taken << name;
+    };
+    for (const auto& kv : m_doc->datasetsByName())
+        take(kv.first);
+    for (const auto& kv : m_doc->parts())
+        take(kv.first);
+    for (const auto& [name, value] : m_doc->customs(CustomKind::Definition))
+        take(definitionName(name));
+    // (many: made again only for another list)
+    const QColor faint = palette().color(QPalette::Disabled, QPalette::Text);
+    QStringList key(taken.begin(), taken.end());
+    key.sort();
+    key << filter << (m_doc->isTrusted() ? QStringLiteral("trusted") : faint.name());
+    if (key == m_builtInKey)
+        return m_builtInGroup.release();
+    m_builtInKey = key;
+    m_builtIns = m_allBuiltIns;
+    m_builtIns.subtract(taken);
+    auto group = std::make_unique<QTreeWidgetItem>(QStringList{tr("Built-in")});
+    group->setData(0, FolderRole, QLatin1Char('\n') + group->text(0));
+    for (const auto& b : all) {
+        const QString& told = b.value.isEmpty() ? b.summary : b.value;
+        if (!m_builtIns.contains(b.name) || (!filter.isEmpty() &&
+                                             !b.name.contains(filter, Qt::CaseInsensitive) &&
+                                             !told.contains(filter, Qt::CaseInsensitive)))
+            continue;
+        auto* item = new QTreeWidgetItem(group.get(), {b.name, told});
+        item->setData(0, NameRole, b.name);
+        item->setToolTip(0, b.signature.isEmpty() ? b.name : b.signature);
+        item->setToolTip(1, told);
+        if (!b.untrusted && !m_doc->isTrusted())
+            for (int c : {0, 1})
+                item->setForeground(c, faint);
+    }
+    return group->childCount() ? group.release() : nullptr;
+}
+
+void PartsPane::loadBuiltIn() {
+    const bool shown = isBuiltIn(m_current);
+    m_builtIn->setVisible(shown);
+    if (!shown)
+        return;
+    for (const auto& b : expressionEvaluator()->builtInNames()) {
+        if (b.name != m_current)
+            continue;
+        m_builtInCall->setText(b.signature);
+        m_builtInCall->setVisible(!b.signature.isEmpty());
+        QStringList told;
+        if (!b.value.isEmpty())
+            told << QStringLiteral("%1 = %2").arg(b.name, b.value);
+        if (!b.summary.isEmpty())
+            told << b.summary;
+        if (b.labels)
+            told << tr("Only in labels: %{{ … }}%.");
+        if (!b.untrusted)
+            told << tr("Only in documents that are trusted.");
+        m_builtInText->setText(told.join(QStringLiteral("\n\n")));
+    }
+    const QString help = expressionEvaluator()->builtInHelp(m_current);
+    m_builtInHelp->setVisible(!help.isEmpty());
+    if (m_builtInHelp->toPlainText() != help)
+        m_builtInHelp->setPlainText(help);
+}
+
 void PartsPane::rebuildList() {
     const QScopedValueRollback<bool> updating(m_updating, true);
     const int scrolled = m_list->verticalScrollBar()->value();
-    m_list->clear();
     const QString filter = m_filter->text().trimmed();
+    // (kept while the rest is made again, unless it changes)
+    if (m_builtInShown) {
+        m_builtInGroup.reset(m_list->takeTopLevelItem(m_list->indexOfTopLevelItem(m_builtInShown)));
+        m_builtInShown = nullptr;
+    }
+    m_list->clear();
     std::map<QString, QTreeWidgetItem*> folders;
     const std::function<QTreeWidgetItem*(const QString&)> folder =
         [&](const QString& path) -> QTreeWidgetItem* {
@@ -409,7 +601,8 @@ void PartsPane::rebuildList() {
     QTreeWidgetItem* chosen = nullptr;
     for (const Row& r : rows()) {
         found = found || r.name == m_current;
-        if (!filter.isEmpty() && !r.name.contains(filter, Qt::CaseInsensitive) &&
+        const QString& label = r.label.isEmpty() ? r.name : r.label;
+        if (!filter.isEmpty() && !label.contains(filter, Qt::CaseInsensitive) &&
             !r.value.contains(filter, Qt::CaseInsensitive))
             continue;
         QTreeWidgetItem* in = nullptr;
@@ -420,16 +613,19 @@ void PartsPane::rebuildList() {
             if (!g) {
                 g = new QTreeWidgetItem(m_list, {r.group});
                 g->setData(0, FolderRole, QLatin1Char('\n') + r.group);
-                g->setExpanded(!m_collapsed.contains(QLatin1Char('\n') + r.group));
+                g->setExpanded(!filter.isEmpty() ||
+                               !m_collapsed.contains(QLatin1Char('\n') + r.group));
                 g->setFirstColumnSpanned(true);
             }
             in = g;
         }
         auto* item = new QTreeWidgetItem(
-            in, {r.group.isEmpty() ? datapath::leafOf(r.name) : r.name,
+            in, {r.group.isEmpty() ? datapath::leafOf(label) : label,
                  r.problem.isEmpty() ? r.value : r.problem});
         item->setData(0, NameRole, r.name);
-        item->setToolTip(0, r.note.isEmpty() ? r.name : r.note);
+        if (!r.icon.isNull())
+            item->setIcon(0, r.icon);
+        item->setToolTip(0, r.note.isEmpty() ? label : r.note);
         item->setToolTip(1, item->text(1));
         if (!r.problem.isEmpty())
             item->setForeground(1, errorTextColor());
@@ -441,6 +637,18 @@ void PartsPane::rebuildList() {
         if (r.name == m_current)
             chosen = item;
     }
+    if (QTreeWidgetItem* group = builtInItem(filter)) {
+        m_builtInShown = group;
+        m_list->addTopLevelItem(group);
+        group->setFirstColumnSpanned(true);
+        group->setExpanded(!filter.isEmpty() ||
+                           !m_collapsed.contains(group->data(0, FolderRole).toString()));
+        if (!found && !m_current.isEmpty())
+            for (int i = 0; i < group->childCount() && !chosen; ++i)
+                if (group->child(i)->data(0, NameRole).toString() == m_current)
+                    chosen = group->child(i);
+    }
+    found = found || isBuiltIn(m_current);
     if (!found)
         m_current.clear();
     if (chosen)
@@ -465,9 +673,9 @@ void PartsPane::choose(const QString& name) {
 bool PartsPane::select(const QString& name) {
     if (m_dirty)
         rebuildList();
-    if (!names().contains(name) && !m_filter->text().isEmpty())
+    if (!has(name) && !m_filter->text().isEmpty())
         m_filter->clear(); // (it may hide it)
-    if (!names().contains(name))
+    if (!has(name))
         return false;
     choose(name);
     m_dirty = false;
@@ -480,8 +688,9 @@ void PartsPane::loadCurrent() {
     const QScopedValueRollback<bool> updating(m_updating, true);
     m_editor->setVisible(!m_current.isEmpty());
     m_empty->setVisible(m_current.isEmpty());
-    m_duplicate->setEnabled(!m_current.isEmpty());
-    m_remove->setEnabled(!m_current.isEmpty());
+    const bool builtIn = isBuiltIn(m_current);
+    m_duplicate->setEnabled(!m_current.isEmpty() && !builtIn && canCopy(m_current));
+    m_remove->setEnabled(!m_current.isEmpty() && !builtIn && canChange(m_current));
     const QString operation = m_current.isEmpty() ? QString() : madeBy(*m_doc, m_current);
     m_madeBy->setVisible(!operation.isEmpty());
     m_madeBy->setText(tr("Made by %1: go there").arg(operation));
@@ -489,10 +698,12 @@ void PartsPane::loadCurrent() {
         m_remove->setEnabled(false);
     m_name->setEnabled(true);
     if (!m_name->hasFocus() || !m_name->isModified())
-        m_name->setText(m_current);
+        m_name->setText(shownName(m_current));
     showProblem({});
-    load(m_current);
-    if (!operation.isEmpty())
+    m_form->setRowVisible(m_name, true);
+    load(builtIn ? QString() : m_current);
+    loadBuiltIn();
+    if (!operation.isEmpty() || builtIn || !canChange(m_current))
         m_name->setEnabled(false);
     updateUses();
     emit shown(m_current);
@@ -534,9 +745,13 @@ void PartsPane::finishTyping() {
 }
 
 QString PartsPane::addNew() {
+    return addMade([this] { return create(); });
+}
+
+QString PartsPane::addMade(const std::function<QString()>& make) {
     finishTyping();
     QString made;
-    if (!attempt([&] { made = create(); }))
+    if (!attempt([&] { made = make(); }) || made.isEmpty())
         return {};
     m_dirty = true;
     select(made);
@@ -547,9 +762,9 @@ QString PartsPane::addNew() {
 
 void PartsPane::duplicateCurrent() {
     finishTyping();
-    if (m_current.isEmpty())
+    if (m_current.isEmpty() || isBuiltIn(m_current) || !canCopy(m_current))
         return;
-    const QString made = uniquePartName(*m_doc, m_current);
+    const QString made = copyKey(m_current);
     if (!attempt([&] { copy(m_current, made); }))
         return;
     m_dirty = true;
@@ -557,34 +772,47 @@ void PartsPane::duplicateCurrent() {
 }
 
 void PartsPane::removeCurrent() {
-    if (m_current.isEmpty())
+    if (m_current.isEmpty() || isBuiltIn(m_current) || !canChange(m_current))
         return;
     const QString name = m_current;
-    const auto uses = datasetReferences(*m_doc, name).size();
+    const auto places = uses(name).size();
     if (!attempt([&] { remove(name); }))
         return;
     m_dirty = true;
     if (isVisible())
         refresh();
-    if (uses > 0)
+    if (places > 0)
         emit message(tr("“%1” was deleted; %n place(s) used it (undo brings it back).", nullptr,
-                        int(uses))
-                         .arg(name));
+                        int(places))
+                         .arg(shownName(name)));
 }
 
 void PartsPane::renameCurrent(const QString& name) {
     const QString to = name.trimmed();
-    if (m_current.isEmpty() || to == m_current)
+    if (m_current.isEmpty() || to == shownName(m_current) || isBuiltIn(m_current) ||
+        !canChange(m_current))
         return;
     const QString from = m_current;
     m_name->setModified(false);
     if (!attempt([&] { rename(from, to); })) {
-        m_name->setText(from);
+        m_name->setText(shownName(from));
         return;
     }
     m_dirty = true;
-    select(datapath::canonical(to));
+    select(renamedKey(from, to));
 }
+
+QString PartsPane::renamedKey(const QString&, const QString& to) const {
+    return datapath::canonical(to);
+}
+
+QString PartsPane::copyKey(const QString& key) const { return uniquePartName(*m_doc, key); }
+
+std::vector<DatasetReference> PartsPane::uses(const QString& name) const {
+    return datasetReferences(*m_doc, name);
+}
+
+QStringList PartsPane::inputsOf(const QString& name) const { return partInputs(*m_doc, name); }
 
 void PartsPane::updateUses() {
     m_inputs->clear();
@@ -595,17 +823,18 @@ void PartsPane::updateUses() {
             fitRows(l);
         m_inputsTitle->setVisible(m_inputs->count() > 0);
         m_inputsTitle->setText(tr("Uses"));
-        m_usagesTitle->setVisible(!m_current.isEmpty());
+        m_usagesTitle->setVisible(!m_current.isEmpty() && !isBuiltIn(m_current) &&
+                                  tellsUses(m_current));
         m_usagesTitle->setText(m_usages->count() ? tr("Used in") : tr("Not used yet"));
         updatePage();
     });
-    if (m_current.isEmpty())
+    if (m_current.isEmpty() || isBuiltIn(m_current))
         return;
-    for (const QString& n : partInputs(*m_doc, m_current)) {
+    for (const QString& n : inputsOf(m_current)) {
         auto* item = new QListWidgetItem(n, m_inputs);
         item->setData(TargetRole, n);
     }
-    std::vector<DatasetReference> references = datasetReferences(*m_doc, m_current);
+    std::vector<DatasetReference> references = uses(m_current);
     // (an operation is used where what it makes is)
     if (m_doc->analysis(m_current))
         for (const QString& n : analysisOutputs(*m_doc, m_current))
@@ -630,11 +859,20 @@ void PartsPane::updateUses() {
                 if (m_doc->findWidget(path))
                     break;
             }
-            item = new QListWidgetItem(
-                QStringLiteral("%1 — %2").arg(path.section(QLatin1Char('/'), -1), r.what), m_usages);
-            item->setData(NameRole, path);
-            if (!m_usedIn.contains(path))
-                m_usedIn << path;
+            const bool widget = m_doc->findWidget(path) != nullptr;
+            const bool styles = r.where.startsWith(QLatin1String("/StyleSheet/"));
+            item = new QListWidgetItem(QStringLiteral("%1 — %2").arg(
+                                           widget   ? path.section(QLatin1Char('/'), -1)
+                                           : styles ? tr("Default styles")
+                                                    : tr("Document"),
+                                           r.what),
+                                       m_usages);
+            // (what is no widget cannot be shown on a page)
+            if (widget) {
+                item->setData(NameRole, path);
+                if (!m_usedIn.contains(path))
+                    m_usedIn << path;
+            }
         }
         item->setToolTip(r.where);
     }

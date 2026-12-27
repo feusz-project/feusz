@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "preferencesdialog.h"
 
+#include "definitionsdialog.h"
+
 #include "core/preferences.h"
 #include "core/spec.h"
 #include "mainwindow.h"
@@ -302,20 +304,53 @@ PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
     // Veusz "New documents" tab
     auto* newDocs = new QWidget(tabs);
     auto* files = new QGroupBox(
-        tr("Default stylesheet and custom definition files to load in new documents"), newDocs);
+        tr("What new documents start with"), newDocs);
     m_stylesheet = new QLineEdit(prefs.value(QStringLiteral("stylesheet_default")).toString());
     m_stylesheet->setObjectName(QStringLiteral("StylesheetDefault"));
     m_stylesheet->setToolTip(tr("A stylesheet file name specified here will be automatically "
                                 "loaded when creating a new document."));
-    m_custom = new QLineEdit(prefs.value(QStringLiteral("custom_default")).toString());
-    m_custom->setObjectName(QStringLiteral("CustomDefault"));
-    m_custom->setToolTip(tr("A custom definition file name specified here will be "
-                            "automatically loaded when creating a new document."));
+    // (the file Veusz' preference names first)
+    m_definitions = new QListWidget(files);
+    m_definitions->setObjectName(QStringLiteral("DefinitionFiles"));
+    m_definitions->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_definitions->setTextElideMode(Qt::ElideMiddle);
+    m_definitions->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_definitions->setToolTip(tr("The variables, functions, imports, named colors and color maps "
+                                 "of these documents are copied into each new document. Of two "
+                                 "with one name, that of the later file is taken."));
+    if (const QString f = prefs.value(QStringLiteral("custom_default")).toString(); !f.isEmpty())
+        m_definitions->addItem(f);
+    m_definitions->addItems(prefs.value(QStringLiteral("definitions_default")).toStringList());
+    m_definitions->setMaximumHeight(6 * m_definitions->fontMetrics().height() + 8);
+    auto* addFiles = new QPushButton(tr("Add…"), files);
+    addFiles->setObjectName(QStringLiteral("AddDefinitionFile"));
+    auto* removeFiles = new QPushButton(tr("Remove"), files);
+    removeFiles->setObjectName(QStringLiteral("RemoveDefinitionFile"));
+    removeFiles->setEnabled(false);
+    connect(addFiles, &QPushButton::clicked, this, [this] {
+        for (const QString& f : QFileDialog::getOpenFileNames(this, tr("Definitions for new documents"),
+                                                              {}, DefinitionsDialog::filter()))
+            if (m_definitions->findItems(f, Qt::MatchExactly).isEmpty())
+                m_definitions->addItem(f);
+    });
+    connect(removeFiles, &QPushButton::clicked, this,
+            [this] { qDeleteAll(m_definitions->selectedItems()); });
+    connect(m_definitions, &QListWidget::itemSelectionChanged, this, [this, removeFiles] {
+        removeFiles->setEnabled(!m_definitions->selectedItems().isEmpty());
+    });
+    auto* definitionRow = new QWidget(files);
+    auto* definitionLayout = new QHBoxLayout(definitionRow);
+    definitionLayout->setContentsMargins(0, 0, 0, 0);
+    definitionLayout->addWidget(m_definitions, 1);
+    auto* definitionButtons = new QVBoxLayout;
+    definitionButtons->addWidget(addFiles);
+    definitionButtons->addWidget(removeFiles);
+    definitionButtons->addStretch();
+    definitionLayout->addLayout(definitionButtons);
     auto* form = new QFormLayout(files);
     form->addRow(tr("Stylesheet"), fileRow(m_stylesheet, tr("Choose stylesheet"),
                                            tr("Veusz stylesheet (*.vst)"), files));
-    form->addRow(tr("Custom definitions"), fileRow(m_custom, tr("Choose custom definitions"),
-                                                   tr("Veusz document (*.vsz)"), files));
+    form->addRow(tr("Definitions of"), definitionRow);
 
     // Veusz colorThemeDefCombo: the themes, sorted
     m_theme = new QComboBox(newDocs);
@@ -454,7 +489,14 @@ void PreferencesDialog::accept() {
     if (QAbstractButton* b = m_exportDir->checkedButton())
         prefs.setValue(QStringLiteral("dirname_export_location"), b->property("value").toString());
     prefs.setValue(QStringLiteral("stylesheet_default"), m_stylesheet->text().trimmed());
-    prefs.setValue(QStringLiteral("custom_default"), m_custom->text().trimmed());
+    QStringList definitions;
+    for (int i = 0; i < m_definitions->count(); ++i)
+        definitions << m_definitions->item(i)->text();
+    // (the one of Veusz' preference is that while it is there)
+    if (const QString old = prefs.value(QStringLiteral("custom_default")).toString();
+        definitions.removeAll(old) == 0)
+        prefs.setValue(QStringLiteral("custom_default"), QString());
+    prefs.setValue(QStringLiteral("definitions_default"), definitions);
     prefs.setValue(QStringLiteral("colortheme_default"), m_theme->currentText());
     prefs.setValue(QStringLiteral("picker_to_console"), m_pickerConsole->isChecked());
     prefs.setValue(QStringLiteral("picker_to_clipboard"), m_pickerClipboard->isChecked());

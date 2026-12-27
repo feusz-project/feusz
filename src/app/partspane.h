@@ -10,6 +10,11 @@
 // part is made (create()).
 #pragma once
 
+#include "core/datasetrename.h"
+#include "core/definitionfile.h"
+
+#include <QIcon>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
@@ -24,6 +29,7 @@ class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
 class QMenu;
+class QPlainTextEdit;
 class QPushButton;
 class QFrame;
 class QSplitter;
@@ -75,7 +81,12 @@ public:
     // The part shown in the editor (empty: none), chosen in the list
     const QString& current() const { return m_current; }
     bool select(const QString& name);
+    // (those of the document: not what expressions know by themselves)
     QStringList names() const;
+    bool has(const QString& name) const { return names().contains(name) || isBuiltIn(name); }
+
+    // whether `name` in the list is one expressions know by themselves
+    bool isBuiltIn(const QString& name) const { return m_builtIns.contains(name); }
 
     // The buttons of the list
     QString addNew();
@@ -106,6 +117,8 @@ protected:
         QString note = {};     // a tooltip
         bool editable = true;  // (else it is made elsewhere)
         QString group = {};    // a heading it is under, not its folder
+        QString label = {};    // shown in place of its name
+        QIcon icon = {};
     };
     virtual QList<Row> rows() const = 0;
     // the editor filled with part `name` (empty: nothing to edit)
@@ -130,10 +143,40 @@ protected:
     void setEmptyText(const QString& text);
     // the buttons under the list, for a mode to add its own
     QMenu* newMenu();
+    // what else there is to make or to bring in, beside "New"
+    QMenu* moreMenu();
+    // `make` run, which gives the name of what it made, and that shown
+    QString addMade(const std::function<QString()>& make);
     // (called by the constructor of a mode, once it can answer rows())
     void refresh();
     // fields that put names into expressions: a menu of what there is
     void addInsertButton(QLineEdit* edit);
+
+    // The menu's actions for files: definitions taken from another document,
+    // those of `kinds` first, and all of this one written
+    void addFileActions(const QList<DefinitionItem::Kind>& kinds);
+
+    // whether a copy of `name` can be made, and whether it is told where it is
+    // used
+    virtual bool canCopy(const QString&) const { return true; }
+    virtual bool canChange(const QString&) const { return true; }
+    virtual bool tellsUses(const QString&) const { return true; }
+
+    // where `name` is used, and what it uses
+    virtual std::vector<DatasetReference> uses(const QString& name) const;
+    virtual QStringList inputsOf(const QString& name) const;
+    // A mode whose parts can have the same names as others lists them by
+    // keys: the name shown of one, and the keys of `from` renamed `to` and of a
+    // copy
+    virtual QString shownName(const QString& key) const { return key; }
+    virtual QString renamedKey(const QString& from, const QString& to) const;
+    virtual QString copyKey(const QString& key) const;
+    // the heading `group` closed until it is opened
+    void collapseAtFirst(const QString& group) { m_collapsed << QLatin1Char('\n') + group; }
+
+    // The names expressions know by themselves listed too, in a group of
+    // their own: the functions, or the constants
+    void listBuiltIns(bool functions);
 
     // `picture` of the part alone, shown in place of the page if chosen;
     // told when it is, to draw it
@@ -145,11 +188,16 @@ protected:
     void setPictureOption(QWidget* option);
     void updatePage();
 
+    // the first of the definitions taken from a file shown
+    virtual void selectTaken(const QString& name) { select(name); }
+
     void showEvent(QShowEvent* event) override;
 
 private:
     void documentChanged();
     void rebuildList();
+    QTreeWidgetItem* builtInItem(const QString& filter);
+    void loadBuiltIn();
     void loadCurrent();
     void choose(const QString& name);
     void updateUses();
@@ -158,6 +206,7 @@ private:
     QSplitter* m_split;
     QTreeWidget* m_list;
     QLineEdit* m_filter;
+    QToolButton* m_more = nullptr;
     QPushButton *m_new, *m_duplicate, *m_remove;
     QWidget* m_editor;
     QLineEdit* m_name;
@@ -182,6 +231,17 @@ private:
     bool m_dirty = true;
     bool m_updating = false;
     QStringList m_collapsed;
+    // (told by Python, which starts then: not before the mode is shown)
+    enum class BuiltIns { None, Wanted, Listed };
+    BuiltIns m_listBuiltIns = BuiltIns::None;
+    bool m_builtInFunctions = false;
+    QSet<QString> m_builtIns, m_allBuiltIns; // (without the document's own; all)
+    QStringList m_builtInKey;                // what the group was made for
+    QTreeWidgetItem* m_builtInShown = nullptr;       // (the list's)
+    std::unique_ptr<QTreeWidgetItem> m_builtInGroup; // (while it is not in the list)
+    QWidget* m_builtIn;
+    QLabel *m_builtInCall, *m_builtInText;
+    QPlainTextEdit* m_builtInHelp;
 };
 
 } // namespace feusz::app

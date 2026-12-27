@@ -13,7 +13,7 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPushButton>
+#include <QMenu>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -43,6 +43,14 @@ std::optional<Variable> variableNamed(const Document& doc, const QString& name) 
     return oldConstant(doc, name);
 }
 
+// what is wrong with each of the definitions
+QStringList definitionProblems(const Document& doc) {
+    ExpressionEvaluator* evaluator = expressionEvaluator();
+    if (!evaluator || doc.customs(CustomKind::Definition).empty())
+        return {};
+    return evaluator->customProblems(doc).definitions;
+}
+
 } // namespace
 
 VariablesPane::VariablesPane(Document* doc, QWidget* parent) : PartsPane(doc, parent) {
@@ -69,16 +77,28 @@ VariablesPane::VariablesPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     m_format->setInsertPolicy(QComboBox::NoInsert);
     m_format->setToolTip(tr("How it is shown in labels, as the number format of an axis"));
     editorForm()->addRow(tr("Format"), m_format);
+    listBuiltIns(false);
     addInsertButton(m_value);
     addInsertButton(m_error);
+    m_written = new QLineEdit(this);
+    m_written->setObjectName(QStringLiteral("DefinitionText"));
+    editorForm()->addRow(tr("Definition"), m_written);
     m_other = new QLabel(this);
     m_other->setWordWrap(true);
-    m_other->setText(tr("This definition is not a single value. It is edited as it is in "
-                        "Custom definitions."));
+    m_other->setText(tr("This is not a single value, such as a list or an array. It is kept as it "
+                        "is written, in Python, and can use other definitions and what is imported "
+                        "in the Functions mode, but not datasets."));
     editorLayout()->addWidget(m_other);
-    m_custom = new QPushButton(tr("Custom definitions…"), this);
-    editorLayout()->addWidget(m_custom, 0, Qt::AlignLeft);
-    connect(m_custom, &QPushButton::clicked, this, &VariablesPane::customDefinitionsRequested);
+    QAction* list = moreMenu()->addAction(tr("New list or array"), this, [this] {
+        addMade([this] {
+            const QString name = uniquePartName(*document(), QStringLiteral("a"));
+            changeDefinition(*document(), {}, name, QStringLiteral("array([1, 2, 3])"));
+            return name;
+        });
+    });
+    list->setObjectName(QStringLiteral("NewList"));
+    list->setToolTip(tr("Several values with one name, for expressions"));
+    addFileActions({DefinitionItem::Kind::Variable});
 
     m_shown = new QLabel(this);
     m_shown->setObjectName(QStringLiteral("VariableShown"));
@@ -93,6 +113,7 @@ VariablesPane::VariablesPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     connect(m_value, &QLineEdit::editingFinished, this, &VariablesPane::commit);
     connect(m_error, &QLineEdit::editingFinished, this, &VariablesPane::commit);
     connect(m_format->lineEdit(), &QLineEdit::editingFinished, this, &VariablesPane::commit);
+    connect(m_written, &QLineEdit::editingFinished, this, &VariablesPane::commitWritten);
     connect(m_format, &QComboBox::activated, this, &VariablesPane::commit);
     refresh();
 }
@@ -106,6 +127,7 @@ bool VariablesPane::hasValue() const {
 QList<PartsPane::Row> VariablesPane::rows() const {
     const Document& doc = *document();
     QList<Row> out;
+    const QStringList problems = definitionProblems(doc);
     for (const auto& [name, part] : doc.parts())
         if (const auto* v = std::get_if<Variable>(&part)) {
             const auto value = doc.variableValue(name);
@@ -114,17 +136,19 @@ QList<PartsPane::Row> VariablesPane::rows() const {
                 r.problem = value->problem();
             out << r;
         }
+    qsizetype i = -1;
     for (const auto& [name, value] : doc.customs(CustomKind::Definition)) {
+        ++i;
         if (name.contains(QLatin1Char('(')))
             continue; // (a function)
         if (const auto v = oldConstant(doc, name)) {
             Row r{name, variableText(computeVariable(doc, *v), v->kind, {})};
-            r.note = tr("%1 (a constant in Custom definitions)").arg(name);
+            r.note = tr("%1 (written as Veusz does)").arg(name);
             out << r;
         } else {
             Row r{name, value.toString()};
+            r.problem = problems.value(i);
             r.group = tr("Other definitions");
-            r.editable = false;
             out << r;
         }
     }
@@ -139,9 +163,18 @@ void VariablesPane::load(const QString& name) {
                        static_cast<QWidget*>(m_error), static_cast<QWidget*>(m_format)})
         editorForm()->setRowVisible(w, v.has_value());
     m_other->setVisible(other);
-    m_custom->setVisible(other);
-    nameEdit()->setEnabled(!other);
+    editorForm()->setRowVisible(m_written, other);
     m_shown->clear();
+    if (other) {
+        const QStringList problems = definitionProblems(doc);
+        qsizetype i = -1;
+        for (const auto& [n, value] : doc.customs(CustomKind::Definition))
+            if (++i; n == name) {
+                if (!m_written->hasFocus() || !m_written->isModified())
+                    m_written->setText(value.toString());
+                showProblem(problems.value(i));
+            }
+    }
     if (!v)
         return;
     // (an operation gives it: only its format is the user's)
@@ -217,6 +250,7 @@ void VariablesPane::commit() {
             for (auto& d : list)
                 if (d.first == name)
                     d.second = v.value;
+            list = orderedDefinitions(list);
             // (it cannot use datasets and variables, only definitions)
             const QStringList inputs = expressionInputs(doc, v.value);
             const bool datasets = std::any_of(inputs.begin(), inputs.end(), [&](const QString& n) {
@@ -230,6 +264,14 @@ void VariablesPane::commit() {
         }
         doc.applyOperation(std::make_unique<OperationPartsSet>(definitionsToParts(doc, name, v)));
     });
+}
+
+void VariablesPane::commitWritten() {
+    if (!m_written->isModified())
+        return;
+    m_written->setModified(false);
+    const QString name = current();
+    attempt([&] { changeDefinition(*document(), name, name, m_written->text()); });
 }
 
 QString VariablesPane::create() {
@@ -248,7 +290,14 @@ void VariablesPane::copy(const QString& name, const QString& copy) {
             v->from.clear();
         }
         document()->applyOperation(OperationPartsSet::one(copy, *v));
+        return;
     }
+    for (const auto& [n, value] : document()->customs(CustomKind::Definition))
+        if (n == name) {
+            const QString text = value.toString(); // (the list changes)
+            changeDefinition(*document(), {}, copy, text);
+            return;
+        }
 }
 
 void VariablesPane::remove(const QString& name) {

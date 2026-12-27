@@ -178,6 +178,11 @@ QString runCommandFile(Document& doc, const QString& filename, const QString& de
 LoadResult loadCommandScript(Document& doc, const QString& text, const QString& directory = {},
                              bool trusted = false);
 
+// The commands of a document's file, whatever its kind (.fszh5: without its
+// data; an exported PNG: the document within), not run. `invalid`: what of it
+// is not UTF-8, or empty. Throws feusz::Error.
+QString documentCommands(const QString& filename, QString* invalid = nullptr);
+
 // Read a file (UTF-8) and load it with loadCommandScript(); a Python
 // program is run with `options.runPython`, if given. A document Veusz
 // saved as HDF5 (.vszh5) has its script run, then its datasets set.

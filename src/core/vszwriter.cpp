@@ -614,14 +614,4 @@ QString styleSheetFileText(const Document& doc, Dialect dialect) {
            styleSheetSaveText(doc, dialect);
 }
 
-QString customsFileText(const Document& doc) {
-    // Veusz Evaluate.saveCustomFile() and Document._writeFileHeader()
-    return QStringLiteral("# Feusz custom definitions (version %1)\n# Saved at %2\n\n")
-               .arg(QCoreApplication::applicationVersion().isEmpty()
-                        ? QStringLiteral("dev")
-                        : QCoreApplication::applicationVersion(),
-                    QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)) +
-           customsSaveText(doc, Dialect::Veusz);
-}
-
 } // namespace feusz

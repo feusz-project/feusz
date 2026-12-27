@@ -42,7 +42,7 @@ private:
     QLineEdit* m_templateMulti;
     QButtonGroup* m_exportDir;
     QLineEdit* m_stylesheet;
-    QLineEdit* m_custom;
+    QListWidget* m_definitions; // (the files)
     QComboBox* m_theme;
     QCheckBox* m_pickerConsole;
     QCheckBox* m_pickerClipboard;

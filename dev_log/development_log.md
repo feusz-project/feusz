@@ -2128,3 +2128,17 @@ approved it as the base from here on.
 - `iconsInSchemes` also counts the coloured pixels at 16 px. The drawings of
   before fail it, for the five fills and the key.
 - All 22 CTest targets' tests pass (the GUI's in ten parts).
+
+## 2026-12-27: Another language: offered to start Feusz again
+
+- After OK in the preferences nothing told that the language changes only when
+  Feusz is started again (a small line in the dialog did). A box says so now,
+  with "Restart now" and "Later"; not if the language chosen is the one shown.
+- **Restart now** asks about unsaved changes in every window before it closes
+  any, starts Feusz with the documents open (and `--unsafe-mode` if it was
+  given), then closes. If Feusz does not start, all windows stay. With a plot of
+  another program's document (OLE) open, it only tells.
+- Changing the language in place would need every window, menu and pane made
+  anew: not done.
+- Test: `languageRestarts` (with something else started than Feusz). All 22
+  CTest targets' tests pass (the GUI's in ten parts).

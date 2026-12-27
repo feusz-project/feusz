@@ -909,15 +909,15 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
     </message>
     <message>
         <source>Back color</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">背景色</translation>
     </message>
     <message>
         <source>Back hide</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">背景を隠す</translation>
     </message>
     <message>
         <source>Back trans.</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">背景の透明度</translation>
     </message>
     <message>
         <source>Background</source>
@@ -1693,7 +1693,7 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
     </message>
     <message>
         <source>Gradient</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">グラデーション</translation>
     </message>
     <message>
         <source>Grid line</source>
@@ -2097,7 +2097,7 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
     </message>
     <message>
         <source>Line style</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">線のスタイル</translation>
     </message>
     <message>
         <source>Line style (linear/curved) to connect points</source>
@@ -2121,7 +2121,7 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
     </message>
     <message>
         <source>Line width</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">線の太さ</translation>
     </message>
     <message>
         <source>Link axis to another axis</source>
@@ -3001,7 +3001,7 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
     </message>
     <message>
         <source>Spacing</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">間隔</translation>
     </message>
     <message>
         <source>Spoke line</source>
@@ -3113,7 +3113,7 @@ developers: see &quot;Suggestions and bugs&quot; in the help menu.&lt;/p&gt;
     </message>
     <message>
         <source>Transparency</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">透明度</translation>
     </message>
     <message>
         <source>Transparency dataset, optional, 0-1</source>
@@ -5786,7 +5786,7 @@ separated by |</source>
     </message>
     <message>
         <source>Choose color</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">カラーを選択</translation>
     </message>
     <message>
         <source>Bitmap background</source>
@@ -6621,7 +6621,7 @@ Warning: &apos;%1&apos; has a different extension. All files will use the same i
     </message>
     <message>
         <source>%1: %2</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">%1: %2</translation>
     </message>
     <message>
         <source>Imported data for datasets:</source>
@@ -8321,6 +8321,30 @@ If not, you can access it later through the Help menu.</source>
             <numerusform>停止しました: 未計算の操作が %n 個あります</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Language</source>
+        <translation>言語</translation>
+    </message>
+    <message>
+        <source>The language changes when Feusz is started again.</source>
+        <translation>言語の変更は、Feusz を再起動すると反映されます。</translation>
+    </message>
+    <message>
+        <source>Restarting opens the documents again, and asks first about changes that are not saved.</source>
+        <translation>再起動すると、いま開いているドキュメントを開き直します。保存していない変更がある場合は、先に確認します。</translation>
+    </message>
+    <message>
+        <source>Restart now</source>
+        <translation>今すぐ再起動</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>後で</translation>
+    </message>
+    <message>
+        <source>Feusz could not be started again. Close it and start it yourself.</source>
+        <translation>Feusz を再起動できませんでした。いったん閉じてから、もう一度起動してください。</translation>
+    </message>
 </context>
 <context>
     <name>feusz::app::MatrixTab</name>
@@ -8434,7 +8458,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Auto</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">自動</translation>
     </message>
     <message>
         <source>List of numerical entries (separated by space or comma), giving the dimensions of each axis. Use -1 to automatically detect axis length (only one axis can be -1). Auto means autodetect shape, based on number of blank lines.</source>
@@ -9116,7 +9140,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Page</source>
-        <translation type="unfinished">ページ</translation>
+        <translation>ページ</translation>
     </message>
     <message>
         <source>Page background color</source>
@@ -9156,7 +9180,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Default</source>
-        <translation type="unfinished">デフォルト</translation>
+        <translation>デフォルト</translation>
     </message>
     <message>
         <source>Use the default color instead of the one chosen here</source>
@@ -9260,7 +9284,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Veusz document (*.vsz)</source>
-        <translation type="unfinished">Veusz ドキュメント (*.vsz)</translation>
+        <translation>Veusz ドキュメント (*.vsz)</translation>
     </message>
     <message>
         <source>Document color theme</source>
@@ -9296,7 +9320,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Add…</source>
-        <translation type="unfinished">追加…</translation>
+        <translation>追加…</translation>
     </message>
     <message>
         <source>Choose secure directory to add</source>
@@ -9340,7 +9364,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Used when Feusz is started again.</source>
-        <translation type="unfinished"></translation>
+        <translation>Feusz を再起動すると反映されます。</translation>
     </message>
     <message>
         <source>Plot update interval</source>
@@ -9348,7 +9372,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Are you sure?</source>
-        <translation type="unfinished">よろしいですか?</translation>
+        <translation>よろしいですか?</translation>
     </message>
     <message>
         <source>&apos;%1&apos; holds, or may hold, files from elsewhere, such as downloads and attachments. Any document in it, or in a folder in it, will be able to run programs without a question. Are you really sure that you want to trust it?</source>
@@ -9427,7 +9451,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Line style</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">線のスタイル</translation>
     </message>
     <message>
         <source>Fill style</source>
@@ -9435,7 +9459,7 @@ If not, you can access it later through the Help menu.</source>
     </message>
     <message>
         <source>Line width</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">線の太さ</translation>
     </message>
     <message>
         <source>&apos;%1&apos; is not a distance</source>

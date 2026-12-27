@@ -96,6 +96,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QProcess>
 #include <QMimeData>
 #include <QPointer>
 #include <QProgressDialog>
@@ -709,8 +710,13 @@ void MainWindow::createActions() {
     edit->addSeparator();
     // Veusz edit.prefs
     QAction* prefs = edit->addAction(tr("Preferences…"), this, [this] {
+        const auto language = [] {
+            return Preferences::instance().value(QStringLiteral("translation_file")).toString();
+        };
+        const QString before = language();
         PreferencesDialog d(this);
-        if (d.exec() == QDialog::Accepted)
+        const bool accepted = d.exec() == QDialog::Accepted;
+        if (accepted)
             applyColorScheme(); // (Veusz: on restarting)
         if (m_pageView) {
             m_pageView->setUpdateInterval(
@@ -719,6 +725,9 @@ void MainWindow::createActions() {
         }
         setToolbarIconSize(Preferences::instance().value(QStringLiteral("toolbar_size")).toInt());
         applyUndoLimits();
+        // (last: this window may be closed then)
+        if (accepted && language() != before && language() != loadedTranslation())
+            offerRestart();
     });
     prefs->setObjectName(QStringLiteral("EditPrefs"));
     // plan §8.2: changing the shortcuts
@@ -2646,8 +2655,82 @@ void MainWindow::showHistogramDialog(const QString& dataset) {
     d->activateWindow();
 }
 
+namespace {
+
+bool startFeusz(const QStringList& arguments) {
+    // (an AppImage's program is gone once Feusz ends: the image itself)
+    const QString image = qEnvironmentVariable("APPIMAGE");
+    return QProcess::startDetached(
+        image.isEmpty() ? QCoreApplication::applicationFilePath() : image, arguments);
+}
+
+MainWindow::Starter g_starter = startFeusz;
+bool g_restarting = false; // (what is not saved was asked about)
+
+} // namespace
+
+void MainWindow::setStarter(Starter starter) {
+    g_starter = starter ? std::move(starter) : Starter(startFeusz);
+}
+
+void MainWindow::offerRestart() {
+    QList<QPointer<MainWindow>> windows;
+    bool canRestart = true;
+    for (QWidget* top : QApplication::topLevelWidgets())
+        if (auto* w = qobject_cast<MainWindow*>(top); w && w->isVisible()) {
+            windows << w;
+            // (a plot of another program's document goes back to it)
+            canRestart &= !w->editsOlePlot();
+        }
+    QMessageBox box(QMessageBox::Information, tr("Language"),
+                    tr("The language changes when Feusz is started again."), QMessageBox::NoButton,
+                    this);
+    box.setObjectName(QStringLiteral("RestartBox"));
+    if (canRestart) {
+        box.setInformativeText(tr("Restarting opens the documents again, and asks first about "
+                                  "changes that are not saved."));
+        QAbstractButton* now = box.addButton(tr("Restart now"), QMessageBox::AcceptRole);
+        now->setObjectName(QStringLiteral("RestartNow"));
+        box.setEscapeButton(box.addButton(tr("Later"), QMessageBox::RejectRole));
+        box.exec();
+        if (box.clickedButton() != now)
+            return;
+    } else {
+        box.addButton(QMessageBox::Ok);
+        box.exec();
+        return;
+    }
+    // (all are asked before any is closed)
+    for (const auto& w : windows)
+        if (w && !w->maybeSave())
+            return;
+    QStringList arguments;
+    if (unsafeMode())
+        arguments << QStringLiteral("--unsafe-mode");
+    arguments << QStringLiteral("--");
+    for (const auto& w : windows)
+        if (w) {
+            w->saveWindowState();
+            if (!w->fileName().isEmpty())
+                arguments << QFileInfo(w->fileName()).absoluteFilePath();
+        }
+    if (!g_starter(arguments)) {
+        QMessageBox::warning(this, tr("Language"),
+                             tr("Feusz could not be started again. Close it and start it "
+                                "yourself."));
+        return;
+    }
+    g_restarting = true;
+    for (const auto& w : windows)
+        if (w)
+            w->close();
+    g_restarting = false;
+}
+
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (maybeSave()) {
+    if (g_restarting) {
+        event->accept(); // (asked and kept in offerRestart())
+    } else if (maybeSave()) {
         saveWindowState();
         event->accept();
     } else

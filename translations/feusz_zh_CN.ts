@@ -8311,6 +8311,30 @@ If not, you can access it later through the Help menu.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message>
+        <source>Language</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language changes when Feusz is started again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restarting opens the documents again, and asks first about changes that are not saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Feusz could not be started again. Close it and start it yourself.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>feusz::app::MatrixTab</name>

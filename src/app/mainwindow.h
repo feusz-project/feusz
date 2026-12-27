@@ -15,6 +15,7 @@
 #include <QUrl>
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -103,6 +104,12 @@ public:
     // Veusz --unsafe-mode (setting.transient_settings['unsafe_mode']):
     // every document opened is trusted, its Python run without asking
     static void setUnsafeMode(bool on);
+    // Tells that another language is shown once Feusz is started again, and
+    // offers to do so now, with the documents open
+    void offerRestart();
+    // what starts Feusz again with these arguments (tests: something else)
+    using Starter = std::function<bool(const QStringList& arguments)>;
+    static void setStarter(Starter starter);
     static bool unsafeMode();
     // Veusz checkUnsafe() isbadloc: whether folder `dir` may not be made
     // trusted (none, the home folder, or in Downloads or the temporary

@@ -8632,6 +8632,104 @@ private slots:
 #endif
     }
 
+    // another language: told that Feusz must be started again, and done if
+    // wished, with the documents open and nothing lost unasked
+    void languageRestarts() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        auto& prefs = feusz::Preferences::instance();
+        const QString key = QStringLiteral("translation_file");
+        QList<QStringList> started;
+        bool starts = true;
+        MainWindow::setStarter([&](const QStringList& arguments) {
+            started << arguments;
+            return starts;
+        });
+        const auto restore = qScopeGuard([&] {
+            MainWindow::setStarter({});
+            prefs.reset(key);
+        });
+        prefs.reset(key);
+        QPointer<MainWindow> w = new MainWindow, other = new MainWindow;
+        const auto gone = qScopeGuard([&] {
+            delete w.data();
+            delete other.data();
+        });
+        for (MainWindow* m : {w.data(), other.data()}) {
+            m->show();
+            QVERIFY(QTest::qWaitForWindowExposed(m));
+        }
+        const QString file = tmp.filePath(QStringLiteral("a b.fsz"));
+        QVERIFY(w->saveFile(file));
+        QVERIFY(!w->document()->isModified());
+
+        // the boxes answered in turn, by a button's name or place
+        QStringList told;
+        QStringList answers;
+        QTimer answer;
+        QObject::connect(&answer, &QTimer::timeout, &answer, [&] {
+            QWidget* top = QApplication::activeModalWidget();
+            if (auto* box = qobject_cast<QMessageBox*>(top); box && !answers.isEmpty()) {
+                told << box->text();
+                const QString how = answers.takeFirst();
+                if (how == QLatin1String("now"))
+                    box->findChild<QAbstractButton*>(QStringLiteral("RestartNow"))->click();
+                else if (how == QLatin1String("discard"))
+                    box->button(QMessageBox::Discard)->click();
+                else
+                    box->reject();
+            }
+        });
+        answer.start(10);
+        const auto choose = [&](const QString& code, const QStringList& with, bool ok = true) {
+            told.clear();
+            answers = with;
+            QTimer::singleShot(0, qApp, [code, ok] {
+                auto* d = qobject_cast<feusz::app::PreferencesDialog*>(
+                    QApplication::activeModalWidget());
+                QVERIFY(d);
+                auto* c = d->findChild<QComboBox*>(QStringLiteral("Language"));
+                c->setCurrentIndex(c->findData(code));
+                ok ? d->accept() : d->reject();
+            });
+            w->findChild<QAction*>(QStringLiteral("EditPrefs"))->trigger();
+        };
+        const QString ja = QStringLiteral("ja");
+        choose(ja, {}, false); // cancelled
+        QVERIFY(told.isEmpty());
+        choose(ja, {QStringLiteral("later")});
+        QCOMPARE(told.size(), 1);
+        QVERIFY(told[0].contains(QStringLiteral("started again")));
+        QCOMPARE(prefs.value(key).toString(), ja);
+        choose(ja, {}); // as it was
+        choose(QString(), {}); // that which is shown
+        QVERIFY(told.isEmpty());
+        QVERIFY(started.isEmpty());
+
+        // unsaved changes elsewhere: cancelled, all stay
+        feusz::CommandInterface(*other->document()).SetData(QStringLiteral("x"), QVariantList{1.0});
+        QVERIFY(other->document()->isModified());
+        choose(ja, {QStringLiteral("now"), QStringLiteral("cancel")});
+        QCOMPARE(told.size(), 2);
+        QVERIFY(started.isEmpty());
+        QVERIFY(w->isVisible() && other->isVisible());
+        // it does not start: told, and all stay
+        choose(QString(), {});
+        starts = false;
+        choose(ja, {QStringLiteral("now"), QStringLiteral("discard"), QStringLiteral("ok")});
+        QCOMPARE(told.size(), 3);
+        QCOMPARE(started.size(), 1);
+        QVERIFY(w->isVisible() && other->isVisible());
+        // it does: asked once only, closed, the file open again
+        choose(QString(), {});
+        starts = true;
+        choose(ja, {QStringLiteral("now"), QStringLiteral("discard")});
+        QCOMPARE(told.size(), 2);
+        QCOMPARE(started.size(), 2);
+        QCOMPARE(started[1], (QStringList{QStringLiteral("--"), QFileInfo(file).absoluteFilePath()}));
+        QVERIFY(!w->isVisible() && !other->isVisible());
+    }
+
     // what runs in the console is asked about before its document goes, and
     // the window does not stand still for what cannot be interrupted
     void consoleRunsOnClose() {

@@ -13,6 +13,9 @@ namespace feusz::app {
 // and "de_DE"), sorted
 QStringList builtInLanguages();
 
+// What installTranslation() has loaded; empty: English
+QString loadedTranslation();
+
 // The name of a built-in language as its speakers write it ("日本語")
 QString languageName(const QString& code);
 

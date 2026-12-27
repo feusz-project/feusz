@@ -16,6 +16,7 @@ namespace {
 
 constexpr char kPrefix[] = "feusz_";
 const QString kFolder = QStringLiteral(":/i18n");
+QString g_loaded;
 
 QString builtInFile(const QString& code) {
     return kFolder + QLatin1Char('/') + QLatin1String(kPrefix) + code + QStringLiteral(".qm");
@@ -44,13 +45,14 @@ QString languageName(const QString& code) {
     return name.left(1).toUpper() + name.mid(1);
 }
 
+QString loadedTranslation() { return g_loaded; }
+
 QString installTranslation(const QString& which) {
     if (which.isEmpty())
         return {};
     // (only the first: the one given on the command line comes before the
     // preference)
-    static bool installed = false;
-    if (installed)
+    if (!g_loaded.isEmpty())
         return {};
     const bool builtIn = builtInLanguages().contains(which);
     const QString file = builtIn ? builtInFile(which) : which;
@@ -60,7 +62,7 @@ QString installTranslation(const QString& which) {
         return QStringLiteral("Error loading translation \"%1\"").arg(which);
     }
     QCoreApplication::installTranslator(feusz);
-    installed = true;
+    g_loaded = which;
     // Qt's standard dialogs and buttons in the same language
     const QString language = feusz->language().isEmpty() ? which : feusz->language();
     auto* qt = new QTranslator(QCoreApplication::instance());

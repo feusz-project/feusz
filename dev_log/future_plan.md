@@ -1,6 +1,6 @@
 # Feusz future plan
 
-Updated 2026-12-26. Work still to do, roughly in order of priority. What is
+Updated 2026-12-27. Work still to do, roughly in order of priority. What is
 done is in `development_log.md`, background in `knowledge.md`, the plan in
 `project_plan.md`.
 
@@ -30,36 +30,36 @@ done is in `development_log.md`, background in `knowledge.md`, the plan in
 All jobs of `ci.yml` passed on 2026-12-26. Not seen yet:
 - macOS on arm64: `ci.yml` uses `macos-26-intel`, as GitHub is short of
   arm64 runners (actions/runner-images#15291). Start the CI by hand to run
-  arm64 too: differences in rounding show only there. Releases have no disk
-  image for arm64 meanwhile (from v0.1.0). Once runners are free: CI by hand
+  arm64 too: differences in rounding show only there. v0.1.0 has no disk
+  image for arm64. Once runners are free: CI by hand
   on `main`, then "Release" by hand with the tag of the release and "macOS
   arm64", which adds the image to it; then mention it in the release's notes. Intel has Qt 6.12,
   as 6.13 is for arm64 only, so no test runs with 6.13 on macOS. Go back to
   `macos-latest` when the shortage is over; GitHub ends macOS on Intel in
   autumn 2027.
-- `release.yml` since its changes of 2026-12-24: the AppImage tools by
-  checksum, the comparison of versions, TIFF and WebP in the packages, the
-  disk image for Intel, and the oldest macOS taken from Qt.
+- `release.yml` ran for v0.1.0, released on 2026-12-27 for Windows, Linux and
+  macOS on Intel. Its packages are still to be tried ("On real systems").
 - The weekly fuzz job on its schedule.
 
 ## 2. Known differences from Veusz' UI
 
-From the side-by-side check on 2026-12-14. Some may be intended; decide
-each one (fix, or record as a deliberate difference).
+From the side-by-side check on 2026-12-14, looked at again on 2026-12-27 in the
+code and on the screen (Windows, 100 %). The last column is a proposal: the owner
+has not decided yet. What stays goes to `knowledge.md`, for the migration guide.
 
-| # | Where | Difference |
-|---|---|---|
-| 1 | Properties | A blank strip on the left for grouped settings' arrows. Veusz shows a "+" in the label |
-| 2 | Data pane | Type is always "numeric". Veusz shows "1D", "2D", "Expression" and so on |
-| 3 | Status bar | No "Opened <file>" message |
-| 4 | Preferences | No "Override system locale" option; another tab order; no Plugins tab |
-| 5 | Default styles | Formatting in one list, not in tabs |
-| 6 | Dialogs | Open at the size of their contents, often smaller than Veusz' (Reload, Custom definitions) |
-| 7 | Export | File names with "/" on Windows |
-| 8 | Filter | Narrow name column; the boxes are in the name column, not in a Select column |
-| 9 | File menu | Export before Print |
-| 10 | Shortcuts | Redo Ctrl+Y (Veusz Ctrl+Shift+Z); Copy as Image Ctrl+Shift+C (Ctrl+Alt+C); Rename F2 (none) |
-| 11 | Help | Example documents disabled in development builds; Python Diagnostics is Feusz' own |
+| # | Where | Now | Proposal |
+|---|---|---|---|
+| 1 | Properties | The blank strip at the left is there only if a row opens, and is 12 px wide. Veusz has a "+" in the label | Keep |
+| 2 | Data pane | The columns are Dims and Type, and Type is "numeric" also for expressions. Veusz' Type says "1D", "2D", "Expression", "Filtered"… The dataset editor and the groups by type use Veusz' names already | **Fix:** Veusz' names in Type. Dims can then go |
+| 3 | Status bar | Nothing is said when a document is opened. Veusz: "Opened <file>" | **Fix** |
+| 4 | Preferences | No "Override system locale", no Plugins tab; Colors is second, not fourth | Keep; Plugins comes with loading plugins from files (§4). Look at the locale when numbers in the UI follow it |
+| 5 | Default styles | Formatting in one list. Veusz has tabs, as has Feusz' own Formatting pane | **Fix:** the tabs of the Formatting pane |
+| 6 | Dialogs | Smaller than Veusz': Reload 301×296 (587×381), Export 363×368 (540×680), Filter 340×502 (468×528), Custom definitions 600×400 (621×644), Preferences 472×424 (763×389) | **Fix** Export and Filter, which cut off the path and the last column, and Reload, whose list of files needs width. Keep the others |
+| 7 | Export | File names with "/" on Windows | **Fix:** `\`, as elsewhere in Feusz |
+| 8 | Filter | The boxes are at the names, not in a column Select. The names' column fits them now | Keep; the width comes with 6 |
+| 9 | File menu | Export before Print | Keep: export is used more |
+| 10 | Shortcuts | Redo is Ctrl+Y only (Veusz: Ctrl+Shift+Z). Copy as Image is Ctrl+Shift+C (Ctrl+Alt+C). Rename has F2 (none) | **Fix** Redo: both. Keep the others; Ctrl+Alt is AltGr on many keyboards |
+| 11 | Help | Example documents are in the packages, not in development builds. Python Diagnostics is Feusz' own | Keep |
 
 The groups of the Insert menu are Feusz' own (`knowledge.md` §3.1).
 
@@ -160,11 +160,13 @@ relevant). Every open issue is listed below.
 
 ### UI improvements for daily use
 
+- **The eyes of the widget tree:** Alt+click to show one widget alone; dragging
+  along the eyes to switch many.
 - **A one-peak-per-row table for `Fit peaks`** may read better than one row
   for each parameter.
 - **Gradients in `FillSet`** (bars and contours) need Veusz' 3/10-item format
   extended: a separate decision.
-- **Texts not translated into Japanese:** about 1200, most of them older:
+- **Texts not translated into Japanese:** about 1300, most of them older:
   the settings' names and descriptions, and dialogs such as Preferences,
   Import, Export and Palettes. The other languages lack the new texts of the
   window too.

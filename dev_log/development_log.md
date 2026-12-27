@@ -169,7 +169,7 @@ sections 1.4 and 1.5 are now 7 and 8 of `knowledge.md`.
 
 - Feusz and Veusz 4.2.1 compared screen by screen. Panes, editors,
   icons, help texts and sizes fixed (8664b68, bd8238b). The remaining
-  differences are listed in `future_plan.md` (§3).
+  differences are listed in `future_plan.md` (§2).
 
 ## 2026-12-20: Veusz' open issues
 

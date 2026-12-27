@@ -57,7 +57,7 @@ struct ExportOptions {
     // the colour is, and others take it opaque
     bool antialias = true;
     QColor background = QColor(255, 255, 255, 0);
-    // (plan §7.4) PNG: the document (as saved) embedded in the file;
+    // (plan §7.4) PNG and SVG: the document (as saved) embedded in the file;
     // empty: none
     QString document;
 };

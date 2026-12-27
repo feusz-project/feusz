@@ -179,7 +179,7 @@ LoadResult loadCommandScript(Document& doc, const QString& text, const QString& 
                              bool trusted = false);
 
 // The commands of a document's file, whatever its kind (.fszh5: without its
-// data; an exported PNG: the document within), not run. `invalid`: what of it
+// data; an exported PNG or SVG: the document within), not run. `invalid`: what of it
 // is not UTF-8, or empty. Throws feusz::Error.
 QString documentCommands(const QString& filename, QString* invalid = nullptr);
 

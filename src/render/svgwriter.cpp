@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/svgwriter.h"
 
+#include "core/svgembed.h"
+
 #include <QBuffer>
 #include <QXmlStreamWriter>
 
@@ -258,6 +260,8 @@ QByteArray writeSvg(const DisplayList& list, const SvgOptions& options) {
                                                          svgNumber(size.height())));
     if (!options.title.isEmpty())
         w.writeTextElement(QStringLiteral("title"), options.title);
+    if (!options.document.isEmpty())
+        writeSvgDocument(w, options.document);
     int clipId = 0;
     int depth = 0;
     for (const Item& item : list.items()) {

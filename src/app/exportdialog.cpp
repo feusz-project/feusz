@@ -250,12 +250,12 @@ ExportDialog::ExportDialog(Document* doc, const QString& docFilename, int curren
     dpiRow->addWidget(m_antialias);
     m_dpiLabel = new QLabel(tr("Bitmap DPI"), optionsBox);
     ol->addRow(m_dpiLabel, dpiRow);
-    // (Feusz, plan §7.4) PNG only
+    // (Feusz, plan §7.4) PNG and SVG only
     m_embed = new QCheckBox(tr("Embed the document, to open it again from the image"), optionsBox);
     m_embed->setObjectName(QStringLiteral("EmbedDocument"));
     m_embed->setChecked(prefs().value(QStringLiteral("export_embed_document")).toBool());
-    m_embed->setToolTip(tr("The document (with its data) is put in the PNG file; Feusz opens "
-                           "such an image as the document. Anyone with the image can read it."));
+    m_embed->setToolTip(tr("The document (with its data) is put in the PNG or SVG file; Feusz "
+                           "opens such an image as the document. Anyone with the image can read it."));
     ol->addRow(QString(), m_embed);
     m_background = new QPushButton(optionsBox);
     m_background->setObjectName(QStringLiteral("Background"));
@@ -406,7 +406,8 @@ void ExportDialog::updateAlso() {
     });
     for (QWidget* w : std::initializer_list<QWidget*>{m_quality, m_qualityLabel})
         w->setVisible(quality);
-    m_embed->setVisible(written.contains(QLatin1String("png")));
+    m_embed->setVisible(any(
+        [](const QString& ext) { return render::carriesDocument(QLatin1String("x.") + ext); }));
 }
 
 void ExportDialog::pagesChosen(const QString& pages) {
@@ -559,9 +560,9 @@ bool ExportDialog::exportPages() {
     options.antialias = m_antialias->isChecked();
     options.background = render::DocColors(*m_doc).get(m_backgroundName);
     options.title = m_docname;
-    // (PNG files only, in whichever role)
+    // (of those written that can have it, in whichever role)
     QString embedded;
-    if (m_embed->isChecked() && (m_format == QLatin1String("png") || also.contains(QLatin1String("png"))))
+    if (m_embed->isChecked() && !m_embed->isHidden())
         embedded = documentSaveText(*m_doc, QFileInfo(filename).absolutePath());
 
     const auto naming = isMultiFile() || chosen.size() == 1
@@ -635,7 +636,7 @@ bool ExportDialog::exportPages() {
                     if (cancel)
                         return;
                     render::ExportOptions o = options;
-                    if (QFileInfo(name).suffix().toLower() == QLatin1String("png"))
+                    if (render::carriesDocument(name))
                         o.document = embedded;
                     if (QString error = render::exportLists(pointers, name, o);
                         !error.isEmpty()) {

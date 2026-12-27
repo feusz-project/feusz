@@ -27,7 +27,7 @@ struct BatchExport {
     double dpi = 100;          // bitmaps
     bool antialias = true;
     bool strict = false;
-    bool document = false; // in the PNG file (ExportOptions::document)
+    bool document = false; // in the PNG or SVG file (ExportOptions::document)
     int quality = 85; // JPEG
     QString backcolor = QStringLiteral("#ffffff00");
 };

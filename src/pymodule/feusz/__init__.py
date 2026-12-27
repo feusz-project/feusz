@@ -101,8 +101,8 @@ class Document(Commands):
         ":" and "?", become "_".
 
         With strict=True, unresolved series prevent export. With
-        document=True a PNG file has the document in it: Load reads it from
-        the picture, and Feusz opens it.
+        document=True a PNG or SVG file has the document in it: Load reads it
+        from the picture, and Feusz opens it.
 
         `quality` (0 to 100) is for JPEG and WebP. `backcolor` is a colour's
         name or "#RRGGBBAA", as in Veusz: transparent unless given, where

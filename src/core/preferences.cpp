@@ -119,7 +119,7 @@ const std::vector<Key>& keys() {
         {"export_page", QMetaType::QString, QStringLiteral("single")},
         {"export_multipage", QMetaType::Bool, true},
         {"export_overwrite", QMetaType::Bool, false},
-        // (Feusz, plan §7.4) PNG files exported with the document in them
+        // (Feusz, plan §7.4) PNG and SVG files exported with the document
         {"export_embed_document", QMetaType::Bool, false},
         // (Feusz, Veusz #113) the formats also written with the one chosen
         {"export_also", QMetaType::QString, QString()},

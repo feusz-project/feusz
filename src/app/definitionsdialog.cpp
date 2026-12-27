@@ -31,7 +31,7 @@ constexpr int ItemRole = Qt::UserRole;
 } // namespace
 
 QString DefinitionsDialog::filter() {
-    return tr("Documents (*.fsz *.vsz *.fszh5 *.vszh5 *.png);;All files (*)");
+    return tr("Documents (*.fsz *.vsz *.fszh5 *.vszh5 *.png *.svg);;All files (*)");
 }
 
 DefinitionsDialog::DefinitionsDialog(Document* doc, QList<Kind> kinds, QWidget* parent)

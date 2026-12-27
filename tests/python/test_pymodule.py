@@ -140,10 +140,14 @@ class TestModule(unittest.TestCase):
             doc.Export(file)
             with self.assertRaises(RuntimeError):
                 feusz.Document(file)
-            for name in ("a.pdf", "a.svg"):
-                with self.assertRaises(ValueError):
-                    doc.Export(os.path.join(folder, name), document=True)
-                self.assertFalse(os.path.exists(os.path.join(folder, name)))
+            with self.assertRaises(ValueError):
+                doc.Export(os.path.join(folder, "a.pdf"), document=True)
+            self.assertFalse(os.path.exists(os.path.join(folder, "a.pdf")))
+            # ... and an SVG file
+            file = os.path.join(folder, "a.svg")
+            doc.Export(file, document=True)
+            again = feusz.Document(file)
+            self.assertEqual(list(again.GetData("y")[0]), [1.0, 4.0, 9.0])
 
     # the manual's pages of widgets: the settings there are
     def test_widget_pages(self):

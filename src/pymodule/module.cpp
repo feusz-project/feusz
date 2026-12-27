@@ -168,7 +168,8 @@ NB_MODULE(_core, m) {
                 const QString name = QString::fromStdString(filename);
                 if (document) {
                     if (!render::carriesDocument(name))
-                        throw std::invalid_argument("only PNG files can have the document in them");
+                        throw std::invalid_argument(
+                            "only PNG and SVG files can have the document in them");
                     o.document = documentSaveText(*d.doc, QFileInfo(name).absolutePath());
                 }
                 const auto all = render::pages(*d.doc);

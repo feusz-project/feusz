@@ -2343,3 +2343,11 @@ approved it as the base from here on.
   `custom_default` is loaded as before and shown first in it.
 - After a trial: opening a group left the column as narrow as the closed list, so
   that the built-in color maps vanished. It is now widened on opening.
+
+## 2026-12-28: documents in SVG files
+
+- An SVG file can have its document in it, as a PNG file: the same choice in the
+  export dialog, `document=True` and `--export-option document=True`. File → Open
+  opens it as a new document that its folder does not make trusted.
+- The form and the reasons are in `svg_embedding.md`. Inkscape 1.4 keeps the
+  document when it saves the file.

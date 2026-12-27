@@ -47,6 +47,18 @@ this off.
 A fit is made with Insert > Fit… and kept in Analysis. Fit widgets in
 existing documents still work, and can be converted there.
 
+## Documents in pictures
+
+With **Embed the document** in the export dialog, a PNG or SVG file also has the
+document it was made from. Open the picture with File > Open to edit the figure
+again; what you save is a new document, not the picture.
+
+- Anyone with the file can read the document and its data.
+- Programs that change the picture may remove the document. SVG optimisers such
+  as SVGO do so by default. Keep the `.fsz` file too.
+- Feusz opens the document of the SVG file itself, not that of a figure placed
+  inside another drawing.
+
 ## Console and shortcuts
 
 Ctrl+J opens a Python console along the bottom of the window. An entry can
@@ -159,8 +171,8 @@ feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
   `pdfdpi`, `svgdpi` and `svgtextastext` are accepted but change nothing
   (Feusz writes exact coordinates, and SVG text as text). Feusz' own are
   `strict=True` ([above](#checking-scientific-output)) and `document=True`,
-  which puts the document, with its data, into a PNG file to open it again
-  from the picture.
+  which puts the document, with its data, into a PNG or SVG file
+  ([Documents in pictures](#documents-in-pictures)).
 - A document that is a Python program is run only with `--unsafe-mode`
   or from a trusted folder; Veusz runs any document exported
   from the command line as Python. `--unsafe-mode` also trusts every

@@ -54,6 +54,7 @@
 #include "render/fit.h"
 #include "render/renderer.h"
 #include "render/style.h"
+#include "render/svgwriter.h"
 #include "render/text.h"
 #include "settingicons.h"
 #include "shortcutsdialog.h"
@@ -9946,6 +9947,20 @@ private slots:
             pngWith("p.png", QStringLiteral("for i in range(2):\n    Add('page')\n")), false));
         QVERIFY(w.openFile(pngWith("c.png", QStringLiteral("Add('page')\n")), false));
         QVERIFY(!w.document()->isTrusted());
+        // ... nor from an SVG file, whatever its name
+        const auto svgWith = [&](const char* name, const QString& document) {
+            const QString path = tmp.filePath(QLatin1String(name));
+            QFile f(path);
+            if (!f.open(QIODevice::WriteOnly))
+                qFatal("cannot write %s", qPrintable(path));
+            f.write(feusz::render::writeSvg(feusz::render::DisplayList(), {{}, document}));
+            return path;
+        };
+        QVERIFY(!w.openFile(
+            svgWith("p.vsz", QStringLiteral("for i in range(2):\n    Add('page')\n")), false));
+        QVERIFY(w.openFile(svgWith("c.svg", QStringLiteral("Add('page')\n")), false));
+        QVERIFY(w.fileName().isEmpty());
+        QVERIFY(!w.document()->isTrusted());
         prefs.setValue(QStringLiteral("secure_dirs"), QStringList());
         QVERIFY(!w.openFile(program, false));
 #endif
@@ -11508,6 +11523,20 @@ private slots:
                      QVariant(true));
             QVERIFY(w2.document()->root()->children().size() == 2);
         }
+        // ... and in SVG files; other formats have no such choice
+        click("FormatSVG");
+        QVERIFY(!embed->isHidden());
+        name->setText(tmp.filePath(QStringLiteral("s_%PAGENAME%.svg")));
+        QVERIFY(d->exportPages());
+        {
+            MainWindow w2;
+            QVERIFY(w2.openFile(tmp.filePath(QStringLiteral("s_second.svg")), false));
+            QVERIFY(w2.fileName().isEmpty());
+            QCOMPARE(w2.document()->root()->children().size(), size_t(2));
+        }
+        click("FormatPDF");
+        QVERIFY(embed->isHidden());
+        name->setText(tmp.filePath(QStringLiteral("p_%PAGENAME%.png")));
         // TIFF and WebP, where Qt can write them
         for (const char* ext : {"tiff", "webp"}) {
             const QByteArray button = "Format" + QByteArray(ext).toUpper();

@@ -15,6 +15,7 @@
 #include "core/parts.h"
 #include "core/linkedfile.h"
 #include "core/pngembed.h"
+#include "core/svgembed.h"
 #include "core/preferences.h"
 #include "core/vszreader.h"
 #include "core/vszwriter.h"
@@ -1432,7 +1433,8 @@ QString realPath(const QString& path) {
 
 bool isImageFile(const QString& filename) {
     QFile f(filename);
-    return f.open(QIODevice::ReadOnly) && isPng(f.read(8));
+    // (as documentCommands() tells them)
+    return f.open(QIODevice::ReadOnly) && (isPng(f.read(8)) || isSvg(f));
 }
 
 // a file's contents, as the preference trusted_documents names them; empty
@@ -1602,9 +1604,9 @@ void MainWindow::openDialog() {
         return;
     const QString fn =
         QFileDialog::getOpenFileName(this, tr("Open document"), m_dirname,
-                                     // (plan §7.4: PNG files exported with their document)
+                                     // (plan §7.4: images exported with their document)
                                      tr("Feusz and Veusz documents (*.fsz *.fszh5 *.vsz *.vszh5);;"
-                                        "PNG images holding a document (*.png);;All files (*)"));
+                                        "Images holding a document (*.png *.svg);;All files (*)"));
     if (fn.isEmpty())
         return;
     // (Veusz fileOpenDialog(): the dialog's folder, in either mode)

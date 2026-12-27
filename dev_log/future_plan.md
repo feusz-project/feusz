@@ -103,16 +103,12 @@ themselves.
 
 ### Medium
 
-- **Documents in images:** SVG next (owner, 2026-12-27), as PNG has it: the
-  same option in the export dialog, `document=True` and `--export-option`, and
-  opened with File → Open, never trusted by its folder. The document would go
-  into a `<metadata>` element with a namespace of its own. Check which programs
-  keep it (Inkscape and Illustrator when saving, optimisers such as SVGO, web
-  sites that clean SVG). PDF and WebP are decided after it.
+- **Documents in images:** PNG and SVG have it (`svg_embedding.md`). PDF and WebP
+  are to be decided.
 - **Files dropped on the window** (owner, 2026-12-27). Documents (`.vsz`,
   `.vszh5`, `.fsz`, `.fszh5`) are opened already, and the import dialog takes
   files dropped on it. To add, in the main window:
-  - PNG, later SVG, with a document in it: ask whether to open the document or
+  - PNG and SVG with a document in it: ask whether to open the document or
     insert the picture;
   - other pictures: an `imagefile` or `svgfile` in the page or graph under the
     pointer;

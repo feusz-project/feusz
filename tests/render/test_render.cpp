@@ -10,6 +10,7 @@
 #include "core/expression.h"
 #include "core/operations.h"
 #include "core/pngembed.h"
+#include "core/svgembed.h"
 #include "core/pyrepr.h"
 #include "core/vszreader.h"
 #include "core/vszwriter.h"
@@ -56,6 +57,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QXmlStreamReader>
+#include <QXmlStreamWriter>
 
 #ifdef FEUSZ_HAVE_QTSVG
 #include <QSvgRenderer>
@@ -1523,7 +1525,7 @@ private slots:
         QImage image;
         QVERIFY(image.loadFromData(png, "PNG"));
         QVERIFY(image.width() > 10);
-        PngDocument d = documentFromPng(png);
+        EmbeddedDocument d = documentFromPng(png);
         QVERIFY(d.found && d.error.isEmpty());
         QCOMPARE(d.text, options.document);
         // opened as the document
@@ -1586,6 +1588,139 @@ private slots:
         Document none;
         const LoadResult r2 = loadDocumentFile(none, plain);
         QVERIFY(!r2.ok && r2.error.contains(QLatin1String("no Feusz document")));
+    }
+
+    // ... and an SVG export (dev_log/svg_embedding.md)
+    void svgEmbedding() {
+        Document doc;
+        CommandInterface ci(doc);
+        ci.Add(QStringLiteral("page"));
+        ci.To(QStringLiteral("page1"));
+        ci.Add(QStringLiteral("graph"));
+        ci.Set(QStringLiteral("graph1/x/label"), QStringLiteral("Zeit τ ]]> & <b> 図"));
+        // (long enough for several parts)
+        QVariantList many;
+        for (int i = 0; i < 150000; ++i)
+            many << std::sin(double(i));
+        ci.SetData(QStringLiteral("many"), many);
+        QTemporaryDir tmp;
+        const QString file = tmp.filePath(QStringLiteral("plot.SVG"));
+        ExportOptions options;
+        options.title = QStringLiteral("a title");
+        options.document = documentSaveText(doc, tmp.path());
+        const DisplayList list = renderTest(doc, *pages(doc)[0]).list;
+        QVERIFY(carriesDocument(file) && !carriesDocument(QStringLiteral("a.pdf")));
+        QCOMPARE(exportList(list, file, options), QString());
+        QFile f(file);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray svg = f.readAll();
+        f.close();
+        QVERIFY(svg.count("<feusz:part>") > 1);
+        QVERIFY(svg.indexOf("</title>") < svg.indexOf("<metadata"));
+        QVERIFY(svg.indexOf("</metadata>") < svg.indexOf("<path"));
+        for (const QByteArray& line : svg.split('\n'))
+            QVERIFY(line.size() < 5000);
+        // (Astra) the UTF-8 encoded as a whole, and cut at groups of four
+        const qsizetype part = svg.indexOf("<feusz:part>") + 12;
+        const QByteArray first = svg.mid(part, svg.indexOf("</", part) - part).simplified();
+        QCOMPARE(QByteArray(first).replace(" ", "").size() % 4, qsizetype(0));
+        // the same figure
+        QByteArray without = svg;
+        const qsizetype from = without.lastIndexOf('\n', without.indexOf("<metadata"));
+        without.remove(from, without.indexOf("</metadata>") + 11 - from);
+        QCOMPARE(without, writeSvg(list, {options.title, {}}));
+
+        const auto read = [](const QByteArray& bytes) { return documentFromSvg(bytes); };
+        QVERIFY(isSvg(svg) && !isPng(svg));
+        EmbeddedDocument d = read(svg);
+        QVERIFY2(d.found && d.error.isEmpty(), qPrintable(d.error));
+        QCOMPARE(d.text, options.document);
+        Document back;
+        const LoadResult r = loadDocumentFile(back, file);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QCOMPARE(CommandInterface(back).Get(QStringLiteral("/page1/graph1/x/label")).toString(),
+                 QStringLiteral("Zeit τ ]]> & <b> 図"));
+
+        // as other programs may write it: another prefix, other line ends,
+        // indented, after a DOCTYPE and other elements
+        const auto minimal = [](const QString& text) {
+            QByteArray out;
+            QXmlStreamWriter w(&out);
+            w.writeStartElement(QStringLiteral("svg"));
+            w.writeDefaultNamespace(QStringLiteral("http://www.w3.org/2000/svg"));
+            writeSvgDocument(w, text);
+            w.writeEndElement();
+            return out;
+        };
+        const auto changed = [](QByteArray s, const QByteArray& from, const QByteArray& to) {
+            if (!s.contains(from))
+                qFatal("nothing to change: %s", from.constData());
+            return s.replace(from, to);
+        };
+        const QString text = QStringLiteral("Add('page')\n");
+        const QByteArray plain = minimal(text);
+        QByteArray other = changed(changed(plain, "feusz:", "ns0:"), ":feusz=", ":ns0=");
+        other = changed(changed(other, "\n", "\r\n\t  "), "<metadata",
+                        "<defs><g/></defs><metadata><x/></metadata><metadata");
+        other = "\xef\xbb\xbf<?xml version='1.0'?>\n<!-- x --><!DOCTYPE svg [<!ENTITY a 'b'>]>" + other;
+        QVERIFY(isSvg(other));
+        QCOMPARE(read(other).text, text);
+        QCOMPARE(read(minimal(QString())).error, QString()); // (an empty one)
+        // damaged after the document: read all the same
+        QCOMPARE(read(changed(plain, "</metadata>", "</metadata><path")).text, text);
+
+        // what is wrong is told
+        const auto error = [&](const QByteArray& bytes, const char* words) {
+            const EmbeddedDocument e = read(bytes);
+            const bool ok = e.found && e.text.isEmpty() && e.error.contains(QLatin1String(words));
+            if (!ok)
+                qWarning() << e.found << e.error;
+            return ok;
+        };
+        const QByteArray b64 = text.toUtf8().toBase64();
+        QVERIFY(error(changed(plain, b64, QByteArray("To('/')\n").toBase64()), "hash"));
+        QVERIFY(error(changed(plain, b64, "?" + b64), "damaged"));
+        QVERIFY(error(changed(plain, b64, b64.chopped(1)), "damaged"));
+        QVERIFY(error(changed(plain, "sha256=", "sha1="), "hash"));
+        QVERIFY(error(changed(plain, "version=\"1\"", "version=\"2\""), "newer"));
+        QVERIFY(error(changed(plain, "version=\"1\"", ""), "damaged"));
+        QVERIFY(error(changed(plain, "\"base64\"", "\"gzip\""), "gzip"));
+        QVERIFY(error(changed(plain, "</metadata>",
+                              plain.mid(plain.indexOf("<feusz:document"),
+                                        plain.indexOf("</metadata>") -
+                                            plain.indexOf("<feusz:document")) +
+                                  "</metadata>"),
+                      "several"));
+        // a part gone
+        const qsizetype end = svg.indexOf("</feusz:part>") + 13;
+        QVERIFY(error(svg.left(part - 12) + svg.mid(end), "hash"));
+        // cut off in the document
+        QVERIFY(error(svg.left(part + 1000), "damaged"));
+        // entities do not grow
+        QByteArray bomb = changed(plain, b64, "&a;");
+        bomb = "<!DOCTYPE svg [<!ENTITY a '" + QByteArray(1000, 'A') + "'>]>" + bomb;
+        QVERIFY(error(bomb, "damaged"));
+
+        // none: a plain one, that of a picture in the picture, other metadata
+        for (const QByteArray& s :
+             {writeSvg(list), QByteArray("<svg>" + plain + "</svg>"),
+              QByteArray("<svg><metadata><document version='1'/></metadata></svg>")}) {
+            QVERIFY(isSvg(s));
+            d = read(s);
+            QVERIFY(!d.found && d.error.contains(QLatin1String("no Feusz document")));
+        }
+        const QString none = tmp.filePath(QStringLiteral("plain.txt")); // (by its contents)
+        QVERIFY(f.exists());
+        QFile p(none);
+        QVERIFY(p.open(QIODevice::WriteOnly));
+        p.write(writeSvg(list));
+        p.close();
+        Document empty;
+        const LoadResult r2 = loadDocumentFile(empty, none);
+        QVERIFY(!r2.ok && r2.error.contains(QLatin1String("no Feusz document")));
+        // not SVG
+        for (const char* s : {"", "Add('page')\n", "# <svg>\n", "<html><svg/></html>", "<svg", "  "})
+            QVERIFY2(!isSvg(QByteArray(s)), s);
     }
 
     void svgNumbers() {

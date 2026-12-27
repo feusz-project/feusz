@@ -3,6 +3,7 @@
 
 #include "core/linkedfile.h"
 #include "core/pngembed.h"
+#include "core/svgembed.h"
 
 #include "core/commandinterface.h"
 #include "core/document.h"
@@ -1985,9 +1986,9 @@ QString documentCommands(const QString& filename, QString* invalid) {
         throw Error(QStringLiteral("Cannot open '%1': %2").arg(filename, f.errorString()));
     // (Feusz reads and saves only UTF-8, whatever encoding is declared)
     const QByteArray bytes = f.readAll();
-    if (isPng(bytes)) {
-        // (plan §7.4) the document embedded in an exported PNG
-        const PngDocument embedded = documentFromPng(bytes);
+    if (const bool png = isPng(bytes); png || isSvg(bytes)) {
+        // (plan §7.4) the document embedded in an exported PNG or SVG
+        const EmbeddedDocument embedded = png ? documentFromPng(bytes) : documentFromSvg(bytes);
         if (!embedded.error.isEmpty())
             throw Error(embedded.error);
         return embedded.text;

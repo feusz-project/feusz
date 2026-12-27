@@ -173,8 +173,10 @@ something it uses changes** in the fit.
 Choose **File → Export…** and pick a format.
 
 - **PDF** or **SVG** for a paper: lines and text stay sharp at any size.
-- **PNG** for a slide or a message. With **Embed the document**, the image can
-  be opened in Feusz again, to edit the figure.
+- **PNG** for a slide or a message.
+
+With **Embed the document**, a PNG or SVG file can be opened in Feusz again, to
+edit the figure.
 
 ## 7. Do it for every measurement
 

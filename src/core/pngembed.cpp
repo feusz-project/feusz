@@ -115,8 +115,8 @@ QByteArray embedDocumentInPng(const QByteArray& png, const QString& document) {
     return out;
 }
 
-PngDocument documentFromPng(const QByteArray& png) {
-    PngDocument r;
+EmbeddedDocument documentFromPng(const QByteArray& png) {
+    EmbeddedDocument r;
     for (const Chunk& c : chunks(png)) {
         if (!isDocumentChunk(c))
             continue;

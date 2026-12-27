@@ -110,7 +110,8 @@ QString writePdf(const std::vector<const DisplayList*>& lists, const QString& fi
 } // namespace
 
 bool carriesDocument(const QString& filename) {
-    return QFileInfo(filename).suffix().compare(QLatin1String("png"), Qt::CaseInsensitive) == 0;
+    const QString ext = QFileInfo(filename).suffix().toLower();
+    return ext == QLatin1String("png") || ext == QLatin1String("svg");
 }
 
 QString exportList(const DisplayList& list, const QString& filename, const ExportOptions& o) {
@@ -128,7 +129,7 @@ QString exportLists(const std::vector<const DisplayList*>& lists, const QString&
         return QStringLiteral("Cannot write several pages to one %1 file").arg(ext);
     const DisplayList& list = *lists.front();
     if (ext == QLatin1String("svg"))
-        return writeFile(filename, writeSvg(list, SvgOptions{o.title}));
+        return writeFile(filename, writeSvg(list, SvgOptions{o.title, o.document}));
     if (ext == QLatin1String("emf")) {
         const auto emf = writeEmf(list, EmfOptions{o.title});
         if (emf.isEmpty())

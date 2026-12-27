@@ -22,8 +22,8 @@ struct DefinitionFile {
     std::unique_ptr<Document> contents; // (only these)
     QStringList warnings;               // what was left out, and why
 };
-// (.fsz, .vsz, .fszh5, .vszh5, or an exported PNG with its document.) Throws
-// feusz::Error if it cannot be read.
+// (.fsz, .vsz, .fszh5, .vszh5, or an exported PNG or SVG with its document.)
+// Throws feusz::Error if it cannot be read.
 DefinitionFile readDefinitionFile(const QString& filename);
 DefinitionFile readDefinitions(const QString& commands);
 

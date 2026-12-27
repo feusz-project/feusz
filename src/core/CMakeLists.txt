@@ -12,6 +12,7 @@ add_library(feusz_core STATIC
     vszreader.h vszreader.cpp
     vszwriter.h vszwriter.cpp
     pngembed.h pngembed.cpp
+    svgembed.h svgembed.cpp
     dataset.h dataset.cpp
     datasetedit.h datasetedit.cpp
     datapath.h datapath.cpp

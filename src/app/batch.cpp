@@ -195,8 +195,8 @@ QString exportPages(Document& doc, const QString& document, const QString& outpu
     if (!plan.error.isEmpty())
         return QStringLiteral("Could not export %1 to %2: %3").arg(document, output, plan.error);
     if (how.document && !render::carriesDocument(output))
-        return QStringLiteral("Could not export %1 to %2: only PNG files can have the document "
-                              "in them").arg(document, output);
+        return QStringLiteral("Could not export %1 to %2: only PNG and SVG files can have "
+                              "the document in them").arg(document, output);
     std::vector<render::DisplayList> lists;
     lists.reserve(how.pages.size());
     for (int page : how.pages) {

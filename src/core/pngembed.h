@@ -21,11 +21,12 @@ bool isPng(const QByteArray& bytes);
 // `png` is not a PNG file.
 QByteArray embedDocumentInPng(const QByteArray& png, const QString& document);
 
-struct PngDocument {
-    bool found = false; // a Feusz document chunk
+// What was found in an image (also svgembed.h)
+struct EmbeddedDocument {
+    bool found = false; // a Feusz document, readable or not
     QString text;       // the document, if it could be read
     QString error;      // otherwise why not
 };
-PngDocument documentFromPng(const QByteArray& png);
+EmbeddedDocument documentFromPng(const QByteArray& png);
 
 } // namespace feusz

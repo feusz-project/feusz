@@ -103,8 +103,24 @@ themselves.
 
 ### Medium
 
-- **Documents in images:** decide SVG, PDF and WebP one by one. Check
-  where metadata is lost (image optimisers, pasting into Office).
+- **Documents in images:** SVG next (owner, 2026-12-27), as PNG has it: the
+  same option in the export dialog, `document=True` and `--export-option`, and
+  opened with File → Open, never trusted by its folder. The document would go
+  into a `<metadata>` element with a namespace of its own. Check which programs
+  keep it (Inkscape and Illustrator when saving, optimisers such as SVGO, web
+  sites that clean SVG). PDF and WebP are decided after it.
+- **Files dropped on the window** (owner, 2026-12-27). Documents (`.vsz`,
+  `.vszh5`, `.fsz`, `.fszh5`) are opened already, and the import dialog takes
+  files dropped on it. To add, in the main window:
+  - PNG, later SVG, with a document in it: ask whether to open the document or
+    insert the picture;
+  - other pictures: an `imagefile` or `svgfile` in the page or graph under the
+    pointer;
+  - data (`.csv`, `.txt`, `.dat`, `.h5`, `.fits`, `.npy` and others the import
+    dialog knows): the import dialog with the files in it, not an import without
+    asking, as the options matter.
+
+  Test drops over every pane, and several files or mixed kinds at once.
 - **Signing:** Authenticode, Developer ID and notarisation (#831).
   Secrets in GitHub Environments. Sign the macOS bundle from the inside
   out before notarisation, instead of with `codesign --deep`.
@@ -117,9 +133,15 @@ themselves.
 
 ### Low
 
-- **Plugins:** a signed static catalogue in `feusz/plugins`, searchable
-  and installable from the application. Python plugins first. It can make up
-  for missing kinds of analysis, but needs users first.
+- **Plugins:** first decide what a plugin is (owner, 2026-12-27), as Veusz'
+  dataset, tools and import plugins run but Feusz loads none from files. To
+  settle: where they are kept and how they are switched on; what they declare
+  (name, version, the Feusz they need, fields); which interface is promised to
+  stay, Veusz' classes or one on `feusz.Document` and operations; how they are
+  trusted; and what a document says when a plugin it used is missing. Then a
+  signed static catalogue in `feusz/plugins`, searchable and installable from
+  the application. Python plugins first. It can make up for missing kinds of
+  analysis, but needs users first.
 - **Linux packages:** Flatpak, and an APT repository or PPA.
 - **Later scientific features**, when asked for: wind roses, streamlines,
   probability axes, importing matplotlib figures, true
@@ -161,6 +183,44 @@ themselves.
   settings, the dialogs, the tutorial and the texts added since are not. Other
   languages have what Veusz had. The names and settings of operations come
   from their definitions in the core and cannot be translated yet.
+
+### Custom definitions moved into the modes
+
+The owner's idea (2026-12-27): do without Edit → Custom definitions. It can be
+done, as the modes already show most definitions. The commands (`AddCustom`,
+`RemoveCustom`) and what is read from and written to Veusz files stay. Imports
+and colors are decided as below (owner, 2026-12-27); elsewhere, what is not
+marked as the owner's is a suggestion.
+
+- **Definitions** go to the Variables and Functions modes, each with an import
+  (owner).
+  - No new format is needed: a `.fsz` with only `SetVariable()` and
+    `SetFunction()` does it, and is read as commands, never run. The import
+    takes any `.fsz` or `.vsz`, lists what is in it, and lets one choose; names
+    that exist already are asked about. Veusz' definitions become variables and
+    functions (owner).
+  - "Other definitions" (arrays, `*args`) must first be editable in the modes as
+    they are written: now only the dialog can do that.
+- **Imports** (decided) stay in the document, in a group "From Python modules"
+  of the Functions mode, not in Preferences: a figure that uses
+  `from scipy.special import erf` would otherwise fail on another computer, or
+  change. The files for new documents may hold imports to start with.
+- **Colors** (decided): one new mode, "Colors", with the groups "Named colors"
+  (now "Colors", which says too little) and "Color maps" (now both "Colormaps"
+  and "Palettes": one word for one thing). It takes in Edit → Palettes. The
+  list, editor and preview of the other modes suit it.
+- **New documents** (owner): Preferences name the files for variables,
+  functions and color maps. As one file can hold all of them, a single list of
+  files may do instead of one box for each. They are copied into the document,
+  so it does not depend on them later. The present `custom_default` file must go
+  on working.
+- **Built-in names** (owner): the constants and functions that expressions know
+  (`pi`, `sin`, numpy's) in a group of their own in both modes, read-only, with a
+  search and what each does. The list has to come from the evaluator's own, so
+  that it is never out of date, and mark what an untrusted document may not use.
+
+Order: built-in names; other definitions editable in the modes; the import; the
+mode for colors; the preferences. The dialog goes last, when nothing needs it.
 
 ### UI improvements for daily use
 

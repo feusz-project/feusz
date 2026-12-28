@@ -112,6 +112,8 @@ document. Two options currently support this workflow.
 
 ## Documentation
 
+Read the [manual on the web](https://feusz.github.io/feusz/), or its pages here:
+
 - [Getting started — a decay, its fit and the residuals](docs/getting-started.md)
 - [Reference notes — analysis, shortcuts and export options](docs/reference.md)
 - [Differences from Veusz and document compatibility](docs/veusz.md)

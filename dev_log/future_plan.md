@@ -87,8 +87,10 @@ themselves.
 
 ### High
 
-- **Documentation:** a web site at feusz.github.io with the manual, which
-  `docs/` builds and the CI checks (GitHub Pages is not set up). The first
+- **Documentation:** the manual is made for feusz.github.io/feusz from `main`.
+  To do: choose "GitHub Actions" as the source of Pages in the repository's
+  settings, once; a manual for each release, when they differ much; a front
+  page at feusz.github.io itself (a repository of that name). The first
   guide is there (`docs/getting-started.md` with `examples/`, from the tree of
   widgets to a second measurement in the same figure); others can follow it,
   each with its document in `examples/`.

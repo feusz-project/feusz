@@ -527,7 +527,7 @@ helps but is never assumed in estimates.
 - Translations: Veusz' `.ts` files carried over and matched to Feusz'
   keys. Translators' credits kept.
 - Documentation in Sphinx, with the API generated. The web site is
-  feusz.github.io.
+  feusz.github.io/feusz.
 
 ## 11. Licence
 

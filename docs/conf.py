@@ -16,7 +16,13 @@ release = version = re.search(r'^version = "(.+)"', (HERE.parent / "pyproject.to
 extensions = ["myst_parser", "sphinx.ext.autodoc", "widget_pages"]
 exclude_patterns = ["_ext", "requirements.txt"]
 html_theme = "furo"
-html_title = f"Feusz {release}"
+html_title = "Feusz"
+html_baseurl = "https://feusz.github.io/feusz/"
+html_favicon = "../src/app/appicon/feusz.svg"
+html_theme_options = {
+    # (the site has the manual of the main branch, ahead of the releases)
+    "announcement": "Manual of the development version",
+}
 
 myst_heading_anchors = 4
 # the compiled part of the package, for reading the descriptions only

@@ -127,6 +127,9 @@ python -m pip install -r docs/requirements.txt
 python -m sphinx -W -b html docs out/manual
 ```
 
+Pushing to `main` puts it on <https://feusz.github.io/feusz/>
+(`.github/workflows/docs.yml`).
+
 `docs/index.md` and `docs/python.md` are for the manual; the other pages can be
 read on GitHub as well.
 

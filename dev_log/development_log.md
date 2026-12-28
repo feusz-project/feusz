@@ -2376,3 +2376,10 @@ approved it as the base from here on.
   from measuring each pair added. Arrays of numbers of the same shape are now
   added without that, as the result is as large as they are: about 100,000
   calls are left.
+
+## 2026-12-28: the manual on the web
+
+- `docs.yml` puts the manual on https://feusz.github.io/feusz/ after each push
+  to `main` that changes it. Only that job may write to Pages, and it does not
+  run for pull requests, branches or forks.
+- The site has the manual of `main`, not of the last release, and says so.

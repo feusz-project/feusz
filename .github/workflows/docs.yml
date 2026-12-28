@@ -2,7 +2,9 @@
 name: Manual
 
 # The manual (docs/): built, with warnings as errors. The HTML pages are an
-# artifact of the run.
+# artifact of the run, and those of the main branch are put on
+# https://feusz.github.io/feusz/ (GitHub Pages, whose source is to be "GitHub
+# Actions" in the settings of the repository).
 on:
   workflow_dispatch:
   push:
@@ -12,6 +14,7 @@ on:
       - 'examples/**'
       - 'spec/**'
       - 'src/pymodule/feusz/**'
+      - 'pyproject.toml'
       - '.github/workflows/docs.yml'
   pull_request:
     paths: *docs
@@ -21,11 +24,17 @@ permissions:
 
 concurrency:
   group: docs-${{ github.ref }}
-  cancel-in-progress: true
+  # (what is being put on the site is finished)
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   html:
     runs-on: ubuntu-latest
+    env:
+      # (not of a branch, a pull request or a fork)
+      SITE: ${{ github.repository == 'feusz/feusz' && github.ref == 'refs/heads/main' }}
+    outputs:
+      site: ${{ env.SITE }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -42,3 +51,23 @@ jobs:
         with:
           name: manual
           path: out/manual
+
+      - name: Pages for the site
+        if: env.SITE == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: out/manual
+
+  site:
+    needs: html
+    if: needs.html.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

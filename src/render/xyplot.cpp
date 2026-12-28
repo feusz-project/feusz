@@ -274,11 +274,7 @@ private:
         drawMarkers(xpoint, yplt, cd ? &cd->data : nullptr, sd ? &sd->data : nullptr);
         const SettingsGroup& lab = group(m_w, QStringLiteral("Label"));
         if (!texts.isEmpty() && !settingBool(lab, QStringLiteral("hide")))
-            drawLabels(xpoint, yplt, texts);
-    }
-
-    void drawLabels(const Vec& x, const Vec& y, const QStringList& texts) {
-        drawPointLabels(m_ctx, m_out, m_w, x, y, texts);
+            drawPointLabels(m_ctx, m_out, m_w, xpoint, yplt, texts, cd ? &cd->data : nullptr);
     }
 
     // Veusz _getLinePoints()
@@ -707,9 +703,24 @@ std::vector<QColor> dataColors(const Context& ctx, const Widget& w, const Vec& v
     return colors;
 }
 
+std::vector<QColor> textColors(const Context& ctx, const Widget& w, const SettingsGroup& text,
+                               const Vec* cvals, size_t n) {
+    const QColor own = ctx.textColor(text);
+    std::vector<QColor> out(n, own);
+    const QString map = settingString(text, QStringLiteral("colorMap"), QStringLiteral("none"));
+    if (!cvals || map == QLatin1String("none"))
+        return out;
+    const std::vector<QColor> colors =
+        dataColors(ctx, w, *cvals, map, settingBool(text, QStringLiteral("colorMapInvert")), 0);
+    for (size_t i = 0; i < std::min(n, colors.size()); ++i)
+        if (std::isfinite((*cvals)[i]))
+            out[i] = colors[i];
+    return out;
+}
+
 // Veusz PointPlotter.drawLabels(): the texts beside the points
 void drawPointLabels(const Context& ctx, DisplayList& out, const Widget& w, const Vec& x,
-                     const Vec& y, const QStringList& texts) {
+                     const Vec& y, const QStringList& texts, const Vec* cvals) {
     const SettingsGroup& s = w.settings();
     const SettingsGroup& lab = group(w, QStringLiteral("Label"));
     const double markersize = ctx.distance(s, QStringLiteral("markerSize"));
@@ -719,11 +730,11 @@ void drawPointLabels(const Context& ctx, DisplayList& out, const Widget& w, cons
     const int sv = v == QLatin1String("top") ? -1 : v == QLatin1String("bottom") ? 1 : 0;
     const double dx = markersize * 1.5 * sh, dy = markersize * 1.5 * sv;
     const Font font = ctx.font(lab);
-    const QColor color = ctx.textColor(lab);
     const double angle = settingNumber(lab, QStringLiteral("angle"), 0);
     const size_t n = std::min({x.size(), y.size(), size_t(texts.size())});
+    const std::vector<QColor> colors = textColors(ctx, w, lab, cvals, n);
     for (size_t i = 0; i < n; ++i)
-        TextRenderer(ctx, font, color, x[i] + dx, y[i] + dy, texts[qsizetype(i)], -sh, sv,
+        TextRenderer(ctx, font, colors[i], x[i] + dx, y[i] + dy, texts[qsizetype(i)], -sh, sv,
                      angle)
             .render(out);
 }

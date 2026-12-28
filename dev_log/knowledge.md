@@ -416,6 +416,9 @@ The owner reshaped this design several times. The final model:
   own palette.
 - **Points:** the part's `colorMap` with the values of `Color/points`.
   `MarkerLine/colorMap` and `ErrorBarLine/colorMap` are Feusz'.
+- **Labels (2026-12-29)** have the same modes for `Text/color`. They are
+  numbered among the labels of their graph or page, not with the plotters.
+  The texts beside points have Points too.
 - **Choosing the mode:** the F, S and P buttons beside each colour
   field. The mode is read from the existing values, so there is no new
   file format. P is detected when `colorMap` is not "none"; for Veusz'

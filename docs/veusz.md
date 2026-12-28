@@ -318,6 +318,9 @@ See [Variables, functions and analysis](reference.md#variables-functions-and-ana
 - **Three colour modes** for the parts of a plot: *Fixed*, *Series* (a place on
   a palette for each plot) and *Points* (a colour for each point). The main
   colour of a plot is no longer shown, but is kept in the file and still used.
+- **The same modes for the text of labels**, and *Points* for the texts beside
+  points. Labels take their places among the labels of the graph or page, so
+  that they do not change the colours of plots.
 - **The Colors mode** makes, imports and previews colour maps, also as people
   with colour-vision deficiencies see them.
 - **Bindings.** The new widget `binding` gives one setting of several widgets

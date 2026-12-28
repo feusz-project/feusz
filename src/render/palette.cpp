@@ -490,6 +490,8 @@ std::optional<AutoColors> graphAutoColors(const Context& ctx, const Widget& plot
     const Widget* graph = plotter.parent();
     if (!graph)
         return std::nullopt;
+    if (plotter.typeName() == QLatin1String("label"))
+        return AutoColors(ctx, siblingLabels(plotter));
     // (as renderer.cpp, nonorth.cpp and scene3d.cpp number them)
     const QString gt = graph->typeName();
     auto counts = [&](const Widget& c) -> int {
@@ -510,6 +512,14 @@ std::optional<AutoColors> graphAutoColors(const Context& ctx, const Widget& plot
 }
 
 } // namespace
+
+std::vector<std::pair<const Widget*, int>> siblingLabels(const Widget& label) {
+    std::vector<std::pair<const Widget*, int>> out;
+    for (const auto& c : label.parent()->children())
+        if (c->typeName() == QLatin1String("label"))
+            out.emplace_back(c.get(), 1);
+    return out;
+}
 
 QStringList autoColorNames(const Document& doc, const Widget& plotter) {
     const Context ctx(doc, QSizeF(1, 1));

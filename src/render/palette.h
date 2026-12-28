@@ -166,8 +166,12 @@ private:
     std::map<const Widget*, std::vector<AutoPlace>> m_places;
 };
 
-// The colour names a plotter's "auto" colours stand for now, numbered
-// among its graph's plotters as when drawn (empty if it is no plotter)
+// (Feusz) The labels a label's automatic colours are numbered among: those
+// of its graph or page
+std::vector<std::pair<const Widget*, int>> siblingLabels(const Widget& label);
+
+// The colour names a plotter's (or label's) "auto" colours stand for now, numbered
+// among its graph's plotters as when drawn (empty if it is neither)
 QStringList autoColorNames(const Document& doc, const Widget& plotter);
 
 // The palette an element's colour "auto:<palette>" names ("-<palette>"

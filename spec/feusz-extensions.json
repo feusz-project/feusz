@@ -1162,6 +1162,37 @@
    {
     "setting": "Color/scaling",
     "usertext": "Value scaling"
+   },
+   {
+    "after": "Label/hide",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "colorMap",
+      "class": "Colormap",
+      "typename": "str",
+      "default": "none",
+      "usertext": "Color map",
+      "descr": "If color markers dataset is given, use this colormap for the text of each point; none uses the text color (Feusz)",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "uitext": "none"
+     },
+     {
+      "kind": "setting",
+      "name": "colorMapInvert",
+      "class": "Bool",
+      "typename": "bool",
+      "default": false,
+      "usertext": "Invert map",
+      "descr": "Invert color map",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "uitext": "False"
+     }
+    ]
    }
   ],
   "axis": [
@@ -3368,6 +3399,146 @@
       "uitext": ""
      }
     ]
+   },
+   {
+    "after": "Text/hide",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "colorMap",
+      "class": "Colormap",
+      "typename": "str",
+      "default": "none",
+      "usertext": "Color map",
+      "descr": "If point values are given, use this colormap for the color of each text; none uses the text color (Feusz)",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "uitext": "none"
+     },
+     {
+      "kind": "setting",
+      "name": "colorMapInvert",
+      "class": "Bool",
+      "typename": "bool",
+      "default": false,
+      "usertext": "Invert map",
+      "descr": "Invert color map",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "uitext": "False"
+     }
+    ]
+   },
+   {
+    "after": "Border",
+    "items": [
+     {
+      "kind": "settings",
+      "name": "Color",
+      "class": "DataColor",
+      "usertext": "",
+      "pixmap": "",
+      "items": [
+       {
+        "kind": "setting",
+        "name": "value",
+        "class": "FloatOrAuto",
+        "typename": "float-or-auto",
+        "default": "Auto",
+        "usertext": "Series value",
+        "descr": "The place of this label on its palette (its series colors), scaled by Min value, Max value and Scaling; Auto shares the palette out among the labels of the graph or page in order (Feusz)",
+        "formatting": false,
+        "hidden": false,
+        "readonly": false,
+        "minval": {
+         "float": "-1e+200"
+        },
+        "maxval": {
+         "float": "1e+200"
+        },
+        "uitext": "Auto"
+       },
+       {
+        "kind": "setting",
+        "name": "points",
+        "class": "DatasetExtended",
+        "typename": "dataset-extended",
+        "default": "",
+        "usertext": "Point values",
+        "descr": "Values that color the texts, one for each position, on the color map of the text (Feusz)",
+        "formatting": false,
+        "hidden": false,
+        "readonly": false,
+        "dimensions": 1,
+        "datatype": "numeric",
+        "uitext": ""
+       },
+       {
+        "kind": "setting",
+        "name": "min",
+        "class": "Float",
+        "typename": "float",
+        "default": {
+         "float": "0.0"
+        },
+        "usertext": "Min value",
+        "descr": "Minimum value of color dataset",
+        "formatting": false,
+        "hidden": false,
+        "readonly": false,
+        "minval": {
+         "float": "-1e+200"
+        },
+        "maxval": {
+         "float": "1e+200"
+        },
+        "uitext": "0"
+       },
+       {
+        "kind": "setting",
+        "name": "max",
+        "class": "Float",
+        "typename": "float",
+        "default": {
+         "float": "1.0"
+        },
+        "usertext": "Max value",
+        "descr": "Maximum value of color dataset",
+        "formatting": false,
+        "hidden": false,
+        "readonly": false,
+        "minval": {
+         "float": "-1e+200"
+        },
+        "maxval": {
+         "float": "1e+200"
+        },
+        "uitext": "1"
+       },
+       {
+        "kind": "setting",
+        "name": "scaling",
+        "class": "Choice",
+        "typename": "choice",
+        "default": "linear",
+        "usertext": "Value scaling",
+        "descr": "Scaling to transform numbers to color",
+        "formatting": false,
+        "hidden": false,
+        "readonly": false,
+        "vallist": [
+         "linear",
+         "sqrt",
+         "log",
+         "squared"
+        ],
+        "uitext": "linear"
+       }
+      ]
+     }
+    ]
    }
   ],
   "line": [
@@ -3655,6 +3826,37 @@
    {
     "setting": "Color/scaling",
     "usertext": "Value scaling"
+   },
+   {
+    "after": "Label/hide",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "colorMap",
+      "class": "Colormap",
+      "typename": "str",
+      "default": "none",
+      "usertext": "Color map",
+      "descr": "If color markers dataset is given, use this colormap for the text of each point; none uses the text color (Feusz)",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "uitext": "none"
+     },
+     {
+      "kind": "setting",
+      "name": "colorMapInvert",
+      "class": "Bool",
+      "typename": "bool",
+      "default": false,
+      "usertext": "Invert map",
+      "descr": "Invert color map",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "uitext": "False"
+     }
+    ]
    }
   ],
   "page": [

@@ -38,10 +38,15 @@ bool xyAxisLabels(const Context& ctx, const Widget& xy, bool horizontalAxis,
 // Veusz PointPlotter.drawKeySymbol(): the symbol of `xy` in a key, in the
 // box (x, y, width, height). Returns why Feusz cannot draw it, or "".
 // Veusz PointPlotter.drawLabels(): `texts` beside the points, with the
-// Label settings of the point plotter `w`
+// Label settings of the point plotter `w`; `cvals`: the points' colour values
 void drawPointLabels(const Context& ctx, DisplayList& out, const Widget& w,
                      const std::vector<double>& x, const std::vector<double>& y,
-                     const QStringList& texts);
+                     const QStringList& texts, const std::vector<double>* cvals);
+// (Feusz) the colours of `n` texts with the settings `text` of `w`: of
+// `cvals` on the colour map of the texts, if both are given, else (also
+// where a value is missing) the text's own
+std::vector<QColor> textColors(const Context& ctx, const Widget& w, const SettingsGroup& text,
+                               const std::vector<double>* cvals, size_t n);
 // Veusz applyColorMap(): a colour for each of `vals`, scaled by the Color
 // settings (min, max, scaling) of `w`, from colour map `cmapname`
 std::vector<QColor> dataColors(const Context& ctx, const Widget& w,

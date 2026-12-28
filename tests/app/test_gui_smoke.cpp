@@ -12069,6 +12069,54 @@ private slots:
         QCOMPARE(rename->shortcut(), QKeySequence(Qt::Key_F2));
     }
 
+    // (Feusz) a label's text has the colour modes of a plot, as do the
+    // texts beside points; at first it follows the style sheet
+    void labelColorModes() {
+        MainWindow w;
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        const QString page = QLatin1Char('/') + ci.Add(QStringLiteral("page"));
+        ci.To(page);
+        const QString label = page + QLatin1Char('/') + ci.Add(QStringLiteral("label"));
+        const QString graph = page + QLatin1Char('/') + ci.Add(QStringLiteral("graph"));
+        ci.To(graph);
+        const QString xy = graph + QLatin1Char('/') + ci.Add(QStringLiteral("xy"));
+        w.show();
+        auto* tabs = w.findChild<feusz::app::FormattingTabs*>();
+        const auto value = [&](const QString& path) {
+            return doc.resolveSetting(nullptr, path)->value().toString();
+        };
+        const std::pair<QString, QString> texts[] = {
+            {label, QStringLiteral("Text")},
+            {xy, QStringLiteral("Label")}};
+        for (const auto& [path, group] : texts) {
+            w.selectWidget(path, QStringLiteral("new"));
+            QTRY_VERIFY(tabs->showGroup(group));
+            const QString color = path + QLatin1Char('/') + group + QStringLiteral("/color");
+            const QString map = path + QLatin1Char('/') + group + QStringLiteral("/colorMap");
+            const auto mode = [&]() -> QToolButton* {
+                QWidget* e = editorOf(w, color);
+                return e ? e->findChild<QToolButton*>(QStringLiteral("ColorMode")) : nullptr;
+            };
+            QTRY_VERIFY(mode());
+            QCOMPARE(mode()->text(), QStringLiteral("F"));
+            QCOMPARE(value(color), QStringLiteral("foreground"));
+            QVERIFY(!editorOf(w, map)); // (in the colour's row)
+            mode()->menu()->findChild<QAction*>(QStringLiteral("ColorModeS"))->trigger();
+            QTRY_COMPARE(value(color), QStringLiteral("auto:viridis"));
+            QTRY_VERIFY(mode() && mode()->text() == QStringLiteral("S"));
+            mode()->menu()->findChild<QAction*>(QStringLiteral("ColorModeP"))->trigger();
+            QTRY_COMPARE(value(map), QStringLiteral("viridis"));
+            QTRY_VERIFY(mode() && mode()->text() == QStringLiteral("P"));
+            mode()->menu()->findChild<QAction*>(QStringLiteral("ColorModeF"))->trigger();
+            QTRY_COMPARE(value(map), QStringLiteral("none"));
+            QVERIFY(value(color).startsWith(QLatin1Char('#')));
+            // Color mapping, among the properties
+            for (const char* name : {"points", "value", "min", "max", "scaling"})
+                QVERIFY2(editorOf(w, path + QStringLiteral("/Color/") + QLatin1String(name)), name);
+        }
+    }
+
     // Veusz' Colors preferences: the interface's colour scheme (applied
     // at once) and its colours, each the default unless chosen
     void colorPreferences() {

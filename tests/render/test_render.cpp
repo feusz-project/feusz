@@ -6100,6 +6100,75 @@ private slots:
 
     // a vector field draws a line twice the base length per unit vector
     // through each cell centre; with arrows, a filled head on each
+    // (Feusz) the colours of labels as a plot's: fixed, automatic, of a
+    // palette (numbered among the labels, not the plots) and by values;
+    // the texts beside points by the points' values too
+    void labelColors() {
+        const auto colors = [](const QString& script) {
+            Document doc;
+            std::map<QString, QColor> out;
+            const auto r = loadCommandScript(
+                doc, QStringLiteral("SetData('v', [0.0, 1.0, nan])\nSetData('p', [0.2, 0.5, 0.8])\n"
+                                    "SetDataText('t', ['A0', 'A1', 'A2'])\n"
+                                    "Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                                    "Add('graph', name='g', autoadd=False)\nTo('g')\n"
+                                    "Add('axis', name='x', autoadd=False, hide=True, min=0.0, max=1.0)\n"
+                                    "Add('axis', name='y', autoadd=False, hide=True, min=0.0, max=1.0, "
+                                    "direction='vertical')\n") +
+                         script);
+            if (!r.ok)
+                return out;
+            const RenderResult page = renderTest(doc, *pages(doc)[0]);
+            if (!page.skippedTypes.isEmpty())
+                return out;
+            for (const Item& item : page.list.items())
+                if (const auto* t = std::get_if<TextItem>(&item))
+                    out[t->text] = t->color;
+            return out;
+        };
+        const QString two = QStringLiteral("Add('xy', name='q', xData='p', yData='p')\n"
+                                           "Add('label', name='l1', label='L1')\n"
+                                           "Add('label', name='l2', label='L2')\n");
+        // as before by default
+        auto c = colors(two);
+        QCOMPARE(c.size(), size_t(2));
+        QCOMPARE(c.at(QStringLiteral("L1")), QColor(Qt::black));
+        QCOMPARE(c.at(QStringLiteral("L2")), QColor(Qt::black));
+        // automatic: the first two of the theme, though there is a plot
+        Document plain;
+        const DocColors theme(plain);
+        c = colors(two + QStringLiteral("Set('l1/Text/color', 'auto')\nSet('l2/Text/color', 'auto')\n"));
+        QCOMPARE(c.at(QStringLiteral("L1")), theme.get(theme.indexName(1)));
+        QCOMPARE(c.at(QStringLiteral("L2")), theme.get(theme.indexName(2)));
+        // of a palette: as two plots that use it, which are not renumbered
+        c = colors(two + QStringLiteral(
+                             "Set('l1/Text/color', 'auto:viridis')\nSet('l2/Text/color', 'auto:viridis')\n"
+                             "Add('xy', name='r', xData='p', yData='p', labels='t')\n"
+                             "Set('q/PlotLine/color', 'auto:viridis')\n"
+                             "Set('r/Label/color', 'auto:viridis')\n"));
+        QVERIFY(c.at(QStringLiteral("L1")) != c.at(QStringLiteral("L2")));
+        QCOMPARE(c.at(QStringLiteral("L2")), c.at(QStringLiteral("A0")));
+        // at a place of its own
+        c = colors(two + QStringLiteral("Set('l1/Text/color', 'auto:grey')\nSet('l1/Color/value', 5.0)\n"
+                                        "Set('l1/Color/max', 5.0)\n"));
+        QCOMPARE(c.at(QStringLiteral("L1")), QColor(Qt::white));
+        // by values, on a label and beside points; one missing: its own
+        c = colors(QStringLiteral("Add('label', name='l', label='t', xPos='p', yPos='p')\n"
+                                  "Set('l/Text/color', 'red')\nSet('l/Color/points', 'v')\n"));
+        QCOMPARE(c.at(QStringLiteral("A0")), QColor(Qt::red)); // (no colour map)
+        c = colors(QStringLiteral("Add('label', name='l', label='t', xPos='p', yPos='p')\n"
+                                  "Set('l/Text/color', 'red')\nSet('l/Color/points', 'v')\n"
+                                  "Set('l/Text/colorMap', 'grey')\n"));
+        QCOMPARE(c.at(QStringLiteral("A0")), QColor(Qt::black));
+        QCOMPARE(c.at(QStringLiteral("A1")), QColor(Qt::white));
+        QCOMPARE(c.at(QStringLiteral("A2")), QColor(Qt::red));
+        c = colors(QStringLiteral("Add('xy', name='q', xData='p', yData='p', labels='t', marker='none')\n"
+                                  "Set('q/Label/color', 'red')\nSet('q/Color/points', 'v')\n"
+                                  "Set('q/Label/colorMap', 'grey')\nSet('q/Label/colorMapInvert', True)\n"));
+        QCOMPARE(c.at(QStringLiteral("A0")), QColor(Qt::white));
+        QCOMPARE(c.at(QStringLiteral("A1")), QColor(Qt::black));
+    }
+
     // the ellipse of one standard deviation: of the data, or of matrices given
     void covarianceEllipses() {
         const auto ellipses = [](const QString& settings) {

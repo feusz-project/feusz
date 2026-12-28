@@ -2544,3 +2544,14 @@ approved it as the base from here on.
   finds no place for it either).
 - A vector field with arrows and missing values could keep Qt from ever finishing an
   export. Such an arrow is left out.
+
+## 2026-12-29: colours of labels as those of plots
+
+- The text of a `label` has the modes Fixed, Series and Points, with new settings
+  `Color/…`, `Text/colorMap` and `Text/colorMapInvert`. The texts beside points (`xy`,
+  `nonorthpoint`) have Points too (`Label/colorMap`). Defaults look as before.
+- Labels are numbered among the labels of their graph or page, not with the plots, so
+  that a label added does not change the colours of curves.
+- `auto` in a label is the theme's colour of its place, as in plots. It was the
+  foreground; the owner accepts that change, as hardly any document has it.
+- A text whose value is missing has the label's own colour.

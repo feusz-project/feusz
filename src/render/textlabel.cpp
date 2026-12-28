@@ -10,6 +10,7 @@
 #include "render/plotters.h"
 #include "render/style.h"
 #include "render/text.h"
+#include "render/xyplot.h"
 
 #include <QPainterPath>
 
@@ -53,6 +54,12 @@ QString drawLabel(const Context& ctx, DisplayList& out, const Widget& w, const Q
     const auto yd = plotData(ctx.document(), s.setting(QStringLiteral("yPos")), unknown);
     if (unknown)
         return QStringLiteral("label (position needs Python)");
+    // (Feusz) the values that colour the texts, as a plot's points
+    std::optional<PlotData> cv;
+    if (const SettingsGroup* c = s.group(QStringLiteral("Color")))
+        cv = plotData(ctx.document(), c->setting(QStringLiteral("points")), unknown);
+    if (unknown)
+        return QStringLiteral("label (colors need Python)");
     if (!xd || !yd)
         return {};
     std::vector<double> xp, yp;
@@ -95,20 +102,20 @@ QString drawLabel(const Context& ctx, DisplayList& out, const Widget& w, const Q
     const bool borderOrFill = !settingBool(border, QStringLiteral("hide")) ||
                               !settingBool(background, QStringLiteral("hide"));
     const Font font = ctx.font(text);
-    const QColor color = ctx.textColor(text);
     const double margin = ctx.distance(s, QStringLiteral("margin"));
     const int ah = alignHorz(settingString(s, QStringLiteral("alignHorz"), QStringLiteral("left")));
     const int av =
         alignVert(settingString(s, QStringLiteral("alignVert"), QStringLiteral("bottom")));
     const double angle = settingNumber(s, QStringLiteral("angle"), 0);
     const size_t n = std::min(xp.size(), yp.size());
+    const std::vector<QColor> colors = textColors(ctx, w, text, cv ? &cv->data : nullptr, n);
     for (size_t i = 0; i < n; ++i) {
         double dx = 0, dy = 0;
         if (borderOrFill) {
             dx = -ah * margin;
             dy = av * margin;
         }
-        TextRenderer r(ctx, font, color, xp[i] + dx, yp[i] + dy,
+        TextRenderer r(ctx, font, colors[i], xp[i] + dx, yp[i] + dy,
                        (*texts)[qsizetype(i % size_t(texts->size()))], ah, av, angle);
         if (borderOrFill) {
             const auto b = r.bounds();

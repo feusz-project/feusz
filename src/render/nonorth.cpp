@@ -847,7 +847,7 @@ QString drawPoint(const Context& ctx, DisplayList& out, const NonOrthGraph& g, c
                          posn);
         const QStringList part = texts.mid(qsizetype(from), qsizetype(to - from));
         if (!part.isEmpty() && !hidden(group(w, QStringLiteral("Label"))))
-            drawPointLabels(ctx, out, w, px, py, part);
+            drawPointLabels(ctx, out, w, px, py, part, cv ? &cpart : nullptr);
     };
     // Veusz generateValidDatasetParts(): broken at invalid points
     size_t n = std::min(d1->data.size(), d2->data.size());

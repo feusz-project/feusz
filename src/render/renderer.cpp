@@ -736,9 +736,16 @@ private:
             xa->computePlottedRange();
             ya->computePlottedRange();
         }
-        const QString why = w.typeName() == QLatin1String("label")
-                                ? drawLabel(m_ctx, m_out, w, posn, xa, ya, &m_labels)
-                                : drawShape(m_ctx, m_out, w, posn, xa, ya, &m_shapes, &m_lines);
+        QString why;
+        if (w.typeName() == QLatin1String("label")) {
+            numberLabelColors(w);
+            m_ctx.setAutoColor(autoColorNames(w).value(0, QStringLiteral("foreground")),
+                               autoPlace(w));
+            why = drawLabel(m_ctx, m_out, w, posn, xa, ya, &m_labels);
+            m_ctx.setAutoColor(QStringLiteral("foreground"));
+        } else {
+            why = drawShape(m_ctx, m_out, w, posn, xa, ya, &m_shapes, &m_lines);
+        }
         if (!why.isEmpty())
             m_skipped.insert(why);
     }
@@ -800,6 +807,19 @@ private:
                 m_autoNames[w] = colors.names(*w);
                 m_autoPlaces[w] = colors.place(*w);
             }
+    }
+
+    // (Feusz) the labels of a graph or page likewise, among themselves: a
+    // label added leaves the plots' colours as they are
+    void numberLabelColors(const Widget& label) {
+        if (!label.parent() || m_autoNames.count(&label))
+            return;
+        const auto labels = siblingLabels(label);
+        const AutoColors colors(m_ctx, labels);
+        for (const auto& [w, n] : labels) {
+            m_autoNames[w] = colors.names(*w);
+            m_autoPlaces[w] = colors.place(*w);
+        }
     }
 
     std::optional<AutoPlace> autoPlace(const Widget& w) const {

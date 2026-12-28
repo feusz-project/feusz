@@ -1403,22 +1403,75 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
                 throw Error(QStringLiteral("The plugin gave two datasets named '%1'").arg(key));
             sets[key.isEmpty() ? to : key] = ds;
         }
-        for (const QString& w : r.warnings)
-            warn(QStringLiteral("%1: %2").arg(filename, w));
         QVariantMap given = r.settings;
         given[QStringLiteral("linked")] = a.linked;
         given[QStringLiteral("encoding")] = a.encoding;
         given[QStringLiteral("prefix")] = a.prefix;
         given[QStringLiteral("suffix")] = a.suffix;
         given[QStringLiteral("renames")] = noneIfEmpty(a.renames);
-        auto link = LinkedFile::keepingValues(plugin, realname, given,
-                                              {{QStringLiteral("version"), r.version},
-                                               {QStringLiteral("sha256"), r.sha256}});
-        return m_doc
-            .applyOperation(std::make_unique<OperationDatasetsSet>(
-                std::move(sets), QStringLiteral("import using plugin"), m_importTags,
-                std::move(link), a.linked))
-            .toStringList();
+        const auto link = LinkedFile::keepingValues(plugin, realname, given,
+                                                    {{QStringLiteral("version"), r.version},
+                                                     {QStringLiteral("sha256"), r.sha256}});
+        // (Feusz) the single values become variables
+        OperationPartsSet::New variables;
+        for (const auto& [name, value] : r.values) {
+            QString to = a.prefix + name + a.suffix;
+            if (a.renames.contains(to))
+                to = a.renames.value(to).toString();
+            const QString key = datapath::canonical(to);
+            if (const QString why = partNameProblem(to); !why.isEmpty())
+                throw Error(QStringLiteral("'%1' cannot be used as a name: %2").arg(to, why));
+            if (sets.count(key) || variables.count(key))
+                throw Error(QStringLiteral("The plugin gave two things named '%1'").arg(key));
+            Variable v;
+            v.kind = variableKind(value.kind);
+            v.value = v.kind == Variable::Kind::Text ? literalLabel(value.value) : value.value;
+            v.error = value.error;
+            // what the same import gave before is replaced, nothing else
+            const Variable* old = m_doc.variable(key);
+            const bool same = old && ((old->link && old->link->sameImport(*link)) ||
+                                      a.replaces.contains(key));
+            QString taken;
+            if (const Part* p = m_doc.part(key); p && !same)
+                taken = partKind(*p);
+            else if (!m_doc.datasetKey(key).isEmpty())
+                taken = QStringLiteral("dataset");
+            for (const auto& d : m_doc.customs(CustomKind::Definition))
+                if (definitionName(d.first) == key && !a.replaces.contains(key))
+                    taken = QStringLiteral("definition");
+            if (!taken.isEmpty())
+                throw Error(QStringLiteral("The file gives a variable '%1', which is the name of a "
+                                           "%2 already. Nothing was imported: choose another "
+                                           "folder, prefix or suffix")
+                                .arg(key, taken));
+            if (same && old->kind == v.kind)
+                v.format = old->format;
+            variables.emplace(key, v);
+        }
+        for (const QString& w : r.warnings)
+            warn(QStringLiteral("%1: %2").arg(filename, w));
+        QStringList names;
+        for (const auto& kv : sets)
+            names << kv.first;
+        auto op = std::make_unique<OperationMultiple>(QStringLiteral("import using plugin"));
+        op->tellAs({link->saveText().trimmed()});
+        if (!sets.empty()) {
+            auto data = std::make_unique<OperationDatasetsSet>(
+                std::move(sets), QStringLiteral("import using plugin"), m_importTags, link,
+                a.linked);
+            op->tellAs(data->commands()); // (with their tags)
+            op->add(std::move(data));
+        }
+        if (!variables.empty()) {
+            if (a.linked)
+                for (auto& kv : variables)
+                    std::get<Variable>(*kv.second).link = link;
+            auto parts = std::make_unique<OperationPartsSet>(std::move(variables));
+            parts->allowUnlinking();
+            op->add(std::move(parts));
+        }
+        m_doc.applyOperation(std::move(op));
+        return names;
     }
     std::map<QString, std::shared_ptr<const Dataset>> read;
     for (auto& [name, ds] : importWithPlugin(plugin, realname, a.encoding, a.fields))
@@ -1663,8 +1716,24 @@ void CommandInterface::RemoveDatasets(const QVariant& datasets) {
 
 void CommandInterface::UnlinkDatasets(const QVariant& datasets) {
     auto op = std::make_unique<OperationMultiple>(QStringLiteral("unlink datasets"));
-    for (const QString& n : datasetNames(datasets, "UnlinkDatasets"))
-        op->add(std::make_unique<OperationDatasetUnlink>(n));
+    QStringList names;
+    bool variables = false;
+    for (const QString& n : datasetNames(datasets, "UnlinkDatasets")) {
+        const Variable* v = m_doc.datasetKey(n).isEmpty() ? m_doc.variable(n) : nullptr;
+        names << n;
+        if (!v || !v->link) {
+            op->add(std::make_unique<OperationDatasetUnlink>(n));
+            continue;
+        }
+        Variable own = *v;
+        own.link = nullptr;
+        auto part = OperationPartsSet::one(n, own);
+        part->allowUnlinking();
+        op->add(std::move(part));
+        variables = true;
+    }
+    if (variables)
+        op->tellAs({QStringLiteral("UnlinkDatasets(%1)").arg(pyRepr(names))});
     if (!op->isEmpty())
         m_doc.applyOperation(std::move(op));
 }

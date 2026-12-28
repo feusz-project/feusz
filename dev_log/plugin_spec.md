@@ -1,7 +1,7 @@
 # Plugins: what is decided, and import plugins first
 
 2026-12-28. This follows three proposals, by Opus (`plugin_spec_Opus.md`), Astra and
-Neon. Where they differ, this page counts. Steps 1 to 3 are built.
+Neon. Where they differ, this page counts. All steps are built.
 
 **Decided by the owner**
 
@@ -211,7 +211,8 @@ Each is tested, documented and committed by itself.
 3. **The window** (done, 2026-12-28): readers in the import dialog and for dropped files, reading in
    the background with Cancel, a Plugins tab in the preferences with the state,
    problem and missing libraries, and Reload.
-4. **Variables** from files.
-5. **A page in the manual** with an example file to copy.
+4. **Variables** from files (done, 2026-12-28).
+5. **A page in the manual** with an example file to copy (done, 2026-12-28):
+   `docs/plugins.md`, `examples/foo_spectrometer.py`.
 
 Operations and commands follow, on the same loader (`plugin_spec_Opus.md`).

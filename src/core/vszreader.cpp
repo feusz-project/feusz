@@ -6,6 +6,7 @@
 #include "core/svgembed.h"
 
 #include "core/commandinterface.h"
+#include "core/datapath.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
@@ -25,6 +26,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <optional>
 #include <set>
 
@@ -1085,8 +1087,14 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
         // the other keywords are the plugin's fields
         const bool own = isUserReader(a.requiredString(QStringLiteral("plugin")));
         for (const auto& [k, v] : a.extra())
-            if (!params.contains(k) && !(own && k == QLatin1String("saved")))
+            if (own && k == QLatin1String("saved")) {
+                QVariantList items;
+                pySequence(v.toMap().value(QStringLiteral("variables")), &items);
+                for (const QVariant& i : std::as_const(items))
+                    m.replaces << i.toString();
+            } else if (!params.contains(k)) {
                 m.fields.insert(k, v);
+            }
         ci.ImportFilePlugin(a.requiredString(QStringLiteral("plugin")),
                             a.requiredString(QStringLiteral("filename")), m);
     } else if (f == QLatin1String("ImportFileFITS")) {
@@ -1386,14 +1394,15 @@ QVariant query(Document& doc, CommandInterface& ci, const ScriptStatement& st, b
     // its files again adds nothing to reading them)
     if (f == QLatin1String("ReloadData") && strictMode) {
         const ReloadResult r = reloadLinkedDatasets(doc);
-        for (const QString& problem : r.problems)
+        for (const QString& problem : r.problems + r.warnings)
             ci.warn(problem);
         QVariantMap errors;
         for (auto it = r.errors.cbegin(); it != r.errors.cend(); ++it)
             errors[it.key()] = it.value();
         QVariantList read;
         for (const QString& name : r.read)
-            read << name;
+            if (doc.datasets().count(name)) // (not the variables, whose values these are not)
+                read << name;
         return QVariant::fromValue(PyTuple{{QVariant(read), QVariant(errors)}});
     }
     if (f == QLatin1String("SetVerbose") || f == QLatin1String("ReloadData"))
@@ -1575,13 +1584,32 @@ std::vector<ScriptStatement> parseCommandScript(const QString& text) {
 
 namespace {
 
-// Link the datasets of `names` to `link` whose values the document has;
-// gives the names it has not
+// The file each dataset and variable was read from
+std::map<QString, std::shared_ptr<const LinkedFile>> linksOf(const Document& doc) {
+    std::map<QString, std::shared_ptr<const LinkedFile>> out;
+    for (const auto& [name, entry] : doc.datasets())
+        if (entry.link)
+            out[name] = entry.link;
+    for (const auto& [name, part] : doc.parts())
+        if (const auto* v = std::get_if<Variable>(&part); v && v->link)
+            out[name] = v->link;
+    return out;
+}
+
+// Link the datasets and variables of `names` to `link` whose values the
+// document has; gives the names it has not
 QStringList attachLink(Document& doc, const std::shared_ptr<const LinkedFile>& link,
                        const QStringList& names) {
     QStringList missing;
     OperationDatasetEntriesSet::Entries entries;
+    OperationPartsSet::New variables;
     for (const QString& name : names) {
+        if (const Variable* v = doc.variable(name); v && !v->link && v->from.isEmpty()) {
+            Variable linked = *v;
+            linked.link = link;
+            variables[name] = linked;
+            continue;
+        }
         const auto it = doc.datasets().find(doc.datasetKey(name));
         if (it == doc.datasets().end() || it->second.link ||
             dynamic_cast<const DerivedDataset*>(it->second.dataset.get())) {
@@ -1595,6 +1623,8 @@ QStringList attachLink(Document& doc, const std::shared_ptr<const LinkedFile>& l
     if (!entries.empty())
         doc.applyOperation(std::make_unique<OperationDatasetEntriesSet>(
             std::move(entries), QStringLiteral("link datasets")));
+    if (!variables.empty())
+        doc.applyOperation(std::make_unique<OperationPartsSet>(std::move(variables)));
     return missing;
 }
 
@@ -1640,15 +1670,32 @@ struct ScriptRunner::Impl {
                           .arg(pluginOf(st));
         if (problem.isEmpty())
             try {
-                std::set<const LinkedFile*> before;
+                const auto before = linksOf(doc);
+                std::map<QString, QStringList> tags;
                 for (const auto& [name, entry] : doc.datasets())
-                    before.insert(entry.link.get());
+                    if (!entry.tags.isEmpty())
+                        tags[name] = entry.tags;
                 result = apply(doc, ci, st);
                 QStringList read;
-                for (const auto& [name, entry] : doc.datasets())
-                    if (!before.count(entry.link.get()))
-                        read << name;
-                keepOthers(st, read);
+                std::shared_ptr<const LinkedFile> link;
+                OperationDatasetEntriesSet::Entries tagged;
+                for (const auto& [name, now] : linksOf(doc)) {
+                    const auto was = before.find(name);
+                    if (was != before.end() && was->second == now)
+                        continue;
+                    read << name;
+                    link = now;
+                    // (in place of the saved values, whose tags stay)
+                    if (const auto t = tags.find(name); t != tags.end()) {
+                        DatasetEntry e = doc.datasets().at(name);
+                        e.tags = t->second;
+                        tagged[name] = e;
+                    }
+                }
+                if (!tagged.empty())
+                    doc.applyOperation(std::make_unique<OperationDatasetEntriesSet>(
+                        std::move(tagged), QStringLiteral("tag datasets")));
+                keepOthers(st, read, link);
                 return true;
             } catch (const Error& e) {
                 problem = e.message();
@@ -1666,14 +1713,34 @@ struct ScriptRunner::Impl {
         return {};
     }
 
+    // The datasets and variables whose values are saved with an import;
+    // nullopt if that is damaged
+    static std::optional<QStringList> savedNames(const QVariantMap& saved) {
+        QStringList names;
+        for (const char* what : {"datasets", "variables"}) {
+            const auto it = saved.find(QLatin1String(what));
+            if (it == saved.end())
+                continue;
+            QVariantList items;
+            if (!pySequence(*it, &items))
+                return std::nullopt;
+            for (const QVariant& v : std::as_const(items)) {
+                if (v.typeId() != QMetaType::QString || v.toString().isEmpty())
+                    return std::nullopt;
+                names << v.toString();
+            }
+        }
+        return names.isEmpty() ? std::nullopt : std::optional(names);
+    }
+
     // After reading a file again: what it no longer gave stays, and what is
     // different from when it was saved is told
-    void keepOthers(const ScriptStatement& st, const QStringList& read) {
+    void keepOthers(const ScriptStatement& st, const QStringList& read,
+                    const std::shared_ptr<const LinkedFile>& link) {
         QVariantMap saved;
         for (const ScriptArg& arg : st.args)
             if (arg.keyword == QLatin1String("saved"))
                 saved = arg.value.toMap();
-        const auto link = read.isEmpty() ? nullptr : doc.datasets().at(read.front()).link;
         if (saved.isEmpty() || !link)
             return;
         const QString file = QFileInfo(link->filename()).fileName();
@@ -1691,11 +1758,9 @@ struct ScriptRunner::Impl {
                                        "since the document was saved")
                             .arg(st.line)
                             .arg(pluginOf(st), file);
-        QVariantList items;
-        pySequence(saved.value(QStringLiteral("datasets")), &items);
         QStringList gone;
-        for (const QVariant& v : items)
-            if (const QString name = v.toString(); !read.contains(doc.datasetKey(name)))
+        for (const QString& name : savedNames(saved).value_or(QStringList()))
+            if (!read.contains(datapath::canonical(name)))
                 gone << name;
         if (gone.isEmpty())
             return;
@@ -1726,15 +1791,8 @@ struct ScriptRunner::Impl {
         const QString plugin = given.take(QStringLiteral("plugin")).toString();
         const QString name = given.take(QStringLiteral("filename")).toString();
         const QVariantMap saved = given.take(QStringLiteral("saved")).toMap();
-        QVariantList items;
-        QStringList names;
-        bool valid = !name.isEmpty() && pySequence(saved.value(QStringLiteral("datasets")), &items) &&
-                     !items.isEmpty();
-        for (const QVariant& v : items) {
-            valid = valid && v.typeId() == QMetaType::QString && !v.toString().isEmpty();
-            names << v.toString();
-        }
-        if (!valid) {
+        const std::optional<QStringList> names = savedNames(saved);
+        if (name.isEmpty() || !names) {
             warnings << QStringLiteral("Line %1: the link to '%2' is damaged and was removed. The "
                                        "values saved in the document are used")
                             .arg(st.line)
@@ -1752,7 +1810,7 @@ struct ScriptRunner::Impl {
                                    "document are used")
                         .arg(st.line)
                         .arg(name, link->problem());
-        if (const QStringList missing = attachLink(doc, link, names); !missing.isEmpty())
+        if (const QStringList missing = attachLink(doc, link, *names); !missing.isEmpty())
             savedLinks.emplace_back(link, missing);
         return true;
     }

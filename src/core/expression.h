@@ -318,6 +318,12 @@ public:
     // feusz::Error with what is wrong, also with the plugin.
     struct PluginRead {
         std::map<QString, std::shared_ptr<const Dataset>> datasets;
+        // the single values: "number", "text" or "date", and what the
+        // variable has as its value and error
+        struct Value {
+            QString kind, value, error;
+        };
+        std::map<QString, Value> values;
         QVariantMap settings;
         QStringList warnings;
         QString version, sha256; // of the plugin

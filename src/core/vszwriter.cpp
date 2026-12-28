@@ -451,6 +451,28 @@ static bool scriptTag(const QString& tag) {
            tag.contains(QChar::Null);
 }
 
+// The imports whose values are saved, with the names of these
+static QString keptImports(const Document& doc, const QString& saveDir) {
+    std::map<const LinkedFile*, std::pair<QStringList, QStringList>> names;
+    std::vector<const LinkedFile*> inOrder;
+    const auto of = [&](const std::shared_ptr<const LinkedFile>& link) {
+        const auto [it, fresh] = names.try_emplace(link.get());
+        if (fresh)
+            inOrder.push_back(link.get());
+        return it;
+    };
+    for (const auto& [name, entry] : doc.datasets())
+        if (entry.link && entry.link->keepsValues())
+            of(entry.link)->second.first << name;
+    for (const auto& [name, part] : doc.parts())
+        if (const auto* v = std::get_if<Variable>(&part); v && v->link)
+            of(v->link)->second.second << name;
+    QString text;
+    for (const LinkedFile* link : inOrder)
+        text += link->saveText(saveDir, names[link].first, names[link].second);
+    return text;
+}
+
 static QString dataScript(const Document& doc, const QString& saveDir, LinkedData linked,
                           Vszh5Document* h5, bool nativeND, Dialect dialect) {
     // Veusz Document.saveToFile(): linked files, then datasets sorted by
@@ -505,21 +527,10 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
                 text += entry.dataset->saveText(name);
         }
 
-    // (Feusz) imports by the user's plugins, after the values they gave
-    std::map<const LinkedFile*, QStringList> keeping;
-    std::vector<const LinkedFile*> inOrder;
-    if (!embedded)
-        for (const auto& [name, entry] : doc.datasets())
-            if (entry.link && entry.link->keepsValues()) {
-                QStringList& names = keeping[entry.link.get()];
-                if (names.isEmpty())
-                    inOrder.push_back(entry.link.get());
-                names << name;
-            }
-    for (const LinkedFile* link : inOrder) {
-        const QString import = link->saveText(saveDir, keeping[link]);
-        text += dialect == Dialect::Veusz ? commentedForVeusz(import) : import;
-    }
+    // (Feusz) imports by the user's plugins, after the values they gave:
+    // the variables for Veusz are at the end
+    if (!embedded && dialect != Dialect::Veusz)
+        text += keptImports(doc, saveDir);
 
     // Statements Feusz does not model are kept verbatim in their
     // original order; custom definitions go last as in Veusz.
@@ -557,6 +568,8 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
 
     text += customsSaveText(doc, dialect);
     text += partsSaveText(doc, dialect, true);
+    if (!embedded && dialect == Dialect::Veusz)
+        text += commentedForVeusz(keptImports(doc, saveDir));
     text += operationsSaveText(doc, dialect);
     return text;
 }

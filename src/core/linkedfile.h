@@ -30,7 +30,8 @@ public:
     // values are saved with the link, so that they are there without the
     // plugin or the file. `given`: the import's arguments but the plugin
     // and the file, each saved again; `saved`: what the document tells of
-    // the values, whose "datasets" are given to saveText() anew.
+    // the values, whose "datasets" and "variables" are given to saveText()
+    // anew.
     static std::shared_ptr<const LinkedFile> keepingValues(const QString& plugin,
                                                            const QString& filename,
                                                            const QVariantMap& given,
@@ -39,6 +40,9 @@ public:
 
     // the "version" and "sha256" of the plugin that read the values
     const QVariantMap& saved() const { return m_saved; }
+
+    // Whether it is an import of the same file by the same reader
+    bool sameImport(const LinkedFile& other) const;
 
     // Why the file was not read when the document was opened, whose saved
     // values are used then; empty if it was read
@@ -52,9 +56,11 @@ public:
     // Veusz LinkedFileBase._saveHelper(): the command that reloads the
     // file, with the filename relative to `relDir` if given, then every
     // parameter that is set and differs from its default (except tags),
-    // sorted by name. `datasets`: those whose values are saved with it (if
-    // keepsValues()); without them the command reads the file.
-    QString saveText(const QString& relDir = {}, const QStringList& datasets = {}) const;
+    // sorted by name. `datasets` and `variables`: those whose values are
+    // saved with it (if keepsValues()); without them the command reads the
+    // file.
+    QString saveText(const QString& relDir = {}, const QStringList& datasets = {},
+                     const QStringList& variables = {}) const;
 
     // (Feusz) The arguments of import commands that only Feusz has (Veusz
     // refuses the command), and those of them saveText() writes

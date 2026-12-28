@@ -273,7 +273,9 @@ int takeDefinitions(Document& doc, Document& from, const std::vector<size_t>& it
                 if (item.written && item.name == definitionName(name))
                     written(item);
         const auto part = [&](const Item& item) {
-            const Part p = *from.part(item.name);
+            Part p = *from.part(item.name);
+            if (auto* v = std::get_if<Variable>(&p))
+                v->link = nullptr; // (only its value comes)
             const bool definition = definitionNamed(doc, item.name);
             doc.applyOperation(definition
                                    ? std::make_unique<OperationPartsSet>(

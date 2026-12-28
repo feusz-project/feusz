@@ -13,6 +13,7 @@
 #include "core/pyrepr.h"
 #include "core/widget.h"
 
+#include <QFileInfo>
 #include <QRegularExpression>
 #include <array>
 #include <algorithm>
@@ -210,6 +211,16 @@ QVariant OperationPartsSet::apply(Document& doc) {
                 checkFunction(*f);
             if (!doc.datasetKey(key).isEmpty())
                 throw Error(QStringLiteral("There is a dataset named '%1' already").arg(key));
+            const Variable* old = doc.variable(key);
+            auto* now = std::get_if<Variable>(&*part);
+            if (old && old->link && !m_unlinks && !(now && now->link)) {
+                if (!now || now->kind != old->kind || now->value != old->value ||
+                    now->error != old->error)
+                    throw Error(QStringLiteral("'%1' is read from the file '%2'. Remove its link "
+                                               "to change it")
+                                    .arg(key, QFileInfo(old->link->filename()).fileName()));
+                now->link = old->link;
+            }
         }
         named[key] = std::move(part);
     }

@@ -223,6 +223,14 @@ QString replacedInLabel(const QString& text,
     return out + text.mid(at);
 }
 
+QString literalLabel(const QString& text) {
+    if (!text.contains(QLatin1String("%{{")))
+        return text;
+    // (an expression that is the text, which must not end the expression)
+    return QStringLiteral("%{{ %1 }}%")
+        .arg(pyReprString(text).replace(QLatin1String("}}%"), QLatin1String("}}\\x25")));
+}
+
 QString changedLabel(const QString& text, const std::function<QString(const QString&)>& fn) {
     return replacedInLabel(text, [&](const QString&, const QString& expr) {
         return QStringLiteral("%{{%1}}%").arg(fn(expr));

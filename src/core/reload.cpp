@@ -6,6 +6,7 @@
 #include "error.h"
 #include "linkedfile.h"
 #include "operations.h"
+#include "parts.h"
 #include "vszreader.h"
 
 #include <QFileInfo>
@@ -23,6 +24,12 @@ std::vector<std::shared_ptr<const LinkedFile>> linkedFiles(const Document& doc,
         if (std::find(out.begin(), out.end(), entry.link) == out.end())
             out.push_back(entry.link);
     }
+    for (const auto& [name, part] : doc.parts()) {
+        const auto* v = std::get_if<Variable>(&part);
+        if (v && v->link && (!filenames || filenames->contains(v->link->filename())) &&
+            std::find(out.begin(), out.end(), v->link) == out.end())
+            out.push_back(v->link);
+    }
     return out;
 }
 
@@ -38,12 +45,22 @@ QStringList linksNotRead(const Document& doc) {
 ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames) {
     ReloadResult result;
     OperationDatasetEntriesSet::Entries changes;
+    OperationPartsSet::New variables;
     // (names taken by datasets in the document as it will be)
     auto taken = [&](const QString& name) {
         const auto c = changes.find(name);
         if (c != changes.end())
             return c->second.has_value();
-        return doc.datasets().count(name) > 0;
+        return doc.datasets().count(name) > 0 || doc.part(name) || variables.count(name) > 0;
+    };
+    // the variables of `in` read from `link` (null: from any file)
+    const auto variablesOf = [](const Document& in, const LinkedFile* link) {
+        std::map<QString, Variable> out;
+        for (const auto& [name, part] : in.parts())
+            if (const auto* v = std::get_if<Variable>(&part);
+                v && v->link && (!link || v->link.get() == link))
+                out.emplace(name, *v);
+        return out;
     };
     for (const auto& link : linkedFiles(doc, filenames)) {
         // Veusz reloadLinks(): the import run again in a temporary
@@ -88,10 +105,11 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
                 changes[name] = std::nullopt;
             }
         // (the plugin may be another version now)
-        const auto wasRead = keeps && !temp.datasets().empty()
-                                 ? temp.datasets().begin()->second.link
+        const auto now = linkedFiles(temp);
+        const auto wasRead = keeps && !now.empty()       ? now.front()
                              : link->problem().isEmpty() ? link
                                                          : link->withProblem({});
+        const auto had = variablesOf(doc, link.get()), given = variablesOf(temp, nullptr);
         // (Feusz) what a plugin gave before and gives no more is kept
         if (keeps) {
             QStringList gone;
@@ -100,6 +118,13 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
                     DatasetEntry e = entry;
                     e.link = wasRead;
                     changes[name] = e;
+                    gone << name;
+                }
+            for (const auto& [name, v] : had)
+                if (!given.count(name)) {
+                    Variable kept = v;
+                    kept.link = wasRead;
+                    variables[name] = kept;
                     gone << name;
                 }
             if (!gone.isEmpty())
@@ -117,17 +142,45 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
             changes[name] = e;
             result.read << name;
         }
+        // (Feusz) ... and the variables, in the format chosen for them
+        for (const auto& [name, v] : given) {
+            const auto old = had.find(name);
+            if (old == had.end() && taken(name)) {
+                result.warnings << QStringLiteral("'%1' gives a variable '%2', but the document "
+                                                  "has something else of this name")
+                                       .arg(link->filename(), name);
+                continue;
+            }
+            Variable read = v;
+            read.link = wasRead;
+            if (old != had.end() && old->second.kind == v.kind)
+                read.format = old->second.format;
+            variables[name] = read;
+            result.read << name;
+        }
         for (auto it = invalids.cbegin(); it != invalids.cend(); ++it)
             result.errors[it.key()] = it.value();
     }
     result.read.sort();
+    const QString descr = QStringLiteral("reload linked datasets");
+    // (there is none for the files of some only)
+    const QStringList told =
+        filenames && linkedFiles(doc).size() != linkedFiles(doc, filenames).size()
+            ? QStringList()
+            : QStringList{QStringLiteral("ReloadData()")};
+    if (variables.empty()) {
+        if (!changes.empty())
+            doc.applyOperation(
+                std::make_unique<OperationDatasetEntriesSet>(std::move(changes), descr, told));
+        return result;
+    }
+    auto op = std::make_unique<OperationMultiple>(descr);
+    // (not as setting the variables, which their links do not allow)
+    op->tellAs(told.isEmpty() ? QStringList{QStringLiteral("# ") + descr} : told);
     if (!changes.empty())
-        doc.applyOperation(std::make_unique<OperationDatasetEntriesSet>(
-            std::move(changes), QStringLiteral("reload linked datasets"),
-            // (there is none for the files of some only)
-            filenames && linkedFiles(doc).size() != linkedFiles(doc, filenames).size()
-                ? QStringList()
-                : QStringList{QStringLiteral("ReloadData()")}));
+        op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(changes), descr, told));
+    op->add(std::make_unique<OperationPartsSet>(std::move(variables), descr));
+    doc.applyOperation(std::move(op));
     return result;
 }
 

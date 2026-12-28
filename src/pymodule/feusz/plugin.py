@@ -394,6 +394,8 @@ class Value:
     size of its error, a text or a datetime."""
 
     def __init__(self, value, error=None):
+        if getattr(getattr(value, "dtype", None), "kind", "") == "M":
+            value = value.astype("datetime64[us]").item()
         if isinstance(value, datetime.date):
             _seconds(value)
         elif not isinstance(value, str):
@@ -404,7 +406,15 @@ class Value:
             raise ValueError("only a number has an error")
 
     def _packed(self):
-        return "value", None
+        # (kind, value and error, as SetVariable() has them)
+        if isinstance(self.value, datetime.date):
+            v = self.value
+            if not isinstance(v, datetime.datetime):
+                v = datetime.datetime(v.year, v.month, v.day)
+            return "value", ("date", v.isoformat(), "")
+        if isinstance(self.value, str):
+            return "value", ("text", str(self.value), "")
+        return "value", ("number", repr(self.value), "" if self.error is None else repr(self.error))
 
 
 def _result(value):

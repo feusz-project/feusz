@@ -153,6 +153,13 @@ The plan is `project_plan.md`; what was built when is in
   are written with, one file for the package and the program (a Qt resource).
   Whatever runs a plugin's code holds a `PluginMark`. A live `ScriptRunner` needs
   `allowPlugins()`: give it only to what the user runs.
+- **Variables from files** have `Variable::link`, the link of the datasets of the
+  same import. `OperationPartsSet` keeps it when only the format changes, and
+  refuses other changes unless `allowUnlinking()`. What walks the links of a
+  document must look at `parts()` too (`linkedFiles()`, `linksOf()`,
+  `keptImports()`). For Veusz' dialect the import is written after the variables,
+  as setting one that is linked already would be refused. A text with `%{{` is
+  stored as an expression giving it (`literalLabel()`): a file's text is never run.
 - **A plugin's code in the window** runs on a thread with a `CancelScope`;
   `stopCancelledPlugins()` raises `KeyboardInterrupt` there after its flag was set.
   Code in C hears of it only at its end, so nobody waits for such a thread:

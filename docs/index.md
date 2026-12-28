@@ -13,6 +13,7 @@ what it describes.
 - For details of the window and the command line: [Reference notes](reference.md).
 - For scripts: the [commands and the Python package](python.md) and the
   [widgets and their settings](widgets/index.md).
+- To read files that Feusz does not know: [Writing a plugin](plugins.md).
 
 ```{toctree}
 :hidden:
@@ -28,6 +29,7 @@ reference
 
 python
 widgets/index
+plugins
 ```
 
 ```{toctree}

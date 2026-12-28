@@ -209,6 +209,8 @@ feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
   reads beside the file itself, and is chosen for files dropped on the window
   too. **Cancel** stops one that takes too long. After more than two seconds
   the file is read again only when you press **Read** or **Import**.
+  Single values of the file become variables, linked to it as the datasets are.
+  [Writing a plugin](plugins.md) has an example to copy.
 - `--use-plugin` uses such a plugin, a Python file or folder, for this
   run, as `ImportFilePlugin('<id>:<reader>', …)`
   in documents names it. In a document it runs only if you trust that. In Python,

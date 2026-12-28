@@ -36,6 +36,8 @@ private:
     QLineEdit *m_value, *m_error;
     QComboBox* m_format;
     QLabel *m_shown, *m_other;
+    QWidget* m_linkRow; // (of one read from a file)
+    QLabel* m_link;
     QLineEdit* m_written; // (a definition that is no variable)
 };
 

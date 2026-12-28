@@ -14828,7 +14828,8 @@ def read(file, column: fp.Integer("Column", min=0) = 0, how: fp.Choice("How", ["
     rows = np.loadtxt(file)
     fp.warn("the clock was wrong")
     return {"x": fp.Dataset(rows[:, column], serr=rows[:, 1]), "f": [factor],
-            "t": fp.TextDataset(["a", "b"]), "im": fp.Dataset2D(rows)}
+            "t": fp.TextDataset(["a", "b"]), "im": fp.Dataset2D(rows),
+            "temp": fp.Value(rows[0, 0], error=0.5)}
 )";
         const QString foo = plugin("foo", "", body);
         const QString needy = plugin("needy", "\"no-such-library>=2\"", "x = 1\n");
@@ -14902,7 +14903,10 @@ def read(file, column: fp.Integer("Column", min=0) = 0, how: fp.Choice("How", ["
         auto* preview = tab->findChild<QPlainTextEdit*>(QStringLiteral("Preview"));
         QVERIFY(!d->importButton()->isEnabled()); // (not read yet)
         QTRY_VERIFY(d->importButton()->isEnabled());
-        QCOMPARE(found->topLevelItemCount(), 4);
+        QCOMPARE(found->topLevelItemCount(), 5);
+        QCOMPARE(found->topLevelItem(4)->text(0), QStringLiteral("temp"));
+        QCOMPARE(found->topLevelItem(4)->text(1), QStringLiteral("Variable (number)"));
+        QCOMPARE(found->topLevelItem(4)->text(2), QStringLiteral("1.0±0.5"));
         QCOMPARE(found->topLevelItem(3)->text(0), QStringLiteral("x"));
         QCOMPARE(found->topLevelItem(3)->text(1),
                  QStringLiteral("1D (length 3, symmetric errors)"));
@@ -14932,8 +14936,18 @@ def read(file, column: fp.Integer("Column", min=0) = 0, how: fp.Choice("How", ["
         QTRY_VERIFY(d->importButton()->isEnabled());
 
         // imported as shown, all settings saved
-        d->importButton()->click();
+        d->findChild<QComboBox*>(QStringLiteral("Tags"))->setEditText(QStringLiteral("spectra"));
         feusz::Document& doc = *w.document();
+        QStringList told;
+        const auto telling =
+            connect(&doc, &feusz::Document::stepRecorded, this,
+                    [&told](const feusz::Operation& op, bool) { told += op.commands(); });
+        d->importButton()->click();
+        disconnect(telling);
+        // (the console is told one import, with the tags)
+        QCOMPARE(told.size(), 2);
+        QVERIFY(told[0].startsWith(QStringLiteral("ImportFilePlugin('gui.foo:read', ")));
+        QVERIFY(told[1].startsWith(QStringLiteral("TagDatasets('spectra', ")));
         QVERIFY(doc.datasets().contains(QStringLiteral("x")));
         QCOMPARE(dynamic_cast<const feusz::Dataset1D&>(*doc.dataset(QStringLiteral("f"))).data(),
                  feusz::Column{0.1234567891});
@@ -14941,6 +14955,37 @@ def read(file, column: fp.Integer("Column", min=0) = 0, how: fp.Choice("How", ["
         QCOMPARE(preview->toPlainText(), d->lastResult().join(QLatin1Char('\n')));
         QVERIFY(feusz::dataSaveText(doc).contains(
             QStringLiteral("ImportFilePlugin('gui.foo:read', ")));
+
+        // its single value: a variable that changes only with the file
+        QCOMPARE(d->lastResult().filter(QStringLiteral("temp: variable")).size(), 1);
+        {
+            feusz::app::VariablesPane pane(&doc);
+            pane.show();
+            QVERIFY(pane.select(QStringLiteral("temp")));
+            auto* value = pane.findChild<QLineEdit*>(QStringLiteral("VariableValue"));
+            auto* unlink = pane.findChild<QPushButton*>(QStringLiteral("VariableUnlink"));
+            QVERIFY(value->isReadOnly() && unlink->isVisible());
+            QCOMPARE(pane.findChild<QLabel*>(QStringLiteral("VariableLink"))->text(),
+                     QStringLiteral("a.foo"));
+            shoot(&pane, "plugins-variable.png");
+            auto* format = pane.findChild<QComboBox*>(QStringLiteral("VariableFormat"));
+            format->setEditText(QStringLiteral("%.3f"));
+            emit format->lineEdit()->editingFinished();
+            QCOMPARE(doc.variable(QStringLiteral("temp"))->format, QStringLiteral("%.3f"));
+            QVERIFY(doc.variable(QStringLiteral("temp"))->link);
+            unlink->click();
+            QVERIFY(!doc.variable(QStringLiteral("temp"))->link);
+            QVERIFY(!value->isReadOnly() && !unlink->isVisible());
+            doc.undo();
+            QVERIFY(doc.variable(QStringLiteral("temp"))->link);
+            QVERIFY(value->isReadOnly());
+            // (one step, both kinds)
+            doc.undo();
+            doc.undo();
+            QVERIFY(!doc.part(QStringLiteral("temp")) && doc.datasets().empty());
+            doc.redo();
+            QVERIFY(doc.variable(QStringLiteral("temp"))->link && doc.datasets().size() == 4);
+        }
 
         // bytes, and the plugin's own words
         d->setFileName(binary);
@@ -14981,7 +15026,7 @@ def read(file, column: fp.Integer("Column", min=0) = 0, how: fp.Choice("How", ["
         QVERIFY(message->text().contains(QStringLiteral("Press Read")));
         QVERIFY(d->importButton()->isEnabled());
         read->click();
-        QTRY_COMPARE(found->topLevelItemCount(), 4);
+        QTRY_COMPARE(found->topLevelItemCount(), 5);
         QTRY_VERIFY(message->text().contains(QStringLiteral("4 dataset(s)")));
 
         // a slow one is not started again by itself

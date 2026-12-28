@@ -699,9 +699,21 @@ void PluginTab::showRead(const Read& read) {
                                                    firstValues(*ds)});
         item->setToolTip(2, item->text(2));
     }
+    // (the single values, which become variables)
+    for (const auto& [name, v] : read.values) {
+        const QString kind = v.kind == QLatin1String("text")   ? tr("Variable (text)")
+                             : v.kind == QLatin1String("date") ? tr("Variable (date and time)")
+                                                               : tr("Variable (number)");
+        auto* item = new QTreeWidgetItem(
+            m_found, {name, kind, v.error.isEmpty() ? v.value : v.value + QChar(0x00b1) + v.error});
+        item->setToolTip(2, item->text(2));
+    }
     for (int i = 0; i < 2; ++i)
         m_found->resizeColumnToContents(i);
-    QStringList lines{tr("%n dataset(s) read", nullptr, int(read.datasets.size()))};
+    QString what = tr("%n dataset(s) read", nullptr, int(read.datasets.size()));
+    if (!read.values.empty())
+        what += tr(", %n variable(s)", nullptr, int(read.values.size()));
+    QStringList lines{what};
     for (const QString& w : read.warnings)
         lines << tr("Warning: %1").arg(w);
     showState(State::Done, lines.join(QLatin1Char('\n')));
@@ -811,6 +823,9 @@ QStringList PluginTab::import(CommandInterface& ci, const Args& a) {
     const QStringList names = ci.ImportFilePlugin(m_info.name, a.filename, args);
     QStringList lines =
         QStringList{tr("Imported data for datasets:")} + descriptions(ci.document(), names);
+    if (args.read)
+        for (const auto& [name, v] : args.read->values)
+            lines << tr("%1: variable").arg(a.prefix + name + a.suffix);
     if (isUsers())
         for (const QString& w : ci.takeWarnings())
             lines << tr("Warning: %1").arg(w);

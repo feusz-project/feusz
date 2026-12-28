@@ -2424,3 +2424,13 @@ approved it as the base from here on.
 - Several files are all read before the document changes.
 - A plugin's file edited meanwhile is read again when the window is activated, and
   the settings keep their values. A missing library is looked for again each time.
+
+## 2026-12-28: import plugins, steps 4 and 5
+
+- A single value of a file (`fp.Value`) becomes a variable, linked as the datasets
+  are: saved with its value, read again with the file, and edited only after its link
+  is removed. Its format can always be changed. The import and its undo are one step.
+- A name that something else has is told before anything is imported.
+- `ReloadData()` in a script dropped the warnings about values a file no longer
+  gives. It tells them now.
+- The manual has a page on writing a plugin, with an example that a test runs.

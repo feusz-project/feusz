@@ -4,6 +4,7 @@
 #include "core/dataset.h"
 #include "core/document.h"
 #include "core/linkedfile.h"
+#include "core/parts.h"
 #include "core/reload.h"
 #include "importdialog.h"
 
@@ -123,13 +124,19 @@ void ReloadDialog::reload() {
         const auto it = m_doc->datasets().find(name);
         if (it != m_doc->datasets().end() && it->second.link)
             byFile[it->second.link->filename()] << name;
+        else if (const Variable* v = m_doc->variable(name); v && v->link)
+            byFile[v->link->filename()] << name;
     }
     for (auto it = byFile.cbegin(); it != byFile.cend(); ++it) {
         lines << QString();
         lines << tr("Linked to %1").arg(it.key());
         for (const QString& name : it.value())
-            lines << QStringLiteral(" %1: %2").arg(name,
-                                                   datasetDescription(*m_doc->evaluated(name)));
+            if (const Variable* v = m_doc->variable(name))
+                lines << QStringLiteral(" %1 = %2").arg(
+                    name, variableText(*m_doc->variableValue(name), v->kind, v->format));
+            else
+                lines << QStringLiteral(" %1: %2").arg(name,
+                                                       datasetDescription(*m_doc->evaluated(name)));
     }
     if (r.read.isEmpty())
         lines << tr("Nothing to do. No linked datasets.");

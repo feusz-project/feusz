@@ -34,6 +34,7 @@
 namespace feusz {
 
 class Document;
+class LinkedFile;
 
 struct Variable {
     enum class Kind { Number, Text, Date };
@@ -50,6 +51,9 @@ struct Variable {
     // the operation that gives it, in place of `value` and `error`
     // (core/analysis.h); empty: none
     QString from = {};
+    // (dev_log/plugin_spec.md) the file a plugin of the user's read it from;
+    // it changes only with that. null: none
+    std::shared_ptr<const LinkedFile> link = {};
 
     bool operator==(const Variable&) const = default;
 };
@@ -182,6 +186,8 @@ void forEachPartText(
 // `text` with each "%{{ expr }}%" in it replaced by fn(whole, expr)
 QString replacedInLabel(const QString& text,
                         const std::function<QString(const QString&, const QString&)>& fn);
+// `text` as a label showing it as it is, also with "%{{ expr }}%" in it
+QString literalLabel(const QString& text);
 // `text` with each expression in it ("%{{ expr }}%") changed by `fn`
 QString changedLabel(const QString& text, const std::function<QString(const QString&)>& fn);
 

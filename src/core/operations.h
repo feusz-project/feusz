@@ -292,6 +292,10 @@ public:
     explicit OperationPartsSet(New parts, QString descr = {});
     static std::unique_ptr<OperationPartsSet> one(const QString& name, std::optional<Part> part,
                                                   QString descr = {});
+    // A variable read from a file (Variable::link) can be given another
+    // format only, and keeps its link, unless this is called: then one
+    // without a link takes its place
+    void allowUnlinking() { m_unlinks = true; }
     QString description() const override { return m_descr; }
     QStringList commands() const override;
     QVariant apply(Document& doc) override; // returns the names
@@ -306,6 +310,7 @@ private:
     // what operations make, changed with them: the datasets before
     std::map<QString, std::optional<DatasetEntry>> m_oldDatasets;
     QString m_descr;
+    bool m_unlinks = false;
     std::optional<CustomList> m_definitions; // before, if changed
 };
 

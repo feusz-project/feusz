@@ -1444,24 +1444,19 @@ public:
             if (const QString problem = toQString(r[0]); !problem.isEmpty())
                 throw PluginError(problem, toQString(r[6]));
             PluginRead out;
-            QStringList values;
             for (nb::handle h : nb::borrow<nb::list>(r[1])) {
                 const nb::tuple t = nb::borrow<nb::tuple>(h);
                 const QString key = toQString(t[0]), kind = toQString(t[1]);
-                if (kind == QLatin1String("value"))
-                    values << key;
-                else
+                if (kind == QLatin1String("value")) {
+                    const nb::tuple v = nb::borrow<nb::tuple>(t[2]);
+                    out.values[key] = {toQString(v[0]), toQString(v[1]), toQString(v[2])};
+                } else {
                     out.datasets[key] = pluginValues(kind, t[2]);
+                }
             }
-            if (out.datasets.empty())
-                throw Error(QStringLiteral("There are no datasets in the file"));
             out.settings = toVariant(r[2]).toMap();
             for (nb::handle h : nb::borrow<nb::list>(r[3]))
                 out.warnings << toQString(h);
-            // (step 4 of plugin_spec.md)
-            if (!values.isEmpty())
-                out.warnings << QStringLiteral("single values are not imported yet: %1")
-                                    .arg(values.join(QStringLiteral(", ")));
             out.version = toQString(r[4]);
             out.sha256 = toQString(r[5]);
             return out;

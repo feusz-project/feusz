@@ -7,13 +7,17 @@
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
+#include "core/linkedfile.h"
 #include "core/parts.h"
 
 #include <QComboBox>
+#include <QDir>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -77,6 +81,23 @@ VariablesPane::VariablesPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     m_format->setInsertPolicy(QComboBox::NoInsert);
     m_format->setToolTip(tr("How it is shown in labels, as the number format of an axis"));
     editorForm()->addRow(tr("Format"), m_format);
+    // (dev_log/plugin_spec.md) of a variable a plugin read from a file
+    m_linkRow = new QWidget(this);
+    m_link = new QLabel(m_linkRow);
+    m_link->setObjectName(QStringLiteral("VariableLink"));
+    m_link->setWordWrap(true);
+    auto* unlink = new QPushButton(tr("Unlink"), m_linkRow);
+    unlink->setObjectName(QStringLiteral("VariableUnlink"));
+    unlink->setToolTip(tr("Make it an ordinary variable, which can be edited and does not change "
+                          "with the file"));
+    auto* linkLayout = new QVBoxLayout(m_linkRow);
+    linkLayout->setContentsMargins(0, 0, 0, 0);
+    linkLayout->addWidget(m_link);
+    linkLayout->addWidget(unlink, 0, Qt::AlignLeft); // (seen in a narrow window too)
+    editorForm()->addRow(tr("Read from"), m_linkRow);
+    connect(unlink, &QPushButton::clicked, this, [this] {
+        attempt([&] { CommandInterface(*document()).UnlinkDatasets(QStringList{current()}); });
+    });
     listBuiltIns(false);
     addInsertButton(m_value);
     addInsertButton(m_error);
@@ -134,6 +155,9 @@ QList<PartsPane::Row> VariablesPane::rows() const {
             Row r{name, value->ok ? variableText(*value, v->kind, v->format) : QString()};
             if (!value->ok)
                 r.problem = value->problem();
+            if (v->link)
+                r.note = tr("%1, read from %2")
+                             .arg(name, QFileInfo(v->link->filename()).fileName());
             out << r;
         }
     qsizetype i = -1;
@@ -160,7 +184,8 @@ void VariablesPane::load(const QString& name) {
     const std::optional<Variable> v = variableNamed(doc, name);
     const bool other = !name.isEmpty() && !v;
     for (QWidget* w : {static_cast<QWidget*>(m_kind), static_cast<QWidget*>(m_value),
-                       static_cast<QWidget*>(m_error), static_cast<QWidget*>(m_format)})
+                       static_cast<QWidget*>(m_error), static_cast<QWidget*>(m_format),
+                       m_linkRow})
         editorForm()->setRowVisible(w, v.has_value());
     m_other->setVisible(other);
     editorForm()->setRowVisible(m_written, other);
@@ -185,6 +210,18 @@ void VariablesPane::load(const QString& name) {
     editorForm()->setRowVisible(m_value, !made);
     editorForm()->setRowVisible(m_error, !made && v->kind == Kind::Number);
     editorForm()->setRowVisible(m_format, v->kind != Kind::Text);
+    // (one read from a file changes with that)
+    editorForm()->setRowVisible(m_linkRow, v->link != nullptr);
+    m_kind->setEnabled(!v->link);
+    m_value->setReadOnly(v->link != nullptr);
+    m_error->setReadOnly(v->link != nullptr);
+    if (v->link) {
+        m_link->setText(QFileInfo(v->link->filename()).fileName());
+        m_link->setToolTip(
+            tr("%1\nread by %2")
+                .arg(QDir::toNativeSeparators(v->link->filename()),
+                     v->link->params().value(QStringLiteral("plugin")).toString()));
+    }
     // (not under the user's hands: another change may come while typing)
     const auto put = [](QLineEdit* e, const QString& text) {
         if (!e->hasFocus() || !e->isModified())
@@ -289,6 +326,7 @@ void VariablesPane::copy(const QString& name, const QString& copy) {
             v->value = partReference(name);
             v->from.clear();
         }
+        v->link = nullptr;
         document()->applyOperation(OperationPartsSet::one(copy, *v));
         return;
     }

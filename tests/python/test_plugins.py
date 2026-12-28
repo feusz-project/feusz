@@ -93,6 +93,37 @@ class Plugins(unittest.TestCase):
         doc.ImportFilePlugin(self.reader(body), self.path("run1.foo"))
         return doc
 
+    def test_manual(self):
+        """The example of docs/plugins.md, as it says it is used."""
+        examples = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
+                                "examples")
+        file = os.path.join(examples, "ruby.foo")
+        name = "example.foo:read_foo"
+        self.assertEqual(feusz.load_plugin(os.path.join(examples, "foo_spectrometer.py")),
+                         [name])
+        doc = feusz.Document()
+        doc.ImportFilePlugin(name, file, linked=True)
+        self.assertEqual(doc.GetDatasets(), ["counts", "wavelength"])
+        self.assertEqual(len(doc.GetData("counts")[0]), 41)
+        self.assertEqual(doc.GetVariable("sample"), "Ruby 7")
+        self.assertEqual(doc.GetVariable("temperature"), 295.3)
+        first = doc.GetData("counts")[0][0]
+        doc.ImportFilePlugin(name, file, linked=True, dark=True)
+        self.assertEqual(doc.GetData("counts")[0][0], first - 20)
+        with self.assertRaisesRegex(RuntimeError, "has 2 channels, not 3$"):
+            doc.ImportFilePlugin(name, file, channel=3)
+        with self.assertRaisesRegex(RuntimeError, "not a file of the Foo 3000$"):
+            doc.ImportFilePlugin(name, self.path("run1.foo"))
+        # without a document
+        sys.path.insert(0, examples)
+        self.addCleanup(sys.path.remove, examples)
+        writes, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            from foo_spectrometer import read_foo
+        finally:
+            sys.dont_write_bytecode = writes
+        self.assertGreater(read_foo(fp.File(file), channel=2)["counts"].data[0], 0)
+
     def test_example(self):
         ident, file = self.write(EXAMPLE)
         name = ident + ":read_foo"
@@ -224,14 +255,13 @@ class Plugins(unittest.TestCase):
         self.assertEqual(doc.GetData("days"), [datetime.datetime(2026, 12, 28, 1), None])
         self.assertEqual(doc.GetData("days2"), [datetime.datetime(2026, 12, 28)])
 
-    def test_warnings_and_values(self):
+    def test_warnings(self):
         name = self.reader("fp.warn('two rows are empty')\n"
-                           "return {'x': [1], 't': fp.Value(295.3, error=0.2)}")
+                           "return {'x': [1]}")
         with warnings.catch_warnings(record=True) as told:
             warnings.simplefilter("always")
             feusz.Document().ImportFilePlugin(name, self.path("run1.foo"))
         self.assertRegex(str(told[0].message), "two rows are empty")
-        self.assertRegex(str(told[1].message), "not imported yet: t")
 
     def test_settings(self):
         name = self.reader(
@@ -263,7 +293,8 @@ class Plugins(unittest.TestCase):
                 ("pass", "returned nothing, not a dict"),
                 ("return [1, 2]", "returned list, not a dict"),
                 ("return {}", "no data"),
-                ("return {'t': fp.Value(1)}", "no datasets"),
+                ("return {'t': fp.Value(float('nan'))}", "not a finite number"),
+                ("return {'a': [1], '/a': fp.Value(1)}", "two things named .a.|cannot be used as a name"),
                 ("return {1: [1]}", "the name 1, which is not a text"),
                 ("return {'a': [1], '': [1]}", "the name ''"),
                 ("return {'a': [1], 'b': 3}", "'b' cannot be used: .*fp.Value"),
@@ -367,6 +398,136 @@ class Plugins(unittest.TestCase):
         doc = feusz.Document()
         doc.ImportFilePlugin(ident + ":read", self.path("run1.foo"))
         self.assertEqual(doc.GetDatasets(), ["x"])
+
+    def test_variables(self):
+        """The single values of a file: variables, linked as the datasets are"""
+        with open(self.path("run1.foo"), "w") as f:
+            f.write("295.3 0.2 sample\n1 2 3\n")
+        ident, file = self.write("""
+            import datetime
+            import numpy as np
+            import feusz.plugin as fp
+
+            @fp.reader("Test")
+            def read(file, less: fp.Switch("Less") = False):
+                with file.open() as f:
+                    t, e, name = f.readline().split()
+                    x = np.loadtxt(f)
+                out = {"x": x, "name": fp.Value(name + " %{{ 1+1 }}% \u00b5'"),
+                       "day": fp.Value(datetime.date(2026, 12, 28))}
+                if float(t) < 1000:
+                    out["temperature"] = fp.Value(float(t), error=float(e))
+                return out
+            """)
+        feusz.load_plugin(file)
+        name = ident + ":read"
+        doc = feusz.Document()
+        doc.ImportFilePlugin(name, self.path("run1.foo"), linked=True, prefix="r/")
+        self.assertEqual(doc.GetDatasets(), ["r/x"])
+        self.assertEqual(sorted(doc.GetParts("variable")), ["r/day", "r/name", "r/temperature"])
+        self.assertEqual(doc.GetVariable("r/temperature"), 295.3)
+        self.assertEqual(doc.GetVariable("r/temperature", "error"), 0.2)
+        # (its text is no expression)
+        text = "sample %{{ 1+1 }}% \u00b5'"
+        self.assertEqual(doc.GetVariable("r/name"), text)
+        self.assertRegex(doc.GetVariable("r/day"), "^2026-12-28")
+        doc.SetDataExpression("y", "r.x/r.temperature", linked=True)
+
+        # changed only with its file, but for its format
+        with self.assertRaisesRegex(RuntimeError, "is read from the file 'run1.foo'"):
+            doc.SetVariable("r/temperature", 3)
+        self.assertEqual(doc.GetVariable("r/temperature"), 295.3)
+        doc.SetVariable("r/temperature", "295.3", error="0.2", format="%.2f")
+
+        def rewrite(first):
+            with open(self.path("run1.foo"), "w") as f:
+                f.write(first + "\n1 2 3\n")
+
+        def quietly(function, *args, **kwargs):
+            with warnings.catch_warnings(record=True) as told:
+                warnings.simplefilter("always")
+                out = function(*args, **kwargs)
+            return out, "\n".join(str(w.message) for w in told)
+
+        # saved with the link, and read again if it can be
+        for ext in ("fsz", "vsz", "fszh5", "vszh5"):
+            rewrite("295.3 0.2 sample")
+            saved = self.path("v." + ext)
+            try:
+                quietly(doc.Save, saved)
+            except RuntimeError:  # (built without HDF5)
+                self.assertTrue(ext.endswith("h5"))
+                continue
+            with self.subTest(ext):
+                rewrite("300 0.5 other")
+                back, told = quietly(feusz.Document, saved)
+                self.assertRegex(told, "not trusted")
+                self.assertNotRegex(told, "does not have all")
+                self.assertEqual(back.GetVariable("r/temperature"), 295.3)
+                self.assertEqual(back.GetVariable("r/name"), text)
+                with self.assertRaisesRegex(RuntimeError, "is read from"):
+                    back.SetVariable("r/temperature", 3)
+                quietly(back.Save, self.path("w." + ext))  # (nothing is lost)
+                back, told = quietly(feusz.Document, self.path("w." + ext), trusted=True)
+                self.assertEqual(told, "")
+                self.assertEqual(back.GetVariable("r/temperature"), 300)
+                self.assertEqual(back.GetVariable("r/temperature", "text"), "300.00 \u00b1 0.50")
+                self.assertEqual(back.GetVariable("r/name")[:5], "other")
+                self.assertAlmostEqual(back.GetData("y")[0][2], 3 / 300)
+                # a value that is there no more: the last one stays
+                rewrite("2000 1 x")
+                _, told = quietly(back.ReloadData)
+                self.assertRegex(told, "no longer gives r/temperature")
+                self.assertEqual(back.GetVariable("r/temperature"), 300)
+                self.assertEqual(back.GetVariable("r/name")[:2], "x ")
+        with open(self.path("v.fsz"), encoding="utf-8") as f:
+            saved = f.read()
+        self.assertIn("'variables': ['r/day', 'r/name', 'r/temperature']", saved)
+        self.assertIn("SetVariable('r/temperature', '295.3', error='0.2'", saved)
+
+        # renamed, both kinds; the names are kept when it is read again
+        rewrite("300 0.5 other")
+        doc.RenamePart("r/temperature", "t")
+        doc.RenameDataset("r/x", "x")
+        quietly(doc.ReloadData)
+        self.assertEqual(doc.GetVariable("t"), 300)
+        self.assertEqual(doc.GetDatasets(), ["x", "y"])
+        doc.Save(self.path("r.fsz"))
+        back, told = quietly(feusz.Document, self.path("r.fsz"), trusted=True)
+        self.assertEqual(told, "")
+        self.assertEqual(sorted(back.GetParts("variable")), ["r/day", "r/name", "t"])
+
+        # unlinked: one of its own
+        doc.UnlinkDatasets(["t"])
+        rewrite("400 1 x")
+        doc.SetVariable("t", 5)
+        quietly(doc.ReloadData)
+        self.assertEqual(doc.GetVariable("t"), 5)
+
+        # the name of something else: told, and nothing is changed
+        for taken, what in ((lambda d: d.SetVariable("temperature", 1), "variable"),
+                            (lambda d: d.SetData("temperature", [1]), "dataset"),
+                            (lambda d: d.AddCustom("constant", "temperature", "1"),
+                             "definition|variable")):
+            other = feusz.Document()
+            taken(other)
+            before = other.GetDatasets()
+            with self.assertRaisesRegex(RuntimeError, "is the name of a (%s) already" % what):
+                other.ImportFilePlugin(name, self.path("run1.foo"), linked=True)
+            self.assertEqual(other.GetDatasets(), before)
+        # ... but what the same file gave before is replaced
+        other = feusz.Document()
+        for _ in range(2):
+            other.ImportFilePlugin(name, self.path("run1.foo"), linked=True)
+        other.RemovePart("temperature")
+        # without a link it is an ordinary one
+        other = feusz.Document()
+        other.ImportFilePlugin(name, self.path("run1.foo"))
+        other.SetVariable("temperature", 7)
+        # variables alone
+        doc = self.result("return {'t': fp.Value(1)}")
+        self.assertEqual(doc.GetVariable("t"), 1)
+        self.assertEqual(doc.GetDatasets(), [])
 
     def test_interface(self):
         """As a plugin's own tests use it, without Feusz loading it."""

@@ -702,6 +702,26 @@ void renameOutsideParts(const Document& doc, const QString& from, const QString&
 void renameInExpressions(const Document& doc, const QString& from, const QString& to,
                          OperationMultiple& op, bool all = false);
 
+// What was read from the same file as `renamed`, now with the link `now`
+// that remembers the rename
+void shareLink(const Document& doc, const LinkedFile* was,
+               const std::shared_ptr<const LinkedFile>& now, const QString& renamed,
+               OperationDatasetEntriesSet::Entries& entries, OperationPartsSet::New& parts) {
+    for (const auto& [other, entry] : doc.datasets())
+        if (other != renamed && entry.link.get() == was) {
+            DatasetEntry e = entry;
+            e.link = now;
+            entries[other] = e;
+        }
+    for (const auto& [other, part] : doc.parts())
+        if (const auto* v = std::get_if<Variable>(&part);
+            v && other != renamed && v->link.get() == was) {
+            Variable changed = *v;
+            changed.link = now;
+            parts[other] = changed;
+        }
+}
+
 // The manual operations of `doc` that are up to date stay so: names alone
 // change (`from`, an operation, is `to` then)
 void noteInputs(const Document& doc, OperationMultiple& op, const QString& from = {},
@@ -732,17 +752,13 @@ std::unique_ptr<Operation> datasetRenameOperation(const Document& doc, const QSt
         throw Error(QStringLiteral("There is a %1 named '%2' already").arg(partKind(*p), to));
 
     OperationDatasetEntriesSet::Entries entries;
+    OperationPartsSet::New parts;
     DatasetEntry moved = it->second;
     // Veusz OperationDatasetRename: the linked file remembers the rename;
     // the datasets read from the same file share it
     if (moved.link) {
         if (auto link = moved.link->withRename(from, to)) {
-            for (const auto& [other, entry] : doc.datasets())
-                if (other != from && entry.link == moved.link) {
-                    DatasetEntry e = entry;
-                    e.link = link;
-                    entries[other] = e;
-                }
+            shareLink(doc, moved.link.get(), link, from, entries, parts);
             moved.link = link;
         }
     }
@@ -757,11 +773,12 @@ std::unique_ptr<Operation> datasetRenameOperation(const Document& doc, const QSt
         renameInDatasets(doc, from, to, entries);
     op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries),
                                                          QStringLiteral("rename dataset")));
-    if (references) {
-        OperationPartsSet::New parts;
+    // (a variable from a file has a value of its own: it names nothing)
+    if (references)
         renameInParts(doc, from, to, parts);
-        if (!parts.empty())
-            op->add(std::make_unique<OperationPartsSet>(std::move(parts)));
+    if (!parts.empty())
+        op->add(std::make_unique<OperationPartsSet>(std::move(parts)));
+    if (references) {
         renameInSettings(doc, from, to, *op);
         renameInExpressions(doc, from, to, *op);
         noteInputs(doc, *op);
@@ -951,7 +968,16 @@ std::unique_ptr<Operation> partRenameOperation(const Document& doc, const QStrin
     if (const QString made = part ? madeBy(doc, from) : QString(); !made.isEmpty())
         throw Error(QStringLiteral("'%1' is made by operation '%2', and named by it").arg(from, made));
     if (part) {
-        parts[to] = parts.count(from) ? parts[from] : std::optional<Part>(*part);
+        Part moved = parts.count(from) ? *parts[from] : *part;
+        if (auto* v = std::get_if<Variable>(&moved); v && v->link)
+            if (const auto link = v->link->withRename(from, to)) {
+                OperationDatasetEntriesSet::Entries entries;
+                shareLink(doc, v->link.get(), link, from, entries, parts);
+                v->link = link;
+                if (!entries.empty())
+                    op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries), descr));
+            }
+        parts[to] = moved;
         parts[from] = std::nullopt;
     } else {
         CustomList list = doc.customs(CustomKind::Definition);

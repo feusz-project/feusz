@@ -106,7 +106,15 @@ QStringList LinkedFile::feuszArgumentsUsed() const {
     return out;
 }
 
-QString LinkedFile::saveText(const QString& relDir, const QStringList& datasets) const {
+bool LinkedFile::sameImport(const LinkedFile& other) const {
+    const QString plugin = QStringLiteral("plugin");
+    return m_command == other.m_command &&
+           m_params.value(plugin).toString() == other.m_params.value(plugin).toString() &&
+           (filename() == other.filename() || QFileInfo(filename()) == QFileInfo(other.filename()));
+}
+
+QString LinkedFile::saveText(const QString& relDir, const QStringList& datasets,
+                             const QStringList& variables) const {
     QStringList args;
     for (const QString& par : m_fixed) {
         if (par == QLatin1String("filename")) {
@@ -125,9 +133,15 @@ QString LinkedFile::saveText(const QString& relDir, const QStringList& datasets)
             args << QStringLiteral("%1=%2").arg(m_renamed.value(par, par),
                                                 pyRepr(m_params.value(par, it.value())));
     }
-    if (m_keepsValues && !datasets.isEmpty()) {
+    if (m_keepsValues && !(datasets.isEmpty() && variables.isEmpty())) {
         QVariantMap saved = m_saved;
-        saved[QStringLiteral("datasets")] = QVariantList(datasets.begin(), datasets.end());
+        const auto put = [&saved](const char* what, const QStringList& names) {
+            saved.remove(QLatin1String(what));
+            if (!names.isEmpty())
+                saved[QLatin1String(what)] = QVariantList(names.begin(), names.end());
+        };
+        put("datasets", datasets);
+        put("variables", variables);
         args << QStringLiteral("saved=") + pyRepr(saved);
     }
     return QStringLiteral("%1(%2)\n").arg(m_command, args.join(QStringLiteral(", ")));

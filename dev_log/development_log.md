@@ -2450,6 +2450,7 @@ approved it as the base from here on.
   of the stored spectrum (correlation 0.98).
 - Names of people and the serial number in `H2O_gas.SPA` were replaced by random
   ones of the same length. The data are unchanged.
-- Found: folders of variables can only have the letters A to Z, so a file with a
+- Folders of variables can only have the letters A to Z, so a file with a
   Japanese name cannot give its folder its name. The plugin uses a checksum and says
-  so. Allowing other letters in expressions would be a change of its own.
+  so. Decided: names of variables stay so. Letters that look alike but differ, which
+  Python also changes, would give faults that are hard to find.

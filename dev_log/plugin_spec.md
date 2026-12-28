@@ -215,4 +215,4 @@ Each is tested, documented and committed by itself.
 5. **A page in the manual** with an example file to copy (done, 2026-12-28):
    `docs/plugins.md`, `examples/plugins/foo/foo_spectrometer.py`.
 
-Operations and commands follow, on the same loader (`plugin_spec_Opus.md`).
+Operations and commands: `plugin_spec_operations.md`, not yet agreed.

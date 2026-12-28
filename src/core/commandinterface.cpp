@@ -1383,13 +1383,17 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
     const QString realname = findFileOnImportPath(filename);
     if (isUserReader(plugin)) {
         ExpressionEvaluator* evaluator = expressionEvaluator();
-        if (!evaluator)
+        if (!evaluator && !a.read)
             throw Error(QStringLiteral("the import plugin '%1' needs Python").arg(plugin));
         if (!QFileInfo(realname).isFile())
             throw Error(QStringLiteral("Cannot open '%1': there is no such file").arg(filename));
-        auto r = evaluator->readWithPlugin(plugin, realname, a.encoding, a.fields);
+        const auto read =
+            a.read ? a.read
+                   : std::make_shared<const ExpressionEvaluator::PluginRead>(
+                         evaluator->readWithPlugin(plugin, realname, a.encoding, a.fields));
+        const ExpressionEvaluator::PluginRead& r = *read;
         OperationDatasetsSet::Datasets sets;
-        for (auto& [name, ds] : r.datasets) {
+        for (const auto& [name, ds] : r.datasets) {
             QString to = a.prefix + name + a.suffix;
             if (a.renames.contains(to))
                 to = a.renames.value(to).toString();
@@ -1397,7 +1401,7 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
             const QString key = datapath::canonical(to);
             if (!key.isEmpty() && sets.count(key))
                 throw Error(QStringLiteral("The plugin gave two datasets named '%1'").arg(key));
-            sets[key.isEmpty() ? to : key] = std::move(ds);
+            sets[key.isEmpty() ? to : key] = ds;
         }
         for (const QString& w : r.warnings)
             warn(QStringLiteral("%1: %2").arg(filename, w));

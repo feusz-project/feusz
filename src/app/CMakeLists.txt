@@ -44,6 +44,9 @@ add_library(feusz_gui STATIC
     tabletext.h tabletext.cpp
     dialoghistory.h dialoghistory.cpp
     importdialog.h importdialog.cpp
+    importplugintab.h importplugintab.cpp
+    userplugins.h userplugins.cpp
+    pluginspage.h pluginspage.cpp
     importtreemodel.h importtreemodel.cpp
     settingicons.h settingicons.cpp
     icons.h icons.cpp insertgroups.h insertgroups.cpp

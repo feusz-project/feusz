@@ -1,7 +1,7 @@
 # Plugins: what is decided, and import plugins first
 
 2026-12-28. This follows three proposals, by Opus (`plugin_spec_Opus.md`), Astra and
-Neon. Where they differ, this page counts. Steps 1 and 2 are built.
+Neon. Where they differ, this page counts. Steps 1 to 3 are built.
 
 **Decided by the owner**
 
@@ -208,7 +208,7 @@ Each is tested, documented and committed by itself.
    command line, an untrusted document runs nothing, and each kind of faulty plugin
    gives a message and leaves the document as it was. Crashing and `sys.exit()` are
    among those tested.
-3. **The window:** readers in the import dialog and for dropped files, reading in
+3. **The window** (done, 2026-12-28): readers in the import dialog and for dropped files, reading in
    the background with Cancel, a Plugins tab in the preferences with the state,
    problem and missing libraries, and Reload.
 4. **Variables** from files.

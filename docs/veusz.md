@@ -74,7 +74,7 @@ Small differences in fonts and layout are possible.
 | EPS and PostScript export | Not supported. Export PDF and convert it. |
 | Grey-scale export (`color=False`) | Refused with an error. |
 | MathML in labels | Not drawn. Use the LaTeX-like markup. |
-| Plugins of your own, loaded from files | Those written for Veusz are not loaded, nor with `--veusz-plugin`; those that come with Veusz work. Feusz has an interface of its own, so far for reading files (`feusz.plugin`). |
+| Plugins of your own, loaded from files | Those written for Veusz are not loaded, nor with `--veusz-plugin`; those that come with Veusz work. Feusz has an interface of its own, so far for reading files (`feusz.plugin`), and a tab for them in the preferences. |
 | DBus and SAMP | Not supported. |
 | `veusz_listen`, `--listen` and `--quiet` | Not supported. Use [`feusz.embed`](#python-and-command-line). |
 | A plot window for embedded scripts | Not shown yet. Documents are drawn and exported without one, and `GetClick()` fails. |

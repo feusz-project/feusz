@@ -153,6 +153,12 @@ The plan is `project_plan.md`; what was built when is in
   are written with, one file for the package and the program (a Qt resource).
   Whatever runs a plugin's code holds a `PluginMark`. A live `ScriptRunner` needs
   `allowPlugins()`: give it only to what the user runs.
+- **A plugin's code in the window** runs on a thread with a `CancelScope`;
+  `stopCancelledPlugins()` raises `KeyboardInterrupt` there after its flag was set.
+  Code in C hears of it only at its end, so nobody waits for such a thread:
+  `PluginTab` drops its job, and the `QThread` is deleted only if it finishes.
+  `UserPlugins` keeps the readers in `plugins.json`, so that menus and dropped
+  files need no Python.
 - Qt takes the options `--plugin`, `--platform`, `--style` and others of its own
   out of the command line before Feusz sees them.
 - **Nesting is limited**, because scripts, labels and the widget tree
@@ -716,7 +722,7 @@ arrangement as a whole is in §3.1):
 | Where | Veusz 4.2.1 | Feusz | Why |
 |---|---|---|---|
 | Properties: settings that open | A "+" in the label | An arrow at the left, in a narrow strip there only if a row opens | As in other trees |
-| Preferences | "Override system locale", a Plugins tab, Colors fourth | A choice of language, no plugins from files yet, Colors second | The language is chosen by itself |
+| Preferences | "Override system locale", Colors fourth | A choice of language, Colors second | The language is chosen by itself |
 | Dialog Preferences | Larger | The size of their contents | Nothing is cut off |
 | Data > Filter | Boxes in a column Select | Boxes at the names | Nearer to what is chosen |
 | Data pane | A column File | A column Tags; the file is in the tip, and datasets can be grouped by it | Tags have no other place |

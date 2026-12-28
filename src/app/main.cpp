@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "batch.h"
+#include "core/pluginmark.h"
 #include "core/preferences.h"
 #include "fileopen.h"
 #include "icons.h"
@@ -214,5 +215,6 @@ int main(int argc, char** argv) {
             left << m;
     for (const auto& m : left)
         delete m.data();
+    feusz::clearPluginMarks();
     return result;
 }

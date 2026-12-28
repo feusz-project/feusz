@@ -7,6 +7,7 @@
 // console, the Python API and the embedding API. Method names
 // intentionally keep Veusz' CamelCase spelling.
 
+#include "core/expression.h"
 #include "core/operations.h"
 #include "core/readcsv.h"
 
@@ -257,6 +258,9 @@ public:
         bool linked = false;
         QVariantMap renames;
         QVariantMap fields; // the plugin's own, as given
+        // (a reader of the user's) what it gave with these fields and this
+        // encoding, if it ran already
+        std::shared_ptr<const ExpressionEvaluator::PluginRead> read = {};
     };
     // A reader of the user's (isUserReader()) runs the plugin's code: only
     // for what the user does, or for a trusted document

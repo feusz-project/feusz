@@ -3,6 +3,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QLockFile>
 #include <QUuid>
 
@@ -62,6 +63,17 @@ PluginMark::PluginMark(const QString& plugin) {
 PluginMark::~PluginMark() {
     if (!m_file.isEmpty())
         QFile::remove(m_file);
+}
+
+void clearPluginMarks() {
+    Marks& m = marks();
+    const std::lock_guard<std::mutex> guard(m.mutex);
+    if (m.base.isEmpty())
+        return;
+    const QFileInfo base(m.base);
+    for (const QString& name :
+         base.dir().entryList({base.fileName() + QStringLiteral(".*.mark")}, QDir::Files))
+        base.dir().remove(name);
 }
 
 QStringList takeLeftPluginMarks() {

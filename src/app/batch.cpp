@@ -14,6 +14,7 @@
 #include "render/fit.h"
 #include "render/renderer.h"
 #include "render/style.h"
+#include "userplugins.h"
 
 #ifdef FEUSZ_WITH_PYTHON
 #include "python/runtime.h"
@@ -358,9 +359,11 @@ QStringList usePlugins(const QStringList& files, bool none) {
         if (was)
             prefs.setValue(key, enabled);
     }
+    UserPlugins::instance().start(files, none);
     if (none)
         return problems;
-    python::setPluginFiles(enabled);
+    // (the evaluator is installed with the drawing, later)
+    python::setPluginFiles(UserPlugins::instance().enabled());
     for (const QString& file : files)
         if (const QString problem = python::addPluginFile(file); !problem.isEmpty())
             problems << QStringLiteral("Could not load the plugin %1: %2.").arg(file, problem);

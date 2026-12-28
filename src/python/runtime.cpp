@@ -34,7 +34,10 @@
 #include <cstring>
 #include <deque>
 #include <exception>
+#include <limits>
+#include <map>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 
@@ -863,7 +866,7 @@ void loadDriver(State& s) {
 // The plugins switched on whose files were not read yet
 struct WaitingPlugins {
     std::mutex mutex;
-    QStringList files;
+    std::optional<QStringList> files;
 };
 
 WaitingPlugins& waitingPlugins() {
@@ -871,16 +874,71 @@ WaitingPlugins& waitingPlugins() {
     return w;
 }
 
+nb::object driverFunction(const char* name);
+
 void addWaitingPlugins() {
-    QStringList files;
+    std::optional<QStringList> files;
     {
         const std::lock_guard<std::mutex> guard(waitingPlugins().mutex);
-        files = std::exchange(waitingPlugins().files, {});
+        files = std::exchange(waitingPlugins().files, std::nullopt);
     }
+    if (!files || !initialize())
+        return;
     // (what is wrong with one is told when a reader is not found)
-    for (const QString& f : files)
-        addPluginFile(f);
+    nb::gil_scoped_acquire gil;
+    try {
+        driverFunction("plugin_use")(fromVariant(*files));
+    } catch (const nb::python_error&) {
+    }
 }
+
+// The plugins whose code runs where it can be cancelled, by thread
+struct PluginRuns {
+    std::mutex mutex;
+    std::map<unsigned long, const std::atomic<bool>*> flags;
+};
+
+PluginRuns& pluginRuns() {
+    static PluginRuns r;
+    return r;
+}
+
+// While this is there (with the GIL held when it comes and goes) the code
+// run on this thread is stopped by stopCancelledPlugins()
+class PluginRunning {
+public:
+    PluginRunning() : m_flag(cancelFlag()), m_thread(PyThread_get_thread_ident()) {
+        if (!m_flag)
+            return;
+        {
+            const std::lock_guard<std::mutex> guard(pluginRuns().mutex);
+            m_before = std::exchange(pluginRuns().flags[m_thread], m_flag);
+        }
+        if (*m_flag) {
+            end();
+            throw Error(QStringLiteral("it was stopped"));
+        }
+    }
+    ~PluginRunning() { end(); }
+    PluginRunning(const PluginRunning&) = delete;
+    PluginRunning& operator=(const PluginRunning&) = delete;
+
+private:
+    void end() {
+        if (!std::exchange(m_flag, nullptr))
+            return;
+        const std::lock_guard<std::mutex> guard(pluginRuns().mutex);
+        if (m_before)
+            pluginRuns().flags[m_thread] = m_before;
+        else
+            pluginRuns().flags.erase(m_thread);
+        // (one that came too late)
+        PyThreadState_SetAsyncExc(m_thread, nullptr);
+    }
+    const std::atomic<bool>* m_flag;
+    const std::atomic<bool>* m_before = nullptr;
+    unsigned long m_thread;
+};
 
 // Where the user's packages are installed; empty in a Python that is not
 // Feusz' own
@@ -1378,12 +1436,13 @@ public:
             throw Error(QStringLiteral("Python is not available: %1").arg(error));
         nb::gil_scoped_acquire gil;
         try {
+            const PluginRunning running;
             const PluginMark mark(toQString(driverFunction("plugin_path")(toPyStr(name))));
             const nb::tuple r = nb::borrow<nb::tuple>(driverFunction("plugin_read")(
                 toPyStr(name), toPyStr(filename), toPyStr(encoding), fromVariant(settings),
                 toPyStr(packagesDir())));
             if (const QString problem = toQString(r[0]); !problem.isEmpty())
-                throw Error(problem);
+                throw PluginError(problem, toQString(r[6]));
             PluginRead out;
             QStringList values;
             for (nb::handle h : nb::borrow<nb::list>(r[1])) {
@@ -1409,6 +1468,83 @@ public:
         } catch (const nb::python_error& e) {
             throw Error(QString::fromUtf8(e.what()));
         }
+    }
+
+    UserPlugin userPlugin(const QString& path, PluginRun run) override {
+        UserPlugin out;
+        out.path = path;
+        if (!initialize(&out.problem))
+            return out;
+        addWaitingPlugins();
+        QVariantList p;
+        {
+            nb::gil_scoped_acquire gil;
+            try {
+                std::optional<PluginRunning> running;
+                std::optional<PluginMark> mark;
+                if (run != PluginRun::No) {
+                    running.emplace();
+                    mark.emplace(path);
+                }
+                pySequence(toVariant(driverFunction("plugin_about")(
+                               toPyStr(path), run != PluginRun::No, run == PluginRun::Again,
+                               toPyStr(packagesDir()))),
+                           &p);
+            } catch (const nb::python_error& e) {
+                out.problem = QString::fromUtf8(e.what());
+                return out;
+            } catch (const Error& e) {
+                out.problem = e.message();
+                return out;
+            }
+        }
+        out.id = p.value(0).toString();
+        out.name = p.value(1).toString();
+        out.version = p.value(2).toString();
+        out.problem = p.value(3).toString();
+        out.traceback = p.value(4).toString();
+        out.command = p.value(5).toString();
+        QVariantList readers;
+        pySequence(p.value(6), &readers);
+        for (const QVariant& entry : readers) {
+            QVariantList r, extensions, settings;
+            pySequence(entry, &r);
+            ImportPluginInfo info;
+            info.name = r.value(0).toString();
+            info.title = r.value(1).toString();
+            info.author = out.name;
+            info.description = r.value(2).toString();
+            pySequence(r.value(3), &extensions);
+            for (const QVariant& e : extensions)
+                info.extensions << e.toString();
+            pySequence(r.value(4), &settings);
+            for (const QVariant& s : settings)
+                info.fields.push_back(userField(s));
+            out.readers.push_back(std::move(info));
+        }
+        return out;
+    }
+
+    void setUserPlugins(const QStringList& paths) override {
+        setPluginFiles(paths);
+        if (Py_IsInitialized())
+            addWaitingPlugins();
+    }
+
+    void stopCancelledPlugins() override {
+        {
+            const std::lock_guard<std::mutex> guard(pluginRuns().mutex);
+            if (pluginRuns().flags.empty())
+                return;
+        }
+        // (not waited for: a call into C may keep the GIL for long)
+        std::thread([] {
+            nb::gil_scoped_acquire gil;
+            const std::lock_guard<std::mutex> guard(pluginRuns().mutex);
+            for (const auto& [thread, flag] : pluginRuns().flags)
+                if (*flag)
+                    PyThreadState_SetAsyncExc(thread, PyExc_KeyboardInterrupt);
+        }).detach();
     }
 
     std::vector<PluginInfo> datasetPlugins() override {
@@ -1445,6 +1581,45 @@ public:
 
 private:
     std::vector<BuiltInName> m_builtIns;
+    // A setting of a user's reader: (kind, name, label, default, options)
+    static ImportPluginField userField(const QVariant& setting) {
+        using Kind = ImportPluginField::Kind;
+        QVariantList s;
+        pySequence(setting, &s);
+        const QString kind = s.value(0).toString();
+        const QVariantMap options = s.value(4).toMap();
+        ImportPluginField f;
+        f.name = s.value(1).toString();
+        f.descr = s.value(2).toString();
+        f.defaultValue = s.value(3);
+        if (kind == QLatin1String("integer")) {
+            f.kind = Kind::Int;
+            const auto limit = [&](const char* name, int none) {
+                const QVariant v = options.value(QLatin1String(name));
+                return v.isNull()
+                           ? none
+                           : int(std::clamp<qlonglong>(v.toLongLong(),
+                                                       std::numeric_limits<int>::min(),
+                                                       std::numeric_limits<int>::max()));
+            };
+            f.minimum = limit("min", std::numeric_limits<int>::min());
+            f.maximum = limit("max", std::numeric_limits<int>::max());
+        } else if (kind == QLatin1String("number")) {
+            f.kind = Kind::Float;
+        } else if (kind == QLatin1String("switch")) {
+            f.kind = Kind::Bool;
+        } else if (kind == QLatin1String("choice")) {
+            f.kind = Kind::Combo;
+            QVariantList items;
+            pySequence(options.value(QStringLiteral("items")), &items);
+            for (const QVariant& i : items)
+                f.items << i.toString();
+        } else if (kind == QLatin1String("textlist")) {
+            f.kind = Kind::TextMulti;
+        }
+        return f;
+    }
+
     std::vector<PluginInfo> pluginList(const char* function) {
         QString error;
         if (!initialize(&error))
@@ -1739,6 +1914,7 @@ QString addPluginFile(const QString& file, QString* id) {
     QString error;
     if (!initialize(&error))
         return QStringLiteral("Python is not available: %1").arg(error);
+    addWaitingPlugins();
     nb::gil_scoped_acquire gil;
     try {
         const nb::tuple r = nb::borrow<nb::tuple>(driverFunction("plugin_add")(toPyStr(file)));

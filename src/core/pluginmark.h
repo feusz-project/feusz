@@ -25,6 +25,9 @@ private:
     QString m_file;
 };
 
+// Those of this program are removed: it ends as it should
+void clearPluginMarks();
+
 // The plugins that ran when programs that are gone ended, each once. Their
 // marks are removed.
 QStringList takeLeftPluginMarks();

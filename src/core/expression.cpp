@@ -63,6 +63,7 @@ CancelScope::CancelScope(const std::atomic<bool>* flag) : m_previous(g_cancel) {
 }
 CancelScope::~CancelScope() { g_cancel = m_previous; }
 bool cancellable() { return g_cancel != nullptr; }
+const std::atomic<bool>* cancelFlag() { return g_cancel; }
 bool cancelRequested() { return g_cancel && g_cancel->load(std::memory_order_relaxed); }
 
 bool isIdentifier(const QString& s) {

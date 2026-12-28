@@ -44,8 +44,7 @@ All jobs of `ci.yml` passed on 2026-12-26. Not seen yet:
 ## 2. Known differences from Veusz' UI
 
 Those found on 2026-12-14 were decided on 2026-12-27: six are as in Veusz now,
-the others are kept on purpose (`knowledge.md` §7). To do with loading plugins
-from files (§4): a Plugins tab in the preferences.
+the others are kept on purpose (`knowledge.md` §7).
 
 ## 3. Veusz' open issues
 

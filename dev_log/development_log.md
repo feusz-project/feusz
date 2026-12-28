@@ -2411,3 +2411,16 @@ approved it as the base from here on.
 - A file read again keeps what it no longer gives, and a plugin of another
   version or content is told.
 - Single values (`fp.Value`) are left out with a warning until step 4.
+
+## 2026-12-28: import plugins, step 3
+
+- Preferences > Plugins lists the user's plugins, switches them on, and says what
+  is wrong with those that cannot be used, with the command for missing libraries.
+- Their readers are in the Plugins tab of the import dialog and are chosen for
+  dropped files. They run on a thread; the tab shows what they gave and the start
+  of the file, as text or bytes. That result is what Import puts in the document.
+- Cancel ends Python code at its next step, also a loop without end. A call into C
+  that never returns goes on in the background; closing the dialog does not wait.
+- Several files are all read before the document changes.
+- A plugin's file edited meanwhile is read again when the window is activated, and
+  the settings keep their values. A missing library is looked for again each time.

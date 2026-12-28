@@ -88,6 +88,8 @@ bool runInBackground(QWidget* parent, const QString& label, int total,
         const CancelScope scope(&cancel);
         work(cancel, done);
     });
+    // (as Python's own threads have on every system)
+    worker->setStackSize(16 * 1024 * 1024);
     {
         QProgressDialog progress(label, QProgressDialog::tr("Cancel"), 0, std::max(total, 1),
                                  parent);
@@ -100,6 +102,8 @@ bool runInBackground(QWidget* parent, const QString& label, int total,
                             &QProgressDialog::cancel);
         const auto stop = [&] {
             cancel = true;
+            if (ExpressionEvaluator* e = expressionEvaluator())
+                e->stopCancelledPlugins();
             button->setEnabled(false);
         };
         QObject::connect(&progress, &QProgressDialog::canceled, &progress, stop);

@@ -41,6 +41,8 @@
 #include "imageclipboard.h"
 #include "importdialog.h"
 #include "importtreemodel.h"
+#include "pluginspage.h"
+#include "userplugins.h"
 #include "mainwindow.h"
 #include "oleclipboard.h"
 #include "olelink/editlink.h"
@@ -14776,6 +14778,270 @@ private slots:
         // Python programs are refused rather than executed
         QVERIFY(!w2.openFile(QStringLiteral(FEUSZ_GOLDEN_DIR "/mandelbrot.vsz"), false));
         QCOMPARE(w2.fileName(), reopen); // the open document is kept
+    }
+
+    // dev_log/plugin_spec.md, step 3: a plugin switched on in the preferences,
+    // its reader in the import dialog with a preview made on a thread, and
+    // what a faulty or a slow one does
+    void userPlugins() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("Feusz was built without Python");
+#else
+        using feusz::app::PluginsPage;
+        using feusz::app::PreferencesDialog;
+        using feusz::app::UserPlugins;
+        const auto shoot = [](QWidget* w, const char* name) {
+            if (const QString to = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !to.isEmpty())
+                w->grab().save(QFileInfo(to).path() + QLatin1Char('/') + QLatin1String(name));
+        };
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto write = [&](const char* name, const QByteArray& bytes) {
+            const QString file = tmp.filePath(QLatin1String(name));
+            QFile f(file);
+            if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size())
+                qFatal("cannot write");
+            return file;
+        };
+        const auto plugin = [&](const char* name, const QByteArray& needs, const QByteArray& body) {
+            return write((QByteArray(name) + ".py").constData(),
+                         "# /// script\n# dependencies = [" + needs +
+                             "]\n#\n# [tool.feusz]\n# id = \"gui." + name + "\"\n# name = \"The " +
+                             name + "\"\n# version = \"1.2\"\n# api = 1\n# ///\n"
+                             "import time\nimport numpy as np\nimport feusz.plugin as fp\n" +
+                             body);
+        };
+        const QByteArray body = R"(
+@fp.reader("Foo files", extensions=[".foo"])
+def read(file, column: fp.Integer("Column", min=0) = 0, how: fp.Choice("How", ["read", "wait", "loop"]) = "read",
+         factor: fp.Number("Factor") = 0.1234567891, names: fp.TextList("Names") = ()):
+    """Files of the Foo 3000."""
+    assert names == ()
+    if how == "wait":
+        time.sleep(2.2)
+    while how == "loop":
+        pass
+    with file.open("rb") as f:
+        data = f.read()
+    if data[:1] == b"\0":
+        raise fp.Error("There is no text in it")
+    rows = np.loadtxt(file)
+    fp.warn("the clock was wrong")
+    return {"x": fp.Dataset(rows[:, column], serr=rows[:, 1]), "f": [factor],
+            "t": fp.TextDataset(["a", "b"]), "im": fp.Dataset2D(rows)}
+)";
+        const QString foo = plugin("foo", "", body);
+        const QString needy = plugin("needy", "\"no-such-library>=2\"", "x = 1\n");
+        const QString broken = write("broken.py", "def (");
+        const QString data = write("a.foo", "1 10\n2 20\n3 30\n");
+        const QString binary = write("b.foo", QByteArray("\0\1\2Feusz\xff", 9));
+        const QString other = write("c.foo", "4 40\n5 50\n");
+
+        // the preferences: nothing is run before it is ticked
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QVERIFY(!ImportDialog::isDataFile(data));
+        const auto item = [](QTreeWidget* list, const QString& file) -> QTreeWidgetItem* {
+            for (int i = 0; i < list->topLevelItemCount(); ++i)
+                if (list->topLevelItem(i)->toolTip(0) == QDir::toNativeSeparators(file))
+                    return list->topLevelItem(i);
+            return nullptr;
+        };
+        {
+            PreferencesDialog d;
+            d.show();
+            auto* page = d.findChild<PluginsPage*>();
+            QVERIFY(page);
+            d.findChild<QTabWidget*>()->setCurrentWidget(page);
+            auto* list = page->findChild<QTreeWidget*>(QStringLiteral("PluginList"));
+            auto* details = page->findChild<QLabel*>(QStringLiteral("PluginDetails"));
+            auto* command = page->findChild<QLineEdit*>(QStringLiteral("PluginCommand"));
+            for (const QString& f : {foo, needy, broken})
+                page->addPlugin(f);
+            page->addPlugin(foo); // (once)
+            QCOMPARE(list->topLevelItemCount(), 3);
+            QVERIFY2(item(list, foo)->text(0) == QStringLiteral("The foo"), qPrintable(details->text()));
+            QCOMPARE(item(list, foo)->text(1), QStringLiteral("1.2"));
+            QCOMPARE(item(list, foo)->text(2), QStringLiteral("Off"));
+            QVERIFY(!details->text().contains(QStringLiteral("Foo files")));
+            QCOMPARE(item(list, broken)->text(2), QStringLiteral("Cannot be used"));
+            for (const QString& f : {broken, needy, foo})
+                item(list, f)->setCheckState(0, Qt::Checked);
+            QCOMPARE(item(list, foo)->text(2), QStringLiteral("On"));
+            QVERIFY(details->text().contains(QStringLiteral("Reads: Foo files .foo")));
+            QVERIFY(!command->isVisible());
+            shoot(&d, "plugins-page.png");
+            list->setCurrentItem(item(list, needy));
+            QCOMPARE(item(list, needy)->text(2), QStringLiteral("Cannot be used"));
+            QVERIFY(command->isVisible());
+            QVERIFY(command->text().contains(QStringLiteral("no-such-library>=2")));
+            shoot(&d, "plugins-missing.png");
+            d.accept();
+        }
+        QCOMPARE(UserPlugins::instance().enabled().size(), 3);
+        QVERIFY(ImportDialog::isDataFile(data));
+        // (kept for the next start, where nothing is run for it)
+        QVERIFY(QFile::exists(UserPlugins::folder() + QStringLiteral(".json")));
+
+        // the import dialog
+        w.findChild<QAction*>(QStringLiteral("DataImport"))->trigger();
+        auto* d = w.findChild<ImportDialog*>();
+        QVERIFY(d);
+        d->setFolder(QString());
+        d->useFiles({data});
+        auto* tab = d->findChild<QWidget*>(QStringLiteral("PluginTab"));
+        QCOMPARE(d->tabs()->currentWidget(), tab);
+        auto* chosen = tab->findChild<QComboBox*>(QStringLiteral("Plugin"));
+        QCOMPARE(chosen->currentText(), QStringLiteral("Foo files"));
+        auto* found = tab->findChild<QTreeWidget*>(QStringLiteral("ReadData"));
+        auto* message = tab->findChild<QLabel*>(QStringLiteral("ReadMessage"));
+        auto* text = tab->findChild<QPlainTextEdit*>(QStringLiteral("FileStart"));
+        auto* details = tab->findChild<QToolButton*>(QStringLiteral("ReadDetails"));
+        auto* read = tab->findChild<QPushButton*>(QStringLiteral("ReadButton"));
+        auto* preview = tab->findChild<QPlainTextEdit*>(QStringLiteral("Preview"));
+        QVERIFY(!d->importButton()->isEnabled()); // (not read yet)
+        QTRY_VERIFY(d->importButton()->isEnabled());
+        QCOMPARE(found->topLevelItemCount(), 4);
+        QCOMPARE(found->topLevelItem(3)->text(0), QStringLiteral("x"));
+        QCOMPARE(found->topLevelItem(3)->text(1),
+                 QStringLiteral("1D (length 3, symmetric errors)"));
+        QCOMPARE(found->topLevelItem(3)->text(2),
+                 QStringLiteral("1±10, 2±20, 3±30"));
+        QCOMPARE(found->topLevelItem(2)->text(2), QStringLiteral("a, b"));
+        QCOMPARE(found->topLevelItem(1)->text(2), QStringLiteral("1, 10, …"));
+        QVERIFY(message->text().contains(QStringLiteral("the clock was wrong")));
+        QCOMPARE(text->toPlainText(), QStringLiteral("1 10\n2 20\n3 30\n"));
+        QVERIFY(!details->isVisible());
+        shoot(d, "plugins-import.png");
+
+        // a setting: read again, here with an error of numpy's
+        auto* column = tab->findChild<QSpinBox*>(QStringLiteral("column"));
+        QCOMPARE(column->minimum(), 0);
+        column->setValue(5);
+        QVERIFY(!d->importButton()->isEnabled());
+        QTRY_VERIFY(message->text().contains(QStringLiteral("IndexError")));
+        QVERIFY(message->text().contains(QStringLiteral("foo.py, line ")));
+        QVERIFY(!d->importButton()->isEnabled());
+        QVERIFY(details->isVisible());
+        details->click();
+        QVERIFY(preview->toPlainText().startsWith(QStringLiteral("Traceback")));
+        QVERIFY(!preview->toPlainText().contains(QStringLiteral("plugins.py")));
+        shoot(d, "plugins-error.png");
+        column->setValue(0);
+        QTRY_VERIFY(d->importButton()->isEnabled());
+
+        // imported as shown, all settings saved
+        d->importButton()->click();
+        feusz::Document& doc = *w.document();
+        QVERIFY(doc.datasets().contains(QStringLiteral("x")));
+        QCOMPARE(dynamic_cast<const feusz::Dataset1D&>(*doc.dataset(QStringLiteral("f"))).data(),
+                 feusz::Column{0.1234567891});
+        QVERIFY(d->lastResult().join(QLatin1Char('\n')).contains(QStringLiteral("the clock")));
+        QCOMPARE(preview->toPlainText(), d->lastResult().join(QLatin1Char('\n')));
+        QVERIFY(feusz::dataSaveText(doc).contains(
+            QStringLiteral("ImportFilePlugin('gui.foo:read', ")));
+
+        // bytes, and the plugin's own words
+        d->setFileName(binary);
+        QTRY_COMPARE(message->text(), QStringLiteral("Foo files: There is no text in it"));
+        QVERIFY(!details->isVisible());
+        QVERIFY(text->toPlainText().startsWith(QStringLiteral("00000000  00 01 02 46")));
+        QVERIFY(text->toPlainText().contains(QStringLiteral("···Feusz·")));
+        shoot(d, "plugins-binary.png");
+
+        // one without end is stopped
+        d->setFileName(data);
+        QTRY_VERIFY(d->importButton()->isEnabled());
+        auto* how = tab->findChild<QComboBox*>(QStringLiteral("how"));
+        how->setCurrentText(QStringLiteral("loop"));
+        QTRY_COMPARE(read->text(), QStringLiteral("Cancel"));
+        shoot(d, "plugins-reading.png");
+        read->click();
+        QCOMPARE(message->text(), QStringLiteral("Reading was stopped"));
+        QCOMPARE(read->text(), QStringLiteral("Read"));
+        // ... also when it was started by importing
+        const size_t had = doc.datasets().size();
+        QTimer cancel;
+        connect(&cancel, &QTimer::timeout, &w, [&] {
+            if (auto* p = d->findChild<QProgressDialog*>())
+                if (auto* b = p->findChild<QPushButton*>(); b && b->isVisible())
+                    b->click();
+        });
+        cancel.start(50);
+        d->importButton()->click();
+        cancel.stop();
+        QCOMPARE(doc.datasets().size(), had);
+        QVERIFY(message->text().contains(QStringLiteral("nothing was imported")));
+        // (another setting while it runs, too)
+        read->click();
+        QTRY_COMPARE(read->text(), QStringLiteral("Cancel"));
+        how->setCurrentText(QStringLiteral("read"));
+        // it was stopped before: read only when asked to
+        QVERIFY(message->text().contains(QStringLiteral("Press Read")));
+        QVERIFY(d->importButton()->isEnabled());
+        read->click();
+        QTRY_COMPARE(found->topLevelItemCount(), 4);
+        QTRY_VERIFY(message->text().contains(QStringLiteral("4 dataset(s)")));
+
+        // a slow one is not started again by itself
+        how->setCurrentText(QStringLiteral("wait"));
+        QTRY_VERIFY(message->text().contains(QStringLiteral("4 dataset(s)")) &&
+                    d->importButton()->isEnabled());
+        column->setValue(1);
+        QVERIFY(message->text().contains(QStringLiteral("Press Read")));
+        // ... but imported, which reads it (another file: several at once)
+        how->setCurrentText(QStringLiteral("read"));
+        d->setFolder(QStringLiteral("$BASENAME"));
+        d->setFileNames({data, other});
+        QVERIFY(d->importButton()->isEnabled());
+        d->importButton()->click();
+        QVERIFY2(doc.datasets().contains(QStringLiteral("a/x")) &&
+                     doc.datasets().contains(QStringLiteral("c/x")),
+                 qPrintable(message->text()));
+        // all or nothing
+        const size_t before = doc.datasets().size();
+        d->setFolder(QStringLiteral("new-$BASENAME"));
+        d->setFileNames({data, binary});
+        d->importButton()->click();
+        QCOMPARE(doc.datasets().size(), before);
+        QVERIFY(message->text().startsWith(QStringLiteral("b.foo: Foo files: There is no")));
+
+        // its file edited: the new setting comes, the others keep theirs
+        d->setFileName(data);
+        read->click();
+        QTRY_VERIFY(message->text().contains(QStringLiteral("4 dataset(s)")));
+        plugin("foo", "", QByteArray(body).replace("factor: fp",
+                                                   "more: fp.Switch(\"More\") = True, factor: fp"));
+        QEvent activate(QEvent::WindowActivate);
+        QCoreApplication::sendEvent(tab, &activate);
+        QTRY_VERIFY(tab->findChild<QCheckBox*>(QStringLiteral("more")));
+        QCOMPARE(tab->findChild<QSpinBox*>(QStringLiteral("column"))->value(), 1);
+        QTRY_VERIFY(d->importButton()->isEnabled());
+        // ... and with a mistake: told, with the settings there
+        plugin("foo", "", body + "\nnot_there\n");
+        QCoreApplication::sendEvent(tab, &activate);
+        QTRY_VERIFY2(message->text().contains(QStringLiteral("NameError")),
+                     qPrintable(message->text()));
+        QVERIFY(tab->findChild<QCheckBox*>(QStringLiteral("more")));
+
+        // switched off
+        {
+            PreferencesDialog p;
+            p.show();
+            auto* page = p.findChild<PluginsPage*>();
+            p.findChild<QTabWidget*>()->setCurrentWidget(page);
+            auto* list = page->findChild<QTreeWidget*>(QStringLiteral("PluginList"));
+            QCOMPARE(list->topLevelItemCount(), 3);
+            QCOMPARE(item(list, foo)->text(2), QStringLiteral("Cannot be used"));
+            for (int i = 0; i < 3; ++i)
+                list->topLevelItem(i)->setCheckState(0, Qt::Unchecked);
+            p.accept();
+        }
+        QVERIFY(!ImportDialog::isDataFile(data));
+        QVERIFY(chosen->findText(QStringLiteral("Foo files")) < 0);
+        QVERIFY(!text->isVisible());
+#endif
     }
 };
 

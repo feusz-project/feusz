@@ -15,8 +15,10 @@
 #include "core/readhdf5.h"
 #include "dialoghistory.h"
 #include "icons.h"
+#include "importplugintab.h"
 #include "importtreemodel.h"
 #include "render/data2d.h"
+#include "userplugins.h"
 
 #include <QCheckBox>
 #include <QClipboard>
@@ -911,237 +913,6 @@ private:
     QComboBox* m_shape;
 };
 
-// Veusz dialog_plugin.ImportTabPlugins: a plugin chosen, with controls
-// for its fields (Veusz Field.makeControl()); results and problems are
-// shown in the preview
-class PluginTab final : public ImportTab {
-    Q_OBJECT
-
-public:
-    explicit PluginTab(QWidget* parent) : ImportTab(parent) {
-        setObjectName(QStringLiteral("PluginTab"));
-        m_plugin = new QComboBox(this);
-        m_plugin->setObjectName(QStringLiteral("Plugin"));
-        QStringList names;
-        for (const ImportPluginInfo& p : importPlugins())
-            names << p.name;
-        names.sort();
-        m_plugin->addItems(names);
-        m_description = new QLabel(this);
-        m_description->setObjectName(QStringLiteral("PluginDescription"));
-        m_description->setWordWrap(true);
-        m_fields = new QWidget(this);
-        m_fieldsLayout = new QGridLayout(m_fields);
-        m_fieldsLayout->setContentsMargins(0, 0, 0, 0);
-        m_preview = new QPlainTextEdit(this);
-        m_preview->setObjectName(QStringLiteral("Preview"));
-        m_preview->setReadOnly(true);
-        m_preview->setLineWrapMode(QPlainTextEdit::NoWrap);
-
-        // (Veusz import_plugins.ui)
-        auto* top = new QHBoxLayout;
-        auto* label = new QLabel(tr("&Plugin:"), this);
-        label->setBuddy(m_plugin);
-        top->addWidget(label);
-        top->addWidget(m_plugin, 1);
-        auto* previewGroup = new QGroupBox(tr("Preview"), this);
-        auto* pl = new QVBoxLayout(previewGroup);
-        pl->addWidget(m_preview);
-        auto* params = new QGroupBox(tr("Parameters"), this);
-        params->setObjectName(QStringLiteral("PluginParameters"));
-        auto* fl = new QVBoxLayout(params);
-        fl->addWidget(m_fields);
-        auto* layout = new QVBoxLayout(this);
-        layout->addLayout(top);
-        layout->addWidget(m_description);
-        layout->addWidget(previewGroup, 1);
-        layout->addWidget(params);
-        // Veusz import_plugin: the plugin chosen last
-        if (const int last = m_plugin->findText(
-                Preferences::instance().value(QStringLiteral("import_plugin")).toString());
-            last >= 0)
-            m_plugin->setCurrentIndex(last);
-        connect(m_plugin, &QComboBox::currentIndexChanged, this, [this] {
-            Preferences::instance().setValue(QStringLiteral("import_plugin"),
-                                             m_plugin->currentText());
-            pluginChanged();
-        });
-        pluginChanged();
-    }
-
-    QStringList fileTypes() const override {
-        QStringList types;
-        for (const ImportPluginInfo& p : importPlugins())
-            types << p.extensions;
-        return types;
-    }
-    // (Feusz: Veusz does not list them)
-    QString fileFilter() const override { return tr("Files read by plugins"); }
-    void useFileType(const QString& ext) override {
-        // (the last plugin reading it)
-        for (const ImportPluginInfo& p : importPlugins())
-            if (p.extensions.contains(ext))
-                m_plugin->setCurrentText(p.name);
-    }
-    void reset() override {
-        // (Veusz keeps the plugin and its fields)
-    }
-    bool preview(const QString& filename, const QString& encoding) override {
-        // Veusz doPreview()
-        const QFileInfo info(filename);
-        const ImportPluginInfo* p = plugin();
-        if (!info.isFile() || !info.isReadable() || !p) {
-            m_preview->setPlainText(QString());
-            return false;
-        }
-        const ImportPluginPreview r = importPluginPreview(p->name, filename, encoding, values());
-        m_preview->setPlainText(r.text);
-        return r.ok;
-    }
-    QStringList import(CommandInterface& ci, const Args& a) override {
-        // Veusz doImport()
-        CommandInterface::FilePluginImport args;
-        args.prefix = a.prefix;
-        args.suffix = a.suffix;
-        args.encoding = a.encoding;
-        args.linked = a.linked;
-        args.fields = values();
-        const QStringList names = ci.ImportFilePlugin(m_plugin->currentText(), a.filename, args);
-        return QStringList{tr("Imported data for datasets:")} + descriptions(ci.document(), names);
-    }
-    void showResult(const QStringList& lines) override {
-        m_preview->setPlainText(lines.join(QLatin1Char('\n')));
-    }
-    void showError(const QString& message) override { m_preview->setPlainText(message); }
-
-    // the fields' values, as passed to the plugin
-    QVariantMap values() const {
-        QVariantMap v;
-        const ImportPluginInfo* p = plugin();
-        if (!p)
-            return v;
-        for (size_t i = 0; i < p->fields.size() && i < m_controls.size(); ++i) {
-            const ImportPluginField& f = p->fields[i];
-            QWidget* c = m_controls[i];
-            QVariant value;
-            switch (f.kind) {
-            case ImportPluginField::Kind::Text:
-                value = static_cast<QLineEdit*>(c)->text();
-                break;
-            case ImportPluginField::Kind::TextMulti: {
-                // (one a line)
-                QVariantList items;
-                for (const QString& line :
-                     static_cast<QPlainTextEdit*>(c)->toPlainText().split(QLatin1Char('\n')))
-                    items << line;
-                value = QVariant::fromValue(PyTuple{items});
-                break;
-            }
-            case ImportPluginField::Kind::Bool:
-                value = static_cast<QCheckBox*>(c)->isChecked();
-                break;
-            case ImportPluginField::Kind::Int:
-                value = static_cast<QSpinBox*>(c)->value();
-                break;
-            case ImportPluginField::Kind::Float: {
-                bool ok = false;
-                const double d = QLocale::c().toDouble(static_cast<QLineEdit*>(c)->text(), &ok);
-                value = ok ? d : f.defaultValue.toDouble();
-                break;
-            }
-            case ImportPluginField::Kind::Combo:
-                value = static_cast<QComboBox*>(c)->currentText();
-                break;
-            }
-            v.insert(f.name, value);
-        }
-        return v;
-    }
-
-private:
-    const ImportPluginInfo* plugin() const {
-        for (const ImportPluginInfo& p : importPlugins())
-            if (p.name == m_plugin->currentText())
-                return &p;
-        return nullptr;
-    }
-
-    // Veusz pluginChanged(): controls for the plugin's fields
-    void pluginChanged() {
-        for (QWidget* w : m_fields->findChildren<QWidget*>(Qt::FindDirectChildrenOnly))
-            delete w;
-        m_controls.clear();
-        const ImportPluginInfo* p = plugin();
-        if (!p)
-            return;
-        int row = 0;
-        for (const ImportPluginField& f : p->fields) {
-            QWidget* c = nullptr;
-            switch (f.kind) {
-            case ImportPluginField::Kind::Text:
-                c = new QLineEdit(f.defaultValue.toString(), m_fields);
-                break;
-            case ImportPluginField::Kind::TextMulti: {
-                auto* e = new QPlainTextEdit(m_fields);
-                QStringList lines;
-                for (const QVariant& item : f.defaultValue.value<PyTuple>().items)
-                    lines << item.toString();
-                e->setPlainText(lines.join(QLatin1Char('\n')));
-                e->setToolTip(tr("One item a line"));
-                e->setMaximumHeight(e->fontMetrics().lineSpacing() * 4 + 12);
-                c = e;
-                break;
-            }
-            case ImportPluginField::Kind::Bool: {
-                auto* b = new QCheckBox(m_fields);
-                b->setChecked(f.defaultValue.toBool());
-                c = b;
-                break;
-            }
-            case ImportPluginField::Kind::Int: {
-                auto* s = new QSpinBox(m_fields);
-                s->setRange(f.minimum, f.maximum);
-                s->setValue(f.defaultValue.toInt());
-                c = s;
-                break;
-            }
-            case ImportPluginField::Kind::Float: {
-                auto* e = new QLineEdit(QString::number(f.defaultValue.toDouble()), m_fields);
-                auto* v = new QDoubleValidator(e);
-                v->setLocale(QLocale::c());
-                e->setValidator(v);
-                c = e;
-                break;
-            }
-            case ImportPluginField::Kind::Combo: {
-                auto* b = new QComboBox(m_fields);
-                b->addItems(f.items);
-                b->setCurrentText(f.defaultValue.toString());
-                c = b;
-                break;
-            }
-            }
-            c->setObjectName(f.name);
-            auto* label = new QLabel(f.descr, m_fields);
-            label->setBuddy(c);
-            m_fieldsLayout->addWidget(label, row, 0);
-            m_fieldsLayout->addWidget(c, row, 1);
-            m_controls.push_back(c);
-            ++row;
-        }
-        m_description->setText(
-            QStringLiteral("%1 (%2)\n%3").arg(p->name, p->author, p->description));
-        Q_EMIT previewChanged();
-    }
-
-    QComboBox* m_plugin;
-    QLabel* m_description;
-    QWidget* m_fields;
-    QGridLayout* m_fieldsLayout;
-    std::vector<QWidget*> m_controls;
-    QPlainTextEdit* m_preview;
-};
-
 // What the HDF5 and FITS tabs share: the file's contents as a tree
 // (Veusz fits_hdf5_tree.setupTreeView()), options for the dataset
 // selected, and a status line for results and problems
@@ -1658,7 +1429,8 @@ ImportDialog::ImportDialog(Document* doc, QWidget* parent)
     m_linked->setObjectName(QStringLiteral("Linked"));
     m_linked->setToolTip(tr("Data imported are not stored in the saved document, but are "
                             "reloaded each time it is opened, or Data → Reload is selected on "
-                            "the menu"));
+                            "the menu. (Those read by a plugin of yours are stored as well, for "
+                            "when the plugin is missing.)"));
     m_prefix = editableCombo({QString(), QStringLiteral("$FILENAME")}, QStringLiteral("Prefix"),
                              this);
     m_suffix = editableCombo({QString(), QStringLiteral("$FILENAME")}, QStringLiteral("Suffix"),
@@ -1762,6 +1534,14 @@ ImportDialog::ImportDialog(Document* doc, QWidget* parent)
     for (int i = 0; i < m_tabs->count(); ++i)
         connect(static_cast<ImportTab*>(m_tabs->widget(i)), &ImportTab::previewChanged, this,
                 &ImportDialog::updatePreview);
+    for (int i = 0; i < m_tabs->count(); ++i)
+        connect(static_cast<ImportTab*>(m_tabs->widget(i)), &ImportTab::importable, this,
+                [this, i](bool can) {
+                    if (i != m_tabs->currentIndex())
+                        return;
+                    m_previewed = can;
+                    updateTarget();
+                });
     connect(m_import, &QPushButton::clicked, this, &ImportDialog::doImport);
     connect(buttons->button(QDialogButtonBox::Reset), &QPushButton::clicked, this,
             &ImportDialog::reset);
@@ -1997,7 +1777,14 @@ bool ImportDialog::isDataFile(const QString& name) {
             t << p.extensions;
         return t;
     }();
-    return types.contains(importExtension(name));
+    const QString ext = importExtension(name);
+    if (types.contains(ext))
+        return true;
+    for (const UserPlugin& p : UserPlugins::instance().plugins())
+        for (const ImportPluginInfo& r : p.readers)
+            if (r.extensions.contains(ext))
+                return true;
+    return false;
 }
 
 void ImportDialog::useClipboard() {
@@ -2114,6 +1901,8 @@ void ImportDialog::doImport() {
         m_target->setText(issue);
         return;
     }
+    if (!tab->prepare(files, m_encoding->currentText()))
+        return;
     m_ci->setImportTags(m_tags->currentText().split(QLatin1Char(' '), Qt::SkipEmptyParts));
     Document& doc = m_ci->document();
     QStringList lines;

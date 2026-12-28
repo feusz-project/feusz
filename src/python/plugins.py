@@ -11,12 +11,22 @@ import os, re, sys, threading, traceback, types
 _lock = threading.RLock()
 _plugins = {}  # by id
 _faulty = {}   # path: problem, of files that are not plugins
+_seen = {}     # by path, those looked at that are not switched on
 
 _block_re = re.compile(r'(?m)^# /// script$\s(?P<content>(^#(| .*)$\s)+)^# ///$')
 _id_re = re.compile(r'^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$')
 
 class Problem(Exception):
-    pass
+    """`trace`: the traceback of the plugin's code, if it raised something"""
+    def __init__(self, text, trace=''):
+        super().__init__(text)
+        self.trace = trace
+
+class Missing(Problem):
+    """`command`: the one that installs what is missing"""
+    def __init__(self, text, command):
+        super().__init__(text)
+        self.command = command
 
 def _api():
     """The module feusz.plugin: the package's, or where Feusz embeds Python
@@ -113,7 +123,8 @@ class _Plugin:
             self.path
         self.module = None
         self.readers = {}
-        self.problem = ''  # of loading it
+        self.problem = None  # of loading it, a Problem
+        self.lock = threading.RLock() # (loading one does not keep the others)
         self.stamp = None  # of the files loaded
         self.describe()
 
@@ -198,17 +209,24 @@ class _Plugin:
             raise Problem('it cannot be read: %s' % (e.strerror or e))
         if now == self.stamp:
             if self.problem:
-                raise Problem(self.problem)
+                raise self.problem
             return
-        self.module, self.readers, self.problem, self.stamp = None, {}, '', now
+        self.module, self.readers, self.problem, self.stamp = None, {}, None, now
         try:
             self._run(packages)
+        except Missing as e:
+            # (it may be there the next time)
+            self.problem, self.stamp = e, None
+            raise
+        except KeyboardInterrupt:
+            self.stamp = None
+            raise Problem('it was stopped') from None
         except Problem as e:
-            self.problem = str(e)
+            self.problem = e
             raise
         except BaseException as e:
-            self.problem = _told(e, self)
-            raise Problem(self.problem) from None
+            self.problem = Problem(_told(e, self), _trace(e, self))
+            raise self.problem from None
 
     def _run(self, packages):
         ident = self.id
@@ -219,11 +237,14 @@ class _Plugin:
         if not _satisfies('%d.%d.%d' % sys.version_info[:3], self.python):
             raise Problem('it needs Python %s, and this is %d.%d' %
                           ((self.python,) + tuple(sys.version_info[:2])))
+        # (the folder may have been made since Python was started)
+        if packages and packages not in sys.path and os.path.isdir(packages):
+            sys.path.append(packages)
         importlib.invalidate_caches()
         missing = [r for r in self.dependencies if _missing(r)]
         if missing:
-            raise Problem('it needs %s. Install with: %s' %
-                          (', '.join(missing), _install_command(missing, packages)))
+            command = _install_command(missing, packages)
+            raise Missing('it needs %s. Install with: %s' % (', '.join(missing), command), command)
         self.sha256 = self.digest()
         fp = _api()
         if 'feusz_plugins' not in sys.modules:
@@ -290,8 +311,71 @@ def _told(e, plugin):
                 where = '%s, line %d' % (os.path.basename(frame.filename), frame.lineno or 0)
     return '%s (%s)' % (text, where) if where else text
 
+def _trace(e, plugin):
+    """The traceback of an exception from the plugin's own code on; empty for
+    a problem it told in its own words."""
+    if isinstance(e, _api().Error):
+        return ''
+    own = set(map(os.path.normcase, plugin.files()))
+    tb = e.__traceback__
+    while tb is not None and os.path.normcase(tb.tb_frame.f_code.co_filename) not in own:
+        tb = tb.tb_next
+    try:
+        return ''.join(traceback.format_exception(type(e), e, tb))
+    except BaseException:
+        return ''
+
 # --------------------------------------------------------------------------
 # For runtime.cpp
+
+def _same(path):
+    return os.path.normcase(os.path.abspath(path))
+
+def use(paths):
+    """Makes the plugins in `paths` those switched on, and forgets others."""
+    with _lock:
+        keep = set(map(_same, paths))
+        for ident in [i for i, p in _plugins.items() if _same(p.path) not in keep]:
+            p = _plugins.pop(ident)
+            _seen[_same(p.path)] = p
+        _faulty.clear()
+        for path in paths:
+            add(path)
+
+def about(path, run, again, packages=''):
+    """What the window shows of the plugin in `path`, switched on or not:
+    (id, name, version, problem, traceback, command to install what is
+    missing, readers). `run`: also runs its file if needed, `again` in any
+    case; otherwise the readers are those of before."""
+    key = _same(path)
+    with _lock:
+        p = next((p for p in _plugins.values() if _same(p.path) == key), None) or _seen.get(key)
+    problem = None
+    try:
+        if p is None:
+            p = _Plugin(path)
+            with _lock:
+                p = _seen.setdefault(key, p)
+        if run:
+            with p.lock:
+                if again:
+                    p.stamp = None
+                p.load(packages)
+        elif p.stamp is None:
+            p.describe()
+        problem = p.problem
+    except Problem as e:
+        problem = e
+    except Exception as e:
+        problem = Problem('%s: %s' % (type(e).__name__, e))
+    if p is None:
+        return '', '', '', str(problem), '', '', []
+    readers = [('%s:%s' % (p.id, r.name), r.title, r.description, list(r.extensions),
+                [(s.kind, name, s.label, default, s.options())
+                 for name, (s, default) in r.settings.items()])
+               for r in p.readers.values()]
+    return (p.id, p.name, p.version, str(problem) if problem else '',
+            getattr(problem, 'trace', ''), getattr(problem, 'command', ''), readers)
 
 def add(path):
     """Makes the plugin in `path` known, without running it. Returns
@@ -303,7 +387,7 @@ def add(path):
             if os.path.normcase(p.path) == same:
                 return p.id, ''
         try:
-            p = _Plugin(path)
+            p = _seen.pop(same, None) or _Plugin(path)
             if p.id in _plugins:
                 raise Problem('there is another plugin with the id %s: %s' %
                               (p.id, _plugins[p.id].path))
@@ -320,8 +404,8 @@ def add(path):
 def load(ident, packages=''):
     """Runs the plugin's file if needed. Returns (names of its readers as
     ImportFilePlugin() takes them, problem)."""
-    with _lock:
-        p = _plugins[ident]
+    p = _plugins[ident]
+    with p.lock:
         try:
             p.load(packages)
         except Problem as e:
@@ -335,18 +419,18 @@ def path_of(reader):
 
 def read(reader, filename, encoding, fields, packages=''):
     """Reads `filename`. Returns (problem, [(name, kind, values)], settings,
-    warnings, version, sha256)."""
+    warnings, version, sha256, traceback)."""
     ident, _, name = reader.partition(':')
-    fail = lambda problem: (problem, [], {}, [], '', '')
-    with _lock:
-        p = _plugins.get(ident)
-        if p is None:
-            faulty = ''.join('. %s was not loaded: %s' % f for f in _faulty.items())
-            return fail("the import plugin '%s' is not available%s" % (reader, faulty))
+    fail = lambda problem, trace='': (problem, [], {}, [], '', '', trace)
+    p = _plugins.get(ident)
+    if p is None:
+        faulty = ''.join('. %s was not loaded: %s' % f for f in _faulty.items())
+        return fail("the import plugin '%s' is not available%s" % (reader, faulty))
+    with p.lock:
         try:
             p.load(packages)
         except Problem as e:
-            return fail("the plugin '%s' could not be loaded: %s" % (p.name, e))
+            return fail("the plugin '%s' could not be loaded: %s" % (p.name, e), e.trace)
         r = p.readers.get(name)
         if r is None:
             return fail("the plugin '%s' %s has no reader '%s'" % (p.name, p.version, name))
@@ -357,8 +441,8 @@ def read(reader, filename, encoding, fields, packages=''):
     try:
         settings = r.values(fields)
         found = r.read(os.path.abspath(filename), encoding, settings)
-        return '', found, settings, warnings, version, sha256
+        return '', found, settings, warnings, version, sha256, ''
     except BaseException as e:
-        return fail('%s: %s' % (r.title, _told(e, p)))
+        return fail('%s: %s' % (r.title, _told(e, p)), _trace(e, p))
     finally:
         now.warnings = before

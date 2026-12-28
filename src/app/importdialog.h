@@ -57,6 +57,13 @@ public:
     virtual void reset() = 0;
     // Veusz doPreview(): shows the file; whether it may be imported
     virtual bool preview(const QString& filename, const QString& encoding) = 0;
+    // (Feusz) What takes long is done before doImport() changes the document,
+    // in the background with Cancel; whether to go on. It shows what is wrong.
+    virtual bool prepare(const QStringList& files, const QString& encoding) {
+        Q_UNUSED(files);
+        Q_UNUSED(encoding);
+        return true;
+    }
     // Veusz doImport(): imports, returning the lines to show (throws
     // feusz::Error)
     virtual QStringList import(CommandInterface& ci, const Args& args) = 0;
@@ -68,6 +75,8 @@ public:
 signals:
     // an option the preview depends on changed
     void previewChanged();
+    // (Feusz) whether the file may be imported, known only now
+    void importable(bool can);
 
 protected:
     // "name: description" for each dataset, in the order given

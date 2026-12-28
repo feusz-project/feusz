@@ -42,7 +42,7 @@ QString pythonHomeProblem(const QString& home);
 QString userPackagesDir();
 
 // (dev_log/plugin_spec.md) The files of the user's plugins that are switched
-// on. Nothing is read before one is needed, so that a faulty one does not
+// on, instead of those before. Nothing is read before one is needed, so that a faulty one does not
 // keep Feusz from starting.
 void setPluginFiles(const QStringList& files);
 

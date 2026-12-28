@@ -7,6 +7,7 @@
 #include "core/spec.h"
 #include "mainwindow.h"
 #include "pageview.h"
+#include "pluginspage.h"
 #include "translation.h"
 #include "uicolors.h"
 
@@ -435,6 +436,9 @@ PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
     sl->addLayout(dirRow, 1);
     tabs->addTab(external, tr("External"));
     tabs->addTab(security, tr("Security"));
+    // (Feusz) the user's plugins
+    m_plugins = new PluginsPage(tabs);
+    tabs->addTab(m_plugins, tr("Plugins"));
     // (wide enough for every tab, without the scroll arrows)
     tabs->setMinimumWidth(tabs->tabBar()->sizeHint().width() + 4);
 
@@ -505,6 +509,7 @@ void PreferencesDialog::accept() {
     for (int i = 0; i < m_secureDirs->count(); ++i)
         dirs << m_secureDirs->item(i)->text();
     prefs.setValue(QStringLiteral("secure_dirs"), dirs);
+    m_plugins->accept();
     QDialog::accept();
 }
 

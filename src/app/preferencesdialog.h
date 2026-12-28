@@ -20,6 +20,8 @@ class QSpinBox;
 
 namespace feusz::app {
 
+class PluginsPage;
+
 class PreferencesDialog : public QDialog {
     Q_OBJECT
 
@@ -59,6 +61,7 @@ private:
     std::map<QString, QColor> m_colors;
     std::map<QString, QCheckBox*> m_colorDefault;
     QListWidget* m_secureDirs;
+    PluginsPage* m_plugins;
 };
 
 } // namespace feusz::app

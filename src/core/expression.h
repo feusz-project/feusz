@@ -5,6 +5,7 @@
 
 #include "core/dataset.h"
 #include "core/error.h"
+#include "core/importplugins.h"
 
 #include <QString>
 #include <QStringList>
@@ -321,6 +322,16 @@ public:
         QStringList warnings;
         QString version, sha256; // of the plugin
     };
+    // The problem of a plugin whose code raised something
+    class PluginError : public Error {
+    public:
+        PluginError(const QString& message, const QString& traceback)
+            : Error(message), m_traceback(traceback) {}
+        const QString& traceback() const noexcept { return m_traceback; }
+
+    private:
+        QString m_traceback;
+    };
     virtual PluginRead readWithPlugin(const QString& name, const QString& filename,
                                       const QString& encoding, const QVariantMap& settings) {
         (void)filename;
@@ -328,6 +339,23 @@ public:
         (void)settings;
         throw Error(QStringLiteral("the import plugin '%1' is not available").arg(name));
     }
+
+    // The plugin in the file or folder `path`, switched on or not. `run`:
+    // its code is run if that is needed (Again: in any case); otherwise only
+    // what it says of itself is read. Does not throw.
+    enum class PluginRun { No, IfNeeded, Again };
+    virtual UserPlugin userPlugin(const QString& path, PluginRun run) {
+        (void)run;
+        UserPlugin p;
+        p.path = path;
+        p.problem = QStringLiteral("this build of Feusz has no Python");
+        return p;
+    }
+    // Those switched on from now on
+    virtual void setUserPlugins(const QStringList& paths) { (void)paths; }
+    // Raises KeyboardInterrupt in the plugins' code run where a CancelScope
+    // was cancelled: it ends at its next step of Python. Does not wait.
+    virtual void stopCancelledPlugins() {}
 
     // Tools plugins (Veusz ToolsPlugin): the plugins in registry order,
     // and (Veusz OperationToolsPlugin) running one on `doc` with `fields`
@@ -400,6 +428,7 @@ private:
 // Whether the work of this thread can be cancelled (a CancelScope with a
 // flag lives), and whether it has been
 bool cancellable();
+const std::atomic<bool>* cancelFlag();
 bool cancelRequested();
 
 // A 1D dataset given by expressions (Veusz DatasetExpression,

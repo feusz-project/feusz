@@ -55,6 +55,18 @@ struct ImportPluginInfo {
     QString name, author, description;
     QStringList extensions; // file extensions, with the dot
     std::vector<ImportPluginField> fields;
+    QString title = {}; // (a reader of the user's: shown instead of its name)
+};
+
+// (Feusz) A plugin of the user's, a Python file or folder, as the window
+// shows it
+struct UserPlugin {
+    QString path, id, name, version;
+    // why it cannot be used, or empty; the traceback if its code raised
+    // something, and the command that installs what it needs
+    QString problem, traceback, command;
+    // empty if it was not loaded; `name` is "<id>:<reader>"
+    std::vector<ImportPluginInfo> readers;
 };
 
 // The plugins Feusz reads, as Veusz registers them (importpluginregistry;

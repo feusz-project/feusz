@@ -143,6 +143,8 @@ const std::vector<Key>& keys() {
         {"dirname_import", QMetaType::QString, QString()},
         // the files of the user's plugins that are switched on (Feusz)
         {"plugins_enabled", QMetaType::QStringList, QStringList(), 200},
+        // and those that are offered though not in the plugins' folder
+        {"plugins_added", QMetaType::QStringList, QStringList(), 200},
     };
     return k;
 }

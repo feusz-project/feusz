@@ -3086,6 +3086,12 @@ def _user_plugins():
 def plugin_add(path):
     return _user_plugins().add(path)
 
+def plugin_use(paths):
+    return _user_plugins().use(paths)
+
+def plugin_about(path, run, again, packages):
+    return _user_plugins().about(path, run, again, packages)
+
 def plugin_load(ident, packages):
     return _user_plugins().load(ident, packages)
 

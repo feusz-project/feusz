@@ -203,9 +203,15 @@ feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
   any Python evaluation it is waiting for.
 - `--translation` loads a translation (a `.qm` file, or a language Feusz
   has, such as `ja`).
-- `--use-plugin` uses a plugin of yours, a Python file or folder, for this
-  run: so far one that reads files, as `ImportFilePlugin('<id>:<reader>', …)`
-  in documents names it. It runs only for documents you trust. In Python,
+- **Plugins of your own** read other kinds of files. Add and switch them on under
+  **Edit > Preferences > Plugins**; none is on until you do. Their readers are
+  then in the Plugins tab of the import dialog, which shows what the plugin
+  reads beside the file itself, and is chosen for files dropped on the window
+  too. **Cancel** stops one that takes too long. After more than two seconds
+  the file is read again only when you press **Read** or **Import**.
+- `--use-plugin` uses such a plugin, a Python file or folder, for this
+  run, as `ImportFilePlugin('<id>:<reader>', …)`
+  in documents names it. In a document it runs only if you trust that. In Python,
   `feusz.load_plugin(file)` does the same. If Feusz ended while a plugin was
   running, it says so at the next start; `--no-plugins` uses none.
 - Plugins written for Veusz are not loaded (`--veusz-plugin` is accepted, and

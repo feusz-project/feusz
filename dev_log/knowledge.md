@@ -160,6 +160,12 @@ The plan is `project_plan.md`; what was built when is in
   `keptImports()`). For Veusz' dialect the import is written after the variables,
   as setting one that is linked already would be refused. A text with `%{{` is
   stored as an expression giving it (`literalLabel()`): a file's text is never run.
+- **Results of operations that are saved** (`plugin_spec_operations.md`):
+  `Analysis::results` with the digests in `inputs`. For an automatic one this is only
+  so if its kind is not there or `keeps`. `analysisResult()` gives them while
+  `resultsHold()`, else calculates; the document is not changed by that, so what is
+  saved comes from `analysisToSave()`. `outputsOf()` tells what an operation makes
+  also without its kind, by `AnalysisResult::made`.
 - **A plugin's code in the window** runs on a thread with a `CancelScope`;
   `stopCancelledPlugins()` raises `KeyboardInterrupt` there after its flag was set.
   Code in C hears of it only at its end, so nobody waits for such a thread:

@@ -411,11 +411,16 @@ QString partsSaveText(const Document& doc, Dialect dialect, bool after) {
 
 namespace {
 
-// Whether dataset `ds`, made by an operation, is written with its values:
-// Veusz knows no operations, and a manual one's are those of its last run
-bool outputValuesSaved(const Document& doc, const DatasetAnalysisOutput& ds, Dialect dialect) {
-    const Analysis* a = doc.analysis(ds.analysis());
-    return a && (dialect == Dialect::Veusz || (a->manual && a->results));
+// The values to write of dataset `name`, made by an operation: those saved
+// with its results, or all for Veusz, which knows no operations; else nullptr
+std::shared_ptr<const Dataset> outputValues(const Document& doc, const QString& name,
+                                            const DatasetAnalysisOutput& ds, Dialect dialect) {
+    if (!doc.analysis(ds.analysis()))
+        return nullptr;
+    if (const Analysis a = analysisToSave(doc, ds.analysis()); a.results)
+        if (const auto it = a.results->datasets.find(ds.output()); it != a.results->datasets.end())
+            return it->second;
+    return dialect == Dialect::Veusz ? datasetCopy(doc, name) : nullptr;
 }
 
 // The operations, after the datasets and the functions they use
@@ -425,8 +430,9 @@ QString operationsSaveText(const Document& doc, Dialect dialect) {
         const auto* a = std::get_if<Analysis>(&part);
         if (!a)
             continue;
-        QString command = partSaveText(name, part);
-        if (dialect == Dialect::Veusz && !(a->manual && a->results))
+        const Analysis saved = analysisToSave(doc, name);
+        QString command = partSaveText(name, saved);
+        if (dialect == Dialect::Veusz && !saved.results)
             // (it takes the place of the values written for Veusz)
             command.insert(command.size() - 2, QStringLiteral(", results={}"));
         text += dialect == Dialect::Veusz ? commentedForVeusz(command) : command;
@@ -506,9 +512,8 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
             // Veusz writes nD arrays but its HDF5 loader only knows 1d,
             // 2d, date and text. ImportStringND works in its script.
             if (const auto* made = dynamic_cast<const DatasetAnalysisOutput*>(derived)) {
-                if (outputValuesSaved(doc, *made, dialect))
-                    if (const auto values = datasetCopy(doc, name))
-                        text += values->saveText(name);
+                if (const auto values = outputValues(doc, name, *made, dialect))
+                    text += values->saveText(name);
             } else if (derived) {
                 const QString command = derived->saveTextIn(doc, name);
                 // (one naming a part Veusz has by another name: its values)

@@ -79,8 +79,8 @@ QStringList outputsInOrder(const Document& doc, const QString& name) {
     QStringList all = analysisOutputs(doc, name), out;
     const Analysis* a = doc.analysis(name);
     try {
-        if (const auto kind = a ? analysisKind(a->kind) : nullptr)
-            for (const AnalysisOutput& o : kind->outputs(doc, a->settings))
+        if (a)
+            for (const AnalysisOutput& o : outputsOf(doc, *a))
                 if (const QString n = datapath::joined(name, o.name); all.removeAll(n))
                     out << n;
     } catch (const Error&) {
@@ -377,7 +377,9 @@ void AnalysisPane::load(const QString& name) {
     m_auto->setChecked(!a->manual);
     const auto result = doc.analysisResult(name);
     const bool old = doc.outOfDate(name);
-    m_state->setText(!a->manual ? old ? tr("It uses results that are out of date") : QString()
+    m_state->setText(!kind && result->ok && !old
+                         ? tr("Shown as saved with the document. %1").arg(analysisKindProblem(a->kind))
+                     : !a->manual ? old ? tr("It uses results that are out of date") : QString()
                      : !a->results ? tr("Not calculated yet")
                      : old         ? tr("Out of date: something it uses has changed")
                                    : tr("Up to date"));
@@ -602,12 +604,15 @@ void AnalysisPane::commit() {
     if (!attempt([&] {
             Analysis a = *old;
             a.settings = settingsShown();
-            if (const auto kind = analysisKind(a.kind); kind && kind->complete)
+            const auto kind = analysisKind(a.kind);
+            if (kind && kind->complete)
                 a.settings = kind->complete(*document(), a.settings, false);
             a.manual = !m_auto->isChecked();
             if (!a.manual) {
-                a.results.reset();
-                a.inputs.clear();
+                if (kind && !kind->keeps) { // (else they may not be there again)
+                    a.results.reset();
+                    a.inputs.clear();
+                }
             } else if (!old->manual) {
                 // (what it gives now is kept)
                 const Document::AnalysisRun run = document()->runAnalysis(name);

@@ -1,7 +1,7 @@
 # Operation and command plugins
 
 Written by Opus on 2026-12-28, after import plugins (`plugin_spec.md`) were built.
-**Proposed, not yet agreed by the owner; nothing is built.** The file, its block,
+**Agreed by the owner on 2026-12-28, as proposed. Step 1 is built.** The file, its block,
 settings, loading, trust and the Plugins tab are those of import plugins and are not
 repeated here. Where this differs from the three proposals, this page counts.
 
@@ -89,9 +89,9 @@ does not mention it.
 
 ## Steps
 
-1. **Saved results without the kind.** Today a manual operation of a kind that is not
-   there keeps its command, but its results cannot be used. Names and kinds of the
-   outputs are saved, and the table above holds. No plugin is needed to test it.
+1. **Saved results without the kind** (done, 2026-12-28). A manual operation of a kind
+   that was not there kept its command, but its results could not be used. Names and
+   kinds of the outputs are saved, and the table above holds.
 2. **`fp.operation`**, for scripts, the command line and documents. *Accepted when* a
    figure opens and exports the same without the plugin, and a changed input there
    gives an error.
@@ -99,9 +99,9 @@ does not mention it.
 4. **The manual**, with an example a test runs.
 5. **Commands**, if wanted.
 
-## For the owner to decide
+## Decided by the owner
 
-| # | Question | Proposed | The other way |
+| # | Question | Decided | The other way |
 |---|---|---|---|
 | 1 | An input changed and the plugin is not there | An error where the results are used | Old results with a warning: the figure stays whole, but may be wrong without anyone noticing |
 | 2 | Opening with another version of the plugin | The saved results, and it is told | Calculate again, as linked files are read again: always up to date, but an old figure changes by itself |

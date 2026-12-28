@@ -92,7 +92,9 @@ struct Analysis {
     bool manual = false;  // calculated only when asked
     QMap<QString, QString> formats; // of the variables it makes, by output
     // of a manual one: what its last run gave (nullptr: it has not run) and
-    // what that used, with a digest of each (Document::inputDigests())
+    // what that used, with a digest of each (Document::inputDigests()). Of an
+    // automatic one: what was saved with the document, if its kind is not
+    // there or AnalysisKind::keeps; used as long as nothing has changed
     std::shared_ptr<const AnalysisResult> results = {};
     QVariantMap inputs = {};
 

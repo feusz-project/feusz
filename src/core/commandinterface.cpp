@@ -907,9 +907,14 @@ void CommandInterface::AddOperation(const QString& name, const QString& kindName
         // its datasets are saved as datasets, which it takes
         const auto saved = resultsFromMap(*results);
         const QString key = datapath::canonical(name);
-        if (kind)
+        // (kept if it is not calculated here, or may not be)
+        if (a.manual || ((!kind || kind->keeps) && !results->isEmpty())) {
+            a.results = saved;
+            a.inputs = inputs;
+        }
+        if (kind || !saved->made.isEmpty())
             try {
-                for (const auto& o : kind->outputs(m_doc, a.settings))
+                for (const auto& o : outputsOf(m_doc, a))
                     if (o.what == AnalysisOutput::What::Dataset)
                         if (const QString n = datapath::joined(key, o.name);
                             m_doc.dataset(n) && madeBy(m_doc, n).isEmpty()) {
@@ -919,10 +924,13 @@ void CommandInterface::AddOperation(const QString& name, const QString& kindName
             } catch (const Error&) {
                 // (as when it runs)
             }
-        if (a.manual) {
-            a.results = saved;
-            a.inputs = inputs;
-        }
+        for (auto& [output, value] : saved->variables)
+            if (saved->made.value(output) == variableKindName(Variable::Kind::Date) &&
+                !std::isfinite(value.number))
+                value.number = dateStringToDate(value.text);
+        if (!kind && !saved->made.isEmpty())
+            warn(QStringLiteral("%1. Operation '%2' has the results saved with it")
+                     .arg(analysisKindProblem(kindName), key));
     }
     auto set = OperationPartsSet::one(name, a, QStringLiteral("set operation"));
     if (replaced.empty()) {

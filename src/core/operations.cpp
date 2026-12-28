@@ -292,10 +292,7 @@ void OperationPartsSet::makeOutputs(Document& doc) {
             const Analysis a = *doc.analysis(op);
             std::vector<AnalysisOutput> outputs;
             try {
-                const auto kind = analysisKind(a.kind);
-                if (!kind)
-                    continue;
-                outputs = kind->outputs(doc, a.settings);
+                outputs = outputsOf(doc, a);
             } catch (const Error&) {
                 continue; // (as they were; its result says what is wrong)
             }
@@ -398,7 +395,7 @@ QVariant OperationInputsNoted::apply(Document& doc) {
     m_old.clear();
     for (const QString& name : std::as_const(m_names)) {
         const Analysis* a = doc.analysis(name);
-        if (!a || !a->manual || !a->results)
+        if (!a || !a->results)
             continue;
         Analysis now = *a;
         now.inputs = doc.inputDigests(now, now.inputs);

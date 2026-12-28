@@ -267,6 +267,13 @@ public:
         QVariantMap inputs;
     };
     AnalysisRun runAnalysis(const QString& name) const;
+    // Whether the results kept with operation `name` (Analysis::results) are
+    // those it would give now: nothing it used has changed
+    bool resultsHold(const QString& name) const;
+    // What to save as the results of automatic operation `name`: those it has
+    // now. If it cannot be calculated, those that were saved before, which
+    // are used again if what it used is as it was then.
+    AnalysisRun resultToSave(const QString& name) const;
     // Whether what operation `name` gives is there without calculating it
     bool hasResult(const QString& name) const;
     // Whether operation `name` is manual and what it used has changed since
@@ -449,6 +456,8 @@ private:
     std::shared_ptr<const VariableValue>
     computed(const QString& key, const std::function<VariableValue()>& compute) const;
     AnalysisRun calculate(const QString& key, const Analysis& a, Uses* uses) const;
+    // the digests of what operation `key` used
+    QVariantMap digestsOf(const QString& key, const Analysis& a, const Uses& uses) const;
     friend class OutOfDateWatch;
     mutable std::map<std::shared_ptr<const PluginCall>, KeptPluginValues> m_pluginValues;
     // (incremented as the evaluations are cleared: see adoptEvaluations())

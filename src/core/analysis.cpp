@@ -433,11 +433,52 @@ std::shared_ptr<const AnalysisKind> analysisKind(const QString& name) {
 
 QString analysisKindProblem(const QString& name) {
     QString why;
+    if (const qsizetype colon = name.indexOf(QLatin1Char(':')); colon > 0)
+        return QStringLiteral("The plugin '%1' is not available").arg(name.left(colon));
     pluginKind(name, &why);
     const QString text = QStringLiteral("There is no kind of operation '%1'").arg(name);
     return why.isEmpty()
                ? text
                : QStringLiteral("The kind of operation '%1' cannot be used: %2").arg(name, why);
+}
+
+std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a) {
+    const auto kind = analysisKind(a.kind);
+    const bool saved = a.results && !a.results->made.isEmpty() && (!kind || kind->keeps);
+    if (!kind && !saved)
+        throw Error(analysisKindProblem(a.kind));
+    if (kind)
+        try {
+            return kind->outputs(doc, a.settings);
+        } catch (const Error&) {
+            if (!saved)
+                throw;
+        }
+    std::vector<AnalysisOutput> out;
+    for (const auto& [name, made] : a.results->made.asKeyValueRange()) {
+        if (a.results->variables.count(name)) {
+            out.push_back(variable(name));
+            out.back().kind = variableKind(made);
+        } else {
+            out.push_back(dataset(name, made));
+        }
+    }
+    return out;
+}
+
+Analysis analysisToSave(const Document& doc, const QString& name) {
+    Analysis a = *doc.analysis(name);
+    if (a.manual)
+        return a;
+    const auto kind = analysisKind(a.kind);
+    if (kind && !kind->keeps) {
+        a.results.reset();
+        a.inputs.clear();
+    } else if (const auto run = doc.resultToSave(name); run.result) {
+        a.results = run.result;
+        a.inputs = run.inputs;
+    }
+    return a;
 }
 
 double errorCorrelation(const Document& doc, const QString& a, const QString& b) {
@@ -554,14 +595,10 @@ QString analysisSummary(const Document& doc, const QString& name) {
     const auto result = doc.analysisResult(name);
     if (!result->ok)
         throw Error(QStringLiteral("Operation '%1': %2").arg(name, result->problem()));
-    const auto kind = analysisKind(a->kind);
-    if (kind && kind->summary)
+    if (const auto kind = analysisKind(a->kind); kind && kind->summary)
         return kind->summary(doc, datapath::canonical(name));
     QStringList lines;
-    std::vector<AnalysisOutput> outputs;
-    if (kind)
-        outputs = kind->outputs(doc, a->settings);
-    for (const AnalysisOutput& o : outputs)
+    for (const AnalysisOutput& o : outputsOf(doc, *a))
         if (const auto v = o.what == What::Variable
                                ? doc.variableValue(datapath::joined(name, o.name))
                                : nullptr;
@@ -645,6 +682,12 @@ QString resultsSaveText(const AnalysisResult& result) {
     QString out = QStringLiteral("{'variables': {%1}").arg(items.join(QStringLiteral(", ")));
     if (!result.extra.isEmpty())
         out += QStringLiteral(", 'extra': ") + pyRepr(result.extra);
+    if (!result.made.isEmpty()) {
+        QVariantMap made;
+        for (const auto& [name, kind] : result.made.asKeyValueRange())
+            made[name] = kind;
+        out += QStringLiteral(", 'outputs': ") + pyRepr(made);
+    }
     return out + QLatin1Char('}');
 }
 
@@ -670,6 +713,18 @@ std::shared_ptr<AnalysisResult> resultsFromMap(const QVariantMap& saved) {
         out->variables[it.key()] = v;
     }
     out->extra = saved.value(QStringLiteral("extra")).toMap();
+    static const QStringList kinds{QStringLiteral("1d"), QStringLiteral("2d"), QStringLiteral("nd"),
+                                   QStringLiteral("text"), QStringLiteral("date")};
+    const QVariantMap made = saved.value(QStringLiteral("outputs")).toMap();
+    for (auto it = made.begin(); it != made.end(); ++it) {
+        const QString kind = it.value().toString();
+        const bool value = out->variables.count(it.key());
+        if (value)
+            variableKind(kind); // (throws if it is none)
+        else if (!kinds.contains(kind))
+            throw Error(QStringLiteral("'%1' is not a kind of dataset").arg(kind));
+        out->made[it.key()] = kind;
+    }
     return out;
 }
 

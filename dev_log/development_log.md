@@ -2454,3 +2454,13 @@ approved it as the base from here on.
   Japanese name cannot give its folder its name. The plugin uses a checksum and says
   so. Decided: names of variables stay so. Letters that look alike but differ, which
   Python also changes, would give faults that are hard to find.
+
+## 2026-12-28: operation plugins, step 1
+
+- `plugin_spec_operations.md` settles operations of the user's plugins. Commands are
+  left for later.
+- An operation whose plugin is not there now gives the results saved with it. Once
+  something it used has changed, an automatic one is an error that says so, and a
+  manual one is out of date. Undoing the change brings the results back.
+- Results are saved with the names and kinds of the outputs. Nothing makes such
+  operations yet but a document written by hand (step 2).

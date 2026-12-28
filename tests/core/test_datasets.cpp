@@ -35,6 +35,7 @@
 
 #include <cmath>
 #include <functional>
+#include <numeric>
 
 using namespace feusz;
 
@@ -123,6 +124,172 @@ class TestDatasets : public QObject {
     Q_OBJECT
 
 private slots:
+    // (dev_log/plugin_spec_operations.md) The saved results of an operation
+    // whose plugin is not here, or that is: used as long as nothing changed
+    void savedResults() {
+        const auto s = [](const char* t) { return QString::fromUtf8(t); };
+        const auto numbers = [&](const Document& doc, const char* name) {
+            const auto ds = doc.evaluated(s(name));
+            const auto* d = dynamic_cast<const Dataset1D*>(ds.get());
+            return d ? d->data() : Column{-999};
+        };
+        const QTemporaryDir tmp;
+        const auto load = [&tmp](Document& doc, const QString& text) {
+            const QString file = tmp.filePath(QStringLiteral("a.vsz"));
+            QFile f(file);
+            if (!f.open(QIODevice::WriteOnly) || f.write(text.toUtf8()) < 0)
+                return QStringLiteral("not written");
+            f.close();
+            const LoadResult r = loadDocumentFile(doc, file);
+            return r.ok ? r.warnings.join(QLatin1Char('\n')) : QStringLiteral("failed: ") + r.error;
+        };
+        // as an operation of a plugin is saved
+        Analysis a;
+        a.kind = s("some.one:line");
+        a.settings = {{s("y"), s("in")}, {s("n"), 2}, {s("many"), QVariantList{s("in"), s("t")}}};
+        const Dataset1D in(Column{1, 2, 3});
+        const auto text = [&](const char* update) {
+            return s("SetData('in', [1.0, 2.0, 3.0])\n"
+                     "SetData('op/out', [2.5, 4.5, 6.5])\n"
+                     "SetDataText('op/names', ['a', 'b'])\n"
+                     "AddOperation('op', 'some.one:line', {'many': ['in', 't'], 'n': 2, 'y': 'in'}, "
+                     "update='%1', formats={'mean': '%.2f'}, results={'variables': "
+                     "{'day': '2026-12-28T00:00:00', 'mean': [4.5, 0.25], 'who': 'me'}, 'outputs': "
+                     "{'day': 'date', 'mean': 'number', 'names': 'text', 'out': '1d', 'who': 'text'}}, "
+                     "inputs={'d/in': '%2', 'settings': '%3'})\n"
+                     "SetVariable('twice', '2*op.mean')\n")
+                .arg(s(update), contentDigest(in), settingsDigest(a));
+        };
+        for (const char* update : {"auto", "manual"}) {
+            const bool manual = QLatin1String(update) == QLatin1String("manual");
+            Document doc;
+            CommandInterface ci(doc);
+            const QString told = load(doc, text(update));
+            QVERIFY2(told.contains(s("The plugin 'some.one' is not available. Operation 'op' has the "
+                                     "results saved with it")), qPrintable(told));
+            QCOMPARE(numbers(doc, "op/out"), (Column{2.5, 4.5, 6.5}));
+            QCOMPARE(doc.evaluated(s("op/names"))->dataType(), s("text"));
+            QCOMPARE(doc.variableValue(s("op/mean"))->number, 4.5);
+            QCOMPARE(doc.variable(s("op/mean"))->format, s("%.2f"));
+            QCOMPARE(doc.variableValue(s("op/who"))->text, s("me"));
+            QCOMPARE(variableText(*doc.variableValue(s("op/day")), Variable::Kind::Date, {}),
+                     s("2026-12-28"));
+            QVERIFY(!doc.outOfDate(s("op")));
+            QVERIFY(analysisSummary(doc, s("op")).contains(s("mean = 4.50")));
+
+            // saved as it was, for both programs
+            for (const Dialect dialect : {Dialect::Feusz, Dialect::Veusz}) {
+                const QString saved = documentSaveText(doc, {}, LinkedData::Linked, dialect);
+                Document again;
+                load(again, saved);
+                QCOMPARE(numbers(again, "op/out"), (Column{2.5, 4.5, 6.5}));
+                QCOMPARE(again.variableValue(s("op/mean"))->error, 0.25);
+                // (but for the time)
+                const auto body = [](const QString& t) { return t.section(QLatin1Char('\n'), 2); };
+                QCOMPARE(body(documentSaveText(again, {}, LinkedData::Linked, dialect)), body(saved));
+            }
+
+            // an input changed: no old numbers, unless one asked for them to stay
+            ci.SetData(s("in"), QVariantList{1.0, 2.0, 4.0});
+            if (manual) {
+                QCOMPARE(numbers(doc, "op/out"), (Column{2.5, 4.5, 6.5}));
+                QVERIFY(doc.outOfDate(s("op")));
+            } else {
+                QCOMPARE(numbers(doc, "op/out"), Column{});
+                const QString why = doc.variableValue(s("op/mean"))->problem();
+                QVERIFY2(why.contains(s("something it uses has changed")) &&
+                             why.contains(s("'some.one' is not available")), qPrintable(why));
+            }
+            // ... and in the file, which still has them
+            Document changed;
+            load(changed, documentSaveText(doc));
+            QCOMPARE(changed.variableValue(s("op/mean"))->ok, manual);
+            CommandInterface(changed).SetData(s("in"), QVariantList{1.0, 2.0, 3.0});
+            QCOMPARE(numbers(changed, "op/out"), (Column{2.5, 4.5, 6.5}));
+            QVERIFY(!changed.outOfDate(s("op")));
+            doc.undo();
+            QCOMPARE(numbers(doc, "op/out"), (Column{2.5, 4.5, 6.5}));
+
+            // renamed: the same data
+            ci.RenameDataset(s("in"), s("signal"));
+            QCOMPARE(numbers(doc, "op/out"), (Column{2.5, 4.5, 6.5}));
+            QVERIFY(!doc.outOfDate(s("op")));
+            QCOMPARE(doc.analysis(s("op"))->settings.value(s("y")), QVariant(s("signal")));
+            QCOMPARE(doc.analysis(s("op"))->settings.value(s("many")),
+                     QVariant(QVariantList{s("signal"), s("t")}));
+            ci.RenamePart(s("op"), s("fit"));
+            QCOMPARE(doc.variableValue(s("fit/mean"))->number, 4.5);
+            QCOMPARE(numbers(doc, "fit/out"), (Column{2.5, 4.5, 6.5}));
+            ci.RemovePart(s("fit"));
+            QVERIFY(!doc.dataset(s("fit/out")) && !doc.part(s("fit/mean")));
+            doc.undo();
+            QCOMPARE(doc.variableValue(s("fit/mean"))->number, 4.5);
+        }
+        // one that uses itself has no value
+        {
+            Document doc;
+            CommandInterface ci(doc);
+            load(doc, text("auto"));
+            ci.SetDataExpression(s("in"), s("op.out"), {}, {}, {}, true, {});
+            QVERIFY(!doc.variableValue(s("op/mean"))->ok);
+        }
+
+        // its kind is here: nothing is calculated without need
+        static int runs = 0;
+        AnalysisKind k;
+        k.name = s("test.keeps:sum");
+        k.keeps = true;
+        ExpressionEvaluator::PluginField f;
+        f.type = s("FieldData");
+        f.name = s("y");
+        k.fields = {f};
+        k.outputs = [](const Document&, const QVariantMap&) {
+            return std::vector<AnalysisOutput>{{QStringLiteral("sum")}};
+        };
+        k.run = [](const Document& doc, const QVariantMap& settings) {
+            ++runs;
+            QStringList log;
+            const auto d = evaluateDataset1D(doc, settings.value(QStringLiteral("y")).toString(), log);
+            AnalysisResult r;
+            if (!d)
+                throw Error(QStringLiteral("no data"));
+            VariableValue v;
+            v.ok = r.ok = true;
+            v.number = std::accumulate(d->data().begin(), d->data().end(), 0.0);
+            r.variables[QStringLiteral("sum")] = v;
+            return r;
+        };
+        registerAnalysisKind(k);
+        Document doc;
+        CommandInterface ci(doc);
+        ci.SetData(s("in"), QVariantList{1.0, 2.0});
+        ci.AddOperation(s("op"), k.name, {{s("y"), s("in")}});
+        QCOMPARE(doc.variableValue(s("op/sum"))->number, 3.0);
+        QCOMPARE(runs, 1);
+        QString saved = documentSaveText(doc);
+        QCOMPARE(runs, 1);
+        QVERIFY(saved.contains(s("results={'variables': {'sum': [3.0, None]}, 'outputs': {'sum': 'number'}}")));
+        Document again;
+        QCOMPARE(load(again, saved), QString());
+        QCOMPARE(again.variableValue(s("op/sum"))->number, 3.0);
+        QCOMPARE(runs, 1);
+        CommandInterface other(again);
+        other.SetData(s("in"), QVariantList{1.0, 5.0});
+        QCOMPARE(again.variableValue(s("op/sum"))->number, 6.0);
+        QCOMPARE(runs, 2);
+        QVERIFY(documentSaveText(again).contains(s("'sum': [6.0, None]")));
+        QCOMPARE(runs, 2);
+        // another setting too
+        other.SetData(s("b"), QVariantList{7.0});
+        other.AddOperation(s("op"), k.name, {{s("y"), s("b")}});
+        QCOMPARE(again.variableValue(s("op/sum"))->number, 7.0);
+
+        // damaged
+        Document bad;
+        saved.replace(s("'outputs': {'sum': 'number'}"), s("'outputs': {'sum': 'cube'}"));
+        QVERIFY(load(bad, saved).startsWith(s("failed")) || !bad.analysis(s("op")));
+    }
+
     // (plan §7.6) Smooth, Derivative, Integral and Peaks. The numbers are
     // those of SciPy 1.15 (savgol_filter, cumulative_trapezoid, find_peaks,
     // peak_widths) and numpy.gradient

@@ -722,14 +722,14 @@ void shareLink(const Document& doc, const LinkedFile* was,
         }
 }
 
-// The manual operations of `doc` that are up to date stay so: names alone
+// The operations of `doc` whose results are up to date stay so: names alone
 // change (`from`, an operation, is `to` then)
 void noteInputs(const Document& doc, OperationMultiple& op, const QString& from = {},
                 const QString& to = {}) {
     QStringList fresh;
     for (const auto& [name, part] : doc.parts())
         if (const auto* a = std::get_if<Analysis>(&part);
-            a && a->manual && a->results && !doc.outOfDate(name))
+            a && a->results && (a->manual ? !doc.outOfDate(name) : doc.resultsHold(name)))
             fresh << (name == from ? to : name);
     if (!fresh.isEmpty())
         op.add(std::make_unique<OperationInputsNoted>(fresh));
@@ -1117,6 +1117,20 @@ void renameInParts(const Document& doc, const QString& from, const QString& to,
                 kind && kind->inputRenamed && was != a->settings)
                 kind->inputRenamed(was, a->settings, from, to);
             const QString use = QStringLiteral("d/");
+            // (of a kind that is not here: settings that are its name)
+            if (!kind && a->inputs.contains(use + from))
+                for (QVariant& v : a->settings) {
+                    QVariantList items;
+                    if (v.typeId() == QMetaType::QString) {
+                        if (v.toString() == from)
+                            v = to;
+                    } else if (pySequence(v, &items) && items.contains(QVariant(from))) {
+                        for (QVariant& i : items)
+                            if (i == QVariant(from))
+                                i = to;
+                        v = items;
+                    }
+                }
             if (a->inputs.contains(use + from))
                 a->inputs[use + to] = a->inputs.take(use + from);
         }

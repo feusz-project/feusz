@@ -350,7 +350,7 @@ QString partSaveText(const QString& name, const Part& part) {
                 formats[output] = format;
         if (!formats.isEmpty())
             text += QStringLiteral(", formats=") + pyRepr(formats);
-        if (a->manual && a->results)
+        if (a->results)
             text += QStringLiteral(", results=%1, inputs=%2")
                         .arg(resultsSaveText(*a->results), pyRepr(a->inputs));
         return text + QStringLiteral(")\n");

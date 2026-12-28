@@ -877,6 +877,12 @@ Document::AnalysisRun Document::calculate(const QString& key, const Analysis& a,
         if (!kind)
             throw Error(analysisKindProblem(a.kind));
         *result = kind->run(*this, a.settings);
+        if (result->ok && (kind->keeps || (kind->plugin && a.manual)))
+            for (const AnalysisOutput& o : kind->outputs(*this, a.settings))
+                if (o.what != AnalysisOutput::What::Function)
+                    result->made[o.name] = o.what == AnalysisOutput::What::Dataset
+                                               ? o.datasetKind
+                                               : variableKindName(o.kind);
     } catch (const Error& e) {
         result->ok = false;
         result->variables.clear();
@@ -912,7 +918,27 @@ std::shared_ptr<const AnalysisResult> Document::analysisResult(const QString& na
     m_analysisResults[key] = {};
     auto forget = qScopeGuard([&] { m_analysisResults.erase(key); });
     Uses uses;
-    const auto result = calculate(key, *a, &uses).result;
+    std::shared_ptr<const AnalysisResult> result;
+    if (a->results) {
+        UsesFrame frame(this, true);
+        addUse(datasetUse(key));
+        if (resultsHold(key))
+            result = a->results;
+        uses = frame.uses;
+    }
+    if (!result) {
+        // (also by what the saved results were calculated from: they are used
+        // again if that is as it was)
+        Uses now;
+        result = calculate(key, *a, &now).result;
+        uses += now;
+        if (a->results && !result->ok) {
+            auto told = std::make_shared<AnalysisResult>(*result);
+            told->log.prepend(QStringLiteral("operation '%1' has to be calculated again, as "
+                                             "something it uses has changed").arg(key));
+            result = told;
+        }
+    }
     // (its own outputs are not among what it can use)
     forget.dismiss();
     m_analysisResults[key] = {result, std::move(uses)};
@@ -932,6 +958,32 @@ Document::AnalysisRun Document::runAnalysis(const QString& name) const {
     const QString key = datapath::canonical(name);
     Uses uses;
     AnalysisRun run = calculate(key, *a, &uses);
+    run.inputs = digestsOf(key, *a, uses);
+    return run;
+}
+
+bool Document::resultsHold(const QString& name) const {
+    const Analysis* a = analysis(name);
+    if (!a || !a->results || !a->inputs.contains(kSettingsInput))
+        return false;
+    const DataScopeGuard top{QString()};
+    return inputDigests(*a, a->inputs) == a->inputs;
+}
+
+Document::AnalysisRun Document::resultToSave(const QString& name) const {
+    const Analysis* a = analysis(name);
+    if (!a)
+        return {};
+    const QString key = datapath::canonical(name);
+    const auto result = analysisResult(key);
+    if (result == a->results || !result->ok)
+        return {a->results, a->inputs};
+    const auto it = m_analysisResults.find(key);
+    const DataScopeGuard top{QString()};
+    return {result, digestsOf(key, *a, it == m_analysisResults.end() ? Uses() : it->second.uses)};
+}
+
+QVariantMap Document::digestsOf(const QString& key, const Analysis& a, const Uses& uses) const {
     QVariantMap inputs{{kSettingsInput, QString()}};
     for (const QString& use : std::as_const(uses)) {
         if (use == kUsesNames || use == datasetUse(key))
@@ -941,8 +993,7 @@ Document::AnalysisRun Document::runAnalysis(const QString& name) const {
             continue; // (a name looked for and not there; a parameter of its own)
         inputs[use] = QString();
     }
-    run.inputs = inputDigests(*a, inputs);
-    return run;
+    return inputDigests(a, inputs);
 }
 
 QVariantMap Document::inputDigests(const Analysis& a, const QVariantMap& inputs) const {

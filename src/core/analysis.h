@@ -32,6 +32,10 @@ struct AnalysisResult {
     std::map<QString, VariableValue> variables;
     std::map<QString, std::shared_ptr<const Dataset>> datasets;
     QVariantMap extra; // what else its kind keeps (a fit's covariance)
+    // the kind of each output: of a dataset as AnalysisOutput::datasetKind, of
+    // a variable "number", "text" or "date". For when the operation's own
+    // kind is not there; else empty.
+    QMap<QString, QString> made;
     QStringList log;   // why it failed, and what it tells
     QString problem() const { return log.join(QStringLiteral("; ")); }
 };
@@ -61,6 +65,9 @@ struct AnalysisKind {
     std::vector<ExpressionEvaluator::PluginField> fields;
     bool manual = false; // unless told otherwise
     bool plugin = false;
+    // its results are saved with the document also if it is automatic, as it
+    // may not be there on another computer (plugin_spec_operations.md)
+    bool keeps = false;
     // how its datasets "x" and "y" are drawn, if they are a curve; Bars: its
     // "bins" and "values"
     enum class Picture { None, Line, LineOverData, PointsOverData, Bars };
@@ -98,6 +105,12 @@ const std::vector<std::shared_ptr<const AnalysisKind>>& analysisKinds();
 std::shared_ptr<const AnalysisKind> analysisKind(const QString& name);
 // Why there is no such kind: also that its plugin could not be read
 QString analysisKindProblem(const QString& name);
+// What operation `a` makes. If its kind is not there, or cannot tell: what its
+// results have. Throws feusz::Error without these.
+std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a);
+// Operation `name` with the results to save with it, if any: as it is, or an
+// automatic one with those it has now
+Analysis analysisToSave(const Document& doc, const QString& name);
 
 // The correlation (-1 to 1) of the errors of two variables: of parameters of
 // one fit, from its covariance; else 0

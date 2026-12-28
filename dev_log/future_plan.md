@@ -118,7 +118,8 @@ themselves.
 
 ### Low
 
-- **Plugins:** first decide what a plugin is (owner, 2026-12-27), as Veusz'
+- **Plugins:** a proposal is in `plugin_spec_Opus.md`, for the owner to
+  decide on. First decide what a plugin is (owner, 2026-12-27), as Veusz'
   dataset, tools and import plugins run but Feusz loads none from files. To
   settle: where they are kept and how they are switched on; what they declare
   (name, version, the Feusz they need, fields); which interface is promised to

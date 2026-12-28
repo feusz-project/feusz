@@ -2496,3 +2496,11 @@ approved it as the base from here on.
 - `wheels.yml` builds the Windows wheels from it and keeps it.
 - The package has a text of its own for PyPI, with links that work there. Nothing is
   published.
+
+## 2026-12-28: trusting folders
+
+- The Security tab can trust all locations, after a question (preference
+  `trust_all_locations`, off at first). Documents in pictures stay untrusted.
+- What tells the limitations of an untrusted document offers to trust its folder, and
+  opens it again. Downloads, the home folder and the like can be trusted there, as in
+  the preferences, after a stronger question.

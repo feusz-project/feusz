@@ -60,6 +60,7 @@ private:
     QComboBox* m_colorScheme;
     std::map<QString, QColor> m_colors;
     std::map<QString, QCheckBox*> m_colorDefault;
+    QCheckBox* m_trustAll = nullptr;
     QListWidget* m_secureDirs;
     PluginsPage* m_plugins;
 };

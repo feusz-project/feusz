@@ -100,6 +100,9 @@ public:
     // Veusz Evaluate.updateSecurityFromPath(): whether `filename` is in
     // one of the trusted folders (the preference secure_dirs)
     static bool isTrustedLocation(const QString& filename);
+    // Asks whether to trust the documents in folder `dir` from now on, and
+    // keeps that. False if not.
+    static bool askTrustFolder(QWidget* parent, const QString& dir);
     // (Feusz) the same, or with the contents of a document that the user
     // saved here (one that was trusted) or allowed (the preference
     // trusted_documents); an image's folder does not count

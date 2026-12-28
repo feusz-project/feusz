@@ -10011,6 +10011,117 @@ private slots:
         prefs.setValue(QStringLiteral("secure_dirs"), QStringList());
     }
 
+    // every location trusted, and the folder of a document from what tells
+    // its limitations
+    void trustMore() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("Feusz was built without Python");
+#else
+        auto& prefs = feusz::Preferences::instance();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto write = [&](const char* name, const QByteArray& text) {
+            const QString file = tmp.filePath(QLatin1String(name));
+            QFile f(file);
+            if (!f.open(QIODevice::WriteOnly) || f.write(text) != text.size())
+                qFatal("cannot write");
+            return file;
+        };
+        // (the second is told as a limitation, trusted or not)
+        const QString limited = write("a.vsz", "Add('page', name='page1')\nImportFile('none.dat', 'x', linked=True)\n");
+        const QString program = write("p.vsz", "for i in range(2):\n    Add('page')\n");
+        // the message boxes to come: the button pressed in each, by its name
+        // or its standard button
+        struct Press {
+            QString name;
+            QMessageBox::StandardButton button = QMessageBox::NoButton;
+        };
+        QList<Press> presses;
+        QStringList seen;
+        QTimer timer;
+        connect(&timer, &QTimer::timeout, this, [&] {
+            auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (!box)
+                return;
+            seen << (box->findChild<QPushButton*>(QStringLiteral("TrustFolder"))
+                         ? QStringLiteral("offers")
+                         : QStringLiteral("plain"));
+            const Press p = presses.isEmpty() ? Press{} : presses.takeFirst();
+            QAbstractButton* b = p.name.isEmpty() ? box->button(p.button)
+                                                  : box->findChild<QPushButton*>(p.name);
+            if (b)
+                b->click();
+            else
+                box->reject();
+        });
+        timer.start(10);
+        const auto all = [] { return QStringLiteral("trust_all_locations"); };
+        const auto dirs = [&] { return prefs.value(QStringLiteral("secure_dirs")).toStringList(); };
+
+        MainWindow w;
+        w.show();
+        // not taken, or not confirmed
+        presses = {{{}, QMessageBox::Ok}};
+        QVERIFY(w.openFile(limited));
+        QCOMPARE(seen, QStringList{QStringLiteral("offers")});
+        QVERIFY(!w.document()->isTrusted());
+        presses = {{QStringLiteral("TrustFolder")}, {{}, QMessageBox::No}};
+        QVERIFY(w.openFile(limited));
+        QVERIFY(!w.document()->isTrusted());
+        QCOMPARE(dirs(), QStringList());
+        // the folder trusted: opened again, and only what is left told
+        seen.clear();
+        presses = {{QStringLiteral("TrustFolder")}, {{}, QMessageBox::Yes}, {{}, QMessageBox::Ok}};
+        QVERIFY(w.openFile(limited));
+        QCOMPARE(seen, (QStringList{QStringLiteral("offers"), QStringLiteral("plain"),
+                                    QStringLiteral("plain")}));
+        QVERIFY(w.document()->isTrusted());
+        QCOMPARE(dirs().size(), 1);
+        QVERIFY(MainWindow::isTrustedLocation(program));
+        prefs.setValue(QStringLiteral("secure_dirs"), QStringList());
+
+        // all locations: off at first, and only after a question
+        QVERIFY(!prefs.value(all()).toBool());
+        QVERIFY(!MainWindow::isTrustedLocation(program));
+        {
+            feusz::app::PreferencesDialog d;
+            d.show();
+            auto* box = d.findChild<QCheckBox*>(QStringLiteral("SecurityTrustAll"));
+            auto* list = d.findChild<QListWidget*>(QStringLiteral("SecurityDirList"));
+            QVERIFY(box && !box->isChecked() && list->isEnabled());
+            presses = {{{}, QMessageBox::No}, {{}, QMessageBox::Yes}};
+            box->click();
+            QVERIFY(!box->isChecked() && list->isEnabled());
+            box->click();
+            QVERIFY(box->isChecked() && !list->isEnabled());
+            if (const QString to = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !to.isEmpty()) {
+                for (auto* tabs : d.findChildren<QTabWidget*>())
+                    for (int i = 0; i < tabs->count(); ++i)
+                        if (tabs->widget(i)->isAncestorOf(box))
+                            tabs->setCurrentIndex(i);
+                d.grab().save(QFileInfo(to).path() + QStringLiteral("/security.png"));
+            }
+            d.accept();
+        }
+        QVERIFY(prefs.value(all()).toBool());
+        QVERIFY(MainWindow::isTrustedLocation(program));
+        QVERIFY(w.openFile(program)); // (no question)
+        QCOMPARE(w.document()->root()->children().size(), size_t(2));
+        QVERIFY(w.document()->isTrusted());
+        // (a document in an image is not)
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        QImage(4, 4, QImage::Format_RGB32).save(&buffer, "PNG");
+        const QString image = write(
+            "c.png", feusz::embedDocumentInPng(png, QStringLiteral("Add('page')\n")));
+        QVERIFY(w.openFile(image, false));
+        QVERIFY(!w.document()->isTrusted());
+        prefs.setValue(all(), false);
+        QVERIFY(!MainWindow::isTrustedLocation(program));
+#endif
+    }
+
     // while background work runs, its window stays and takes no input, also
     // before the progress dialog is shown and after Cancel
     void backgroundWorkKeepsWindow() {

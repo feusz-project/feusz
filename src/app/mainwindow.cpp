@@ -1438,6 +1438,8 @@ void trustContents(const QString& contents, const QString& instead = {}) {
 } // namespace
 
 bool MainWindow::isTrustedLocation(const QString& filename) {
+    if (Preferences::instance().value(QStringLiteral("trust_all_locations")).toBool())
+        return true;
     const QString file = realPath(filename);
     const QStringList dirs =
         Preferences::instance().value(QStringLiteral("secure_dirs")).toStringList();
@@ -1500,6 +1502,29 @@ bool MainWindow::isUnsuitableTrustLocation(const QString& dir) {
     return d.compare(realPath(QDir::homePath()), cs) == 0;
 }
 
+bool MainWindow::askTrustFolder(QWidget* parent, const QString& dir) {
+    const QString shown = QDir::toNativeSeparators(dir);
+    const QString what =
+        isUnsuitableTrustLocation(dir)
+            ? tr("'%1' holds, or may hold, files from elsewhere, such as downloads and "
+                 "attachments. Any document in it, or in a folder in it, will be able to run "
+                 "programs without a question. Are you really sure that you want to trust it?")
+                  .arg(shown)
+            : tr("Are you really sure that you want to add the folder '%1' to the trusted "
+                 "locations? Any document opened from it, or from a folder in it, will be "
+                 "trusted.")
+                  .arg(shown);
+    if (QMessageBox::warning(parent, tr("Are you sure?"), what, QMessageBox::Yes | QMessageBox::No,
+                             QMessageBox::No) != QMessageBox::Yes)
+        return false;
+    auto& prefs = Preferences::instance();
+    QStringList dirs = prefs.value(QStringLiteral("secure_dirs")).toStringList();
+    if (!dirs.contains(dir))
+        dirs << dir;
+    prefs.setValue(QStringLiteral("secure_dirs"), dirs);
+    return true;
+}
+
 bool MainWindow::askRunPython(const QString& filename, const QString& why, bool fromImage) {
     // Veusz checkUnsafe(): run once, or trust the folder from now on
     const QString dir = QFileInfo(filename).absolutePath();
@@ -1521,22 +1546,8 @@ bool MainWindow::askRunPython(const QString& filename, const QString& why, bool 
     QApplication::setOverrideCursor(Qt::ArrowCursor);
     box.exec();
     QApplication::restoreOverrideCursor();
-    if (box.clickedButton() == addLocation) {
-        const auto sure = QMessageBox::warning(
-            this, tr("Are you sure?"),
-            tr("Are you really sure that you want to add the folder '%1' to the trusted "
-               "locations? Any document opened from it, or from a folder in it, will be "
-               "trusted.")
-                .arg(QDir::toNativeSeparators(dir)),
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-        if (sure != QMessageBox::Yes)
-            return false;
-        auto& prefs = Preferences::instance();
-        QStringList dirs = prefs.value(QStringLiteral("secure_dirs")).toStringList();
-        dirs << dir;
-        prefs.setValue(QStringLiteral("secure_dirs"), dirs);
-        return true;
-    }
+    if (box.clickedButton() == addLocation)
+        return askTrustFolder(this, dir);
     return box.clickedButton() == allow;
 }
 
@@ -1680,11 +1691,31 @@ bool MainWindow::openFile(const QString& filename, bool interactive) {
     updateActions();
     // Veusz openFile()
     statusBar()->showMessage(tr("Opened %1").arg(QFileInfo(filename).fileName()), 4000);
-    if (interactive && !r.warnings.isEmpty())
-        QMessageBox::information(
-            this, tr("Open document"),
-            tr("%1 was opened with the following limitations:\n\n%2")
-                .arg(QFileInfo(filename).fileName(), r.warnings.join(QLatin1Char('\n'))));
+    if (!interactive || r.warnings.isEmpty())
+        return true;
+    QMessageBox box(QMessageBox::Information, tr("Open document"),
+                    tr("%1 was opened with the following limitations:\n\n%2")
+                        .arg(QFileInfo(filename).fileName(), r.warnings.join(QLatin1Char('\n'))),
+                    QMessageBox::Ok, this);
+    QPushButton* trust = nullptr;
+#ifdef FEUSZ_WITH_PYTHON
+    // (one from an image is not trusted by its folder)
+    if (!document()->isTrusted() && !fromImage) {
+        const QString dir = QFileInfo(filename).absolutePath();
+        box.setInformativeText(tr("The document is not trusted, which may be the reason. "
+                                  "Folder: %1")
+                                   .arg(QDir::toNativeSeparators(dir)));
+        trust = box.addButton(tr("Trust all in this folder…"), QMessageBox::ActionRole);
+        trust->setObjectName(QStringLiteral("TrustFolder"));
+    }
+#endif
+    box.setDefaultButton(QMessageBox::Ok);
+    box.setEscapeButton(QMessageBox::Ok);
+    box.exec();
+    // (opened again, now without the limits; what is left is told)
+    if (trust && box.clickedButton() == trust &&
+        askTrustFolder(this, QFileInfo(filename).absolutePath()))
+        return openFile(filename, interactive);
     return true;
 }
 

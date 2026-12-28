@@ -431,7 +431,31 @@ PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
     auto* dirRow = new QHBoxLayout;
     dirRow->addWidget(m_secureDirs, 1);
     dirRow->addLayout(dirButtons);
+    m_trustAll = new QCheckBox(tr("Trust documents in all locations (not recommended)"), security);
+    m_trustAll->setObjectName(QStringLiteral("SecurityTrustAll"));
+    m_trustAll->setToolTip(tr("The folder of a document is not checked: any document you open can "
+                              "run Python code without a question"));
+    const auto showTrust = [this, securityText, addDir, removeDir] {
+        const bool all = m_trustAll->isChecked();
+        for (QWidget* w : {static_cast<QWidget*>(securityText), static_cast<QWidget*>(m_secureDirs),
+                           static_cast<QWidget*>(addDir)})
+            w->setEnabled(!all);
+        removeDir->setEnabled(!all && !m_secureDirs->selectedItems().isEmpty());
+    };
+    m_trustAll->setChecked(prefs.value(QStringLiteral("trust_all_locations")).toBool());
+    showTrust();
+    connect(m_trustAll, &QCheckBox::toggled, this, showTrust);
+    connect(m_trustAll, &QCheckBox::clicked, this, [this](bool on) {
+        if (on && QMessageBox::warning(
+                      this, tr("Are you sure?"),
+                      tr("Any document you open, also one from the Internet or an e-mail, will be "
+                         "able to run programs with your access to files, without a question. Are "
+                         "you really sure that you want to trust all locations?"),
+                      QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            m_trustAll->setChecked(false);
+    });
     auto* sl = new QVBoxLayout(security);
+    sl->addWidget(m_trustAll);
     sl->addWidget(securityText);
     sl->addLayout(dirRow, 1);
     tabs->addTab(external, tr("External"));
@@ -509,6 +533,7 @@ void PreferencesDialog::accept() {
     for (int i = 0; i < m_secureDirs->count(); ++i)
         dirs << m_secureDirs->item(i)->text();
     prefs.setValue(QStringLiteral("secure_dirs"), dirs);
+    prefs.setValue(QStringLiteral("trust_all_locations"), m_trustAll->isChecked());
     m_plugins->accept();
     QDialog::accept();
 }

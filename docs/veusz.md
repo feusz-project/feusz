@@ -419,6 +419,7 @@ See the [command line](reference.md#command-line) and the
 
 ### Minor
 
+- The preferences can trust documents in all locations, without `--unsafe-mode`.
 - Feusz remembers trust by the contents of a document as well as by its folder.
 - A document opened from a picture is never trusted because of its folder.
 - As in Veusz, a document can read any file you can read, trusted or not. Open

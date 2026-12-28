@@ -1150,5 +1150,23 @@ print('ok')
         self.assertEqual(r.stdout.strip(), "xcb", r.stderr[-2000:])
 
 
+class TestReadme(unittest.TestCase):
+    def test_example(self):
+        """The example in the package's text for PyPI."""
+        readme = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src",
+                              "pymodule", "README.md")
+        with open(readme, encoding="utf-8") as f:
+            code = f.read().split("```python\n")[1].split("```")[0]
+        before = os.getcwd()
+        with tempfile.TemporaryDirectory() as folder:
+            os.chdir(folder)
+            try:
+                exec(compile(code, readme, "exec"), {})
+                self.assertGreater(os.path.getsize("figure.pdf"), 1000)
+                self.assertGreater(os.path.getsize("figure.fsz"), 100)
+            finally:
+                os.chdir(before)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2, exit=True)

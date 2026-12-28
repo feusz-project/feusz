@@ -2487,3 +2487,12 @@ approved it as the base from here on.
 - Exporting and printing calculate what is missing.
 - The manual page on plugins has a part on operations, with the example
   `examples/plugins/baseline`. A test runs it.
+
+## 2026-12-28: a source package
+
+- `python -m build --sdist` makes a source package of what the wheel needs. Before, it
+  would have had everything git does not ignore, also files not in the repository.
+  `tools/wheel/check_sdist.py` checks its contents.
+- `wheels.yml` builds the Windows wheels from it and keeps it.
+- The package has a text of its own for PyPI, with links that work there. Nothing is
+  published.

@@ -1,6 +1,6 @@
 # Feusz future plan
 
-Updated 2026-12-27. Work still to do, roughly in order of priority. What is
+Updated 2026-12-28. Work still to do, roughly in order of priority. What is
 done is in `development_log.md`, background in `knowledge.md`, the plan in
 `project_plan.md`.
 
@@ -95,8 +95,9 @@ themselves.
 - **`pip install feusz`:** the `feusz` wheel on PyPI. `wheels.yml` makes and
   tests wheels for Windows, Linux (x86_64) and macOS (Intel; arm64 only when
   started by hand); see that the macOS jobs pass on GitHub, as they cannot be
-  tried elsewhere. Then the release workflow, a source package, and the
-  project's page on PyPI. A plot window with `GetClick()` only if a use for it
+  tried elsewhere. The source package is made and checked there too, and has the text of the
+  project's page (`src/pymodule/README.md`). Left: the owner's account on PyPI
+  with the workflow as a trusted publisher, then a job that uploads. A plot window with `GetClick()` only if a use for it
   comes up.
 - **General release (stage F):** the table of supported systems, and
   `docs/veusz.md` kept up to date.
@@ -117,16 +118,11 @@ themselves.
 
 ### Low
 
-- **Plugins:** being built, import plugins first; the decisions and steps are
-  in `plugin_spec.md`. What was asked (owner, 2026-12-27): what a plugin is, as Veusz'
-  dataset, tools and import plugins run but Feusz loads none from files. To
-  settle: where they are kept and how they are switched on; what they declare
-  (name, version, the Feusz they need, fields); which interface is promised to
-  stay, Veusz' classes or one on `feusz.Document` and operations; how they are
-  trusted; and what a document says when a plugin it used is missing. Then a
+- **Plugins:** readers and operations are done (`plugin_spec.md`,
+  `plugin_spec_operations.md`). Commands are left until someone has a use for
+  them; functions as results, `DataND` and progress for operations too. Then a
   signed static catalogue in `feusz/plugins`, searchable and installable from
-  the application. Python plugins first. It can make up for missing kinds of
-  analysis, but needs users first.
+  the application, which needs users first.
 - **Linux packages:** Flatpak, and an APT repository or PPA.
 - **Later scientific features**, when asked for: wind roses, streamlines,
   probability axes, importing matplotlib figures, true

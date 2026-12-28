@@ -183,6 +183,12 @@ in a manylinux image, for glibc 2.28 or newer; macOS wheels are for macOS 14 or
 newer. The workflow `wheels.yml` has the whole procedure and tests the wheels
 on machines without Qt, and beside PyQt6 and PySide6. They are not on PyPI yet.
 
+`python -m build --sdist` makes the source package, which has what the wheel is
+made of and its tests, but not the application. `pyproject.toml` lists the folders
+in it. `python tools/wheel/check_sdist.py dist/feusz-….tar.gz` checks that they are
+all there and that nothing else is, such as files git does not track. The Windows
+wheels in `wheels.yml` are built from it.
+
 On Linux and macOS the package draws without a screen, whatever
 `QT_QPA_PLATFORM` says, unless the program has made its own Qt application
 with the same Qt.

@@ -80,8 +80,12 @@ jobs:
           qt=$(cygpath -m "$RUNNER_TEMP/qt/$QT_VERSION")
           vcpkg=$(cygpath -m "$VCPKG_ROOT")
           export CMAKE_ARGS="-DCMAKE_PREFIX_PATH=$qt -DCMAKE_TOOLCHAIN_FILE=$vcpkg/scripts/buildsystems/vcpkg.cmake -DFEUSZ_WHEEL_REQUIRE_QT_INFIX=ON"
-          python -m pip install scikit-build-core 'nanobind>=3.1,<4' numpy ninja
-          python -m pip wheel . --no-build-isolation --no-deps -w dist
+          python -m pip install build scikit-build-core 'nanobind>=3.1,<4' numpy ninja twine
+          # (from the source package, so that is known to have all it needs)
+          python -m build --sdist --no-isolation -o sdist .
+          python tools/wheel/check_sdist.py sdist/feusz-*.tar.gz
+          python -m twine check --strict sdist/*
+          python -m pip wheel sdist/feusz-*.tar.gz --no-build-isolation --no-deps -w dist
 
       # in a fresh environment, with PyQt6 and PySide6 beside it (plan §5.4)
       - name: Test the wheel
@@ -98,6 +102,13 @@ jobs:
         with:
           name: wheel-windows-py${{ matrix.python }}
           path: dist/*.whl
+
+      # (not "wheels-…", which other jobs install from)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.python == '3.13'
+        with:
+          name: source-package
+          path: sdist/*.tar.gz
 
   linux:
     name: Linux

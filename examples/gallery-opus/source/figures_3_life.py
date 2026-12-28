@@ -14,8 +14,12 @@ def cyclic_voltammetry(Figure):
     from math import sqrt
 
     rates = [10, 25, 50, 100, 200, 400]
-    # semi-infinite diffusion to an electrode, by finite differences
-    F_RT, D, area, conc, E0 = 38.92, 7.6e-6, 0.0707, 1e-6, 0.23
+    # Semi-infinite diffusion to an electrode, by finite differences. The
+    # electrons pass at a limited rate k0 (cm/s, Butler and Volmer), as they
+    # do for ferrocyanide on carbon: the faster the scan, the further apart
+    # the peaks are.
+    F_RT, D, area, conc, E0, k0 = 38.92, 7.6e-6, 0.0707, 1e-6, 0.23, 5e-3
+    capacity = 20e-6  # of the electrode, F/cm2
     up = np.linspace(0.0, 0.46, 700)
     E = np.concatenate([up, up[::-1]])
     columns = {"potential": E[::10]}
@@ -27,9 +31,10 @@ def cyclic_voltammetry(Figure):
         i = []
         for e in E:
             c[1:-1] += 0.45 * (c[2:] - 2 * c[1:-1] + c[:-2])
-            c[0] = 1 / (1 + np.exp(F_RT * (e - E0)))
+            oxidation, reduction = (k0 * np.exp(s * 0.5 * F_RT * (e - E0)) for s in (1, -1))
+            c[0] = (D / dx * c[1] + reduction) / (D / dx + oxidation + reduction)
             i.append(96485 * area * D * conc * (c[1] - c[0]) / dx * 1e6)
-        i = np.array(i) + 0.012 * v ** 0.5 * np.where(np.arange(E.size) < up.size, 1, -1)
+        i = np.array(i) + capacity * area * v * 1e3 * np.where(np.arange(E.size) < up.size, 1, -1)
         columns["scan%d" % v] = i[::10]
         peaks.append(i[:up.size].max())
     f.csv(columns)
@@ -38,7 +43,7 @@ def cyclic_voltammetry(Figure):
     d.AddOperation("randles", "Fit", {"x": "sqrt(rate)", "y": "peak", "model": "m*x", "start": {"m": 1}})
     d.RunOperation("randles")
     f.colormap("ocean", ["#7dd3fc", "#38bdf8", "#6366f1", "#7c3aed", "#be185d"])
-    f.title("Ferrocene at a disc electrode", "Simulated cyclic voltammograms for scan rates from 10 to 400 mV s^{−1}")
+    f.title("Ferrocyanide at a carbon electrode", "Simulated cyclic voltammograms: the faster the scan, the further apart the peaks")
     g = f.graph(margins=(1.6, 2.3, 1.7, 1.3))
     f.axes(g, "Potential (V vs. Ag/AgCl)", "Current (µA)", (0, 0.46), (-29, 35), None, dict(grid=True))
     # one list of colors for all six curves

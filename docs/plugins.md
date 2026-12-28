@@ -17,8 +17,8 @@ plugins you trust.
 
 The example reads the files of an imaginary spectrometer. Save these two files:
 
-- [foo_spectrometer.py](../examples/foo_spectrometer.py), the plugin
-- [ruby.foo](../examples/ruby.foo), a file to read
+- [foo_spectrometer.py](../examples/plugins/foo/foo_spectrometer.py), the plugin
+- [ruby.foo](../examples/plugins/foo/ruby.foo), a file to read
 
 1. Choose **Edit > Preferences > Plugins**, press **Add File…** and choose
    `foo_spectrometer.py`. Tick it to switch it on, and press **OK**.
@@ -32,7 +32,7 @@ The document now has the datasets `wavelength` and `counts`, and the variables
 
 ## The example
 
-```{literalinclude} ../examples/foo_spectrometer.py
+```{literalinclude} ../examples/plugins/foo/foo_spectrometer.py
 :language: python
 ```
 

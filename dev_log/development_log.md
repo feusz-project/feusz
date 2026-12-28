@@ -2434,3 +2434,11 @@ approved it as the base from here on.
 - `ReloadData()` in a script dropped the warnings about values a file no longer
   gives. It tells them now.
 - The manual has a page on writing a plugin, with an example that a test runs.
+
+## 2026-12-28: a plugin for Veusz rewritten
+
+- `examples/plugins/Thermo_Scientific/omnic_spa.py` reads OMNIC's `.spa` files. It
+  was a plugin for Veusz and gives the same numbers for a real spectrum. The
+  interface needed no change for it. It finds the spectrum by the table of sections
+  in the file, where the original searched for the number 3.
+- The examples of plugins are in `examples/plugins/`, a folder for each.

@@ -4,6 +4,7 @@ files, what is saved, and that a faulty plugin only gives a message."""
 
 import datetime
 import os
+import struct
 import sys
 import tempfile
 import textwrap
@@ -52,6 +53,10 @@ def read_foo(
 '''
 
 
+EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples",
+                        "plugins")
+
+
 class Plugins(unittest.TestCase):
     count = 0
 
@@ -95,8 +100,7 @@ class Plugins(unittest.TestCase):
 
     def test_manual(self):
         """The example of docs/plugins.md, as it says it is used."""
-        examples = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
-                                "examples")
+        examples = os.path.join(EXAMPLES, "foo")
         file = os.path.join(examples, "ruby.foo")
         name = "example.foo:read_foo"
         self.assertEqual(feusz.load_plugin(os.path.join(examples, "foo_spectrometer.py")),
@@ -123,6 +127,42 @@ class Plugins(unittest.TestCase):
         finally:
             sys.dont_write_bytecode = writes
         self.assertGreater(read_foo(fp.File(file), channel=2)["counts"].data[0], 0)
+
+    def test_spa(self):
+        """examples/plugins/Thermo_Scientific, with a file made here."""
+        y = np.array([0.5, -1, 2, 3], dtype="<f4")
+        data = bytearray(700)
+        data[:18] = b"Spectral Data File"
+        title = "\u6c34 1/2".encode("cp932")
+        data[30:30 + len(title)] = title
+        struct.pack_into("<H", data, 294, 2)
+        # (a 3 that is no kind of section, and values beyond 64 KiB)
+        struct.pack_into("<HII", data, 304, 2, 560, 3)
+        struct.pack_into("<HII", data, 320, 3, 70000, y.nbytes)
+        struct.pack_into("<I", data, 564, len(y))
+        struct.pack_into("<ff", data, 576, 4000, 1000)
+        data = bytes(data).ljust(70000, b"\0") + y.tobytes()
+
+        def write(data):
+            with open(self.path("a.SPA"), "wb") as f:
+                f.write(data)
+
+        write(data)
+        name = "omnic.spa:read_spa"
+        self.assertEqual(feusz.load_plugin(os.path.join(EXAMPLES, "Thermo_Scientific",
+                                                        "omnic_spa.py")), [name])
+        doc = feusz.Document()
+        doc.ImportFilePlugin(name, self.path("a.SPA"))
+        self.assertEqual(sorted(doc.GetDatasets()), ["wavenumber", "\u6c34 1_2"])
+        self.assertEqual(list(doc.GetData("wavenumber")[0]), [4000, 3000, 2000, 1000])
+        self.assertEqual(list(doc.GetData("\u6c34 1_2")[0]), list(y))
+        for damaged, problem in ((data[:-1], "damaged or cut off"),
+                                 (data[:300], "damaged or cut off"),
+                                 (data[:294] + b"\0\0" + data[296:], "no spectrum"),
+                                 (b"x" + data, "not an OMNIC SPA file")):
+            write(damaged)
+            with self.assertRaisesRegex(RuntimeError, problem):
+                doc.ImportFilePlugin(name, self.path("a.SPA"))
 
     def test_example(self):
         ident, file = self.write(EXAMPLE)

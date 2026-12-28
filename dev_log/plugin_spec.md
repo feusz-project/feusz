@@ -172,6 +172,14 @@ previews.
   need no Python.
 - After a change of the file it stays enabled, as its author works on it. The
   document records version and SHA-256, so other results have a reason.
+- **A faulty plugin never keeps Feusz from starting** (owner, 2026-12-28). None is run
+  at the start. Errors of any kind, also `sys.exit()`, belong to the plugin and are
+  shown with its line. Only two things cannot be caught: a crash inside a library,
+  and code outside Python that never returns. For these:
+  - A mark with the plugin's name is written before its code runs, and removed after.
+    If a mark is left from a program that is gone, that plugin is switched off and
+    this is told. The document then opens with its saved values.
+  - `--no-plugins` starts Feusz without any.
 - `--plugin FILE` for one run; `feusz.load_plugin(path)` in the package, where
   nothing is loaded by itself. `--veusz-plugin` stays without effect.
 - Libraries: checked against `dependencies` before loading, never installed by Feusz.
@@ -196,7 +204,8 @@ Each is tested, documented and committed by itself.
 2. **`feusz.plugin` and the loader**, `feusz.load_plugin()`, `--plugin`, the rules of
    trust. *Accepted when* the example above reads a file from a script and the
    command line, an untrusted document runs nothing, and each kind of faulty plugin
-   gives a message and leaves the document as it was.
+   gives a message and leaves the document as it was. Crashing and `sys.exit()` are
+   among those tested.
 3. **The window:** readers in the import dialog and for dropped files, reading in
    the background with Cancel, a Plugins tab in the preferences with the state,
    problem and missing libraries, and Reload.

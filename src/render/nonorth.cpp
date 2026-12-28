@@ -1015,7 +1015,7 @@ QStringList drawNonOrthGraph(Context& ctx, DisplayList& out, const Widget& graph
                 pick.bounds = bounds;
                 picks->push_back(std::move(pick));
             }
-        } else {
+        } else if (c.typeName() != QLatin1String("colorbar")) { // (the renderer's)
             why = c.typeName();
         }
         if (!why.isEmpty())

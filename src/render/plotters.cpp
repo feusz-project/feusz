@@ -72,7 +72,7 @@ std::vector<std::pair<QString, QString>> affectedAxes(const Widget& p) {
             return {{x, QStringLiteral("bins")}, {y, QStringLiteral("cts")}};
         return {{x, QStringLiteral("cts")}, {y, QStringLiteral("bins")}};
     }
-    if (t == QLatin1String("covariance") || t.endsWith(QLatin1String("3d")))
+    if (t.endsWith(QLatin1String("3d")))
         return {}; // drawn in their own coordinates
     if (t == QLatin1String("implicit"))
         return {}; // (Feusz) drawn over the axes' ranges, as a function

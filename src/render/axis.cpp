@@ -842,12 +842,19 @@ double Axis::toPlotter(double v) const {
     if (m_broken && !m_switch && !m_breakStarts.empty()) {
         // Veusz AxisBroken._graphToPlotter(): in the part the value is
         // in, or the middle of the gap it falls in
-        const auto i = std::ptrdiff_t(bisectLeft(m_breakStarts, v)) - 1;
+        // ((Feusz) the parts of a reversed axis start ever lower)
+        const auto i =
+            m_origRange[1] < m_origRange[0]
+                ? std::count_if(m_breakStarts.begin(), m_breakStarts.end(),
+                                [&](double start) { return start > v; }) - 1
+                : std::ptrdiff_t(bisectLeft(m_breakStarts, v)) - 1;
         const auto num = std::ptrdiff_t(m_breakStarts.size());
         if (i < 0 || i >= num || size_t(i) >= m_posStarts.size())
             return std::numeric_limits<double>::quiet_NaN();
         const size_t k = size_t(i);
-        if (v > m_breakStops[k] && i < num - 1) {
+        const bool beyond = m_origRange[1] < m_origRange[0] ? v < m_breakStops[k]
+                                                            : v > m_breakStops[k];
+        if (beyond && i < num - 1) {
             const double c = 0.5 * (m_posStops[k] + m_posStarts[k + 1]);
             // (D23: Veusz measures it from the top of a vertical axis, whose
             // parts are measured from the bottom)

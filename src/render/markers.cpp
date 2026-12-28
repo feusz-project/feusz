@@ -343,6 +343,10 @@ void plotLineArrow(DisplayList& out, double x, double y, double length, double a
                    double arrowSize, const QString& left, const QString& right,
                    const std::optional<Stroke>& line, const std::optional<Fill>& fill,
                    const PatternFill& patternFill) {
+    // (missing data: Qt may never finish a path without a place)
+    for (const double v : {x, y, length, angle, arrowSize})
+        if (!std::isfinite(v))
+            return;
     QTransform t;
     t.translate(x, y);
     t.rotate(angle);

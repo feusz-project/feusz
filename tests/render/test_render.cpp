@@ -6100,6 +6100,78 @@ private slots:
 
     // a vector field draws a line twice the base length per unit vector
     // through each cell centre; with arrows, a filled head on each
+    // the ellipse of one standard deviation: of the data, or of matrices given
+    void covarianceEllipses() {
+        const auto ellipses = [](const QString& settings) {
+            Document doc;
+            std::vector<QRectF> out;
+            if (!loadCommandScript(
+                     doc, QStringLiteral("Set('width', '10cm')\nSet('height', '10cm')\n"
+                                         "SetData('a', [1.0, 3.0, 5.0, nan])\nSetData('b', [2.0, 6.0, 4.0, 3.0])\n"
+                                         "Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                                         "Add('graph', name='g', leftMargin='0cm', rightMargin='0cm', "
+                                         "topMargin='0cm', bottomMargin='0cm')\nTo('g')\n"
+                                         "Set('x/min', 0.0)\nSet('x/max', 10.0)\n"
+                                         "Set('y/min', 0.0)\nSet('y/max', 10.0)\n"
+                                         "Add('covariance', name='c')\nTo('c')\n"
+                                         "Set('Line/color', 'red')\nSet('Line/steps', 400)\n") +
+                              settings)
+                     .ok)
+                return out;
+            const RenderResult page = renderTest(doc, *pages(doc)[0]);
+            if (!page.skippedTypes.isEmpty())
+                return out;
+            const double unit = 72 / 2.54; // (points in a cm)
+            for (const Item& item : page.list.items())
+                if (const auto* p = std::get_if<PathItem>(&item);
+                    p && p->stroke && p->stroke->color == QColor(Qt::red)) {
+                    const QRectF r = p->path.boundingRect();
+                    out.push_back(QRectF(r.left() / unit, 10 - r.bottom() / unit, r.width() / unit,
+                                         r.height() / unit));
+                }
+            return out;
+        };
+        const auto near = [](double a, double b) { return std::abs(a - b) < 0.01; };
+        // the mean (3, 4) with standard deviations of 2
+        const auto own = ellipses(QStringLiteral("Set('xData', 'a')\nSet('yData', 'b')\n"));
+        QCOMPARE(own.size(), size_t(1));
+        QVERIFY(near(own[0].center().x(), 3) && near(own[0].center().y(), 4));
+        QVERIFY(near(own[0].width(), 4) && near(own[0].height(), 4));
+        // one for each point; that which is no covariance matrix has none
+        const auto given = ellipses(
+            QStringLiteral("Set('xData', [5.0, 2.0, 5.0])\nSet('yData', [5.0, 2.0, 5.0])\n"
+                           "Set('covxx', [4.0, 1.0, 1.0])\nSet('covyy', [1.0, 1.0, 1.0])\n"
+                           "Set('covxy', [1.0, 0.0, 9.0])\nSet('covyx', [1.0, 0.0, 9.0])\n"));
+        QCOMPARE(given.size(), size_t(2));
+        QVERIFY(near(given[0].width(), 4) && near(given[0].height(), 2));
+        QVERIFY(near(given[1].width(), 2) && near(given[1].height(), 2));
+        // a matrix in part is none
+        QCOMPARE(ellipses(QStringLiteral("Set('xData', 'a')\nSet('yData', 'b')\n"
+                                         "Set('covxx', [1.0])\n")).size(), size_t(0));
+    }
+
+    // a color bar in a ternary and a polar graph
+    void colorbarNonOrthogonal() {
+        for (const char* graph : {"ternary", "polar"}) {
+            Document doc;
+            QVERIFY(loadCommandScript(
+                        doc, QStringLiteral("SetData('a', [10.0, 30.0])\nSetData('b', [20.0, 40.0])\n"
+                                            "Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                                            "Add('%1', name='g')\nTo('g')\n"
+                                            "Add('nonorthpoint', name='p', data1='a', data2='b')\n"
+                                            "Set('p/Color/points', 'a')\n"
+                                            "Add('colorbar', name='bar', widgetName='p', label='MARK')\n")
+                                 .arg(QLatin1String(graph)))
+                        .ok);
+            const RenderResult r = renderTest(doc, *pages(doc)[0]);
+            QCOMPARE(r.skippedTypes, QStringList{});
+            QVERIFY(std::any_of(r.list.items().begin(), r.list.items().end(), [](const Item& item) {
+                const auto* t = std::get_if<TextItem>(&item);
+                return t && t->text == QLatin1String("MARK");
+            }));
+        }
+    }
+
     void vectorFields() {
         const QString script = QStringLiteral(
             "SetData2D('dx', [[1.0, 0.0]], xrange=(0, 2), yrange=(0, 1))\n"
@@ -6146,6 +6218,20 @@ private slots:
             (item->fill ? heads : shafts)++;
         QCOMPARE(heads, 2);
         QCOMPARE(shafts, 2);
+        // (Feusz) a missing value has no arrow: its path without a place kept
+        // Qt from ever finishing the page
+        Document gap;
+        QVERIFY(loadCommandScript(gap, script + QStringLiteral(
+                                                    "Set('arrowfront', 'arrow')\n"
+                                                    "ImportString2D('dy', 'xrange 0 2\\n"
+                                                    "yrange 0 1\\n0 nan\\n')\n"))
+                    .ok);
+        heads = shafts = 0;
+        const RenderResult missing = renderTest(gap, *pages(gap)[0]);
+        for (const PathItem* item : redPaths(missing))
+            (item->fill ? heads : shafts)++;
+        QCOMPARE(heads, 1);
+        QCOMPARE(shafts, 1);
 
         // patterned arrow heads: hatched within each head, outlined
         Document hatched;
@@ -6303,7 +6389,13 @@ private slots:
 
     // a value in the gap of a broken axis is at the gap, between the
     // values beside it, on a vertical axis too
+    void brokenAxisGap_data() {
+        QTest::addColumn<bool>("reversed");
+        QTest::newRow("forward") << false;
+        QTest::newRow("reversed") << true; // ((Feusz) nothing was drawn at such values)
+    }
     void brokenAxisGap() {
+        QFETCH(bool, reversed);
         for (const QString& axis : {QStringLiteral("x"), QStringLiteral("y")}) {
             std::vector<double> places;
             for (double value : {1., 5., 9.}) {
@@ -6320,6 +6412,8 @@ private slots:
                                            "Set('y/min', 0.0)\nSet('y/max', 10.0)\n"
                                            "Add('label', name='l', label='MARK', positioning='axes')\n")
                                     .arg(axis, x ? QStringLiteral("horizontal") : QStringLiteral("vertical")) +
+                                (reversed ? QStringLiteral("Set('%1/min', 10.0)\nSet('%1/max', 0.0)\n").arg(axis)
+                                          : QString()) +
                                 at.arg(QStringLiteral("x")).arg(x ? value : 5.) +
                                 at.arg(QStringLiteral("y")).arg(x ? 5. : value))
                             .ok);
@@ -6330,8 +6424,32 @@ private slots:
                         places.push_back(x ? t->origin.x() : -t->origin.y());
             }
             QCOMPARE(places.size(), size_t(3));
+            if (reversed)
+                std::reverse(places.begin(), places.end());
             QVERIFY2(places[0] < places[1] && places[1] < places[2], qPrintable(axis));
         }
+    }
+
+    // an axis of labels in a graph with an image, which has no labels itself
+    void labelsBesideImage() {
+        Document doc;
+        QVERIFY(loadCommandScript(
+                    doc, QStringLiteral("SetData2D('z', [[1.0, 2.0]], xrange=(0, 2), yrange=(0, 1))\n"
+                                        "SetData('v', [0.5, 1.5])\nSetDataText('t', ['MARKa', 'MARKb'])\n"
+                                        "Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                                        "Add('graph', name='g')\nTo('g')\nSet('x/mode', 'labels')\n"
+                                        "Add('image', name='i', data='z')\n"
+                                        "Add('xy', name='p', xData='v', yData='v', labels='t')\n"
+                                        "Set('p/Label/hide', True)\n"))
+                    .ok);
+        const RenderResult r = renderTest(doc, *pages(doc)[0]);
+        QCOMPARE(r.skippedTypes, QStringList{});
+        QCOMPARE(std::count_if(r.list.items().begin(), r.list.items().end(),
+                               [](const Item& item) {
+                                   const auto* t = std::get_if<TextItem>(&item);
+                                   return t && t->text.startsWith(QLatin1String("MARK"));
+                               }),
+                 2);
     }
 
     // labels at the values of a reversed axis too

@@ -10,6 +10,7 @@
 #include "render/barplot.h"
 #include "render/boxplot.h"
 #include "render/colorbar.h"
+#include "render/covariance.h"
 #include "render/contour.h"
 #include "render/functionplot.h"
 #include "render/histo.h"
@@ -150,6 +151,10 @@ public:
             for (const QString& why :
                  drawNonOrthGraph(m_ctx, m_out, w, withMargins(w.settings(), parent), &m_pickSets))
                 m_skipped.insert(why);
+            const auto& children = w.children();
+            for (auto it = children.rbegin(); it != children.rend(); ++it)
+                if ((*it)->typeName() == QLatin1String("colorbar"))
+                    draw(**it, withMargins(w.settings(), parent), outer);
             return;
         }
         if (isAxisWidget(w)) {
@@ -163,7 +168,8 @@ public:
             type == QLatin1String("fit") || type == QLatin1String("boxplot") ||
             type == QLatin1String("histo") || type == QLatin1String("bar") ||
             type == QLatin1String("vectorfield") || type == QLatin1String("image") ||
-            type == QLatin1String("contour") || type == QLatin1String("implicit")) {
+            type == QLatin1String("contour") || type == QLatin1String("implicit") ||
+            type == QLatin1String("covariance")) {
             drawPlotter(w, parent);
             return;
         }
@@ -476,6 +482,8 @@ private:
                 known = boxPlotRange(m_ctx.document(), plotter, dep, axisFor(*axis)->log(), range);
             } else if (plotter.typeName() == QLatin1String("histo")) {
                 known = histoRange(m_ctx.document(), plotter, dep, axisFor(*axis)->log(), range);
+            } else if (plotter.typeName() == QLatin1String("covariance")) {
+                known = covarianceRange(m_ctx.document(), plotter, dep, axisFor(*axis)->log(), range);
             } else if (plotter.typeName() == QLatin1String("vectorfield")) {
                 known = vectorFieldRange(m_ctx.document(), plotter, dep, axisFor(*axis)->log(), range);
             } else if (plotter.typeName() == QLatin1String("image") ||
@@ -612,9 +620,7 @@ private:
                     known = xyAxisLabels(m_ctx, *p, axis->horizontal(), labels);
                 else if (p->typeName() == QLatin1String("boxplot"))
                     known = boxPlotAxisLabels(m_ctx, *p, labels);
-                else if (p->typeName() != QLatin1String("function") &&
-                         p->typeName() != QLatin1String("fit"))
-                    known = false;
+                // (Veusz GenericPlotter.getAxisLabels(): the others have none)
                 if (!known) {
                     m_unknownLabels[axisWidget] = p->typeName();
                     break;
@@ -689,6 +695,8 @@ private:
             why = drawBoxPlot(m_ctx, m_out, w, *xa, *ya, posn);
         else if (w.typeName() == QLatin1String("histo"))
             why = drawHisto(m_ctx, m_out, w, *xa, *ya, posn);
+        else if (w.typeName() == QLatin1String("covariance"))
+            why = drawCovariance(m_ctx, m_out, w, *xa, *ya, posn);
         else if (w.typeName() == QLatin1String("implicit"))
             why = drawImplicit(m_ctx, m_out, w, *xa, *ya, posn);
         else

@@ -2529,3 +2529,18 @@ approved it as the base from here on.
   plugin was told that the plugin has changed. What it does not say is not compared.
 - Windows passed because warnings never reached the console there: `qWarning()` of a
   windowed program goes to a debugger. `exportDocument()` writes to `stderr` itself.
+
+## 2026-12-29: a gallery of examples, and what it brought to light
+
+- `examples/gallery-opus` has 34 figures from different sciences, each with its
+  document, linked data and picture. The scripts that make them are in its `source`.
+- Covariance ellipses were never drawn, only reported as skipped. `covariance.cpp` does
+  it now, and the ellipses count for automatic ranges. Of two covariances (x, y) and
+  (y, x) that differ, the mean is taken.
+- A color bar in a polar or ternary graph was skipped too.
+- An axis of labels was not drawn in a graph with an image, contours or the like. They
+  have no labels of their own, as in Veusz.
+- A label or shape placed by values on a reversed axis with breaks was not drawn (Veusz
+  finds no place for it either).
+- A vector field with arrows and missing values could keep Qt from ever finishing an
+  export. Such an arrow is left out.

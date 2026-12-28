@@ -29,6 +29,7 @@ add_library(feusz_render STATIC
     peakmodel.h peakmodel.cpp
     functionplot.h functionplot.cpp
     histo.h histo.cpp
+    covariance.h covariance.cpp
     implicit.h implicit.cpp
     contour.h contour.cpp
     contourtrace.h contourtrace.cpp

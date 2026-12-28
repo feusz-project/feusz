@@ -179,6 +179,7 @@ wrong. Check your document if it uses one of the features on the left.
 | Automatic range of a fit whose data have missing values | Ignores these data | Uses the other values |
 | Labels of a `labels` axis from high to low | None | Shown |
 | Values in the gap of a vertical broken axis | Misplaced | In the gap |
+| Labels at values of a reversed broken axis | Not drawn | At the values |
 | Hide on a 3D axis | Ignored | Hides the axis |
 | Hidden tick labels on a 3D axis | Hide the axis label too | Keep the axis label |
 | Radian labels of polar plots | Can drop a factor | Written in full |

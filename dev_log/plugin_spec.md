@@ -119,6 +119,44 @@ ImportFilePlugin('someone.spectra:read_foo', 'run1.foo', linked=True, channel=1,
 - "The saved values" is a state of the link, not an error: exporting does not
   fail for it, but with `strict=True` it does.
 
+### Variables from a file
+
+A single value (`fp.Value(295.3, error=0.2)`, a text or a `datetime`) becomes a
+variable beside the datasets, with the same folder: `run1/temperature`. Labels,
+expressions and other variables use it as any other: `%{{ run1.temperature }}%`,
+`run1.counts/run1.temperature`. In the document it is a `SetVariable(…)` before the
+import, and `saved` has its name under `variables`.
+
+It is treated as a linked dataset is (owner, 2026-12-28):
+
+| | |
+|---|---|
+| Linked | Cannot be edited; Variables shows the import it comes from. Reading again changes it, and what uses it follows |
+| To change its value | Remove the link first. It is then an ordinary variable |
+| Imported without a link | An ordinary variable from the start |
+| Its format in labels | May be changed while linked, and is kept when read again |
+| Read again without this value | The last value stays, and this is told |
+| Its name is in use by another part | Told before importing, and nothing is changed. What the same import made before is replaced |
+
+## The preview
+
+A plugin writes nothing for it. The Plugins tab of the import dialog shows two
+things for a reader:
+
+1. **What the plugin reads:** each dataset with its kind, size and first values, and
+   each variable. This is the result of the reader itself with the settings chosen,
+   so what is shown is what is imported. Its warnings or its error are here too.
+2. **The file:** its start as text in the encoding chosen, or as a hex dump with
+   offsets if it is binary (it has a zero byte, or is not text in that encoding).
+   This needs no plugin, so it is there also when the reader fails, which is when
+   its author needs it.
+
+The reader runs in the background, a moment after the file or a setting was
+changed; a later change cancels the one before. If reading takes more than about
+2 seconds, it is not started again by itself: a button Read does it. Import uses the
+result already read if nothing has changed. The built-in plugins keep their
+previews.
+
 ## Loading and trust
 
 - Two switches, both needed: the plugin is enabled by the user, the document is
@@ -162,8 +200,7 @@ Each is tested, documented and committed by itself.
 3. **The window:** readers in the import dialog and for dropped files, reading in
    the background with Cancel, a Plugins tab in the preferences with the state,
    problem and missing libraries, and Reload.
-4. **Variables** from files. To settle then: what reading again does to one the user
-   has edited.
+4. **Variables** from files.
 5. **A page in the manual** with an example file to copy.
 
 Operations and commands follow, on the same loader (`plugin_spec_Opus.md`).

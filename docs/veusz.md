@@ -2,7 +2,7 @@
 
 > **As of 2026-12-27**, comparing:
 >
-> - **Feusz:** commit [`8845bd5`](https://github.com/feusz/feusz/commit/8845bd5),
+> - **Feusz:** commit [`2cf302f`](https://github.com/feusz/feusz/commit/2cf302f),
 >   shortly after release 0.1.0. The eyes in the Editing tree are newer than
 >   that release, which has check boxes there.
 > - **Veusz:** release [4.2.1](https://github.com/veusz/veusz/tree/veusz-4.2.1).

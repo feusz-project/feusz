@@ -1,6 +1,7 @@
 # Plugins for Feusz: a proposal
 
-Written by Opus on 2026-12-28. Nothing here is decided or built. The owner's
+Written by Opus on 2026-12-28. **What was decided since is in `plugin_spec.md`, which
+counts where the two differ.** The owner's
 premises: a plugin is a Python file the user supplies, it may use outside
 libraries, and there may be several kinds for different purposes. The questions
 for the owner are in "To decide".
@@ -202,10 +203,9 @@ dialog.
 
 1. A reader opens the file it is given. Others it needs it names with
    `file.also(path)`, so that a change in them is noticed too.
-2. **By default the data are copied into the document**, together with how they
-   were read (Feusz keeps this already for imports that are not linked). The
-   figure then needs neither the file nor the plugin, and the data can still be
-   read again. Linking stays possible, and the dialog says that the document
+2. **By default the data are copied into the document.** The figure then needs
+   neither the file nor the plugin. (Corrected: how such data were read is not
+   saved, so they cannot be read again.) Linking stays possible, and the dialog says that the document
    then needs the plugin.
 3. The extensions add to the import dialog's own. For one that Feusz reads
    itself, the user chooses.

@@ -2385,3 +2385,13 @@ approved it as the base from here on.
 - The site has the manual of `main`, not of the last release, and says so.
 - It is published. The page on differences from Veusz is not part of it; links
   to it go to the repository.
+
+## 2026-12-28: import plugins, step 1
+
+- `plugin_spec.md` settles import plugins after three proposals. Documents and the
+  built-in readers stay as in Veusz; how a plugin is written is new.
+- Values read by a user's plugin are saved with their link, so a document has its
+  data without the plugin or the file. Reading and saving this is done, for all
+  four document formats. No plugin can be loaded yet.
+- An import by a plugin that is missing is now named in the warnings, where only
+  "this kind of dataset is not supported" was told.

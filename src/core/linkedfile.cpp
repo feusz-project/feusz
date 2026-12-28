@@ -40,9 +40,49 @@ LinkedFile::LinkedFile(QString command, QStringList fixed, QVariantMap defaults,
     : m_command(std::move(command)), m_fixed(std::move(fixed)), m_defaults(std::move(defaults)),
       m_params(std::move(params)), m_renamed(std::move(renamed)) {}
 
+std::shared_ptr<const LinkedFile> LinkedFile::keepingValues(const QString& plugin,
+                                                            const QString& filename,
+                                                            const QVariantMap& given,
+                                                            const QVariantMap& saved) {
+    // (ImportFilePlugin()'s own; the others are the plugin's settings)
+    QVariantMap defaults{{QStringLiteral("plugin"), QVariant()},
+                         {QStringLiteral("filename"), QVariant()},
+                         {QStringLiteral("linked"), false},
+                         {QStringLiteral("encoding"), QStringLiteral("utf_8")},
+                         {QStringLiteral("prefix"), QString()},
+                         {QStringLiteral("suffix"), QString()},
+                         {QStringLiteral("tags"), QVariant()},
+                         {QStringLiteral("renames"), QVariant()}};
+    QStringList always;
+    for (auto it = given.constBegin(); it != given.constEnd(); ++it)
+        if (!defaults.contains(it.key()))
+            always << it.key();
+    for (const QString& name : always)
+        defaults.insert(name, QVariant());
+    QVariantMap params = given;
+    params[QStringLiteral("plugin")] = plugin;
+    params[QStringLiteral("filename")] = filename;
+    params[QStringLiteral("linked")] = true;
+    auto out = std::make_shared<LinkedFile>(
+        QStringLiteral("ImportFilePlugin"),
+        QStringList{QStringLiteral("plugin"), QStringLiteral("filename")}, defaults, params);
+    out->m_keepsValues = true;
+    out->m_always = always;
+    out->m_saved = saved;
+    return out;
+}
+
+std::shared_ptr<const LinkedFile> LinkedFile::withProblem(const QString& problem) const {
+    auto out = std::make_shared<LinkedFile>(*this);
+    out->m_problem = problem;
+    return out;
+}
+
 QString LinkedFile::filename() const { return m_params.value(QStringLiteral("filename")).toString(); }
 
 bool LinkedFile::writes(const QString& par) const {
+    if (m_always.contains(par))
+        return true;
     const QVariant def = m_defaults.value(par);
     const QVariant val = m_params.value(par, def);
     // (Veusz leaves out what is false or 0 even where the default is not)
@@ -67,7 +107,7 @@ QStringList LinkedFile::feuszArgumentsUsed() const {
     return out;
 }
 
-QString LinkedFile::saveText(const QString& relDir) const {
+QString LinkedFile::saveText(const QString& relDir, const QStringList& datasets) const {
     QStringList args;
     for (const QString& par : m_fixed) {
         if (par == QLatin1String("filename")) {
@@ -85,6 +125,11 @@ QString LinkedFile::saveText(const QString& relDir) const {
         if (writes(par))
             args << QStringLiteral("%1=%2").arg(m_renamed.value(par, par),
                                                 pyRepr(m_params.value(par, it.value())));
+    }
+    if (m_keepsValues && !datasets.isEmpty()) {
+        QVariantMap saved = m_saved;
+        saved[QStringLiteral("datasets")] = QVariantList(datasets.begin(), datasets.end());
+        args << QStringLiteral("saved=") + pyRepr(saved);
     }
     return QStringLiteral("%1(%2)\n").arg(m_command, args.join(QStringLiteral(", ")));
 }
@@ -108,7 +153,9 @@ std::shared_ptr<const LinkedFile> LinkedFile::withRename(const QString& from,
         renames[orig] = to;
     QVariantMap params = m_params;
     params[key] = renames.isEmpty() ? QVariant() : QVariant(renames);
-    return std::make_shared<LinkedFile>(m_command, m_fixed, m_defaults, params, m_renamed);
+    auto out = std::make_shared<LinkedFile>(*this);
+    out->m_params = params;
+    return out;
 }
 
 QString relativeFilePath(const QString& filename, const QString& dir) {

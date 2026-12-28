@@ -332,10 +332,16 @@ QStringList feuszOnlyFeatures(const Document& doc) {
             out << partKind(part) + QLatin1Char(' ') + name;
     std::set<const LinkedFile*> links;
     for (const auto& [name, entry] : doc.datasets())
-        if (entry.link && links.insert(entry.link.get()).second)
+        if (entry.link && links.insert(entry.link.get()).second) {
+            if (entry.link->keepsValues())
+                out << QStringLiteral("%1 %2 '%3'")
+                           .arg(entry.link->command(),
+                                entry.link->params().value(QStringLiteral("plugin")).toString(),
+                                entry.link->filename());
             for (const QString& a : entry.link->feuszArgumentsUsed())
                 out << QStringLiteral("%1 %2 '%3'").arg(entry.link->command(), a,
                                                         entry.link->filename());
+        }
     for (const QString& stmt : doc.preservedStatements())
         for (const QString& a : feuszArgumentsIn(stmt))
             out << QStringLiteral("%1 %2").arg(stmt.section(QLatin1Char('('), 0, 0), a);
@@ -453,7 +459,8 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
     std::set<const LinkedFile*> savedLinks;
     const bool embedded = linked == LinkedData::Embedded;
     for (const auto& [name, entry] : doc.datasets())
-        if (entry.link && !embedded && savedLinks.insert(entry.link.get()).second) {
+        if (entry.link && !embedded && !entry.link->keepsValues() &&
+            savedLinks.insert(entry.link.get()).second) {
             const QString import = entry.link->saveText(saveDir);
             if (dialect != Dialect::Veusz || entry.link->feuszArgumentsUsed().isEmpty()) {
                 text += import;
@@ -472,7 +479,7 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
         if (entry.link && embedded) {
             if (const auto values = datasetCopy(doc, name))
                 text += values->saveText(name);
-        } else if (!entry.link) {
+        } else if (!entry.link || entry.link->keepsValues()) {
             const auto* derived = dynamic_cast<const DerivedDataset*>(entry.dataset.get());
             // Veusz writes nD arrays but its HDF5 loader only knows 1d,
             // 2d, date and text. ImportStringND works in its script.
@@ -497,6 +504,22 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
             else
                 text += entry.dataset->saveText(name);
         }
+
+    // (Feusz) imports by the user's plugins, after the values they gave
+    std::map<const LinkedFile*, QStringList> keeping;
+    std::vector<const LinkedFile*> inOrder;
+    if (!embedded)
+        for (const auto& [name, entry] : doc.datasets())
+            if (entry.link && entry.link->keepsValues()) {
+                QStringList& names = keeping[entry.link.get()];
+                if (names.isEmpty())
+                    inOrder.push_back(entry.link.get());
+                names << name;
+            }
+    for (const LinkedFile* link : inOrder) {
+        const QString import = link->saveText(saveDir, keeping[link]);
+        text += dialect == Dialect::Veusz ? commentedForVeusz(import) : import;
+    }
 
     // Statements Feusz does not model are kept verbatim in their
     // original order; custom definitions go last as in Veusz.

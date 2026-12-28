@@ -1,7 +1,7 @@
 # Plugins: what is decided, and import plugins first
 
 2026-12-28. This follows three proposals, by Opus (`plugin_spec_Opus.md`), Astra and
-Neon. Where they differ, this page counts. Nothing is built yet.
+Neon. Where they differ, this page counts. Step 1 is built.
 
 **Decided by the owner**
 
@@ -189,7 +189,7 @@ previews.
 
 Each is tested, documented and committed by itself.
 
-1. **Saved values with a link**, in the core, without any Python. Reading and
+1. **Saved values with a link** (done, 2026-12-28), in the core, without any Python. Reading and
    writing `saved`, the states of a link, `.vsz` and `.fszh5`. *Accepted when* a
    document with an unknown reader opens with its data, and after renaming a dataset
    and saving, everything is still there.

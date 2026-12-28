@@ -81,6 +81,8 @@ private:
     int m_line;
 };
 
+class LinkedFile;
+
 struct LoadResult {
     bool ok = false;
     QString error;            // set if !ok
@@ -89,6 +91,9 @@ struct LoadResult {
     QStringList warnings;     // e.g. commands preserved but not applied
     int preservedCount = 0;   // statements kept verbatim (data commands)
     QString details;          // e.g. a Python traceback
+    // links whose saved values were not all in the script, with the names
+    // of those missing (in .fszh5 they are read after it)
+    std::vector<std::pair<std::shared_ptr<const LinkedFile>, QStringList>> savedLinks;
 };
 
 // How documents that are Python programs are run (feusz::python

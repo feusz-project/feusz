@@ -26,6 +26,15 @@ std::vector<std::shared_ptr<const LinkedFile>> linkedFiles(const Document& doc,
     return out;
 }
 
+QStringList linksNotRead(const Document& doc) {
+    QStringList out;
+    for (const auto& link : linkedFiles(doc))
+        if (!link->problem().isEmpty())
+            out << QStringLiteral("'%1' was not read: %2. The values saved in the document are used")
+                       .arg(link->filename(), link->problem());
+    return out;
+}
+
 ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames) {
     ReloadResult result;
     OperationDatasetEntriesSet::Entries changes;
@@ -73,12 +82,13 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
                 tags[name] = entry.tags;
                 changes[name] = std::nullopt;
             }
+        const auto wasRead = link->problem().isEmpty() ? link : link->withProblem({});
         // _moveReadDatasets(): those not clashing with other datasets
         for (const auto& [name, entry] : temp.datasets()) {
             if (taken(name))
                 continue;
             DatasetEntry e = entry;
-            e.link = link;
+            e.link = wasRead;
             if (tags.contains(name))
                 e.tags = tags.value(name);
             changes[name] = e;

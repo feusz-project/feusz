@@ -26,6 +26,22 @@ public:
     LinkedFile(QString command, QStringList fixed, QVariantMap defaults, QVariantMap params,
                QMap<QString, QString> renamed = {});
 
+    // (Feusz, plugin_spec.md) A file read by a plugin of the user's: the
+    // values are saved with the link, so that they are there without the
+    // plugin or the file. `given`: the import's arguments but the plugin
+    // and the file, each saved again; `saved`: what the document tells of
+    // the values, whose "datasets" are given to saveText() anew.
+    static std::shared_ptr<const LinkedFile> keepingValues(const QString& plugin,
+                                                           const QString& filename,
+                                                           const QVariantMap& given,
+                                                           const QVariantMap& saved);
+    bool keepsValues() const { return m_keepsValues; }
+
+    // Why the file was not read when the document was opened, whose saved
+    // values are used then; empty if it was read
+    const QString& problem() const { return m_problem; }
+    std::shared_ptr<const LinkedFile> withProblem(const QString& problem) const;
+
     const QString& command() const { return m_command; }
     QString filename() const;
     const QVariantMap& params() const { return m_params; }
@@ -33,8 +49,9 @@ public:
     // Veusz LinkedFileBase._saveHelper(): the command that reloads the
     // file, with the filename relative to `relDir` if given, then every
     // parameter that is set and differs from its default (except tags),
-    // sorted by name.
-    QString saveText(const QString& relDir = {}) const;
+    // sorted by name. `datasets`: those whose values are saved with it (if
+    // keepsValues()); without them the command reads the file.
+    QString saveText(const QString& relDir = {}, const QStringList& datasets = {}) const;
 
     // (Feusz) The arguments of import commands that only Feusz has (Veusz
     // refuses the command), and those of them saveText() writes
@@ -53,6 +70,10 @@ private:
     QStringList m_fixed;
     QVariantMap m_defaults, m_params;
     QMap<QString, QString> m_renamed;
+    bool m_keepsValues = false;
+    QStringList m_always; // (parameters written whatever their value)
+    QVariantMap m_saved;
+    QString m_problem;
 };
 
 // Veusz utils.relpath(): `filename` relative to directory `dir`, or the

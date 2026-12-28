@@ -4,6 +4,7 @@
 // loaded, and drawn without a screen.
 #include "python/module.h"
 
+#include "core/reload.h"
 #include "core/vszwriter.h"
 #include "python/runtime.h"
 #include "render/colormap.h"
@@ -93,6 +94,8 @@ void checkDpi(double dpi) {
 render::DisplayList drawn(const Document& doc, int page, bool strict = false) {
     ensureGui();
     // (warnings are for the line that calls feusz.Document's method)
+    if (const QStringList old = strict ? linksNotRead(doc) : QStringList(); !old.isEmpty())
+        throw std::runtime_error(old.join(QStringLiteral("; ")).toStdString());
     auto result = render::renderPage(doc, pageOf(doc, page));
     if (!result.error.isEmpty())
         throw std::runtime_error(result.error.toStdString());

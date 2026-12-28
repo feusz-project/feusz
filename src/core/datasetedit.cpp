@@ -212,6 +212,10 @@ QString datasetLinkedInformation(const Document& doc, const QString& name) {
                  values ? shapeText(*values) : QStringLiteral("0"));
     }
     // Veusz DatasetBase.linkedInformation()
+    if (e.link && !e.link->problem().isEmpty())
+        return QStringLiteral("Linked file: %1\nNot read: %2. These are the values saved in "
+                              "the document.")
+            .arg(e.link->filename(), e.link->problem());
     if (e.link)
         return QStringLiteral("Linked file: %1").arg(e.link->filename());
     return QStringLiteral("Linked file: None");

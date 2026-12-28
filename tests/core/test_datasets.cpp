@@ -1351,6 +1351,132 @@ private slots:
         QVERIFY(!rb.warnings.isEmpty());
     }
 
+    // (plugin_spec.md) values saved with a link to a file that a plugin of the
+    // user's read: they are there without the plugin
+    void savedValuesOfLinks() {
+        QTemporaryDir tmp;
+        const QString import = QStringLiteral(
+            "ImportFilePlugin('some.one:read', 'sub/run1.foo', background=False, "
+            "channel=0, linked=True, mode='', prefix='r/', saved={%1'sha256': 'ab', 'version': '1.0'})\n");
+        const QString line =
+            import.arg(QStringLiteral("'datasets': ['r/im', 'r/t', 'r/x'], "));
+        const QString text = QStringLiteral("ImportString('`r/x`(numeric)','''\n1\n2\n''')\n"
+                                            "ImportString2D('r/im', '''\n1 2\n3 4\n''')\n"
+                                            "SetDataText('r/t', ['a', 'b'])\n"
+                                            "SetData('own', [5.0])\n") +
+                             line;
+        const auto load = [&](Document& doc, const QString& t) {
+            const LoadResult r = loadCommandScript(doc, t, tmp.path());
+            if (!r.ok)
+                qWarning() << r.error;
+            return r;
+        };
+        const auto x = QStringLiteral("r/x");
+        Document doc;
+        const LoadResult r = load(doc, text);
+        QVERIFY(r.ok);
+        QCOMPARE(r.preservedCount, 0);
+        QCOMPARE(r.warnings.size(), 1);
+        QVERIFY2(r.warnings[0].contains(QStringLiteral("'some.one:read' is not available")),
+                 qPrintable(r.warnings[0]));
+        QCOMPARE(oneD(doc, x)->data(), (Column{1, 2}));
+        const auto link = doc.datasets().at(x).link;
+        QVERIFY(link);
+        QCOMPARE(doc.datasets().at(QStringLiteral("r/im")).link, link);
+        QVERIFY(!doc.datasets().at(QStringLiteral("own")).link);
+        QCOMPARE(linksNotRead(doc).size(), 1);
+        QVERIFY(datasetLinkedInformation(doc, x).contains(QStringLiteral("Not read")));
+
+        // saved again unchanged: every setting, also those false or 0
+        const QString saved = dataSaveText(doc, tmp.path());
+        QVERIFY2(saved.contains(line), qPrintable(saved));
+        QVERIFY(saved.indexOf(line) > saved.lastIndexOf(QStringLiteral("SetDataText(")));
+        Document again;
+        QVERIFY(load(again, saved).ok);
+        QCOMPARE(dataSaveText(again, tmp.path()), saved);
+        // for Veusz: the values, and the link in a comment
+        const QString veusz = dataSaveText(doc, tmp.path(), LinkedData::Linked, Dialect::Veusz);
+        QVERIFY(veusz.contains(QStringLiteral("#feusz: ") + line) ||
+                veusz.contains(QStringLiteral("#feusz:") + line));
+        QVERIFY(veusz.contains(QStringLiteral("SetDataText(")));
+        QCOMPARE(feuszOnlyFeatures(doc).filter(QStringLiteral("some.one:read")).size(), 1);
+        Document back;
+        QVERIFY(load(back, veusz).ok);
+        QCOMPARE(dataSaveText(back, tmp.path()), saved);
+        // without links: the values only
+        const QString embedded = dataSaveText(doc, tmp.path(), LinkedData::Embedded);
+        QVERIFY(!embedded.contains(QStringLiteral("ImportFilePlugin")));
+        QVERIFY(embedded.contains(QStringLiteral("SetDataText(")));
+
+        // reading again is not possible, and leaves the values
+        const ReloadResult reload = reloadLinkedDatasets(doc);
+        QCOMPARE(reload.problems.size(), 1);
+        QVERIFY2(reload.problems[0].contains(QStringLiteral("some.one:read")),
+                 qPrintable(reload.problems[0]));
+        QCOMPARE(oneD(doc, x)->data(), (Column{1, 2}));
+
+        // renamed: the link names it anew, and reads it by its old name
+        CommandInterface ci(doc);
+        ci.RenameDataset(x, QStringLiteral("r/y"));
+        const QString renamed = dataSaveText(doc, tmp.path());
+        QVERIFY2(renamed.contains(QStringLiteral("'datasets': ['r/im', 'r/t', 'r/y']")) &&
+                     renamed.contains(QStringLiteral("renames={'r/x': 'r/y'}")),
+                 qPrintable(renamed));
+        Document after;
+        QVERIFY(load(after, renamed).ok);
+        QCOMPARE(dataSaveText(after, tmp.path()), renamed);
+        doc.undo();
+        QCOMPARE(dataSaveText(doc, tmp.path()), saved);
+        // unlinked: ordinary data, and the link of the others stays
+        ci.UnlinkDatasets(QVariantList{x});
+        QVERIFY(dataSaveText(doc, tmp.path())
+                    .contains(QStringLiteral("'datasets': ['r/im', 'r/t']")));
+
+        // saved elsewhere: the file, though missing, is named from there
+        QVERIFY(dataSaveText(again, tmp.filePath(QStringLiteral("other")))
+                    .contains(QStringLiteral("'../sub/run1.foo'")));
+
+        // a value that is missing, and a link that is damaged
+        Document part;
+        QVERIFY(load(part, QStringLiteral("SetData('r/x', [1.0])\n") + line).ok);
+        QVERIFY(part.datasets().at(x).link);
+        for (const auto& bad : {QString(), QStringLiteral("'datasets': 3, "),
+                                QStringLiteral("'datasets': [], "),
+                                QStringLiteral("'datasets': ['r/x', 1], ")}) {
+            Document damaged;
+            const LoadResult rd =
+                load(damaged, QStringLiteral("SetData('r/x', [1.0])\n") + import.arg(bad));
+            QVERIFY(rd.ok);
+            QVERIFY(rd.warnings.join(QLatin1Char('\n')).contains(QStringLiteral("damaged")));
+            QVERIFY(!damaged.datasets().at(x).link);
+        }
+        // as files: with the values in HDF5 too, and a missing one told
+        for (const auto& name : {"a.fsz", "a.vsz", "a.fszh5", "a.vszh5"}) {
+            const QString path = tmp.filePath(QLatin1String(name));
+            try {
+                saveDocumentFile(again, path);
+            } catch (const Error&) {
+                QVERIFY(path.endsWith(QLatin1String("h5"))); // (built without HDF5)
+                continue;
+            }
+            Document file;
+            const LoadResult rf = loadDocumentFile(file, path);
+            QVERIFY2(rf.ok, qPrintable(rf.error));
+            QCOMPARE(rf.warnings.size(), 1);
+            QCOMPARE(dataSaveText(file, tmp.path()), saved);
+            QVERIFY(!file.isModified());
+            QVERIFY(!file.canUndo());
+        }
+        QFile f(tmp.filePath(QStringLiteral("part.fsz")));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write((QStringLiteral("SetData('r/x', [1.0])\n") + line).toUtf8());
+        f.close();
+        Document partFile;
+        QVERIFY(loadDocumentFile(partFile, f.fileName())
+                    .warnings.join(QLatin1Char('\n'))
+                    .contains(QStringLiteral("r/im, r/t")));
+    }
+
     void arraySizes() {
         using S = std::vector<qsizetype>;
         const qsizetype big = qsizetype(1) << 32;

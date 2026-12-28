@@ -512,6 +512,26 @@ class TestModule(unittest.TestCase):
             self.assertEqual(os.listdir(tmp), ["sub"])
             self.assertEqual(sorted(os.listdir(sub)), [".._escaped.png", "_NUL.png", "a_b.png"])
 
+    def test_strict_export_of_saved_values(self):
+        # (plugin_spec.md) values of a linked file that was not read
+        with tempfile.TemporaryDirectory() as tmp:
+            name = os.path.join(tmp, 'a.fsz')
+            with open(name, 'w') as f:
+                f.write("SetData('x', [1.0])\n"
+                        "ImportFilePlugin('some.one:read', 'a.foo', linked=True, "
+                        "saved={'datasets': ['x']})\n"
+                        "Add('page', name='p', autoadd=False)\n")
+            d = feusz.Document()
+            with self.assertWarnsRegex(RuntimeWarning, 'some.one:read'):
+                d.Load(name)
+            self.assertEqual(list(d.GetData('x')[0]), [1.0])
+            out = os.path.join(tmp, 'a.svg')
+            with self.assertRaisesRegex(RuntimeError, 'some.one:read'):
+                d.Export(out, strict=True)
+            self.assertFalse(os.path.exists(out))
+            d.Export(out)
+            self.assertTrue(os.path.exists(out))
+
     def test_strict_export(self):
         d = self.make()
         d.Add("xy", xData="x", yData="missing_y")

@@ -4,6 +4,7 @@
 #include "core/document.h"
 #include "core/error.h"
 #include "core/pyrepr.h"
+#include "core/reload.h"
 #include "core/vszreader.h"
 #include "core/vszwriter.h"
 #include "mainwindow.h"
@@ -197,6 +198,8 @@ QString exportPages(Document& doc, const QString& document, const QString& outpu
     if (how.document && !render::carriesDocument(output))
         return QStringLiteral("Could not export %1 to %2: only PNG and SVG files can have "
                               "the document in them").arg(document, output);
+    if (const QStringList old = how.strict ? linksNotRead(doc) : QStringList(); !old.isEmpty())
+        return QStringLiteral("%1: %2").arg(document, old.join(QStringLiteral("; ")));
     std::vector<render::DisplayList> lists;
     lists.reserve(how.pages.size());
     for (int page : how.pages) {

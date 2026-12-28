@@ -143,6 +143,12 @@ The plan is `project_plan.md`; what was built when is in
   breaks `test_golden` round trips, `SETTING()` references (#597) and
   plugins that set the setting again. Hide the setting instead.
 
+- **Files read by a user's plugin** (`plugin_spec.md`): the values are saved as
+  ordinary data, then the import with `saved={'datasets': […]}`
+  (`LinkedFile::keepingValues()`). The names are those the link has when it is
+  saved. On loading, `ScriptRunner` links the values; those that HDF5 files bring
+  later are linked by `finishSavedLinks()`. `LinkedFile::problem()` tells why the
+  file was not read, and export with `strict` fails for it (`linksNotRead()`).
 - **Nesting is limited**, because scripts, labels and the widget tree
   are handled by recursion (worker threads have small stacks):
   - 200 brackets in a script, Python's own limit;

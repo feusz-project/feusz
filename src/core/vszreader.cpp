@@ -17,6 +17,7 @@
 #include "core/vszwriter.h"
 #include "core/widget.h"
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QScopeGuard>
@@ -1570,6 +1571,43 @@ std::vector<ScriptStatement> parseCommandScript(const QString& text) {
 // --------------------------------------------------------------------------
 // ScriptRunner
 
+namespace {
+
+// Link the datasets of `names` to `link` whose values the document has;
+// gives the names it has not
+QStringList attachLink(Document& doc, const std::shared_ptr<const LinkedFile>& link,
+                       const QStringList& names) {
+    QStringList missing;
+    OperationDatasetEntriesSet::Entries entries;
+    for (const QString& name : names) {
+        const auto it = doc.datasets().find(doc.datasetKey(name));
+        if (it == doc.datasets().end() || it->second.link ||
+            dynamic_cast<const DerivedDataset*>(it->second.dataset.get())) {
+            missing << name;
+            continue;
+        }
+        DatasetEntry e = it->second;
+        e.link = link;
+        entries[it->first] = e;
+    }
+    if (!entries.empty())
+        doc.applyOperation(std::make_unique<OperationDatasetEntriesSet>(
+            std::move(entries), QStringLiteral("link datasets")));
+    return missing;
+}
+
+// (after everything of the file was read)
+void finishSavedLinks(Document& doc, LoadResult& r) {
+    for (const auto& [link, names] : r.savedLinks)
+        if (const QStringList missing = attachLink(doc, link, names); !missing.isEmpty())
+            r.warnings << QStringLiteral("The document does not have all values read from '%1': "
+                                         "%2")
+                              .arg(link->filename(), missing.join(QStringLiteral(", ")));
+    r.savedLinks.clear();
+}
+
+} // namespace
+
 struct ScriptRunner::Impl {
     Document& doc;
     CommandInterface ci;
@@ -1582,7 +1620,62 @@ struct ScriptRunner::Impl {
     QHash<QString, int> ignoredCounts;
     QStringList warnings;
 
+    QString directory; // (of the file)
+    decltype(LoadResult::savedLinks) savedLinks;
+
     Impl(Document& d, bool py) : doc(d), ci(d), python(py) {}
+
+    // (Feusz, plugin_spec.md) An import whose values the document has, by a
+    // plugin that is not there: they are linked to the file. False if it is
+    // not such an import.
+    bool linkSavedValues(const ScriptStatement& st) {
+        static const QStringList order{
+            QStringLiteral("plugin"), QStringLiteral("filename"), QStringLiteral("linked"),
+            QStringLiteral("encoding"), QStringLiteral("prefix"), QStringLiteral("suffix"),
+            QStringLiteral("renames"), QStringLiteral("tags")};
+        QVariantMap given;
+        for (qsizetype i = 0; i < qsizetype(st.args.size()); ++i) {
+            const ScriptArg& arg = st.args[size_t(i)];
+            if (arg.keyword.isEmpty() && i >= order.size())
+                return false;
+            given[arg.keyword.isEmpty() ? order[i] : arg.keyword] = arg.value;
+        }
+        if (live || !given.contains(QStringLiteral("saved")) ||
+            !pyTruth(given.value(QStringLiteral("linked"))))
+            return false;
+        const QString plugin = given.take(QStringLiteral("plugin")).toString();
+        const QString name = given.take(QStringLiteral("filename")).toString();
+        const QVariantMap saved = given.take(QStringLiteral("saved")).toMap();
+        QVariantList items;
+        QStringList names;
+        bool valid = !name.isEmpty() && pySequence(saved.value(QStringLiteral("datasets")), &items) &&
+                     !items.isEmpty();
+        for (const QVariant& v : items) {
+            valid = valid && v.typeId() == QMetaType::QString && !v.toString().isEmpty();
+            names << v.toString();
+        }
+        if (!valid) {
+            warnings << QStringLiteral("Line %1: the link to '%2' is damaged and was removed. The "
+                                       "values saved in the document are used")
+                            .arg(st.line)
+                            .arg(name);
+            return true;
+        }
+        QString filename = ci.findFileOnImportPath(name);
+        // (one that is missing stays where it was, beside the document)
+        if (!directory.isEmpty() && QFileInfo(filename).isRelative())
+            filename = QDir(directory).filePath(filename);
+        const auto link =
+            LinkedFile::keepingValues(plugin, filename, given, saved)
+                ->withProblem(QStringLiteral("the import plugin '%1' is not available").arg(plugin));
+        warnings << QStringLiteral("Line %1: '%2' was not read: %3. The values saved in the "
+                                   "document are used")
+                        .arg(st.line)
+                        .arg(name, link->problem());
+        if (const QStringList missing = attachLink(doc, link, names); !missing.isEmpty())
+            savedLinks.emplace_back(link, missing);
+        return true;
+    }
 
     void preserve(const ScriptStatement& st) {
         if (live)
@@ -1600,6 +1693,7 @@ ScriptRunner::ScriptRunner(Document& doc, const QString& directory, bool python)
     clearDocument(doc);
     doc.setCompatLevel(0);
     doc.setTrusted(false);
+    d->directory = directory;
     if (!directory.isEmpty())
         d->ci.AddImportPath(directory);
 }
@@ -1762,7 +1856,13 @@ QVariant ScriptRunner::run(const ScriptStatement& st) {
                     break;
                 }
             if (!hasImportPlugin(plugin)) {
+                if (d->linkSavedValues(st))
+                    return {};
                 d->preserve(st);
+                d->warnings << QStringLiteral("Line %1: data not imported: the import plugin "
+                                              "'%2' is not available")
+                                   .arg(st.line)
+                                   .arg(plugin);
                 return {};
             }
         }
@@ -1822,6 +1922,7 @@ void ScriptRunner::finish(LoadResult& r) {
     doc.setPreservedStatements(preservedText);
     r.preservedCount = int(d->preserved.size());
     r.warnings << d->warnings;
+    r.savedLinks = std::move(d->savedLinks);
     if (!d->preserved.empty())
         r.warnings << QStringLiteral("%1 data command(s) were kept but not applied: this kind "
                                      "of dataset is not supported yet")
@@ -1957,6 +2058,7 @@ LoadResult loadVszh5File(Document& doc, const QString& filename, const LoadOptio
                 std::move(h5.datasets), QStringLiteral("load datasets")));
         for (const auto& [tag, names] : h5.tags)
             doc.applyOperation(std::make_unique<OperationDataTag>(tag, names));
+        finishSavedLinks(doc, r);
     } catch (const Error& e) {
         r.ok = false;
         r.error = e.message();
@@ -2017,6 +2119,11 @@ LoadResult loadDocumentFile(Document& doc, const QString& filename,
     if (!r.ok && r.needsTrustedPython && options.runPython)
         r = options.runPython(doc, text, QFileInfo(filename).absoluteFilePath(), dir);
     name.finish(r);
+    if (r.ok && !r.savedLinks.empty()) {
+        finishSavedLinks(doc, r);
+        doc.clearHistory();
+        doc.setModified(false);
+    }
     reportInvalidUtf8(r, invalid);
     return r;
 }

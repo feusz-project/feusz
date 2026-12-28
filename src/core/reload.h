@@ -34,4 +34,8 @@ struct ReloadResult {
 // undoable step ("reload linked datasets"), if anything changed.
 ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames = nullptr);
 
+// (Feusz) The linked files that were not read when the document was opened,
+// whose saved values it has (LinkedFile::problem()), each told in a sentence
+QStringList linksNotRead(const Document& doc);
+
 } // namespace feusz

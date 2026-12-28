@@ -452,7 +452,7 @@ def _timeout_message():
             'longer computations' % _untrusted_timeout())
 
 def _check():
-    d = _deadline()
+    d = getattr(_state, 'deadline', None) # (_deadline(): one call less to watch)
     if d is not None and time.monotonic() > d:
         raise EvaluationTimeout(_timeout_message())
 
@@ -652,6 +652,13 @@ def _binop(op, a, b):
     import numpy as N
     _check()
     f = _BINOPS[op]
+    # (arrays of numbers of one shape, as in the sum of many: the result is
+    # as large as they are. Measuring them called the profile hook some
+    # hundred times, 10 s in all for 2000 arrays on a slow computer)
+    if (type(a) is N.ndarray and type(b) is N.ndarray and a.shape == b.shape and
+            op != 'MatMult' and a.dtype.kind in 'biufc' and b.dtype.kind in 'biufc' and
+            a.dtype.itemsize <= 16 and b.dtype.itemsize <= 16):
+        return f(a, b)
     # (True and False count as 1 and 0)
     if isinstance(a, int) and isinstance(b, int):
         a, b = (int(a), int(b)) if op in ('Pow', 'Mult', 'LShift') else (a, b)

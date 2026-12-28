@@ -2364,3 +2364,15 @@ approved it as the base from here on.
   from waits for that, and always as a copy, so that no file manager deletes
   the files.
 - A pane pulled out into a window of its own does not take files.
+
+## 2026-12-28: the CI after files dropped
+
+- gcc and clang told of three things MSVC does not: a member of `SvgOptions`
+  without a value, `DefinitionsDialog::open` hiding `QDialog::open` (now
+  `load`), and the `QPoint` that `QDragEnterEvent` no longer takes in Qt 6.12.
+- `substitutionTexts` took longer than the 10 s allowed again, on
+  `macos-26-intel`, which was half as fast as in the run before. Of the 278,000
+  calls of the profile hook for an untrusted sum of 2000 arrays, 200,000 came
+  from measuring each pair added. Arrays of numbers of the same shape are now
+  added without that, as the result is as large as they are: about 100,000
+  calls are left.

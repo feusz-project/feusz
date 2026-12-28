@@ -2504,3 +2504,8 @@ approved it as the base from here on.
 - What tells the limitations of an untrusted document offers to trust its folder, and
   opens it again. Downloads, the home folder and the like can be trusted there, as in
   the preferences, after a stronger question.
+
+## 2026-12-28: the weekly fuzz job
+
+- It failed while installing h5py, which has no wheel for Python 3.15 yet, before any
+  document was tried. The job uses Python 3.14 now, and installs wheels only.

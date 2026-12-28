@@ -39,7 +39,9 @@ All jobs of `ci.yml` passed on 2026-12-26. Not seen yet:
   autumn 2027.
 - `release.yml` ran for v0.1.0, released on 2026-12-27 for Windows, Linux and
   macOS on Intel. Its packages are still to be tried ("On real systems").
-- The weekly fuzz job on its schedule.
+- The weekly fuzz job. On 2026-12-28 it stopped before fuzzing: h5py had no
+  wheel for Python 3.15. It uses 3.14 now; start it by hand to see it through, and
+  go to 3.15 once h5py has wheels for it.
 
 ## 2. Known differences from Veusz' UI
 

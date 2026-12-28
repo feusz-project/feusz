@@ -2383,3 +2383,5 @@ approved it as the base from here on.
   to `main` that changes it. Only that job may write to Pages, and it does not
   run for pull requests, branches or forks.
 - The site has the manual of `main`, not of the last release, and says so.
+- It is published. The page on differences from Veusz is not part of it; links
+  to it go to the repository.

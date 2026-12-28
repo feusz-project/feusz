@@ -14,7 +14,8 @@ release = version = re.search(r'^version = "(.+)"', (HERE.parent / "pyproject.to
     encoding="utf-8"), re.M).group(1)
 
 extensions = ["myst_parser", "sphinx.ext.autodoc", "widget_pages"]
-exclude_patterns = ["_ext", "requirements.txt"]
+# (veusz.md is read in the repository only)
+exclude_patterns = ["_ext", "requirements.txt", "veusz.md"]
 html_theme = "furo"
 html_title = "Feusz"
 html_baseurl = "https://feusz.github.io/feusz/"
@@ -36,6 +37,8 @@ default_role = "code"  # (`name` in the docstrings)
 def _outside(app, docname, source):
     source[0] = re.sub(r"\]\(\.\./((?!examples/)[^)]+)\)",
                        r"](https://github.com/feusz/feusz/blob/main/\1)", source[0])
+    source[0] = source[0].replace(
+        "](veusz.md", "](https://github.com/feusz/feusz/blob/main/docs/veusz.md")
 
 
 def setup(app):

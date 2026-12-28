@@ -13,7 +13,6 @@ what it describes.
 - For details of the window and the command line: [Reference notes](reference.md).
 - For scripts: the [commands and the Python package](python.md) and the
   [widgets and their settings](widgets/index.md).
-- Coming from Veusz: [what is different](veusz.md).
 
 ```{toctree}
 :hidden:
@@ -21,7 +20,6 @@ what it describes.
 
 getting-started
 reference
-veusz
 ```
 
 ```{toctree}

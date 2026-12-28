@@ -93,7 +93,7 @@ DefinitionsDialog::DefinitionsDialog(Document* doc, QList<Kind> kinds, QWidget* 
     const auto show = [this](const QString& f) {
         if (f.isEmpty())
             return;
-        if (const QString e = open(f); !e.isEmpty())
+        if (const QString e = load(f); !e.isEmpty())
             QMessageBox::warning(this, tr("Error - Feusz"),
                                  tr("Unable to load '%1'\n\n%2").arg(f, e));
     };
@@ -106,7 +106,7 @@ DefinitionsDialog::DefinitionsDialog(Document* doc, QList<Kind> kinds, QWidget* 
 
 DefinitionsDialog::~DefinitionsDialog() = default;
 
-QString DefinitionsDialog::open(const QString& filename) {
+QString DefinitionsDialog::load(const QString& filename) {
     try {
         m_file = readDefinitionFile(filename);
     } catch (const Error& e) {
@@ -237,7 +237,7 @@ void DefinitionsDialog::accept() {
     if (const QString e = take(); !e.isEmpty()) {
         QMessageBox::warning(this, tr("Error - Feusz"), e);
         // (names were changed for it: read again)
-        open(m_name->toolTip());
+        load(m_name->toolTip());
         return;
     }
     QDialog::accept();

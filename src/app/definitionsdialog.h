@@ -27,7 +27,7 @@ public:
     ~DefinitionsDialog() override;
 
     // Lists what is in `filename`; empty, or why it cannot be read
-    QString open(const QString& filename);
+    QString load(const QString& filename);
     QTreeWidget* list() const { return m_list; }
     // Takes the chosen ones; empty, or the problem
     QString take();

@@ -339,7 +339,7 @@ void PartsPane::addFileActions(const QList<DefinitionItem::Kind>& kinds) {
         if (f.isEmpty())
             return;
         DefinitionsDialog d(m_doc, kinds, this);
-        if (const QString e = d.open(f); !e.isEmpty()) {
+        if (const QString e = d.load(f); !e.isEmpty()) {
             QMessageBox::warning(this, tr("Error - Feusz"),
                                  tr("Unable to load '%1'\n\n%2").arg(f, e));
             return;

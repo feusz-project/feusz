@@ -10596,7 +10596,8 @@ private slots:
                 urls << QUrl::fromLocalFile(f);
             mime.setUrls(urls);
             const QPoint at = w.mapFromGlobal(on->mapToGlobal(pos)).toPoint();
-            QDragEnterEvent enter(at, Qt::CopyAction | Qt::MoveAction, &mime, Qt::LeftButton, {});
+            QDragEnterEvent enter(DragPoint(at), Qt::CopyAction | Qt::MoveAction, &mime,
+                                  Qt::LeftButton, {});
             enter.ignore();
             QApplication::sendEvent(w.windowHandle(), &enter);
             if (!enter.isAccepted()) {
@@ -10663,7 +10664,8 @@ private slots:
             // (all over the window)
             for (int x = 30; x < w.width(); x += 120)
                 for (int y = 30; y < w.height(); y += 90) {
-                    QDragEnterEvent enter(QPoint(x, y), Qt::CopyAction, &mime, Qt::LeftButton, {});
+                    QDragEnterEvent enter(DragPoint(x, y), Qt::CopyAction, &mime, Qt::LeftButton,
+                                          {});
                     enter.ignore();
                     QApplication::sendEvent(w.windowHandle(), &enter);
                     QVERIFY2(enter.isAccepted(),
@@ -12485,7 +12487,7 @@ private slots:
         feusz::CommandInterface ci(doc);
         ci.SetVariable(QStringLiteral("k"), 7);
         feusz::app::DefinitionsDialog d(&doc, {Kind::Function}, nullptr);
-        QCOMPARE(d.open(file), QString());
+        QCOMPARE(d.load(file), QString());
         const auto row = [&](const char* name) {
             const auto all = d.list()->findItems(QLatin1String(name),
                                                  Qt::MatchExactly | Qt::MatchRecursive);
@@ -12523,9 +12525,9 @@ private slots:
 
         // nothing in it, and no file
         feusz::app::DefinitionsDialog empty(&doc, {Kind::Variable}, nullptr);
-        QCOMPARE(empty.open(write("empty.fsz", "Add('page')\n")), QString());
+        QCOMPARE(empty.load(write("empty.fsz", "Add('page')\n")), QString());
         QVERIFY(!empty.findChild<QLabel*>(QStringLiteral("DefinitionsWarnings"))->text().isEmpty());
-        QVERIFY(!empty.open(tmp.filePath(QStringLiteral("gone.fsz"))).isEmpty());
+        QVERIFY(!empty.load(tmp.filePath(QStringLiteral("gone.fsz"))).isEmpty());
 
         // Veusz recentButton: the files last used. (Feusz) They are not looked
         // for before, which is slow on network drives: one that is gone is left

@@ -45,7 +45,9 @@ jobs:
           # new Python only some months later. ci.yml tests the newest)
           python-version: '3.14'
       - name: Install numpy
-        run: python -m pip install --only-binary :all: numpy h5py
+        # (as a block: a colon and a space would end a plain value)
+        run: |
+          python -m pip install --only-binary :all: numpy h5py
       - uses: ./.github/actions/setup-vcpkg
       - name: Configure
         run: >

@@ -49,10 +49,13 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
         // Veusz reloadLinks(): the import run again in a temporary
         // document, from the command that saves the link
         Document temp;
+        // (a user's plugin runs only for a trusted document)
+        const bool keeps = link->keepsValues();
         QHash<QString, int> invalids;
         try {
             const QString text = link->saveText();
             ScriptRunner runner(temp, QFileInfo(link->filename()).absolutePath());
+            temp.setTrusted(keeps && doc.isTrusted());
             for (const ScriptStatement& st : parseCommandScript(text))
                 runner.run(st);
             invalids = runner.invalidConversions();
@@ -62,6 +65,8 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
             if (kept.preservedCount > 0)
                 throw Error(QStringLiteral("Cannot reload '%1': %2")
                                 .arg(link->filename(), kept.warnings.join(QLatin1Char(' '))));
+            if (keeps)
+                result.warnings << kept.warnings;
         } catch (const Error& e) {
             result.problems << e.message();
             for (const auto& [name, entry] : doc.datasets())
@@ -82,7 +87,25 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
                 tags[name] = entry.tags;
                 changes[name] = std::nullopt;
             }
-        const auto wasRead = link->problem().isEmpty() ? link : link->withProblem({});
+        // (the plugin may be another version now)
+        const auto wasRead = keeps && !temp.datasets().empty()
+                                 ? temp.datasets().begin()->second.link
+                             : link->problem().isEmpty() ? link
+                                                         : link->withProblem({});
+        // (Feusz) what a plugin gave before and gives no more is kept
+        if (keeps) {
+            QStringList gone;
+            for (const auto& [name, entry] : doc.datasets())
+                if (entry.link == link && !temp.datasets().count(name)) {
+                    DatasetEntry e = entry;
+                    e.link = wasRead;
+                    changes[name] = e;
+                    gone << name;
+                }
+            if (!gone.isEmpty())
+                result.warnings << QStringLiteral("'%1' no longer gives %2: the last values are kept")
+                                       .arg(link->filename(), gone.join(QStringLiteral(", ")));
+        }
         // _moveReadDatasets(): those not clashing with other datasets
         for (const auto& [name, entry] : temp.datasets()) {
             if (taken(name))

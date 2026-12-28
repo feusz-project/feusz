@@ -16,6 +16,7 @@
 #include <QImage>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -311,6 +312,120 @@ private slots:
             feusz.waitForFinished();
         }
         QVERIFY2(running, error.constData());
+    }
+
+    // (dev_log/plugin_spec.md) plugins of the user's in the program itself: a
+    // faulty one, also one that ends the program, never keeps it from starting
+    void plugins() {
+        QTemporaryDir dir;
+        const auto plugin = [&](const QString& name, const QByteArray& body) {
+            return writeFile(dir, name + QStringLiteral(".py"),
+                             "# /// script\n# [tool.feusz]\n# id = \"test." + name.toUtf8() +
+                                 "\"\n# version = \"1\"\n# api = 1\n# ///\n"
+                                 "import os\nimport feusz.plugin as fp\n"
+                                 "@fp.reader('T')\ndef read(file):\n    " +
+                                 body + "\n");
+        };
+        const auto document = [&](const QString& name) {
+            return writeFile(dir, name + QStringLiteral(".fsz"),
+                             "SetData('x', [1.0, 2.0])\nImportFilePlugin('test." + name.toUtf8() +
+                                 ":read', 'a.foo', linked=True, saved={'datasets': ['x'], "
+                                 "'version': '1'})\nAdd('page')\n");
+        };
+        writeFile(dir, QStringLiteral("a.foo"), "1\n");
+        const QString good = plugin(QStringLiteral("good"), "return {'x': [3.0, 4.0]}");
+        const QString crash = plugin(QStringLiteral("crash"), "os._exit(77)");
+        const QString broken = writeFile(dir, QStringLiteral("broken.py"), "def (");
+        const QString goodDoc = document(QStringLiteral("good"));
+        const QString crashDoc = document(QStringLiteral("crash"));
+
+        // Feusz' own preferences (this test has others)
+        const QString name = QCoreApplication::applicationName();
+        const QString organization = QCoreApplication::organizationName();
+        QCoreApplication::setApplicationName(QStringLiteral("Feusz"));
+        QCoreApplication::setOrganizationName(QStringLiteral("Feusz"));
+        const QString file =
+            QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
+                .filePath(QStringLiteral("preferences.json"));
+        QCoreApplication::setApplicationName(name);
+        QCoreApplication::setOrganizationName(organization);
+        const QString key = QStringLiteral("plugins_enabled");
+        const auto enable = [&](const QStringList& files) {
+            feusz::Preferences(file).setValue(key, files);
+        };
+        const auto restore = qScopeGuard([&] { feusz::Preferences(file).reset(key); });
+
+        QByteArray err;
+        const auto start = [&](QProcess& feusz, const QStringList& args) {
+            auto env = QProcessEnvironment::systemEnvironment();
+            env.insert(QStringLiteral("FEUSZ_TEST_MODE"), QStringLiteral("1"));
+            feusz.setProcessEnvironment(env);
+            feusz.start(feuszExecutable(), args);
+        };
+        // (strict: fails if the file was not read)
+        const auto run = [&](const QString& doc, QStringList args, bool strict = true) {
+            QProcess feusz;
+            args << QStringLiteral("--export") << dir.filePath(QStringLiteral("a.svg")) << doc;
+            if (strict)
+                args << QStringLiteral("--export-option") << QStringLiteral("strict=True");
+            start(feusz, args);
+            if (!feusz.waitForFinished(60000)) {
+                feusz.kill();
+                feusz.waitForFinished();
+                return -1;
+            }
+            err = feusz.readAllStandardError();
+            return feusz.exitStatus() == QProcess::NormalExit ? feusz.exitCode() : -2;
+        };
+        const QString unsafe = QStringLiteral("--unsafe-mode");
+        const QString use = QStringLiteral("--use-plugin");
+
+        enable({});
+        QCOMPARE(run(goodDoc, {unsafe, use, good}), 0);
+        QVERIFY2(err.isEmpty(), err.constData());
+        QCOMPARE(run(goodDoc, {unsafe}), 1);
+        QVERIFY2(err.contains("not available"), err.constData());
+        // not for a document that is not trusted: its values
+        QCOMPARE(run(goodDoc, {use, good}), 1);
+        QVERIFY2(err.contains("not trusted"), err.constData());
+        QCOMPARE(run(goodDoc, {use, good}, false), 0);
+
+        // switched on, beside faulty ones
+        enable({broken, dir.filePath(QStringLiteral("missing.py")), good});
+        QCOMPARE(run(goodDoc, {unsafe}), 0);
+        QVERIFY2(err.isEmpty(), err.constData());
+        QCOMPARE(run(goodDoc, {unsafe, QStringLiteral("--no-plugins")}), 1);
+        QCOMPARE(run(goodDoc, {unsafe, use, broken}), 0);
+        QVERIFY2(err.contains("broken.py"), err.constData());
+
+        // one that ends Feusz does so once
+        enable({crash, good});
+        QCOMPARE(run(crashDoc, {unsafe}), 77);
+        QCOMPARE(run(crashDoc, {unsafe}, false), 0);
+        QVERIFY2(err.contains("ended while the plugin") && err.contains("switched off now"),
+                 err.constData());
+        QCOMPARE(feusz::Preferences(file).value(key).toStringList(), QStringList{good});
+        QCOMPARE(run(goodDoc, {unsafe}), 0);
+        QVERIFY2(err.isEmpty(), err.constData());
+
+        // the window: ended by it when opening the document, then there
+        enable({broken, crash});
+        QProcess first;
+        start(first, {unsafe, crashDoc});
+        if (!first.waitForFinished(30000)) {
+            first.kill();
+            first.waitForFinished();
+        }
+        QCOMPARE(first.exitCode(), 77);
+        QProcess second;
+        start(second, {unsafe, crashDoc});
+        QVERIFY(second.waitForStarted());
+        QTest::qWait(3000);
+        const bool running = second.state() == QProcess::Running;
+        second.kill();
+        second.waitForFinished();
+        QVERIFY(running);
+        QCOMPARE(feusz::Preferences(file).value(key).toStringList(), QStringList{broken});
     }
 };
 

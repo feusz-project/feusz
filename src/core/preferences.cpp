@@ -141,6 +141,8 @@ const std::vector<Key>& keys() {
         // the import plugin last chosen (Veusz import_plugin)
         {"import_plugin", QMetaType::QString, QString()},
         {"dirname_import", QMetaType::QString, QString()},
+        // the files of the user's plugins that are switched on (Feusz)
+        {"plugins_enabled", QMetaType::QStringList, QStringList(), 200},
     };
     return k;
 }

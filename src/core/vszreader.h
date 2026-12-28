@@ -137,6 +137,10 @@ public:
     // runs, the console and tools plugins; refused elsewhere, as in a
     // stylesheet or what is pasted
     void allowFiles();
+    // (for a live runner) Readers of the user's plugins may run: for what
+    // the user runs. allowFiles() allows them too. While a document is
+    // loaded they run if it is trusted.
+    void allowPlugins();
     // Store the kept statements, report warnings in `result`, clear the
     // undo history and mark the document unmodified.
     void finish(LoadResult& result);

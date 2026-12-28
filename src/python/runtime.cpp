@@ -12,6 +12,7 @@
 #include "core/document.h"
 #include "core/expression.h"
 #include "core/error.h"
+#include "core/pluginmark.h"
 #include "core/pyrepr.h"
 
 #include <QCoreApplication>
@@ -664,6 +665,7 @@ struct State {
     std::once_flag once;
     bool ok = false;
     QString error;
+    bool embedded = false;      // (not a module of a Python program)
     PyObject* driver = nullptr; // the driver's globals (never released)
 };
 
@@ -828,6 +830,7 @@ void start(State& s) {
             PyErr_Clear();
         Py_XDECREF(item);
     }
+    s.embedded = true;
     loadDriver(s);
     // other threads (and later calls) take the GIL when they need it
     PyEval_SaveThread();
@@ -855,6 +858,34 @@ void loadDriver(State& s) {
             s.ok = true;
         }
     }
+}
+
+// The plugins switched on whose files were not read yet
+struct WaitingPlugins {
+    std::mutex mutex;
+    QStringList files;
+};
+
+WaitingPlugins& waitingPlugins() {
+    static WaitingPlugins w;
+    return w;
+}
+
+void addWaitingPlugins() {
+    QStringList files;
+    {
+        const std::lock_guard<std::mutex> guard(waitingPlugins().mutex);
+        files = std::exchange(waitingPlugins().files, {});
+    }
+    // (what is wrong with one is told when a reader is not found)
+    for (const QString& f : files)
+        addPluginFile(f);
+}
+
+// Where the user's packages are installed; empty in a Python that is not
+// Feusz' own
+QString packagesDir() {
+    return state().embedded ? QDir::toNativeSeparators(userPackagesDir()) : QString();
 }
 
 nb::object driverFunction(const char* name) {
@@ -1339,6 +1370,47 @@ public:
         }
     }
 
+    PluginRead readWithPlugin(const QString& name, const QString& filename,
+                              const QString& encoding, const QVariantMap& settings) override {
+        addWaitingPlugins();
+        QString error;
+        if (!initialize(&error))
+            throw Error(QStringLiteral("Python is not available: %1").arg(error));
+        nb::gil_scoped_acquire gil;
+        try {
+            const PluginMark mark(toQString(driverFunction("plugin_path")(toPyStr(name))));
+            const nb::tuple r = nb::borrow<nb::tuple>(driverFunction("plugin_read")(
+                toPyStr(name), toPyStr(filename), toPyStr(encoding), fromVariant(settings),
+                toPyStr(packagesDir())));
+            if (const QString problem = toQString(r[0]); !problem.isEmpty())
+                throw Error(problem);
+            PluginRead out;
+            QStringList values;
+            for (nb::handle h : nb::borrow<nb::list>(r[1])) {
+                const nb::tuple t = nb::borrow<nb::tuple>(h);
+                const QString key = toQString(t[0]), kind = toQString(t[1]);
+                if (kind == QLatin1String("value"))
+                    values << key;
+                else
+                    out.datasets[key] = pluginValues(kind, t[2]);
+            }
+            if (out.datasets.empty())
+                throw Error(QStringLiteral("There are no datasets in the file"));
+            out.settings = toVariant(r[2]).toMap();
+            for (nb::handle h : nb::borrow<nb::list>(r[3]))
+                out.warnings << toQString(h);
+            // (step 4 of plugin_spec.md)
+            if (!values.isEmpty())
+                out.warnings << QStringLiteral("single values are not imported yet: %1")
+                                    .arg(values.join(QStringLiteral(", ")));
+            out.version = toQString(r[4]);
+            out.sha256 = toQString(r[5]);
+            return out;
+        } catch (const nb::python_error& e) {
+            throw Error(QString::fromUtf8(e.what()));
+        }
+    }
+
     std::vector<PluginInfo> datasetPlugins() override {
         return pluginList("dataset_plugin_list");
     }
@@ -1559,6 +1631,7 @@ ScriptedDocument::ScriptedDocument()
       runner(std::make_unique<ScriptRunner>(*doc, ScriptRunner::Live{})) {
     // (plan D22) made by the calling program, which has all rights already
     doc->setTrusted(true);
+    runner->allowPlugins();
 }
 
 namespace {
@@ -1576,6 +1649,17 @@ void warnPython(const QStringList& warnings) {
 nb::class_<ScriptedDocument> bindDocument(nb::module_& m) {
     // Veusz embed.py's Node classes, as documents have them (nodes.py)
     m.def("_nodes", [] { return driverFunction("_nodes")(); });
+    m.def("_load_plugin", [](nb::str file) {
+        QString id;
+        if (const QString problem = addPluginFile(toQString(file), &id); !problem.isEmpty())
+            throw Error(QStringLiteral("Could not load the plugin %1: %2")
+                            .arg(toQString(file), problem));
+        QStringList readers;
+        if (const QString problem = loadPlugin(id, &readers); !problem.isEmpty())
+            throw Error(QStringLiteral("Could not load the plugin %1: %2")
+                            .arg(toQString(file), problem));
+        return fromVariant(readers);
+    });
     return nb::class_<ScriptedDocument>(m, "Document")
         .def(nb::init<>())
         .def("call",
@@ -1631,6 +1715,7 @@ nb::class_<ScriptedDocument> bindDocument(nb::module_& m) {
             if (!r.ok)
                 throw Error(r.error);
             auto runner = std::make_unique<ScriptRunner>(*candidate, ScriptRunner::Live{});
+            runner->allowPlugins(); // (for what the program asks for)
             d.doc.swap(candidate);
             d.runner.swap(runner);
             warnPython(r.warnings);
@@ -1643,6 +1728,45 @@ bool initialize(QString* error) {
     if (!s.ok && error)
         *error = s.error;
     return s.ok;
+}
+
+void setPluginFiles(const QStringList& files) {
+    const std::lock_guard<std::mutex> guard(waitingPlugins().mutex);
+    waitingPlugins().files = files;
+}
+
+QString addPluginFile(const QString& file, QString* id) {
+    QString error;
+    if (!initialize(&error))
+        return QStringLiteral("Python is not available: %1").arg(error);
+    nb::gil_scoped_acquire gil;
+    try {
+        const nb::tuple r = nb::borrow<nb::tuple>(driverFunction("plugin_add")(toPyStr(file)));
+        if (id)
+            *id = toQString(r[0]);
+        return toQString(r[1]);
+    } catch (const nb::python_error& e) {
+        return QString::fromUtf8(e.what());
+    }
+}
+
+QString loadPlugin(const QString& id, QStringList* readers) {
+    QString error;
+    if (!initialize(&error))
+        return QStringLiteral("Python is not available: %1").arg(error);
+    nb::gil_scoped_acquire gil;
+    try {
+        const PluginMark mark(
+            toQString(driverFunction("plugin_path")(toPyStr(id + QLatin1Char(':')))));
+        const nb::tuple r = nb::borrow<nb::tuple>(
+            driverFunction("plugin_load")(toPyStr(id), toPyStr(packagesDir())));
+        if (readers)
+            for (nb::handle h : nb::borrow<nb::list>(r[0]))
+                *readers << toQString(h);
+        return toQString(r[1]);
+    } catch (const nb::python_error& e) {
+        return QString::fromUtf8(e.what());
+    }
 }
 
 void setColorFunctions(ColorFunctions functions) { colorFunctions() = std::move(functions); }

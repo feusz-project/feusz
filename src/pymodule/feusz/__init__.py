@@ -50,7 +50,7 @@ _plugins = os.path.join(os.path.dirname(__file__), "plugins")
 if os.path.isdir(_plugins):
     _core._add_library_path(_plugins)
 
-__all__ = ["Document", "embed", "init_drawing"]
+__all__ = ["Document", "embed", "init_drawing", "load_plugin"]
 
 __version__ = _core.__version__
 
@@ -65,6 +65,15 @@ def init_drawing():
     pool. Otherwise it is not needed: the first drawing on the main thread
     does the same. Calling it again does nothing."""
     _core._init_drawing()
+
+
+def load_plugin(filename):
+    """Load a plugin, a Python file or a folder with __init__.py, which runs
+    its code. Its readers can then be used in ImportFilePlugin and by trusted
+    documents, in this program. Returns their names, such as
+    ["someone.spectra:read_foo"]. Raises RuntimeError if it cannot be used.
+    See feusz.plugin for how to write one."""
+    return _core._load_plugin(os.fspath(filename))
 
 
 class Document(Commands):

@@ -41,6 +41,19 @@ QString pythonHomeProblem(const QString& home);
 // into it with the same version of Python: pip install --target <folder>
 QString userPackagesDir();
 
+// (dev_log/plugin_spec.md) The files of the user's plugins that are switched
+// on. Nothing is read before one is needed, so that a faulty one does not
+// keep Feusz from starting.
+void setPluginFiles(const QStringList& files);
+
+// One more, read now but not run. Returns why it cannot be used, or empty.
+// `id`: of the plugin.
+QString addPluginFile(const QString& file, QString* id = nullptr);
+
+// Runs the file of the plugin `id` if that was not done. Returns why it
+// cannot be used, or empty; `readers`: their names, for ImportFilePlugin().
+QString loadPlugin(const QString& id, QStringList* readers = nullptr);
+
 // Use the embedded Python to evaluate dataset expressions (call once at
 // start-up; Python itself starts when an expression is first evaluated).
 void installExpressionEvaluator();

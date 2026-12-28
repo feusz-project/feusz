@@ -62,7 +62,6 @@ std::shared_ptr<const LinkedFile> LinkedFile::keepingValues(const QString& plugi
     QVariantMap params = given;
     params[QStringLiteral("plugin")] = plugin;
     params[QStringLiteral("filename")] = filename;
-    params[QStringLiteral("linked")] = true;
     auto out = std::make_shared<LinkedFile>(
         QStringLiteral("ImportFilePlugin"),
         QStringList{QStringLiteral("plugin"), QStringLiteral("filename")}, defaults, params);

@@ -311,6 +311,24 @@ public:
     // The dataset plugins in their registry order. Throws feusz::Error.
     virtual std::vector<PluginInfo> datasetPlugins() { return {}; }
 
+    // (Feusz, dev_log/plugin_spec.md) Reads `filename` with the reader
+    // `name` ("<plugin's id>:<reader>") of a plugin of the user's, which
+    // runs the plugin's code. `settings` are all of the reader's. Throws
+    // feusz::Error with what is wrong, also with the plugin.
+    struct PluginRead {
+        std::map<QString, std::shared_ptr<const Dataset>> datasets;
+        QVariantMap settings;
+        QStringList warnings;
+        QString version, sha256; // of the plugin
+    };
+    virtual PluginRead readWithPlugin(const QString& name, const QString& filename,
+                                      const QString& encoding, const QVariantMap& settings) {
+        (void)filename;
+        (void)encoding;
+        (void)settings;
+        throw Error(QStringLiteral("the import plugin '%1' is not available").arg(name));
+    }
+
     // Tools plugins (Veusz ToolsPlugin): the plugins in registry order,
     // and (Veusz OperationToolsPlugin) running one on `doc` with `fields`
     // (and "currentwidget", the path of the widget selected) as one

@@ -1381,6 +1381,41 @@ QStringList CommandInterface::ImportFileND(const QString& filename, const QStrin
 QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QString& filename,
                                                const FilePluginImport& a) {
     const QString realname = findFileOnImportPath(filename);
+    if (isUserReader(plugin)) {
+        ExpressionEvaluator* evaluator = expressionEvaluator();
+        if (!evaluator)
+            throw Error(QStringLiteral("the import plugin '%1' needs Python").arg(plugin));
+        if (!QFileInfo(realname).isFile())
+            throw Error(QStringLiteral("Cannot open '%1': there is no such file").arg(filename));
+        auto r = evaluator->readWithPlugin(plugin, realname, a.encoding, a.fields);
+        OperationDatasetsSet::Datasets sets;
+        for (auto& [name, ds] : r.datasets) {
+            QString to = a.prefix + name + a.suffix;
+            if (a.renames.contains(to))
+                to = a.renames.value(to).toString();
+            // (none is lost because two names are the same)
+            const QString key = datapath::canonical(to);
+            if (!key.isEmpty() && sets.count(key))
+                throw Error(QStringLiteral("The plugin gave two datasets named '%1'").arg(key));
+            sets[key.isEmpty() ? to : key] = std::move(ds);
+        }
+        for (const QString& w : r.warnings)
+            warn(QStringLiteral("%1: %2").arg(filename, w));
+        QVariantMap given = r.settings;
+        given[QStringLiteral("linked")] = a.linked;
+        given[QStringLiteral("encoding")] = a.encoding;
+        given[QStringLiteral("prefix")] = a.prefix;
+        given[QStringLiteral("suffix")] = a.suffix;
+        given[QStringLiteral("renames")] = noneIfEmpty(a.renames);
+        auto link = LinkedFile::keepingValues(plugin, realname, given,
+                                              {{QStringLiteral("version"), r.version},
+                                               {QStringLiteral("sha256"), r.sha256}});
+        return m_doc
+            .applyOperation(std::make_unique<OperationDatasetsSet>(
+                std::move(sets), QStringLiteral("import using plugin"), m_importTags,
+                std::move(link), a.linked))
+            .toStringList();
+    }
     std::map<QString, std::shared_ptr<const Dataset>> read;
     for (auto& [name, ds] : importWithPlugin(plugin, realname, a.encoding, a.fields))
         read[a.prefix + name + a.suffix] = std::move(ds);

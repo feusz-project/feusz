@@ -52,4 +52,9 @@ QStringList exportCommand(Document& doc, const std::vector<ScriptArg>& args);
 QString exportDocument(const QString& document, const QString& output, const BatchExport& how,
                        bool unsafeMode);
 
+// The user's plugins for this run: those switched on in the preferences and
+// `files`, or none. One that ran when Feusz ended last time is switched off.
+// None is run now. Returns the problems, for the user.
+QStringList usePlugins(const QStringList& files, bool none);
+
 } // namespace feusz::app

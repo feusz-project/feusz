@@ -2395,3 +2395,19 @@ approved it as the base from here on.
   four document formats. No plugin can be loaded yet.
 - An import by a plugin that is missing is now named in the warnings, where only
   "this kind of dataset is not supported" was told.
+
+## 2026-12-28: import plugins, step 2
+
+- A reader is a function in a Python file, with `feusz.plugin` for its settings and
+  results. `feusz.load_plugin()` and `--use-plugin` load it, and `ImportFilePlugin`
+  uses it. Those named in the preference `plugins_enabled` are there too, but
+  there is no window to set it yet (step 3).
+- The option was to be `--plugin`, which Qt takes for itself without a word.
+- Plugins run for trusted documents and for what the user runs. A document, a
+  stylesheet or something pasted cannot start one otherwise.
+- Nothing is read at the start. Every exception is told with the line of the
+  plugin's file. A plugin that ends the program leaves a mark (`PluginMark`), and
+  is switched off at the next start. Tested with the program itself.
+- A file read again keeps what it no longer gives, and a plugin of another
+  version or content is told.
+- Single values (`fp.Value`) are left out with a warning until step 4.

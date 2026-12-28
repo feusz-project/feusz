@@ -319,7 +319,8 @@ class Commands:
     @_command
     def ImportFilePlugin(self, plugin, filename, linked=False, encoding='utf_8', prefix='',
                          suffix='', renames=None, tags=None, **fields):
-        """Import a file with an import plugin and its `fields`."""
+        """Import a file with an import plugin and its `fields`: one Feusz
+        has, or a reader of a plugin loaded by feusz.load_plugin()."""
 
     # ---- variables, functions, analysis and definitions
 

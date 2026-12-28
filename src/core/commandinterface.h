@@ -258,6 +258,8 @@ public:
         QVariantMap renames;
         QVariantMap fields; // the plugin's own, as given
     };
+    // A reader of the user's (isUserReader()) runs the plugin's code: only
+    // for what the user does, or for a trusted document
     QStringList ImportFilePlugin(const QString& plugin, const QString& filename,
                                  const FilePluginImport& args);
 

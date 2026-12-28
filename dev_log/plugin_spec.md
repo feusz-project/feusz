@@ -1,7 +1,7 @@
 # Plugins: what is decided, and import plugins first
 
 2026-12-28. This follows three proposals, by Opus (`plugin_spec_Opus.md`), Astra and
-Neon. Where they differ, this page counts. Step 1 is built.
+Neon. Where they differ, this page counts. Steps 1 and 2 are built.
 
 **Decided by the owner**
 
@@ -74,7 +74,8 @@ def read_foo(
 - **The file.** UTF-8, with or without a byte order mark. A file, or a folder with
   `__init__.py`. Any number of readers in one.
 - **`file`** has `path` (absolute), `encoding`, and `open()`, which opens it as text
-  in that encoding.
+  in that encoding, or with `open("rb")` as bytes. It can be given to
+  `numpy.load()` and others that take a file name.
 - **Settings for readers:** `Number`, `Integer`, `Switch`, `Choice`, `Text`,
   `TextList`. They have the kinds of controls the import dialog has now. Names,
   types and limits are checked before the function runs, the same way from the
@@ -180,8 +181,9 @@ previews.
     If a mark is left from a program that is gone, that plugin is switched off and
     this is told. The document then opens with its saved values.
   - `--no-plugins` starts Feusz without any.
-- `--plugin FILE` for one run; `feusz.load_plugin(path)` in the package, where
-  nothing is loaded by itself. `--veusz-plugin` stays without effect.
+- `--use-plugin FILE` for one run (`--plugin` is an option of Qt); `feusz.load_plugin(path)`
+  in the package, where nothing is loaded by itself. `--veusz-plugin` stays without
+  effect.
 - Libraries: checked against `dependencies` before loading, never installed by Feusz.
   The command shown is that of `plugin_spec_Opus.md`, which works with any pip.
 
@@ -201,7 +203,7 @@ Each is tested, documented and committed by itself.
    writing `saved`, the states of a link, `.vsz` and `.fszh5`. *Accepted when* a
    document with an unknown reader opens with its data, and after renaming a dataset
    and saving, everything is still there.
-2. **`feusz.plugin` and the loader**, `feusz.load_plugin()`, `--plugin`, the rules of
+2. **`feusz.plugin` and the loader** (done, 2026-12-28), `feusz.load_plugin()`, `--use-plugin`, the rules of
    trust. *Accepted when* the example above reads a file from a script and the
    command line, an untrusted document runs nothing, and each kind of faulty plugin
    gives a message and leaves the document as it was. Crashing and `sys.exit()` are

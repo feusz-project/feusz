@@ -3075,6 +3075,26 @@ def dataset_plugin(name, fields, compute, names, imports, definitions, trusted):
     except Exception as e:
         return (log, None, None, str(e))
 
+# The user's plugins (plugins.py)
+
+def _user_plugins():
+    mod = sys.modules.get('feusz_plugins_host')
+    if mod is None:
+        mod = _load_module('feusz_plugins_host', 'plugins.py')
+    return mod
+
+def plugin_add(path):
+    return _user_plugins().add(path)
+
+def plugin_load(ident, packages):
+    return _user_plugins().load(ident, packages)
+
+def plugin_path(reader):
+    return _user_plugins().path_of(reader)
+
+def plugin_read(reader, filename, encoding, fields, packages):
+    return _user_plugins().read(reader, filename, encoding, fields, packages)
+
 def diagnostics():
     lines = ['Python %s' % sys.version, 'executable: %s' % sys.executable,
              'prefix: %s' % sys.prefix, 'path:']

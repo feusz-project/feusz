@@ -25,6 +25,7 @@ struct ReloadResult {
     QStringList read;          // datasets read, sorted
     QMap<QString, int> errors; // conversions failed, by dataset
     QStringList problems;      // files that could not be read again
+    QStringList warnings;      // of files that were (by plugins)
 };
 
 // Each linked file imported again with its parameters into an empty

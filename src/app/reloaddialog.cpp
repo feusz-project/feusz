@@ -110,6 +110,7 @@ void ReloadDialog::reload() {
     // (Veusz logs these to its console)
     for (const QString& p : r.problems)
         lines << tr("Error reading file: %1").arg(p);
+    lines << r.warnings;
     if (!r.read.isEmpty())
         lines << tr("Reloaded (%1)").arg(m_count++);
     for (auto it = r.errors.cbegin(); it != r.errors.cend(); ++it)

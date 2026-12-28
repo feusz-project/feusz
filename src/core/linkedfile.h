@@ -37,6 +37,9 @@ public:
                                                            const QVariantMap& saved);
     bool keepsValues() const { return m_keepsValues; }
 
+    // the "version" and "sha256" of the plugin that read the values
+    const QVariantMap& saved() const { return m_saved; }
+
     // Why the file was not read when the document was opened, whose saved
     // values are used then; empty if it was read
     const QString& problem() const { return m_problem; }

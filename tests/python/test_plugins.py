@@ -1,0 +1,395 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The user's plugins (dev_log/plugin_spec.md) in the feusz package: reading
+files, what is saved, and that a faulty plugin only gives a message."""
+
+import datetime
+import os
+import sys
+import tempfile
+import textwrap
+import unittest
+import warnings
+
+import numpy as np
+
+import feusz
+import feusz.plugin as fp
+
+HEADER = '''\
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [%s]
+#
+# [tool.feusz]
+# id = "%s"
+# name = "Test"
+# version = "%s"
+# api = 1
+# ///
+'''
+
+# the example of plugin_spec.md, but for its single value
+EXAMPLE = '''
+import numpy as np
+import feusz.plugin as fp
+
+
+@fp.reader("Foo spectrometer", extensions=[".foo"])
+def read_foo(
+    file: fp.File,
+    channel: fp.Integer("Channel", min=1) = 1,
+    background: fp.Switch("Subtract the background") = False,
+):
+    """Files of the Foo 3000."""
+    with file.open() as f:
+        temperature = float(f.readline())
+        rows = np.loadtxt(f)
+    counts = rows[:, channel]
+    return {
+        "wavelength": rows[:, 0],
+        "counts": fp.Dataset(counts, serr=np.sqrt(counts)),
+    }
+'''
+
+
+class Plugins(unittest.TestCase):
+    count = 0
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        with open(self.path("run1.foo"), "w") as f:
+            f.write("295.3\n400 100 1\n401 81 2\n")
+
+    def path(self, name):
+        return os.path.join(self.dir, name)
+
+    def new_id(self):
+        Plugins.count += 1
+        return "test.p%d" % Plugins.count
+
+    def write(self, body, ident=None, version="1.0", needs="", name="p.py", encoding="utf-8"):
+        """Writes a plugin; gives its id and file."""
+        ident = ident or self.new_id()
+        file = self.path(name)
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        with open(file, "w", encoding=encoding) as f:
+            f.write(HEADER % (needs, ident, version) + textwrap.dedent(body))
+        return ident, file
+
+    def reader(self, body, settings="", **kwargs):
+        """Loads a plugin with one reader of this body; gives its name."""
+        ident, file = self.write(
+            "import datetime, sys\nimport numpy as np\nimport feusz.plugin as fp\n"
+            "@fp.reader('Test')\ndef read(file%s):\n%s\n" %
+            (settings and ", " + settings, textwrap.indent(textwrap.dedent(body), "    ")),
+            name="%d.py" % (Plugins.count + 1), **kwargs)
+        self.assertEqual(feusz.load_plugin(file), [ident + ":read"])
+        return ident + ":read"
+
+    def result(self, body):
+        doc = feusz.Document()
+        doc.ImportFilePlugin(self.reader(body), self.path("run1.foo"))
+        return doc
+
+    def test_example(self):
+        ident, file = self.write(EXAMPLE)
+        name = ident + ":read_foo"
+        self.assertEqual(feusz.load_plugin(file), [name])
+        doc = feusz.Document()
+        doc.ImportFilePlugin(name, self.path("run1.foo"), linked=True, prefix="r/")
+        self.assertEqual(sorted(doc.GetDatasets()), ["r/counts", "r/wavelength"])
+        self.assertEqual(list(doc.GetData("r/counts")[0]), [100, 81])
+        self.assertEqual(list(doc.GetData("r/counts")[1]), [10, 9])
+
+        # saved with all settings and the values
+        doc.Save(self.path("a.fsz"))
+        with open(self.path("a.fsz"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("ImportFilePlugin('%s', 'run1.foo', background=False, channel=1, "
+                      "linked=True, prefix='r/', saved={'datasets': ['r/counts', "
+                      "'r/wavelength'], 'sha256': '" % name, text)
+        self.assertIn("'version': '1.0'})", text)
+
+        # another file by now: read again only for a trusted document
+        with open(self.path("run1.foo"), "w") as f:
+            f.write("300\n400 4 1\n401 9 2\n402 16 3\n")
+        for ext in ("fsz", "vsz", "fszh5", "vszh5"):
+            saved = self.path("a." + ext)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                try:
+                    doc.Save(saved)
+                except RuntimeError:  # (built without HDF5)
+                    self.assertTrue(ext.endswith("h5"))
+                    continue
+            with self.subTest(ext):
+                with self.assertWarnsRegex(RuntimeWarning, "not trusted"):
+                    back = feusz.Document(saved)
+                self.assertEqual(list(back.GetData("r/counts")[0]), [100, 81])
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error")
+                    back = feusz.Document(saved, trusted=True)
+                self.assertEqual(list(back.GetData("r/counts")[0]), [4, 9, 16])
+
+        # what the program asks for itself is done in any document
+        back = feusz.Document()
+        with self.assertWarns(RuntimeWarning):
+            back.Load(self.path("a.fsz"))
+        back.ImportFilePlugin(name, self.path("run1.foo"), channel=2)
+        self.assertEqual(list(back.GetData("counts")[0]), [1, 2, 3])
+
+        # settings are checked
+        for settings, problem in (({"channel": 0}, "Channel: 0 is smaller than 1"),
+                                  ({"channel": 1.5}, "Channel: 1.5 is not a whole number"),
+                                  ({"background": "x"}, "'x' is not True or False"),
+                                  ({"chanel": 1}, "has no setting 'chanel'")):
+            with self.assertRaisesRegex(RuntimeError, problem):
+                doc.ImportFilePlugin(name, self.path("run1.foo"), **settings)
+        with self.assertRaisesRegex(RuntimeError, "there is no such file"):
+            doc.ImportFilePlugin(name, self.path("none.foo"))
+        with self.assertRaisesRegex(RuntimeError, "has no reader 'other'"):
+            doc.ImportFilePlugin(ident + ":other", self.path("run1.foo"))
+        with self.assertRaisesRegex(RuntimeError, "'no.such:x' is not available"):
+            doc.ImportFilePlugin("no.such:x", self.path("run1.foo"))
+
+    def test_changes_of_the_plugin(self):
+        body = ("import feusz.plugin as fp\n@fp.reader('T')\ndef read(file):\n"
+                "    return {%s}\n")
+        ident, file = self.write(body % "'x': [1], 'y': [2]")
+        feusz.load_plugin(file)
+        doc = feusz.Document()
+        doc.ImportFilePlugin(ident + ":read", self.path("run1.foo"), linked=True)
+        doc.Save(self.path("a.fsz"))
+        # the same version, changed: loaded anew, and told
+        self.write(body % "'x': [10], 'y': [2], 'z': [3]", ident)
+        with self.assertWarnsRegex(RuntimeWarning, "has changed since"):
+            back = feusz.Document(self.path("a.fsz"), trusted=True)
+        self.assertEqual(sorted(back.GetDatasets()), ["x", "y", "z"])
+        self.assertEqual(list(back.GetData("x")[0]), [10])
+        # another version, which gives one no more: its last value stays
+        self.write(body % "'x': [100]", ident, version="2.0")
+        with warnings.catch_warnings(record=True) as told:
+            warnings.simplefilter("always")
+            back = feusz.Document(self.path("a.fsz"), trusted=True)
+        told = "\n".join(str(w.message) for w in told)
+        self.assertRegex(told, "2.0, and the saved values by its version 1.0")
+        self.assertRegex(told, "no longer gives y")
+        self.assertEqual(list(back.GetData("x")[0]), [100])
+        self.assertEqual(list(back.GetData("y")[0]), [2])
+        back.Save(self.path("b.fsz"))
+        with open(self.path("b.fsz"), encoding="utf-8") as f:
+            self.assertIn("'datasets': ['x', 'y']", f.read())
+        # broken: the values saved, and why; mended, it works again
+        self.write("def (", ident)
+        with self.assertWarnsRegex(RuntimeWarning, "SyntaxError: .*p.py, line 11"):
+            back = feusz.Document(self.path("a.fsz"), trusted=True)
+        self.assertEqual(list(back.GetData("x")[0]), [1])
+        self.write(body % "'x': [7]", ident, version="1.0")
+        with self.assertWarns(RuntimeWarning):
+            back = feusz.Document(self.path("a.fsz"), trusted=True)
+        self.assertEqual(list(back.GetData("x")[0]), [7])
+        # nothing was written beside the plugin
+        self.assertNotIn("__pycache__", os.listdir(self.dir))
+
+    def test_reload(self):
+        name = self.reader("return {'x': np.loadtxt(file, skiprows=1)[:, 0]}")
+        doc = feusz.Document()
+        doc.ImportFilePlugin(name, self.path("run1.foo"), linked=True)
+        with open(self.path("run1.foo"), "w") as f:
+            f.write("0\n5 1\n6 1\n7 1\n")
+        doc.ReloadData()
+        self.assertEqual(list(doc.GetData("x")[0]), [5, 6, 7])
+
+    def test_results(self):
+        doc = self.result("""
+            return {
+                "plain": [1, 2],
+                "masked": np.ma.array([1.0, 2.0], mask=[False, True]),
+                "errors": fp.Dataset([1, 2], perr=[1, 1], nerr=[2, 3]),
+                "image": fp.Dataset2D([[1, 2, 3], [4, 5, 6]], xrange=(0, 3), yrange=(1, 2)),
+                "cube": fp.DatasetND(np.zeros((2, 3, 4))),
+                "names": fp.TextDataset(["a", "\u00b5"]),
+                "days": fp.DateDataset([datetime.datetime(2026, 12, 28, 1), None]),
+                "days2": fp.DateDataset(np.array(["2026-12-28"], dtype="M8[D]")),
+            }""")
+        self.assertEqual(list(doc.GetData("plain")[0]), [1, 2])
+        self.assertTrue(np.isnan(doc.GetData("masked")[0][1]))
+        self.assertEqual([list(v) for v in doc.GetData("errors")[2:]], [[-2, -3], [1, 1]])
+        self.assertEqual([list(r) for r in doc.GetData("image")[0]], [[1, 2, 3], [4, 5, 6]])
+        self.assertEqual(list(doc.GetData("image")[1]), [0, 3])
+        self.assertEqual(np.shape(doc.GetData("cube")), (2, 3, 4))
+        self.assertEqual(list(doc.GetData("names")), ["a", "\u00b5"])
+        self.assertEqual(doc.GetData("days"), [datetime.datetime(2026, 12, 28, 1), None])
+        self.assertEqual(doc.GetData("days2"), [datetime.datetime(2026, 12, 28)])
+
+    def test_warnings_and_values(self):
+        name = self.reader("fp.warn('two rows are empty')\n"
+                           "return {'x': [1], 't': fp.Value(295.3, error=0.2)}")
+        with warnings.catch_warnings(record=True) as told:
+            warnings.simplefilter("always")
+            feusz.Document().ImportFilePlugin(name, self.path("run1.foo"))
+        self.assertRegex(str(told[0].message), "two rows are empty")
+        self.assertRegex(str(told[1].message), "not imported yet: t")
+
+    def test_settings(self):
+        name = self.reader(
+            "return {'n': [n, i], 't': fp.TextDataset([s, c, *l, type(l).__name__])}",
+            "i: fp.Integer('I', min=3), c: fp.Choice('C', ['u', 'v']), n: fp.Number('N') = 2, "
+            "s: fp.Text('S') = 'a', *, l: fp.TextList('L') = ('p',)")
+        doc = feusz.Document()
+        doc.ImportFilePlugin(name, self.path("run1.foo"))
+        self.assertEqual(list(doc.GetData("n")[0]), [2, 3])
+        self.assertEqual(list(doc.GetData("t")), ["a", "u", "p", "tuple"])
+        doc.ImportFilePlugin(name, self.path("run1.foo"), n=np.float32(0.5), l=["q", "r"],
+                             c="v", linked=True)
+        self.assertEqual(list(doc.GetData("t")), ["a", "v", "q", "r", "tuple"])
+        doc.Save(self.path("s.fsz"))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            back = feusz.Document(self.path("s.fsz"), trusted=True)
+        self.assertEqual(list(back.GetData("t")), ["a", "v", "q", "r", "tuple"])
+
+    def test_faulty_readers(self):
+        """Each gives a message, and the document stays as it was."""
+        for body, problem in (
+                ("return 1 / 0", r"ZeroDivisionError: division by zero \(\d+.py, line 16\)"),
+                ("raise fp.Error('This is a Bar file')", "Test: This is a Bar file$"),
+                ("sys.exit(3)", r"sys.exit\(\)"),
+                ("raise KeyboardInterrupt", "interrupted"),
+                ("def f(): return f()\nf()", "RecursionError"),
+                ("class E(Exception):\n    def __str__(self): raise E\nraise E", "Test: .*E"),
+                ("pass", "returned nothing, not a dict"),
+                ("return [1, 2]", "returned list, not a dict"),
+                ("return {}", "no data"),
+                ("return {'t': fp.Value(1)}", "no datasets"),
+                ("return {1: [1]}", "the name 1, which is not a text"),
+                ("return {'a': [1], '': [1]}", "the name ''"),
+                ("return {'a': [1], 'b': 3}", "'b' cannot be used: .*fp.Value"),
+                ("return {'a': [1], 'b': ['x']}", "'b' cannot be used: .*fp.TextDataset"),
+                ("return {'a': [1], 'b': [[1, 2]]}", "'b' cannot be used: .*fp.Dataset2D"),
+                ("return {'a': [1], 'b': [[1, 2], [3]]}", "'b' cannot be used"),
+                ("return {'a': [1], 'b': [1j]}", "'b' cannot be used: .*complex"),
+                ("return {'a': fp.Dataset([1, 2], serr=[1])}", "2 values but 1 of serr"),
+                ("return {'a': fp.Dataset2D([[1, 2]], xedge=[1, 2])}", "xedge needs 3"),
+                ("return {'a': [1], 'a/': [2]}", "."),
+                ("return {'a': [1], '/': [2]}", "."),
+        ):
+            with self.subTest(body):
+                name = self.reader(body)
+                doc = feusz.Document()
+                doc.SetData("a", [7])
+                with self.assertRaisesRegex(RuntimeError, problem):
+                    doc.ImportFilePlugin(name, self.path("run1.foo"))
+                self.assertEqual(doc.GetDatasets(), ["a"])
+                self.assertEqual(list(doc.GetData("a")[0]), [7])
+
+    def test_faulty_files(self):
+        start = "import feusz.plugin as fp\n"
+        read = "@fp.reader('T')\ndef read(file%s):\n    pass\n"
+        for body, problem in (
+                ("def (", "SyntaxError: .*line 11"),
+                ("import no_such_module", "ModuleNotFoundError.*line 11"),
+                ("raise SystemExit", r"sys.exit\(\)"),
+                ("", "has no reader"),
+                (start + read % "" + read % "", "two readers named read"),
+                (start + read % ", a", "a needs its kind"),
+                (start + read % ", a: int = 3", "a needs its kind"),
+                (start + read % ", a: fp.Number = 3", "a needs a label"),
+                (start + read % ", *a", "a parameter of its own"),
+                (start + read % ", prefix: fp.Text('P') = ''", "cannot be named prefix"),
+                (start + read % ", a: fp.Integer('A', max=2) = 3", "default of a is wrong: 3 is"),
+                (start + "@fp.reader('T', extensions='.foo')\ndef r(f): pass", "extensions is"),
+                (start + "@fp.reader\ndef r(f): pass", "needs a title"),
+        ):
+            with self.subTest(body):
+                _, file = self.write(body, name="f%d.py" % Plugins.count)
+                with self.assertRaisesRegex(RuntimeError, problem):
+                    feusz.load_plugin(file)
+        _, file = self.write(start + read % "", needs='"no-such-package>=1", "numpy>=1"')
+        with self.assertRaisesRegex(RuntimeError, 'needs no-such-package>=1. Install with: '
+                                    'python -m pip install "no-such-package>=1"$'):
+            feusz.load_plugin(file)
+        _, file = self.write(start + read % "", needs='"numpy>=99"', name="n.py")
+        with self.assertRaisesRegex(RuntimeError, "needs numpy>=99"):
+            feusz.load_plugin(file)
+
+    def test_faulty_blocks(self):
+        good = HEADER % ("", "%s", "1.0")
+        for change, problem in (
+                (lambda t: "", "does not begin with the block"),
+                (lambda t: "importpluginregistry.append(X)", "a plugin for Veusz"),
+                (lambda t: t + "\n" + t, "more than one block"),
+                (lambda t: t.replace("[tool.feusz]", "[tool.other]"), "no part"),
+                (lambda t: t.replace('version = "1.0"', "version = 1"), "needs version"),
+                (lambda t: t.replace("api = 1", "api = 99"), "needs a newer Feusz"),
+                (lambda t: t.replace("api = 1", ""), "needs api"),
+                (lambda t: t.replace("api = 1", "api = "), "is wrong"),
+                (lambda t: t.replace("test.", "test:"), "is not two names"),
+                (lambda t: t.replace("[]", "3"), "wrong kind"),
+        ):
+            with self.subTest(problem):
+                file = self.path("b.py")
+                with open(file, "w") as f:
+                    f.write(change(good % self.new_id()))
+                with self.assertRaisesRegex(RuntimeError, problem):
+                    feusz.load_plugin(file)
+        with open(file, "wb") as f:
+            f.write(b"# x\n# \xff\n")
+        with self.assertRaisesRegex(RuntimeError, "line 2 is not UTF-8"):
+            feusz.load_plugin(file)
+        with self.assertRaisesRegex(RuntimeError, "cannot be read"):
+            feusz.load_plugin(self.path("none.py"))
+        # two with one id
+        ident, one = self.write(EXAMPLE, name="one.py")
+        _, two = self.write(EXAMPLE, ident, name="two.py")
+        feusz.load_plugin(one)
+        self.assertEqual(feusz.load_plugin(one), [ident + ":read_foo"])
+        with self.assertRaisesRegex(RuntimeError, "another plugin with the id"):
+            feusz.load_plugin(two)
+
+    def test_kinds_of_files(self):
+        # with a byte order mark, and annotations as texts
+        ident, file = self.write(EXAMPLE, encoding="utf-8-sig")
+        with open(file, encoding="utf-8-sig") as f:
+            text = f.read()
+        with open(file, "w", encoding="utf-8-sig", newline="\r\n") as f:
+            f.write(text.replace("import numpy", "from __future__ import annotations\n"
+                                 "import numpy", 1))
+        self.assertEqual(feusz.load_plugin(file), [ident + ":read_foo"])
+        # a folder, whose files import each other
+        ident, file = self.write("from .parts import read\n", name="folder/__init__.py")
+        with open(self.path("folder/parts.py"), "w") as f:
+            f.write("import feusz.plugin as fp\n@fp.reader('T')\ndef read(file):\n"
+                    "    return {'x': [1]}\n")
+        self.assertEqual(feusz.load_plugin(os.path.dirname(file)), [ident + ":read"])
+        doc = feusz.Document()
+        doc.ImportFilePlugin(ident + ":read", self.path("run1.foo"))
+        self.assertEqual(doc.GetDatasets(), ["x"])
+
+    def test_interface(self):
+        """As a plugin's own tests use it, without Feusz loading it."""
+        @fp.reader("T")
+        def read(file, n: fp.Number("N") = 1):
+            return {"x": [n]}
+
+        self.assertEqual(read(None, 3), {"x": [3]})
+        with self.assertWarnsRegex(UserWarning, "careful"):
+            fp.warn("careful")
+        name = self.path("t.txt")
+        with open(name, "wb") as f:
+            f.write(b"\xef\xbb\xbfa\r\n")
+        file = fp.File(name)
+        with file.open() as f:
+            self.assertEqual(f.read(), "a\n")
+        with file.open("rb") as f:
+            self.assertEqual(len(f.read()), 6)
+        with self.assertRaises(ValueError):
+            file.open("w")
+        with self.assertRaises(ValueError):
+            fp.DateDataset([datetime.datetime.now(datetime.timezone.utc)])
+
+
+if __name__ == "__main__":
+    unittest.main()

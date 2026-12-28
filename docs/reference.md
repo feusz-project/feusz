@@ -202,8 +202,14 @@ feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
   document, with a **Cancel** button. Cancelling stops the rendering and
   any Python evaluation it is waiting for.
 - `--translation` loads a translation (a `.qm` file, or a language Feusz
-  has, such as `ja`). `--veusz-plugin` is accepted, but plugins are not
-  loaded from files yet (Feusz says so).
+  has, such as `ja`).
+- `--use-plugin` uses a plugin of yours, a Python file or folder, for this
+  run: so far one that reads files, as `ImportFilePlugin('<id>:<reader>', …)`
+  in documents names it. It runs only for documents you trust. In Python,
+  `feusz.load_plugin(file)` does the same. If Feusz ended while a plugin was
+  running, it says so at the next start; `--no-plugins` uses none.
+- Plugins written for Veusz are not loaded (`--veusz-plugin` is accepted, and
+  Feusz says so).
   Veusz' `--listen` and `--quiet` (veusz_listen) are not kept:
   use `feusz.embed` from Python.
 - Documents opened from the Finder or the Dock (macOS) while Feusz runs

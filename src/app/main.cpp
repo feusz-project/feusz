@@ -80,9 +80,17 @@ int main(int argc, char** argv) {
         QStringLiteral("An option when exporting, such as dpi=300 or page=[0,1] (Veusz' "
                        "Export command)."),
         QStringLiteral("value"));
+    // (not "plugin", which Qt takes for its own: QGuiApplication)
+    const QCommandLineOption ownPlugin(
+        QStringLiteral("use-plugin"),
+        QStringLiteral("Use this plugin, a Python file or folder, for this run (may be repeated)."),
+        QStringLiteral("file"));
+    const QCommandLineOption noPlugins(
+        QStringLiteral("no-plugins"),
+        QStringLiteral("Run none of your plugins, also those switched on."));
     const QCommandLineOption plugin(QStringLiteral("veusz-plugin"),
-                                    QStringLiteral("Load the Veusz plugin from this file "
-                                                   "(not supported yet)."),
+                                    QStringLiteral("Not supported: Feusz does not load plugins "
+                                                   "written for Veusz."),
                                     QStringLiteral("file"));
     const QCommandLineOption translation(
         QStringLiteral("translation"),
@@ -98,7 +106,7 @@ int main(int argc, char** argv) {
     QCommandLineOption oleKey(QStringLiteral("ole-key"), QString(), QStringLiteral("key"));
     for (QCommandLineOption* hidden : {&listen, &quiet, &embedRemote, &oleEdit, &oleKey})
         hidden->setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOptions({unsafe, exportTo, exportOption, plugin, translation, listen, quiet,
+    parser.addOptions({unsafe, exportTo, exportOption, ownPlugin, noPlugins, plugin, translation, listen, quiet,
                        embedRemote, oleEdit, oleKey});
     parser.process(app);
 
@@ -127,9 +135,10 @@ int main(int argc, char** argv) {
     if (const QString problem = feusz::app::installTranslation(language); !problem.isEmpty())
         problems << problem;
     for (const QString& file : parser.values(plugin))
-        problems << QStringLiteral("Could not load the plugin %1: Feusz does not load Veusz "
-                                   "plugins from files yet.")
+        problems << QStringLiteral("Could not load the plugin %1: Feusz does not load plugins "
+                                   "written for Veusz.")
                         .arg(file);
+    problems << feusz::app::usePlugins(parser.values(ownPlugin), parser.isSet(noPlugins));
 
     if (!exports.isEmpty()) {
         // Veusz export(): no window; the first failure ends it

@@ -20,6 +20,10 @@ namespace feusz {
 // ImportPlugin.name, as ImportFilePlugin() gives it).
 bool hasImportPlugin(const QString& name);
 
+// (Feusz) Whether `name` is of a reader of a plugin of the user's,
+// "<plugin's id>:<reader>" (dev_log/plugin_spec.md). Veusz' have no colon.
+bool isUserReader(const QString& name);
+
 // Veusz ImportPlugin.doImport() of plugin `name` for `filename` (found
 // already), with the plugin's `fields` (missing ones take their defaults).
 // Returns the datasets by name. Throws feusz::Error if the file cannot be

@@ -3,6 +3,8 @@
 
 #include "core/document.h"
 #include "core/error.h"
+#include "core/pluginmark.h"
+#include "core/preferences.h"
 #include "core/pyrepr.h"
 #include "core/reload.h"
 #include "core/vszreader.h"
@@ -18,9 +20,11 @@
 #endif
 
 #include <QColor>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QMetaType>
+#include <QStandardPaths>
 
 #include <algorithm>
 #include <array>
@@ -334,6 +338,39 @@ QString exportDocument(const QString& document, const QString& output, const Bat
     for (const QString& w : std::as_const(warnings))
         qWarning().noquote() << w;
     return error;
+}
+
+QStringList usePlugins(const QStringList& files, bool none) {
+    QStringList problems;
+#ifdef FEUSZ_WITH_PYTHON
+    setPluginMarkDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) +
+                     QStringLiteral("/Feusz/running-plugins"));
+    Preferences& prefs = Preferences::instance();
+    const QString key = QStringLiteral("plugins_enabled");
+    QStringList enabled = prefs.value(key).toStringList();
+    for (const QString& plugin : takeLeftPluginMarks()) {
+        const QFileInfo left(plugin);
+        const bool was =
+            enabled.removeIf([&](const QString& f) { return QFileInfo(f) == left; }) > 0;
+        problems << QStringLiteral("Feusz ended while the plugin %1 was running.%2")
+                        .arg(QDir::toNativeSeparators(plugin),
+                             was ? QStringLiteral(" It is switched off now.") : QString());
+        if (was)
+            prefs.setValue(key, enabled);
+    }
+    if (none)
+        return problems;
+    python::setPluginFiles(enabled);
+    for (const QString& file : files)
+        if (const QString problem = python::addPluginFile(file); !problem.isEmpty())
+            problems << QStringLiteral("Could not load the plugin %1: %2.").arg(file, problem);
+#else
+    if (!none)
+        for (const QString& file : files)
+            problems << QStringLiteral("Could not load the plugin %1: this Feusz has no Python.")
+                            .arg(file);
+#endif
+    return problems;
 }
 
 } // namespace feusz::app

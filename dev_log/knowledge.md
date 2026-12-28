@@ -149,6 +149,12 @@ The plan is `project_plan.md`; what was built when is in
   saved. On loading, `ScriptRunner` links the values; those that HDF5 files bring
   later are linked by `finishSavedLinks()`. `LinkedFile::problem()` tells why the
   file was not read, and export with `strict` fails for it (`linksNotRead()`).
+  `src/python/plugins.py` loads and runs plugins; `feusz/plugin.py` is what they
+  are written with, one file for the package and the program (a Qt resource).
+  Whatever runs a plugin's code holds a `PluginMark`. A live `ScriptRunner` needs
+  `allowPlugins()`: give it only to what the user runs.
+- Qt takes the options `--plugin`, `--platform`, `--style` and others of its own
+  out of the command line before Feusz sees them.
 - **Nesting is limited**, because scripts, labels and the widget tree
   are handled by recursion (worker threads have small stacks):
   - 200 brackets in a script, Python's own limit;

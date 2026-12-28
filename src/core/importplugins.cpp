@@ -986,6 +986,8 @@ bool hasImportPlugin(const QString& name) {
     return name == kQdp || name == kNpy || name == kNpz || name == kBinary || name == kGnuplot2D;
 }
 
+bool isUserReader(const QString& name) { return name.contains(QLatin1Char(':')); }
+
 static ImportedDatasets importUnguarded(const QString& name, const QString& filename,
                                         const QString& encoding, const QVariantMap& fields) {
     if (name == kQdp)

@@ -1377,8 +1377,20 @@ private slots:
         QVERIFY(r.ok);
         QCOMPARE(r.preservedCount, 0);
         QCOMPARE(r.warnings.size(), 1);
-        QVERIFY2(r.warnings[0].contains(QStringLiteral("'some.one:read' is not available")),
-                 qPrintable(r.warnings[0]));
+        QVERIFY2(r.warnings[0].contains(QStringLiteral("not trusted")), qPrintable(r.warnings[0]));
+        // (trusted: this test has no Python, thus no plugins)
+        Document trusted;
+        const LoadResult rt = loadCommandScript(trusted, text, tmp.path(), true);
+        QVERIFY(rt.ok);
+        QCOMPARE(rt.warnings.size(), 1);
+        QVERIFY(trusted.datasets().at(x).link);
+        // nor do plugins run for stylesheets and such files
+        QVERIFY_THROWS_EXCEPTION(Error, runCommandsOnDocument(trusted, line, QString()));
+        try {
+            runCommandsOnDocument(trusted, line, QString());
+        } catch (const Error& e) {
+            QVERIFY(e.message().contains(QStringLiteral("only for what you run yourself")));
+        }
         QCOMPARE(oneD(doc, x)->data(), (Column{1, 2}));
         const auto link = doc.datasets().at(x).link;
         QVERIFY(link);

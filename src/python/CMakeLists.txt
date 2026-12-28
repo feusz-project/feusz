@@ -13,10 +13,13 @@ add_library(Feusz::python ALIAS feusz_python)
 # Python::Python (feusz_use_python, feusz_gui).
 target_link_libraries(feusz_python PUBLIC Feusz::core PRIVATE nanobind-static Python::Module)
 feusz_set_warnings(feusz_python)
+# (feusz.plugin, for plugins: the same file as in the feusz package)
+set(FEUSZ_PLUGIN_API "${CMAKE_CURRENT_SOURCE_DIR}/../pymodule/feusz/plugin.py")
+set_source_files_properties("${FEUSZ_PLUGIN_API}" PROPERTIES QT_RESOURCE_ALIAS plugin.py)
 qt_add_resources(feusz_python "feusz_python_driver"
     PREFIX "/feusz/python"
     FILES driver.py datasetplugin.py plugin_field.py plugin_formatting.py nodes.py
-          toolsplugin.py)
+          toolsplugin.py plugins.py "${FEUSZ_PLUGIN_API}")
 
 # Development builds find the standard library of the Python they were
 # built with; FEUSZ_PYTHONHOME overrides it at run time. Packages with their

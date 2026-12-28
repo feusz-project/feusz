@@ -42,7 +42,7 @@ The differences to know before you move your work:
 | Topic | What changes |
 | --- | --- |
 | [Files](#documents-and-file-exchange) | Feusz opens Veusz documents. Veusz does not open `.fsz` or `.fszh5`; save as `.vsz` or `.vszh5` for exchange. |
-| [Missing features](#not-available-in-feusz) | No EPS or PostScript, no grey-scale export, no MathML labels, no plugins from files, no DBus or SAMP. |
+| [Missing features](#not-available-in-feusz) | No EPS or PostScript, no grey-scale export, no MathML labels, no Veusz plugins from files, no DBus or SAMP. |
 | [Results](#numbers-and-drawings-that-change) | Some wrong numbers and drawings of Veusz are corrected, so a figure can change. |
 | [Window](#window-and-editing) | Plot, Data, Variables, Functions and Analysis are modes of one window. |
 | [Fits](#variables-functions-and-analysis) | A new fit is an operation in Analysis, not a widget. Its results are saved. |
@@ -74,7 +74,7 @@ Small differences in fonts and layout are possible.
 | EPS and PostScript export | Not supported. Export PDF and convert it. |
 | Grey-scale export (`color=False`) | Refused with an error. |
 | MathML in labels | Not drawn. Use the LaTeX-like markup. |
-| Plugins of your own, loaded from files | Not loaded yet, nor with `--veusz-plugin`. Those that come with Veusz work. |
+| Plugins of your own, loaded from files | Those written for Veusz are not loaded, nor with `--veusz-plugin`; those that come with Veusz work. Feusz has an interface of its own, so far for reading files (`feusz.plugin`). |
 | DBus and SAMP | Not supported. |
 | `veusz_listen`, `--listen` and `--quiet` | Not supported. Use [`feusz.embed`](#python-and-command-line). |
 | A plot window for embedded scripts | Not shown yet. Documents are drawn and exported without one, and `GetClick()` fails. |

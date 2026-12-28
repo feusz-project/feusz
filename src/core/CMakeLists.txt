@@ -31,6 +31,7 @@ add_library(feusz_core STATIC
     preferences.h preferences.cpp
     clipboard.h clipboard.cpp
     importplugins.h importplugins.cpp
+    pluginmark.h pluginmark.cpp
     inflate.h inflate.cpp
     arrayshape.h
     arrayimport.h arrayimport.cpp

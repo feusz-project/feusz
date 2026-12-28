@@ -26,6 +26,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <set>
 
 namespace feusz {
 
@@ -1082,8 +1083,9 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
         m.suffix = a.optionalString(QStringLiteral("suffix"));
         m.renames = a.optionalDict(QStringLiteral("renames"));
         // the other keywords are the plugin's fields
+        const bool own = isUserReader(a.requiredString(QStringLiteral("plugin")));
         for (const auto& [k, v] : a.extra())
-            if (!params.contains(k))
+            if (!params.contains(k) && !(own && k == QLatin1String("saved")))
                 m.fields.insert(k, v);
         ci.ImportFilePlugin(a.requiredString(QStringLiteral("plugin")),
                             a.requiredString(QStringLiteral("filename")), m);
@@ -1614,6 +1616,7 @@ struct ScriptRunner::Impl {
     bool python;
     bool live = false; // (a console)
     bool files = false; // (allowFiles())
+    bool plugins = false; // (allowPlugins())
     QStringList allowed; // (all if empty)
     // preserved statements, with the dataset each defines (if known)
     std::vector<std::pair<QString, std::optional<QString>>> preserved;
@@ -1625,10 +1628,87 @@ struct ScriptRunner::Impl {
 
     Impl(Document& d, bool py) : doc(d), ci(d), python(py) {}
 
-    // (Feusz, plugin_spec.md) An import whose values the document has, by a
-    // plugin that is not there: they are linked to the file. False if it is
-    // not such an import.
-    bool linkSavedValues(const ScriptStatement& st) {
+    // (Feusz, plugin_spec.md) An import by a plugin of the user's, in a file:
+    // it is read again if it can be. If not and the document has the values,
+    // they are linked to the file. False if it has not.
+    bool importByPlugin(const ScriptStatement& st, QVariant& result) {
+        QString problem;
+        if (!isUserReader(pluginOf(st)))
+            problem = QStringLiteral("the import plugin '%1' is not available").arg(pluginOf(st));
+        else if (!doc.isTrusted())
+            problem = QStringLiteral("the document is not trusted, so the plugin '%1' did not run")
+                          .arg(pluginOf(st));
+        if (problem.isEmpty())
+            try {
+                std::set<const LinkedFile*> before;
+                for (const auto& [name, entry] : doc.datasets())
+                    before.insert(entry.link.get());
+                result = apply(doc, ci, st);
+                QStringList read;
+                for (const auto& [name, entry] : doc.datasets())
+                    if (!before.count(entry.link.get()))
+                        read << name;
+                keepOthers(st, read);
+                return true;
+            } catch (const Error& e) {
+                problem = e.message();
+            }
+        if (linkSavedValues(st, problem))
+            return true;
+        warnings << QStringLiteral("Line %1: data not imported: %2").arg(st.line).arg(problem);
+        return false;
+    }
+
+    static QString pluginOf(const ScriptStatement& st) {
+        for (const ScriptArg& arg : st.args)
+            if (arg.keyword.isEmpty() || arg.keyword == QLatin1String("plugin"))
+                return arg.value.toString();
+        return {};
+    }
+
+    // After reading a file again: what it no longer gave stays, and what is
+    // different from when it was saved is told
+    void keepOthers(const ScriptStatement& st, const QStringList& read) {
+        QVariantMap saved;
+        for (const ScriptArg& arg : st.args)
+            if (arg.keyword == QLatin1String("saved"))
+                saved = arg.value.toMap();
+        const auto link = read.isEmpty() ? nullptr : doc.datasets().at(read.front()).link;
+        if (saved.isEmpty() || !link)
+            return;
+        const QString file = QFileInfo(link->filename()).fileName();
+        const auto was = [&](const char* key) { return saved.value(QLatin1String(key)).toString(); };
+        const auto is = [&](const char* key) {
+            return link->saved().value(QLatin1String(key)).toString();
+        };
+        if (was("version") != is("version"))
+            warnings << QStringLiteral("Line %1: '%2' was read by the plugin '%3' %4, and the "
+                                       "saved values by its version %5")
+                            .arg(st.line)
+                            .arg(file, pluginOf(st), is("version"), was("version"));
+        else if (was("sha256") != is("sha256"))
+            warnings << QStringLiteral("Line %1: the plugin '%2', which read '%3', has changed "
+                                       "since the document was saved")
+                            .arg(st.line)
+                            .arg(pluginOf(st), file);
+        QVariantList items;
+        pySequence(saved.value(QStringLiteral("datasets")), &items);
+        QStringList gone;
+        for (const QVariant& v : items)
+            if (const QString name = v.toString(); !read.contains(doc.datasetKey(name)))
+                gone << name;
+        if (gone.isEmpty())
+            return;
+        warnings << QStringLiteral("Line %1: '%2' no longer gives %3: the saved values are kept")
+                        .arg(st.line)
+                        .arg(file, gone.join(QStringLiteral(", ")));
+        if (const QStringList missing = attachLink(doc, link, gone); !missing.isEmpty())
+            savedLinks.emplace_back(link, missing);
+    }
+
+    // The values the document has of an import that was not done because of
+    // `problem` are linked to its file. False if it has none.
+    bool linkSavedValues(const ScriptStatement& st, const QString& problem) {
         static const QStringList order{
             QStringLiteral("plugin"), QStringLiteral("filename"), QStringLiteral("linked"),
             QStringLiteral("encoding"), QStringLiteral("prefix"), QStringLiteral("suffix"),
@@ -1640,7 +1720,7 @@ struct ScriptRunner::Impl {
                 return false;
             given[arg.keyword.isEmpty() ? order[i] : arg.keyword] = arg.value;
         }
-        if (live || !given.contains(QStringLiteral("saved")) ||
+        if (!given.contains(QStringLiteral("saved")) ||
             !pyTruth(given.value(QStringLiteral("linked"))))
             return false;
         const QString plugin = given.take(QStringLiteral("plugin")).toString();
@@ -1667,7 +1747,7 @@ struct ScriptRunner::Impl {
             filename = QDir(directory).filePath(filename);
         const auto link =
             LinkedFile::keepingValues(plugin, filename, given, saved)
-                ->withProblem(QStringLiteral("the import plugin '%1' is not available").arg(plugin));
+                ->withProblem(problem);
         warnings << QStringLiteral("Line %1: '%2' was not read: %3. The values saved in the "
                                    "document are used")
                         .arg(st.line)
@@ -1847,27 +1927,20 @@ QVariant ScriptRunner::run(const ScriptStatement& st) {
                 return {};
             }
         }
-        // an import plugin Feusz does not read: keep the call
-        if (st.function == QLatin1String("ImportFilePlugin")) {
-            QString plugin;
-            for (const ScriptArg& arg : st.args)
-                if (arg.keyword.isEmpty() || arg.keyword == QLatin1String("plugin")) {
-                    plugin = arg.value.toString();
-                    break;
-                }
-            if (!hasImportPlugin(plugin)) {
-                if (d->linkSavedValues(st))
-                    return {};
+        QVariant result;
+        if (const QString plugin = st.function == QLatin1String("ImportFilePlugin")
+                                       ? Impl::pluginOf(st)
+                                       : QString();
+            !plugin.isEmpty() && !hasImportPlugin(plugin) && !(d->live && isUserReader(plugin))) {
+            // (Feusz) of the user's; one Feusz does not have: keep the call
+            if (d->live || !d->importByPlugin(st, result)) {
                 d->preserve(st);
-                d->warnings << QStringLiteral("Line %1: data not imported: the import plugin "
-                                              "'%2' is not available")
-                                   .arg(st.line)
-                                   .arg(plugin);
                 return {};
             }
-        }
-        QVariant result;
-        if (st.function.startsWith(QLatin1String("ImportFile")) ||
+        } else if (!plugin.isEmpty() && isUserReader(plugin) && !d->plugins) {
+            throw Error(QStringLiteral("the plugin '%1' runs only for what you run yourself")
+                            .arg(plugin));
+        } else if (st.function.startsWith(QLatin1String("ImportFile")) ||
             st.function == QLatin1String("ImportFITSFile")) {
             // a file that cannot be read keeps its command, so that
             // saving does not lose the link
@@ -1912,7 +1985,9 @@ QVariant ScriptRunner::run(const ScriptStatement& st) {
     return {};
 }
 
-void ScriptRunner::allowFiles() { d->files = true; }
+void ScriptRunner::allowFiles() { d->files = d->plugins = true; }
+
+void ScriptRunner::allowPlugins() { d->plugins = true; }
 
 void ScriptRunner::finish(LoadResult& r) {
     Document& doc = d->doc;
@@ -2053,6 +2128,11 @@ LoadResult loadVszh5File(Document& doc, const QString& filename, const LoadOptio
         return r;
     }
     try {
+        // (values with a link were read again: those saved are older)
+        std::erase_if(h5.datasets, [&](const auto& kv) {
+            const auto it = doc.datasets().find(doc.datasetKey(kv.first));
+            return it != doc.datasets().end() && it->second.link && it->second.link->keepsValues();
+        });
         if (!h5.datasets.empty())
             doc.applyOperation(std::make_unique<OperationDatasetsSet>(
                 std::move(h5.datasets), QStringLiteral("load datasets")));

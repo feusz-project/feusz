@@ -129,40 +129,104 @@ class Plugins(unittest.TestCase):
         self.assertGreater(read_foo(fp.File(file), channel=2)["counts"].data[0], 0)
 
     def test_spa(self):
-        """examples/plugins/Thermo_Scientific, with a file made here."""
-        y = np.array([0.5, -1, 2, 3], dtype="<f4")
-        data = bytearray(700)
-        data[:18] = b"Spectral Data File"
-        title = "\u6c34 1/2".encode("cp932")
-        data[30:30 + len(title)] = title
-        struct.pack_into("<H", data, 294, 2)
-        # (a 3 that is no kind of section, and values beyond 64 KiB)
-        struct.pack_into("<HII", data, 304, 2, 560, 3)
-        struct.pack_into("<HII", data, 320, 3, 70000, y.nbytes)
-        struct.pack_into("<I", data, 564, len(y))
-        struct.pack_into("<ff", data, 576, 4000, 1000)
-        data = bytes(data).ljust(70000, b"\0") + y.tobytes()
-
-        def write(data):
-            with open(self.path("a.SPA"), "wb") as f:
-                f.write(data)
-
-        write(data)
+        """examples/plugins/Thermo_Scientific: its real file."""
+        folder = os.path.join(EXAMPLES, "Thermo_Scientific")
         name = "omnic.spa:read_spa"
-        self.assertEqual(feusz.load_plugin(os.path.join(EXAMPLES, "Thermo_Scientific",
-                                                        "omnic_spa.py")), [name])
+        self.assertEqual(feusz.load_plugin(os.path.join(folder, "omnic_spa.py")), [name])
+        file = os.path.join(folder, "H2O_gas.SPA")
         doc = feusz.Document()
-        doc.ImportFilePlugin(name, self.path("a.SPA"))
-        self.assertEqual(sorted(doc.GetDatasets()), ["wavenumber", "\u6c34 1_2"])
-        self.assertEqual(list(doc.GetData("wavenumber")[0]), [4000, 3000, 2000, 1000])
-        self.assertEqual(list(doc.GetData("\u6c34 1_2")[0]), list(y))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            doc.ImportFilePlugin(name, file, history=True, interferograms=True)
+        self.assertEqual(doc.GetDatasets(), [
+            "H2O_gas/absorbance", "H2O_gas/interferogram/sample",
+            "H2O_gas/interferogram/sample_path_cm", "H2O_gas/wavenumber"])
+        x, y = (doc.GetData("H2O_gas/" + n)[0] for n in ("wavenumber", "absorbance"))
+        self.assertEqual((len(x), len(y)), (1738, 1738))
+        # (the ends as the history of the file has them)
+        self.assertAlmostEqual(x[0], 3999.7031, 4)
+        self.assertAlmostEqual(x[-1], 649.9036, 4)
+        # a line of water vapour
+        self.assertAlmostEqual(x[np.argmax(y)], 1653, delta=2)
+        signal, path = (doc.GetData("H2O_gas/interferogram/" + n)[0]
+                        for n in ("sample", "sample_path_cm"))
+        self.assertEqual(path[np.argmax(np.abs(signal))], 0)
+        for variable, value in (
+                ("title", "**Fri Jun 10 10:53:44 2005 (GMT+09:00)"),
+                ("saved_utc", "2005-06-10T01:58:53"), ("saved_local", "2005-06-10T10:58:53"),
+                ("y_label", "Absorbance"), ("conditions/sample_scans", 500),
+                ("conditions/resolution", 4), ("conditions/collection_time_s", 305.6),
+                ("experiment/title", "Transmission E.S.P.")):
+            self.assertEqual(doc.GetVariable("H2O_gas/" + variable), value)
+        self.assertIn("\u30d0\u30c3\u30af\u30b0\u30e9\u30a6\u30f3\u30c9",
+                      doc.GetVariable("H2O_gas/history"))
+
+    def test_spa_variants(self):
+        """... and files made here."""
+        y = np.array([0.5, -1, 2, 3], dtype="<f4")
+
+        def spa(title=b"a", x_code=3, y_code=16, more=()):
+            data = bytearray(700)
+            data[:18] = b"Spectral Data File"
+            data[30:30 + len(title)] = title
+            sections = [(2, 560, 140), (3, 70000, y.nbytes), *more]
+            struct.pack_into("<HI", data, 294, len(sections), 3600)
+            for i, section in enumerate(sections):
+                struct.pack_into("<HII", data, 304 + 16 * i, *section)
+            struct.pack_into("<IIIff", data, 564, len(y), x_code, y_code, 4000, 1000)
+            return bytes(data).ljust(70000, b"\0") + y.tobytes()
+
+        name = "omnic.spa:read_spa"
+        feusz.load_plugin(os.path.join(EXAMPLES, "Thermo_Scientific", "omnic_spa.py"))
+
+        def read(data, file="a.spa", **settings):
+            with open(self.path(file), "wb") as f:
+                f.write(data)
+            doc = feusz.Document()
+            with warnings.catch_warnings(record=True) as told:
+                warnings.simplefilter("always")
+                doc.ImportFilePlugin(name, self.path(file), **settings)
+            return doc, "\n".join(str(w.message) for w in told)
+
+        doc, told = read(spa(), folder="")
+        self.assertEqual(told, "")
+        self.assertEqual(doc.GetDatasets(), ["transmittance", "wavelength"])
+        self.assertEqual(list(doc.GetData("wavelength")[0]), [4000, 3000, 2000, 1000])
+        self.assertEqual(list(doc.GetData("transmittance")[0]), list(y))
+        # (no conditions are known: none are made up)
+        self.assertEqual(sorted(doc.GetParts("variable")),
+                         ["saved_utc", "title", "x_label", "y_label"])
+        # a file from a library has no date
+        doc, _ = read(spa(more=[(83, 600, 4)]), folder="")
+        self.assertEqual(sorted(doc.GetParts("variable")), ["title", "x_label", "y_label"])
+        doc, told = read(spa(x_code=9, y_code=99), folder="")
+        self.assertRegex(told, "units of this file are not known")
+        self.assertEqual(doc.GetDatasets(), ["intensity", "x"])
+
+        for title in ("caf\u00e9 test", "\u30ac\u30b9 1/2"):
+            encoding = "cp1252" if "caf" in title else "cp932"
+            doc, _ = read(spa(title.encode(encoding)), folder="")
+            self.assertEqual(doc.GetVariable("title"), title)
+
+        # every folder can be used by expressions, and different ones stay so
+        folders = set()
+        for file in ("050610 (1).spa", "class.spa", "x_data.spa", "\u6c34.spa",
+                     "\u7a92\u7d20.spa"):
+            doc, told = read(spa(), file)
+            self.assertEqual("Give a Folder" in told, not file.isascii())
+            folder = doc.GetDatasets()[0].split("/")[0]
+            doc.SetDataExpression("z", folder + ".transmittance*2")
+            self.assertEqual(doc.GetData("z")[0][3], 6)
+            folders.add(folder)
+        self.assertEqual(len(folders), 5)
+
+        data = spa()
         for damaged, problem in ((data[:-1], "damaged or cut off"),
                                  (data[:300], "damaged or cut off"),
                                  (data[:294] + b"\0\0" + data[296:], "no spectrum"),
                                  (b"x" + data, "not an OMNIC SPA file")):
-            write(damaged)
             with self.assertRaisesRegex(RuntimeError, problem):
-                doc.ImportFilePlugin(name, self.path("a.SPA"))
+                read(damaged)
 
     def test_example(self):
         ident, file = self.write(EXAMPLE)

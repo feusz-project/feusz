@@ -2442,3 +2442,14 @@ approved it as the base from here on.
   interface needed no change for it. It finds the spectrum by the table of sections
   in the file, where the original searched for the number 3.
 - The examples of plugins are in `examples/plugins/`, a folder for each.
+- It was then designed anew, version 2. Each file has a folder with the spectrum
+  under the name of its quantity (`H2O_gas/absorbance`), and its title, time, axis
+  labels and measurement conditions as variables; history and interferograms on
+  request. The layout is that found out by SpectroChemPy (its documentation, no code).
+  Checked with the real file: the transform of its interferogram has the water lines
+  of the stored spectrum (correlation 0.98).
+- Names of people and the serial number in `H2O_gas.SPA` were replaced by random
+  ones of the same length. The data are unchanged.
+- Found: folders of variables can only have the letters A to Z, so a file with a
+  Japanese name cannot give its folder its name. The plugin uses a checksum and says
+  so. Allowing other letters in expressions would be a change of its own.

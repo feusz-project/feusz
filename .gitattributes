@@ -3,6 +3,7 @@
 *.png binary
 *.ico binary
 *.icns binary
+*.SPA binary
 # generated compatibility spec: diff as text, do not merge by hand
 spec/*.json linguist-generated=true
 tests/data/golden/* linguist-generated=true -diff

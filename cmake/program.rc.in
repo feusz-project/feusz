@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The icon and the version Windows shows for @FEUSZ_RC_FILE@
+// (feusz_windows_details() in cmake/FeuszWindowsDetails.cmake)
+#include <winver.h>
+
+1 ICON "@PROJECT_SOURCE_DIR@/src/app/appicon/feusz.ico"
+
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Feusz"
+            VALUE "FileDescription", "@FEUSZ_RC_DESCRIPTION@"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "InternalName", "@FEUSZ_RC_FILE@"
+            VALUE "OriginalFilename", "@FEUSZ_RC_FILE@"
+            VALUE "ProductName", "Feusz"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

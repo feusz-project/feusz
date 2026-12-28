@@ -2509,3 +2509,16 @@ approved it as the base from here on.
 
 - It failed while installing h5py, which has no wheel for Python 3.15 yet, before any
   document was tried. The job uses Python 3.14 now, and installs wheels only.
+
+## 2026-12-28: an installer for Windows
+
+- `packaging/windows/feusz.iss` (Inno Setup) installs the folder that is in the zip,
+  for the current user: start menu, file types, Office's registration. The release
+  workflow makes it and runs `installer_test.py`.
+- It never closes a running Feusz: Windows' way of doing so would end it without
+  asking about unsaved documents. It asks the user to close it, and a silent run stops.
+- An update removes the Python, plugins and DLLs of the version before, only where
+  this installer put them. Uninstalling removes Office's registration only if it is
+  that of the installed copy.
+- `feusz.exe` and `feusz_ole.exe` have an icon and version details
+  (`feusz_windows_details()`), which they lacked.

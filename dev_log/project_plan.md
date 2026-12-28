@@ -514,7 +514,7 @@ helps but is never assumed in estimates.
 - CI builds and tests every push on Windows, macOS and Linux. A tag
   `v*` builds the packages and a draft GitHub release, which the owner
   publishes.
-- Packages: Windows, macOS (arm64 and Intel disk images, signed ad hoc,
+- Packages: Windows (installer and zip), macOS (arm64 and Intel disk images, signed ad hoc,
   built for the oldest macOS their Qt supports), Linux (AppImage), each
   with the Python Feusz embeds. Wheels for `pip install feusz`.
 - Signing: Authenticode on Windows, Developer ID and notarisation on

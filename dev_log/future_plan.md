@@ -108,7 +108,8 @@ themselves.
 
 - **Documents in images:** PNG and SVG have it (`svg_embedding.md`). PDF and WebP
   are to be decided.
-- **Signing:** Authenticode, Developer ID and notarisation (#831).
+- **Signing:** Authenticode (the programs and the installer: `SignTool` in
+  `packaging/windows/feusz.iss`), Developer ID and notarisation (#831).
   Secrets in GitHub Environments. Sign the macOS bundle from the inside
   out before notarisation, instead of with `codesign --deep`.
 - **Performance:**

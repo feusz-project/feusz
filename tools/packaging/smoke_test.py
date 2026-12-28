@@ -22,7 +22,7 @@ EXAMPLES = ROOT / "tests" / "data" / "golden"
 # it writes where its Python and numpy are
 PROBE = """import os, sys, numpy
 licences = [os.path.join(d, 'LICENSE.txt') for d in (sys.base_prefix, os.path.dirname(os.__file__))]
-open(%r, 'w').write(sys.base_prefix + chr(10) + numpy.__file__ + chr(10)
+open(%r, 'w', encoding='utf-8').write(sys.base_prefix + chr(10) + numpy.__file__ + chr(10)
                     + str(any(os.path.isfile(f) for f in licences)))
 SetData('x', numpy.linspace(0, 1, 5))
 To(Add('page'))
@@ -106,6 +106,8 @@ def check_ole_server(server):
 
 
 def main():
+    # (paths may have letters that the console's encoding has not)
+    sys.stdout.reconfigure(errors="backslashreplace")
     feusz = pathlib.Path(sys.argv[1]).resolve()
     out = pathlib.Path(sys.argv[2]).resolve()
     out.mkdir(parents=True, exist_ok=True)

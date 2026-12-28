@@ -346,8 +346,9 @@ See also [what is missing](#not-available-in-feusz), such as EPS.
 ### Major
 
 - **Editable plots in Word and PowerPoint** (Windows, experimental). Embed a
-  plot, double-click it to edit it in Feusz, and save it back. You have to
-  [register the OLE server](development.md#ole-plots-windows-prototype) first.
+  plot, double-click it to edit it in Feusz, and save it back. The
+  installer sets this up; with the zip, [register the OLE
+  server](development.md#ole-plots-windows-prototype) first.
 - **Checks before you publish.** Exports warn about plots that were skipped,
   values that a colour scale cannot show and out-of-date results. With
   `strict=True`, an export fails if a plot was skipped.
@@ -436,8 +437,8 @@ See the [command line](reference.md#command-line) and the
 
 ### Minor
 
-- There are packages for Windows (x64), macOS on Intel and Linux (x86_64). The
-  one for Apple silicon is not available yet.
+- There are packages for Windows (x64; an installer from the release after
+  0.1.0), macOS on Intel and Linux (x86_64). The one for Apple silicon is not available yet.
 - To use other Python packages in Feusz,
   [install them](development.md#program-packages) in the folder that
   **Help → Python Diagnostics** names.

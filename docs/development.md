@@ -105,14 +105,28 @@ python3.13 -m pip install --target "<folder>" iminuit
 ```
 
 Feusz looks there last, when it starts. The workflow
-`.github/workflows/release.yml` makes the packages on GitHub Actions: a
-zip for Windows (x64), a disk image for macOS on Intel (`x86_64`) and an
+`.github/workflows/release.yml` makes the packages on GitHub Actions: an
+installer and a zip for Windows (x64), a disk image for macOS on Intel (`x86_64`) and an
 AppImage for Linux (x86_64), each checked by `smoke_test.py`; a tag `v*`
 makes a draft release. To add the Apple silicon (`arm64`) disk image,
 run the workflow manually with the release tag. The packages lack
 publisher signatures and may trigger operating system warnings.
 
-For editable Office plots on Windows, run
+The Windows installer (`packaging/windows/feusz.iss`, made with
+[Inno Setup](https://jrsoftware.org/isinfo.php) 6 from the same folder as the zip)
+installs for the current user, without administrator rights:
+
+- Feusz is in the start menu, and `.fsz` and `.fszh5` documents open in it. For
+  `.vsz` and `.vszh5` it is offered in **Open with**; they stay with Veusz.
+- Plots in Word and PowerPoint can be edited, unless this is switched off.
+- A newer installer replaces the version before. Close Feusz first.
+- Uninstall it in Windows' settings. Your preferences and plugins are kept.
+
+`tools/packaging/installer_test.py` installs, updates and uninstalls it.
+After a change of `feusz.svg`, `tools/packaging/make_icon.py` makes `feusz.ico`, the
+icon of the Windows programs.
+
+With the zip, for editable Office plots, run
 `bin\feusz_ole.exe -regserverperuser` from the extracted folder.
 Run `bin\feusz_ole.exe -unregserverperuser` before deleting that folder.
 
@@ -198,7 +212,7 @@ with the same Qt.
 On Windows the build also makes `feusz_ole` (`-DFEUSZ_BUILD_OLE=OFF`
 leaves it out), a small local OLE server (no ActiveQt) which lets Word,
 PowerPoint and other OLE containers hold Feusz plots. Building never
-registers it: run
+registers it (the installer does): run
 `feusz_ole -regserverperuser` once (`-unregserverperuser` to remove it;
 both also remove what the earlier ActiveQt prototype registered), then
 use Insert > Object > "Feusz Plot".

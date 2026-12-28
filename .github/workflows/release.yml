@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Release
 
-# Feusz as a program for each OS (plan §11, D5): a zip for Windows, a disk
-# image each for macOS on Apple silicon and on Intel, and an AppImage for
+# Feusz as a program for each OS (plan §11, D5): an installer and a zip for
+# Windows, a disk image each for macOS on Apple silicon and on Intel, and an AppImage for
 # Linux, each with the Python Feusz
 # embeds (D17) and numpy. cmake/FeuszPackaging.cmake installs them, and
 # tools/packaging/smoke_test.py runs each as a user would before it is kept.
@@ -14,7 +14,7 @@ name: Release
 # Release > Run workflow, with the release's tag (not main) and "macOS arm64".
 # Once the shortage is over, add macos-latest to the last list of `os` below.
 # Not yet: signing (Authenticode, Developer ID and notarisation; their
-# secrets go in an environment), a Windows installer.
+# secrets go in an environment).
 on:
   workflow_dispatch:
     inputs:
@@ -155,7 +155,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then keep_going="-- -k"; fi
           cmake --build build --config Release --parallel $keep_going
 
-      # ---- Windows: a folder Feusz-<version>, zipped
+      # ---- Windows: a folder Feusz-<version>, zipped, and an installer of it
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: bash
@@ -168,6 +168,27 @@ jobs:
           cmake --install build --config Release --component bundled_python --prefix "$prefix"
           python -I tools/packaging/smoke_test.py "$dest/bin/feusz.exe" smoke
           7z a -tzip "feusz-$FEUSZ_VERSION-windows-x64.zip" "$dest" > /dev/null
+
+      # (a fixed release, checked: its code is in the installer)
+      - name: Installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $inno = "$env:RUNNER_TEMP\inno"
+          Invoke-WebRequest -OutFile "$inno-setup.exe" `
+            https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe
+          if ((Get-FileHash "$inno-setup.exe").Hash -ne `
+              '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') {
+            throw 'Inno Setup is not the file expected'
+          }
+          Start-Process -Wait "$inno-setup.exe" -ArgumentList `
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$inno"
+          & "$inno\ISCC.exe" /Qp "/DSource=$env:GITHUB_WORKSPACE\Feusz-$env:FEUSZ_VERSION" `
+            "/DVersion=$env:FEUSZ_VERSION" "/O$env:GITHUB_WORKSPACE" packaging\windows\feusz.iss
+          python -I tools/packaging/installer_test.py `
+            "feusz-$env:FEUSZ_VERSION-windows-x64-setup.exe" smoke\installer
 
       # ---- macOS: feusz.app (macdeployqt), signed ad hoc, in a disk image
       - name: Package (macOS)
@@ -245,6 +266,7 @@ jobs:
           name: feusz-${{ env.FEUSZ_VERSION }}-${{ runner.os }}-${{ runner.arch }}
           path: |
             feusz-*.zip
+            feusz-*-setup.exe
             feusz-*.dmg
             feusz-*.AppImage
           if-no-files-found: error

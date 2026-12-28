@@ -824,6 +824,12 @@ QStringList partInputs(const Document& doc, const QString& name) {
             else
                 add(text, own);
         });
+        // (of a plugin that is not there: what its results were made from)
+        if (const auto* a = std::get_if<Analysis>(part); a && !analysisKind(a->kind))
+            for (const QString& use : a->inputs.keys())
+                if (const QString used = use.mid(2);
+                    use.startsWith(QLatin1String("d/")) && doc.nameTaken(used) && !out.contains(used))
+                    out << used;
     } else {
         for (const auto& d : doc.customs(CustomKind::Definition))
             if (definitionName(d.first) == name)
@@ -1094,6 +1100,9 @@ void renameInDatasets(const Document& doc, const QString& from, const QString& t
 void renameInParts(const Document& doc, const QString& from, const QString& to,
                    OperationPartsSet::New& parts) {
     for (const auto& [other, part] : doc.parts()) {
+        // (a plugin that was not needed yet tells which settings are names)
+        if (const auto* a = std::get_if<Analysis>(&part); a && doc.isTrusted())
+            analysisKind(a->kind, true);
         if (!madeBy(doc, other).isEmpty())
             continue; // (it follows its operation)
         Part now = part;

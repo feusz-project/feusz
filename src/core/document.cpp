@@ -873,9 +873,7 @@ Document::AnalysisRun Document::calculate(const QString& key, const Analysis& a,
     UsesFrame frame(this, true);
     addUse(datasetUse(key));
     try {
-        const auto kind = analysisKind(a.kind);
-        if (!kind)
-            throw Error(analysisKindProblem(a.kind));
+        const auto kind = usableAnalysisKind(*this, a.kind);
         *result = kind->run(*this, a.settings);
         if (result->ok && (kind->keeps || (kind->plugin && a.manual)))
             for (const AnalysisOutput& o : kind->outputs(*this, a.settings))

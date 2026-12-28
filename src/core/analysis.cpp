@@ -3,11 +3,13 @@
 
 #include "core/curves.h"
 #include "core/datapath.h"
+#include "core/dates.h"
 #include "core/derived.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/operations.h"
 #include "core/pyrepr.h"
+#include "core/simpleread.h"
 
 #include <QCryptographicHash>
 #include <QDataStream>
@@ -306,6 +308,95 @@ std::shared_ptr<const AnalysisKind> pluginKind(const QString& name, QString* why
     return kind;
 }
 
+// An operation of a plugin of the user's
+std::shared_ptr<const AnalysisKind> userKind(const QString& name, bool load, QString* why = nullptr) {
+    ExpressionEvaluator* evaluator = expressionEvaluator();
+    if (!evaluator) {
+        if (why)
+            *why = QStringLiteral("this build of Feusz has no Python");
+        return nullptr;
+    }
+    ExpressionEvaluator::PluginOperation o = evaluator->pluginOperation(name, load);
+    if (!o.problem.isEmpty()) {
+        if (why)
+            *why = o.problem;
+        return nullptr;
+    }
+    auto kind = std::make_shared<AnalysisKind>();
+    kind->name = name;
+    kind->title = o.title;
+    kind->description = o.description;
+    kind->fields = std::move(o.fields);
+    kind->keeps = true;
+    const auto allowed = [name](const Document& doc) {
+        ExpressionEvaluator* e = expressionEvaluator();
+        if (!e || !doc.isTrusted())
+            throw Error(QStringLiteral("Plugin '%1' runs only for a document that is trusted")
+                            .arg(name.section(QLatin1Char(':'), 0, 0)));
+        return e;
+    };
+    kind->outputs = [name, allowed](const Document& doc, const QVariantMap& settings) {
+        std::vector<AnalysisOutput> out;
+        for (const auto& [output, made] : allowed(doc)->pluginOutputs(name, settings)) {
+            const bool value = made.startsWith(QLatin1String("value:"));
+            out.push_back(value ? variable(output) : dataset(output, made));
+            if (value)
+                out.back().kind = variableKind(made.mid(6));
+        }
+        return out;
+    };
+    kind->run = [name, allowed, fields = kind->fields](const Document& doc,
+                                                       const QVariantMap& settings) {
+        ExpressionEvaluator* e = allowed(doc);
+        AnalysisResult out;
+        std::map<QString, std::shared_ptr<const Dataset>> data;
+        for (const Field& f : fields) {
+            const QString text = settings.value(f.name).toString();
+            if (!f.type.startsWith(QLatin1String("FieldData")) || text.trimmed().isEmpty())
+                continue;
+            QStringList log;
+            std::shared_ptr<const Dataset> ds;
+            if (f.type == QLatin1String("FieldData")) {
+                ds = evaluateDataset1D(doc, text, log);
+            } else if (const auto found = doc.scopedEvaluated(text)) {
+                const bool two = f.options.contains(QStringLiteral("dims"));
+                if (two ? bool(std::dynamic_pointer_cast<const Dataset2D>(found))
+                        : bool(std::dynamic_pointer_cast<const DatasetText>(found)))
+                    ds = found;
+                else
+                    log << QStringLiteral("'%1' is not a dataset of %2")
+                               .arg(text, two ? QStringLiteral("2D data") : QStringLiteral("texts"));
+            }
+            if (!ds)
+                throw Error(QStringLiteral("%1: %2").arg(
+                    f.descr, log.isEmpty() ? QStringLiteral("there is no dataset '%1'").arg(text)
+                                           : log.join(QStringLiteral("; "))));
+            data[f.name] = std::move(ds);
+        }
+        ExpressionEvaluator::PluginRead r = e->calculateWithPlugin(name, settings, data);
+        out.datasets = std::move(r.datasets);
+        for (const auto& [output, v] : r.values) {
+            VariableValue value;
+            value.ok = true;
+            if (v.kind == QLatin1String("text")) {
+                value.text = v.value;
+            } else if (v.kind == QLatin1String("date")) {
+                value.number = dateStringToDate(v.value);
+            } else {
+                value.number = pyFloatFromString(v.value).value_or(kNaN);
+                if (!v.error.isEmpty())
+                    value.error = pyFloatFromString(v.error).value_or(kNaN);
+            }
+            out.variables[output] = value;
+        }
+        out.extra = {{QStringLiteral("version"), r.version}, {QStringLiteral("sha256"), r.sha256}};
+        out.log = r.warnings;
+        out.ok = true;
+        return out;
+    };
+    return kind;
+}
+
 std::vector<std::shared_ptr<const AnalysisKind>>& registry() {
     static std::vector<std::shared_ptr<const AnalysisKind>> kinds = [] {
         std::vector<std::shared_ptr<const AnalysisKind>> out;
@@ -424,17 +515,60 @@ void registerAnalysisKind(AnalysisKind kind) {
 
 const std::vector<std::shared_ptr<const AnalysisKind>>& analysisKinds() { return registry(); }
 
-std::shared_ptr<const AnalysisKind> analysisKind(const QString& name) {
+bool isUserKind(const QString& name) {
+    return name.indexOf(QLatin1Char(':')) > 0 &&
+           std::none_of(registry().begin(), registry().end(),
+                        [&](const auto& k) { return k->name == name; });
+}
+
+std::shared_ptr<const AnalysisKind> analysisKind(const QString& name, bool load) {
     for (const auto& k : registry())
         if (k->name == name)
             return k;
-    return pluginKind(name);
+    return isUserKind(name) ? userKind(name, load) : pluginKind(name);
+}
+
+QString otherVersion(const Analysis& a) {
+    ExpressionEvaluator* evaluator = expressionEvaluator();
+    if (!a.results || !isUserKind(a.kind) || !evaluator)
+        return {};
+    const QString version = a.results->extra.value(QStringLiteral("version")).toString();
+    const QString digest = a.results->extra.value(QStringLiteral("sha256")).toString();
+    const auto now = evaluator->pluginOperation(a.kind, false);
+    if (version.isEmpty() || now.version.isEmpty() ||
+        (now.version == version && now.sha256 == digest))
+        return {};
+    const QString id = a.kind.section(QLatin1Char(':'), 0, 0);
+    if (now.version == version)
+        return QStringLiteral("Plugin '%1' was changed since these results were calculated, but "
+                              "still has the version %2").arg(id, version);
+    return QStringLiteral("These results are of version %1 of plugin '%2', and version %3 is "
+                          "there now").arg(version, id, now.version);
+}
+
+std::shared_ptr<const AnalysisKind> usableAnalysisKind(const Document& doc, const QString& name) {
+    if (!isUserKind(name)) {
+        auto kind = analysisKind(name);
+        if (!kind)
+            throw Error(analysisKindProblem(name));
+        return kind;
+    }
+    if (!doc.isTrusted())
+        throw Error(QStringLiteral("Plugin '%1' runs only for a document that is trusted")
+                        .arg(name.section(QLatin1Char(':'), 0, 0)));
+    QString why;
+    auto kind = userKind(name, true, &why);
+    if (!kind)
+        throw Error(QStringLiteral("Operation '%1' cannot be used: %2").arg(name, why));
+    return kind;
 }
 
 QString analysisKindProblem(const QString& name) {
     QString why;
-    if (const qsizetype colon = name.indexOf(QLatin1Char(':')); colon > 0)
-        return QStringLiteral("The plugin '%1' is not available").arg(name.left(colon));
+    if (isUserKind(name)) {
+        userKind(name, false, &why);
+        return QStringLiteral("Operation '%1' cannot be used: %2").arg(name, why);
+    }
     pluginKind(name, &why);
     const QString text = QStringLiteral("There is no kind of operation '%1'").arg(name);
     return why.isEmpty()
@@ -443,8 +577,13 @@ QString analysisKindProblem(const QString& name) {
 }
 
 std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a) {
-    const auto kind = analysisKind(a.kind);
+    // (without need its plugin is not loaded)
+    auto kind = analysisKind(a.kind);
     const bool saved = a.results && !a.results->made.isEmpty() && (!kind || kind->keeps);
+    if (saved && a.inputs.value(kSettingsInput).toString() == settingsDigest(a))
+        kind = nullptr; // (what these results have, whatever its plugin makes by now)
+    else if (!kind && doc.isTrusted())
+        kind = analysisKind(a.kind, true);
     if (!kind && !saved)
         throw Error(analysisKindProblem(a.kind));
     if (kind)

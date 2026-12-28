@@ -3098,6 +3098,15 @@ def plugin_load(ident, packages):
 def plugin_path(reader):
     return _user_plugins().path_of(reader)
 
+def plugin_operation(name, load, packages):
+    return _user_plugins().operation(name, load, packages)
+
+def plugin_outputs(name, settings):
+    return _user_plugins().outputs(name, settings)
+
+def plugin_calculate(name, settings, data, packages):
+    return _user_plugins().calculate(name, settings, data, packages)
+
 def plugin_read(reader, filename, encoding, fields, packages):
     return _user_plugins().read(reader, filename, encoding, fields, packages)
 

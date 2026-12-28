@@ -2464,3 +2464,14 @@ approved it as the base from here on.
   manual one is out of date. Undoing the change brings the results back.
 - Results are saved with the names and kinds of the outputs. Nothing makes such
   operations yet but a document written by hand (step 2).
+
+## 2026-12-28: operation plugins, step 2
+
+- `@fp.operation` makes a function an operation: `AddOperation('b1',
+  'someone.spectra:baseline', {...})` in scripts and documents. Its settings may
+  name data of the document (`Data`, `Data2D`, `TextData`).
+- The file of the plugin runs only when something has to be calculated, and never
+  for a document that is not trusted.
+- Results of another version of the plugin than the one that is there are kept, with
+  a warning, until the operation is run or something it uses changes.
+- Not yet in the window (step 3).

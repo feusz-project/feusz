@@ -69,8 +69,8 @@ def init_drawing():
 
 def load_plugin(filename):
     """Load a plugin, a Python file or a folder with __init__.py, which runs
-    its code. Its readers can then be used in ImportFilePlugin and by trusted
-    documents, in this program. Returns their names, such as
+    its code. Its readers can then be used in ImportFilePlugin, its operations in
+    AddOperation, and both by trusted documents, in this program. Returns their names, such as
     ["someone.spectra:read_foo"]. Raises RuntimeError if it cannot be used.
     See feusz.plugin for how to write one."""
     return _core._load_plugin(os.fspath(filename))

@@ -890,13 +890,14 @@ void CommandInterface::AddOperation(const QString& name, const QString& kindName
     Analysis a;
     a.kind = kindName;
     a.settings = settings;
-    const auto kind = analysisKind(kindName);
+    const auto kind = analysisKind(kindName, !results && m_doc.isTrusted());
     if (kind) {
         a.settings = completeSettings(*kind, settings);
         if (kind->complete && !results)
             a.settings = kind->complete(m_doc, a.settings, true);
     } else if (!results && update.isEmpty()) {
         // (a saved one of a plugin that is not there is kept)
+        usableAnalysisKind(m_doc, kindName); // (throws why)
         throw Error(analysisKindProblem(kindName));
     }
     a.manual = update.isEmpty() ? kind && kind->manual : update == QLatin1String("manual");
@@ -928,10 +929,13 @@ void CommandInterface::AddOperation(const QString& name, const QString& kindName
             if (saved->made.value(output) == variableKindName(Variable::Kind::Date) &&
                 !std::isfinite(value.number))
                 value.number = dateStringToDate(value.text);
-        if (!kind && !saved->made.isEmpty())
+        if (!kind && !saved->made.isEmpty() && !isUserKind(kindName))
             warn(QStringLiteral("%1. Operation '%2' has the results saved with it")
                      .arg(analysisKindProblem(kindName), key));
     }
+    if (const QString other = otherVersion(a); !other.isEmpty())
+        warn(QStringLiteral("Operation '%1': %2. RunOperation calculates them again")
+                 .arg(datapath::canonical(name), other));
     auto set = OperationPartsSet::one(name, a, QStringLiteral("set operation"));
     if (replaced.empty()) {
         m_doc.applyOperation(std::move(set));
@@ -973,7 +977,9 @@ QStringList CommandInterface::RunOperation(const QString& name) {
         const Document::AnalysisRun run = m_doc.runAnalysis(n);
         if (!run.result->ok)
             throw Error(QStringLiteral("Operation '%1': %2").arg(n, run.result->problem()));
-        if (m_doc.analysis(n)->manual)
+        // (what a plugin gives now, perhaps another version, in place of what
+        // was saved)
+        if (const Analysis* a = m_doc.analysis(n); a->manual || a->results)
             m_doc.applyOperation(analysisResultOperation(m_doc, n, run));
         done << n;
     }

@@ -165,8 +165,7 @@ private slots:
             Document doc;
             CommandInterface ci(doc);
             const QString told = load(doc, text(update));
-            QVERIFY2(told.contains(s("The plugin 'some.one' is not available. Operation 'op' has the "
-                                     "results saved with it")), qPrintable(told));
+            QCOMPARE(told, QString());
             QCOMPARE(numbers(doc, "op/out"), (Column{2.5, 4.5, 6.5}));
             QCOMPARE(doc.evaluated(s("op/names"))->dataType(), s("text"));
             QCOMPARE(doc.variableValue(s("op/mean"))->number, 4.5);
@@ -198,7 +197,11 @@ private slots:
                 QCOMPARE(numbers(doc, "op/out"), Column{});
                 const QString why = doc.variableValue(s("op/mean"))->problem();
                 QVERIFY2(why.contains(s("something it uses has changed")) &&
-                             why.contains(s("'some.one' is not available")), qPrintable(why));
+                             why.contains(s("Plugin 'some.one' runs only for a document that is "
+                                            "trusted")), qPrintable(why));
+                doc.setTrusted(true);
+                QVERIFY(doc.variableValue(s("op/mean"))->problem().contains(
+                    s("'some.one:line' cannot be used")));
             }
             // ... and in the file, which still has them
             Document changed;

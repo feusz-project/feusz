@@ -1428,6 +1428,88 @@ public:
         }
     }
 
+    PluginOperation pluginOperation(const QString& name, bool load) override {
+        PluginOperation out;
+        addWaitingPlugins();
+        if (!initialize(&out.problem))
+            return out;
+        nb::gil_scoped_acquire gil;
+        try {
+            std::optional<PluginRunning> running;
+            std::optional<PluginMark> mark;
+            if (load) {
+                running.emplace();
+                mark.emplace(toQString(driverFunction("plugin_path")(toPyStr(name))));
+            }
+            QVariantList r, settings;
+            pySequence(toVariant(driverFunction("plugin_operation")(toPyStr(name), load,
+                                                                    toPyStr(packagesDir()))),
+                       &r);
+            out.problem = r.value(0).toString();
+            out.title = r.value(1).toString();
+            out.description = r.value(2).toString();
+            pySequence(r.value(3), &settings);
+            for (const QVariant& s : settings)
+                out.fields.push_back(operationField(s));
+            out.version = r.value(4).toString();
+            out.sha256 = r.value(5).toString();
+        } catch (const nb::python_error& e) {
+            out.problem = QString::fromUtf8(e.what());
+        } catch (const Error& e) {
+            out.problem = e.message();
+        }
+        return out;
+    }
+
+    std::vector<std::pair<QString, QString>> pluginOutputs(const QString& name,
+                                                           const QVariantMap& settings) override {
+        QString error;
+        if (!initialize(&error))
+            throw Error(QStringLiteral("Python is not available: %1").arg(error));
+        nb::gil_scoped_acquire gil;
+        try {
+            const PluginRunning running;
+            const PluginMark mark(toQString(driverFunction("plugin_path")(toPyStr(name))));
+            QVariantList r, outputs;
+            pySequence(toVariant(driverFunction("plugin_outputs")(toPyStr(name),
+                                                                  fromVariant(settings))),
+                       &r);
+            if (const QString problem = r.value(0).toString(); !problem.isEmpty())
+                throw Error(problem);
+            pySequence(r.value(1), &outputs);
+            std::vector<std::pair<QString, QString>> out;
+            for (const QVariant& o : outputs) {
+                QVariantList pair;
+                pySequence(o, &pair);
+                out.emplace_back(pair.value(0).toString(), pair.value(1).toString());
+            }
+            return out;
+        } catch (const nb::python_error& e) {
+            throw Error(QString::fromUtf8(e.what()));
+        }
+    }
+
+    PluginRead calculateWithPlugin(
+        const QString& name, const QVariantMap& settings,
+        const std::map<QString, std::shared_ptr<const Dataset>>& data) override {
+        addWaitingPlugins();
+        QString error;
+        if (!initialize(&error))
+            throw Error(QStringLiteral("Python is not available: %1").arg(error));
+        nb::gil_scoped_acquire gil;
+        try {
+            const PluginRunning running;
+            const PluginMark mark(toQString(driverFunction("plugin_path")(toPyStr(name))));
+            nb::dict given;
+            for (const auto& [setting, ds] : data)
+                given[toPyStr(setting)] = pluginData(*ds);
+            return pluginResults(nb::borrow<nb::tuple>(driverFunction("plugin_calculate")(
+                toPyStr(name), fromVariant(settings), given, toPyStr(packagesDir()))));
+        } catch (const nb::python_error& e) {
+            throw Error(QString::fromUtf8(e.what()));
+        }
+    }
+
     PluginRead readWithPlugin(const QString& name, const QString& filename,
                               const QString& encoding, const QVariantMap& settings) override {
         addWaitingPlugins();
@@ -1438,28 +1520,9 @@ public:
         try {
             const PluginRunning running;
             const PluginMark mark(toQString(driverFunction("plugin_path")(toPyStr(name))));
-            const nb::tuple r = nb::borrow<nb::tuple>(driverFunction("plugin_read")(
+            return pluginResults(nb::borrow<nb::tuple>(driverFunction("plugin_read")(
                 toPyStr(name), toPyStr(filename), toPyStr(encoding), fromVariant(settings),
-                toPyStr(packagesDir())));
-            if (const QString problem = toQString(r[0]); !problem.isEmpty())
-                throw PluginError(problem, toQString(r[6]));
-            PluginRead out;
-            for (nb::handle h : nb::borrow<nb::list>(r[1])) {
-                const nb::tuple t = nb::borrow<nb::tuple>(h);
-                const QString key = toQString(t[0]), kind = toQString(t[1]);
-                if (kind == QLatin1String("value")) {
-                    const nb::tuple v = nb::borrow<nb::tuple>(t[2]);
-                    out.values[key] = {toQString(v[0]), toQString(v[1]), toQString(v[2])};
-                } else {
-                    out.datasets[key] = pluginValues(kind, t[2]);
-                }
-            }
-            out.settings = toVariant(r[2]).toMap();
-            for (nb::handle h : nb::borrow<nb::list>(r[3]))
-                out.warnings << toQString(h);
-            out.version = toQString(r[4]);
-            out.sha256 = toQString(r[5]);
-            return out;
+                toPyStr(packagesDir()))));
         } catch (const nb::python_error& e) {
             throw Error(QString::fromUtf8(e.what()));
         }
@@ -1576,6 +1639,111 @@ public:
 
 private:
     std::vector<BuiltInName> m_builtIns;
+    // What plugins.py read() and calculate() return
+    static PluginRead pluginResults(const nb::tuple& r) {
+        if (const QString problem = toQString(r[0]); !problem.isEmpty())
+            throw PluginError(problem, toQString(r[6]));
+        PluginRead out;
+        for (nb::handle h : nb::borrow<nb::list>(r[1])) {
+            const nb::tuple t = nb::borrow<nb::tuple>(h);
+            const QString key = toQString(t[0]), kind = toQString(t[1]);
+            if (kind == QLatin1String("value")) {
+                const nb::tuple v = nb::borrow<nb::tuple>(t[2]);
+                out.values[key] = {toQString(v[0]), toQString(v[1]), toQString(v[2])};
+            } else {
+                out.datasets[key] = pluginValues(kind, t[2]);
+            }
+        }
+        out.settings = toVariant(r[2]).toMap();
+        for (nb::handle h : nb::borrow<nb::list>(r[3]))
+            out.warnings << toQString(h);
+        out.version = toQString(r[4]);
+        out.sha256 = toQString(r[5]);
+        return out;
+    }
+
+    // Data of the document for a plugin: (kind, values), as pluginValues()
+    // takes them
+    static nb::object pluginData(const Dataset& ds) {
+        const auto array = [](const Column& c, qsizetype rows = -1) -> nb::object {
+            nb::list shape;
+            if (rows >= 0)
+                shape.append(rows);
+            shape.append(rows > 0 ? qsizetype(c.size()) / rows : qsizetype(c.size()));
+            return nb::make_tuple(nb::bytes(c.data(), c.size() * sizeof(double)), shape);
+        };
+        const auto maybe = [&](const std::optional<Column>& c) -> nb::object {
+            return c ? array(*c) : nb::none();
+        };
+        if (const auto* t = dynamic_cast<const DatasetText*>(&ds)) {
+            nb::list texts;
+            for (const QString& s : t->data())
+                texts.append(toPyStr(s));
+            return nb::make_tuple("text", texts);
+        }
+        if (const auto* d = dynamic_cast<const Dataset2D*>(&ds)) {
+            Column flat;
+            for (const Column& row : d->rows())
+                flat.insert(flat.end(), row.begin(), row.end());
+            const auto range = [](const Dataset2D::Axis& a) -> nb::object {
+                return a.range ? nb::object(nb::make_tuple(a.range->first, a.range->second))
+                               : nb::none();
+            };
+            return nb::make_tuple(
+                "2d", nb::make_tuple(array(flat, qsizetype(d->rows().size())), range(d->xAxis()),
+                                     range(d->yAxis()), maybe(d->xAxis().edge),
+                                     maybe(d->yAxis().edge), maybe(d->xAxis().cent),
+                                     maybe(d->yAxis().cent)));
+        }
+        if (const auto* d = dynamic_cast<const Dataset1D*>(&ds))
+            return nb::make_tuple("1d", nb::make_tuple(array(d->data()), maybe(d->serr()),
+                                                       maybe(d->perr()), maybe(d->nerr())));
+        throw Error(QStringLiteral("this kind of dataset cannot be given to a plugin"));
+    }
+
+    // A setting of an operation of the user's, as userField() has a reader's
+    static PluginField operationField(const QVariant& setting) {
+        QVariantList s;
+        pySequence(setting, &s);
+        const QString kind = s.value(0).toString();
+        const QVariantMap options = s.value(4).toMap();
+        PluginField f;
+        f.name = s.value(1).toString();
+        f.descr = s.value(2).toString();
+        f.defaultValue = s.value(3);
+        const auto limits = [&] {
+            for (const auto& [ours, theirs] : {std::pair("min", "minval"), std::pair("max", "maxval")})
+                if (const QVariant v = options.value(QLatin1String(ours)); !v.isNull())
+                    f.options[QLatin1String(theirs)] = v;
+        };
+        if (kind == QLatin1String("integer")) {
+            f.type = QStringLiteral("FieldInt");
+            limits();
+        } else if (kind == QLatin1String("number")) {
+            f.type = QStringLiteral("FieldFloat");
+            limits();
+        } else if (kind == QLatin1String("switch")) {
+            f.type = QStringLiteral("FieldBool");
+        } else if (kind == QLatin1String("choice")) {
+            f.type = QStringLiteral("FieldCombo");
+            f.options = {{QStringLiteral("items"), options.value(QStringLiteral("items"))},
+                         {QStringLiteral("editable"), false}};
+        } else if (kind == QLatin1String("textlist")) {
+            f.type = QStringLiteral("FieldTextMulti");
+        } else if (kind == QLatin1String("data")) {
+            f.type = QStringLiteral("FieldData");
+        } else if (kind == QLatin1String("data2d")) {
+            f.type = QStringLiteral("FieldDataset");
+            f.options[QStringLiteral("dims")] = 2;
+        } else if (kind == QLatin1String("textdata")) {
+            f.type = QStringLiteral("FieldDataset");
+            f.options[QStringLiteral("datatype")] = QStringLiteral("text");
+        } else {
+            f.type = QStringLiteral("FieldText");
+        }
+        return f;
+    }
+
     // A setting of a user's reader: (kind, name, label, default, options)
     static ImportPluginField userField(const QVariant& setting) {
         using Kind = ImportPluginField::Kind;

@@ -633,6 +633,154 @@ class Plugins(unittest.TestCase):
         self.assertEqual(doc.GetVariable("t"), 1)
         self.assertEqual(doc.GetDatasets(), [])
 
+    OPERATIONS = """
+import numpy as np
+import feusz.plugin as fp
+
+@fp.operation("Line", outputs=["y", fp.VariableOut("slope"), fp.TextOut("names")])
+def line(y: fp.Data("Data"), weights: fp.Data("Weights", optional=True),
+         factor: fp.Number("Factor", min=0) = 2):
+    w = 1 if weights is None else weights.data
+    return {"y": fp.Dataset(y.data * factor * w, serr=y.serr), "slope": fp.Value(factor, 0.5),
+            "names": fp.TextDataset(["a", "b"])}
+
+def made(settings):
+    return ["part%d" % (i + 1) for i in range(settings["n"])]
+
+@fp.operation("Split", outputs=made)
+def split(image: fp.Data2D("Image"), names: fp.TextData("Names", optional=True),
+          n: fp.Integer("Parts", min=1) = 2):
+    if names is not None and len(names.data) != n:
+        raise fp.Error("as many names as parts")
+    return {"part%d" % (i + 1): image.data[i] for i in range(n)}
+"""
+
+    def test_operations(self):
+        ident, file = self.write(self.OPERATIONS)
+        line, split = ident + ":line", ident + ":split"
+        self.assertEqual(feusz.load_plugin(file), [line, split])
+        doc = feusz.Document()
+        doc.SetData("x", [1, 2, 3], symerr=[1, 1, 1])
+        doc.AddOperation("op", line, {"y": "x"})
+        self.assertEqual(list(doc.GetData("op/y")[0]), [2, 4, 6])
+        self.assertEqual(list(doc.GetData("op/y")[1]), [1, 1, 1])
+        self.assertEqual(doc.GetVariable("op/slope"), 2)
+        self.assertEqual(list(doc.GetData("op/names")), ["a", "b"])
+        # it follows its data, which may be expressions
+        doc.SetData("x", [2, 2])
+        self.assertEqual(list(doc.GetData("op/y")[0]), [4, 4])
+        doc.AddOperation("op", line, {"y": "x+1", "weights": "x", "factor": 1})
+        self.assertEqual(list(doc.GetData("op/y")[0]), [6, 6])
+
+        # outputs by the settings
+        doc.SetData2D("im", [[1, 2], [3, 4], [5, 6]])
+        doc.AddOperation("s", split, {"image": "im", "n": 3})
+        self.assertEqual(list(doc.GetData("s/part3")[0]), [5, 6])
+        doc.SetDataText("t", ["a"])
+        doc.AddOperation("s", split, {"image": "im", "names": "t"})
+        with self.assertRaisesRegex(RuntimeError, "Split: as many names as parts"):
+            doc.RunOperation("s")
+        for settings, problem in (({}, 'choose data for "Image"'),
+                                  ({"image": "t"}, "'t' is not a dataset of 2D data"),
+                                  ({"image": "none"}, "Image: .*none"),
+                                  ({"image": "im", "n": 0}, "Parts: 0 is smaller than 1")):
+            with self.subTest(problem):
+                doc.AddOperation("s", split, settings)
+                with self.assertRaisesRegex(RuntimeError, problem):
+                    doc.RunOperation("s")
+        with self.assertRaisesRegex(RuntimeError, "has no operation 'other'"):
+            doc.AddOperation("z", ident + ":other", {})
+        with self.assertRaisesRegex(RuntimeError, "'no.such' is not available"):
+            doc.AddOperation("z", "no.such:x", {})
+
+    def test_operation_data_is_not_changed(self):
+        ident, file = self.write("""
+import feusz.plugin as fp
+@fp.operation("T", outputs="y")
+def change(y: fp.Data("Data")):
+    y.data[0] = 9
+    return {"y": y.data}
+""")
+        feusz.load_plugin(file)
+        doc = feusz.Document()
+        doc.SetData("x", [1, 2])
+        doc.AddOperation("op", ident + ":change", {"y": "x"})
+        with self.assertRaisesRegex(RuntimeError, r"read-only \(p.py, line \d+\)"):
+            doc.RunOperation("op")
+        self.assertEqual(list(doc.GetData("x")[0]), [1, 2])
+
+    def test_operation_results(self):
+        """What it returns has to be what it declared."""
+        for outputs, returned, problem in (
+                ("['y']", "{'z': [1]}", "returned 'z', which is not among its outputs"),
+                ("['y', 'z']", "{'y': [1]}", "did not return 'z'"),
+                ("['y']", "{'y': fp.Value(1)}", "returned 'y' as another kind"),
+                ("[fp.VariableOut('y')]", "{'y': fp.Value('a')}", "returned 'y' as another kind"),
+                ("['y']", "[1]", "returned list, not a dict"),
+                ("lambda s: 1/0", "{}", "ZeroDivisionError")):
+            with self.subTest(problem):
+                ident, file = self.write("import feusz.plugin as fp\n@fp.operation('T', outputs=%s)"
+                                         "\ndef f():\n    return %s\n" % (outputs, returned),
+                                         name="%d.py" % Plugins.count)
+                feusz.load_plugin(file)
+                doc = feusz.Document()
+                doc.AddOperation("op", ident + ":f")
+                with self.assertRaisesRegex(RuntimeError, problem):
+                    doc.RunOperation("op")
+        for outputs, problem in (("[]", "needs outputs"), ("['a', 'a']", "two outputs named 'a'"),
+                                 ("[1]", "an output needs a name")):
+            with self.subTest(problem):
+                ident, file = self.write("import feusz.plugin as fp\n@fp.operation('T', outputs=%s)"
+                                         "\ndef f():\n    return {}\n" % outputs,
+                                         name="%d.py" % Plugins.count)
+                with self.assertRaisesRegex(RuntimeError, problem):
+                    feusz.load_plugin(file)
+
+    def test_operation_saved(self):
+        body = ("import feusz.plugin as fp\n@fp.operation('T', outputs=['y', fp.VariableOut('v')])\n"
+                "def f(y: fp.Data('Data')):\n    return {'y': y.data * %d, 'v': fp.Value(%d)}\n")
+        ident, file = self.write(body % (2, 2))
+        feusz.load_plugin(file)
+        doc = feusz.Document()
+        doc.SetData("x", [1, 2])
+        doc.AddOperation("op", ident + ":f", {"y": "x"})
+        doc.Save(self.path("a.fsz"))
+        with open(self.path("a.fsz"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("'version': '1.0'", text)
+        # as it was: nothing to tell, trusted or not
+        for trusted in (True, False):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                back = feusz.Document(self.path("a.fsz"), trusted=trusted)
+            self.assertEqual(list(back.GetData("op/y")[0]), [2, 4])
+        # an untrusted document does not run it
+        back.SetData("x", [5])
+        with self.assertRaisesRegex(RuntimeError, "only for a document that is trusted"):
+            back.RunOperation("op")
+        # another version: the saved results, until it is run or its data change
+        self.write(body % (3, 3), ident, version="2.0")
+        feusz.load_plugin(file)
+        def opened():
+            with self.assertWarnsRegex(RuntimeWarning, "version 1.0 of plugin '%s', and version "
+                                       "2.0 is there now" % ident):
+                return feusz.Document(self.path("a.fsz"), trusted=True)
+        back = opened()
+        self.assertEqual(list(back.GetData("op/y")[0]), [2, 4])
+        self.assertEqual(back.RunOperation(), [])
+        self.assertEqual(back.RunOperation("op"), ["op"])
+        self.assertEqual(list(back.GetData("op/y")[0]), [3, 6])
+        self.assertEqual(back.GetVariable("op/v"), 3)
+        back = opened()
+        back.SetData("x", [5])
+        self.assertEqual(list(back.GetData("op/y")[0]), [15])
+        # saved with what is there now
+        back.Save(self.path("b.fsz"))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            back = feusz.Document(self.path("b.fsz"), trusted=True)
+        self.assertEqual(list(back.GetData("op/y")[0]), [15])
+
     def test_interface(self):
         """As a plugin's own tests use it, without Feusz loading it."""
         @fp.reader("T")

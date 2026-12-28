@@ -68,6 +68,7 @@ struct AnalysisKind {
     // its results are saved with the document also if it is automatic, as it
     // may not be there on another computer (plugin_spec_operations.md)
     bool keeps = false;
+    QString title = {}; // shown instead of its name, if it has one
     // how its datasets "x" and "y" are drawn, if they are a curve; Bars: its
     // "bins" and "values"
     enum class Picture { None, Line, LineOverData, PointsOverData, Bars };
@@ -101,8 +102,18 @@ struct AnalysisKind {
 void registerAnalysisKind(AnalysisKind kind);
 // The kinds registered, in that order (not the dataset plugins)
 const std::vector<std::shared_ptr<const AnalysisKind>>& analysisKinds();
-// A kind by its name, or that of a dataset plugin; nullptr if there is none
-std::shared_ptr<const AnalysisKind> analysisKind(const QString& name);
+// A kind by its name, or that of a dataset plugin; nullptr if there is none.
+// One of a plugin of the user's ("<id>:<operation>") is there once the plugin
+// was loaded, which `load` does if needed: it runs the plugin's code.
+std::shared_ptr<const AnalysisKind> analysisKind(const QString& name, bool load = false);
+// ... for operation `name` of `doc`, whose plugin is loaded only if `doc` is
+// trusted. Throws feusz::Error if it cannot be used.
+std::shared_ptr<const AnalysisKind> usableAnalysisKind(const Document& doc, const QString& name);
+// Whether kind `name` is an operation of a plugin of the user's
+bool isUserKind(const QString& name);
+// What to tell of saved results that another version of the plugin gave than
+// the one that is there; empty if there is nothing to tell
+QString otherVersion(const Analysis& a);
 // Why there is no such kind: also that its plugin could not be read
 QString analysisKindProblem(const QString& name);
 // What operation `a` makes. If its kind is not there, or cannot tell: what its

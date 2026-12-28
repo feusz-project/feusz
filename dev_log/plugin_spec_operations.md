@@ -1,7 +1,7 @@
 # Operation and command plugins
 
 Written by Opus on 2026-12-28, after import plugins (`plugin_spec.md`) were built.
-**Agreed by the owner on 2026-12-28, as proposed. Step 1 is built.** The file, its block,
+**Agreed by the owner on 2026-12-28, as proposed. Steps 1 and 2 are built.** The file, its block,
 settings, loading, trust and the Plugins tab are those of import plugins and are not
 repeated here. Where this differs from the three proposals, this page counts.
 
@@ -41,10 +41,10 @@ def baseline(
   operations. It is listed in the Analysis mode under New.
 - **New settings:** `Data` (a dataset or an expression; `data`, `serr`, `perr`,
   `nerr`), `Data2D`, `TextData`. `optional=True` allows none. The arrays are copies
-  for reading only. All settings of readers are there too.
+  that cannot be written to. All settings of readers are there too.
 - **Results** are those of readers. Outputs are declared, as the document needs their
   names and kinds without calculating: a name is a dataset of numbers, others are
-  `Data2DOut`, `TextOut`, `VariableOut`. A function of the settings can give the list
+  `Data2DOut`, `TextOut`, `DateOut`, `VariableOut`. A function of the settings can give the list
   if it depends on them. Giving another name, or not all of them, is an error.
 - **Later:** functions as results (fitted curves), `DataND`, progress.
 - **Only the inputs count.** The function gets no document, no file and no path.
@@ -92,8 +92,8 @@ does not mention it.
 1. **Saved results without the kind** (done, 2026-12-28). A manual operation of a kind
    that was not there kept its command, but its results could not be used. Names and
    kinds of the outputs are saved, and the table above holds.
-2. **`fp.operation`**, for scripts, the command line and documents. *Accepted when* a
-   figure opens and exports the same without the plugin, and a changed input there
+2. **`fp.operation`**, for scripts, the command line and documents (done,
+   2026-12-28). *Accepted when* a figure opens and exports the same without the plugin, and a changed input there
    gives an error.
 3. **The Analysis mode**: New, the settings, running in the background, Cancel.
 4. **The manual**, with an example a test runs.

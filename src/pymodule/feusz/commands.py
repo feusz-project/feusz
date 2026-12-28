@@ -348,7 +348,8 @@ class Commands:
     def AddOperation(self, name, kind, settings=None, update='', formats=None, results=None,
                      inputs=None):
         """(Feusz) Add an operation of Analysis, such as 'Fit', with its
-        settings. `update`: 'auto', or 'manual' for RunOperation. `results`
+        settings, or one of a plugin loaded by feusz.load_plugin(), such as
+        'someone.spectra:baseline'. `update`: 'auto', or 'manual' for RunOperation. `results`
         and `inputs` are written by saving."""
 
     @_command

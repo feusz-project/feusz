@@ -123,6 +123,7 @@ class _Plugin:
             self.path
         self.module = None
         self.readers = {}
+        self.operations = {}
         self.problem = None  # of loading it, a Problem
         self.lock = threading.RLock() # (loading one does not keep the others)
         self.stamp = None  # of the files loaded
@@ -211,7 +212,8 @@ class _Plugin:
             if self.problem:
                 raise self.problem
             return
-        self.module, self.readers, self.problem, self.stamp = None, {}, None, now
+        self.module, self.problem, self.stamp = None, None, now
+        self.readers, self.operations = {}, {}
         try:
             self._run(packages)
         except Missing as e:
@@ -260,8 +262,8 @@ class _Plugin:
         if self.main != self.path:
             module.__path__ = [self.path]
         sys.modules[modname] = module
-        before = getattr(fp._now, 'readers', None)
-        fp._now.readers = found = []
+        before = getattr(fp._now, 'readers', None), getattr(fp._now, 'operations', None)
+        fp._now.readers, fp._now.operations = found, operations = [], []
         try:
             # (not by an import, which would write a file beside it)
             exec(compile(self.source(), self.main, 'exec', dont_inherit=True), module.__dict__)
@@ -269,11 +271,13 @@ class _Plugin:
             sys.modules.pop(modname, None)
             raise
         finally:
-            fp._now.readers = before
-        if not found:
-            raise Problem('it has no reader (a function with @fp.reader)')
+            fp._now.readers, fp._now.operations = before
+        if not found and not operations:
+            raise Problem('it has no reader or operation (a function with @fp.reader or '
+                          '@fp.operation)')
         self.module = module
         self.readers = {r.name: r for r in found}
+        self.operations = {o.name: o for o in operations}
 
     def digest(self):
         h = hashlib.sha256()
@@ -402,20 +406,87 @@ def add(path):
         return p.id, ''
 
 def load(ident, packages=''):
-    """Runs the plugin's file if needed. Returns (names of its readers as
-    ImportFilePlugin() takes them, problem)."""
+    """Runs the plugin's file if needed. Returns (names of its readers and
+    operations as ImportFilePlugin() and AddOperation() take them, problem)."""
     p = _plugins[ident]
     with p.lock:
         try:
             p.load(packages)
         except Problem as e:
             return [], str(e)
-        return ['%s:%s' % (ident, name) for name in p.readers], ''
+        return ['%s:%s' % (ident, name) for name in [*p.readers, *p.operations]], ''
 
 def path_of(reader):
     """The file of the plugin whose reader this is, or ''."""
     p = _plugins.get(reader.partition(':')[0])
     return p.path if p else ''
+
+def _operation(name, packages, load=True):
+    """(plugin, operation `name`); raises Problem."""
+    ident, _, short = name.partition(':')
+    p = _plugins.get(ident)
+    if p is None:
+        faulty = ''.join('. %s was not loaded: %s' % f for f in _faulty.items())
+        raise Problem("the plugin '%s' is not available%s" % (ident, faulty))
+    with p.lock:
+        if load:
+            try:
+                p.load(packages)
+            except Problem as e:
+                raise Problem("the plugin '%s' could not be loaded: %s" % (p.name, e), e.trace)
+        o = p.operations.get(short)
+        if o is None:
+            raise Problem("the plugin '%s' was not loaded yet" % p.name if p.module is None else
+                          "the plugin '%s' %s has no operation '%s'" % (p.name, p.version, short))
+        return p, o
+
+def operation(name, load, packages=''):
+    """What operation `name` is: (problem, title, description, settings,
+    version and digest of the plugin). `load`: runs the plugin's file if
+    needed."""
+    version = sha256 = ''
+    try:
+        p = _plugins.get(name.partition(':')[0])
+        if p is not None:
+            version, sha256 = p.version, p.sha256 if p.module is not None else p.digest()
+        p, o = _operation(name, packages, load)
+        version, sha256 = p.version, p.sha256
+    except (Problem, OSError) as e:
+        return str(e), '', '', [], version, sha256
+    return '', o.title, o.description, [(s.kind, n, s.label, default, s.options())
+                                        for n, (s, default) in o.settings.items()], \
+        version, sha256
+
+def outputs(name, settings):
+    """(problem, [(name, kind)]) of what operation `name` makes. It was
+    loaded before."""
+    try:
+        p, o = _operation(name, '', False)
+    except Problem as e:
+        return str(e), []
+    try:
+        return '', o.outputs(o.values(settings))
+    except BaseException as e:
+        return '%s: %s' % (o.title, _told(e, p)), []
+
+def calculate(name, settings, data, packages=''):
+    """What read() returns, of operation `name`."""
+    fail = lambda problem, trace='': (problem, [], {}, [], '', '', trace)
+    try:
+        p, o = _operation(name, packages)
+    except Problem as e:
+        return fail(str(e), e.trace)
+    version, sha256 = p.version, p.sha256
+    now = _api()._now
+    before = getattr(now, 'warnings', None)
+    now.warnings = warnings = []
+    try:
+        values = o.values(settings)
+        return '', o.run(values, data), values, warnings, version, sha256, ''
+    except BaseException as e:
+        return fail('%s: %s' % (o.title, _told(e, p)), _trace(e, p))
+    finally:
+        now.warnings = before
 
 def read(reader, filename, encoding, fields, packages=''):
     """Reads `filename`. Returns (problem, [(name, kind, values)], settings,

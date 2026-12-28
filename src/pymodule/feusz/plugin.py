@@ -19,9 +19,10 @@ import math
 import operator
 import threading
 
-__all__ = ["API", "Choice", "DatasetND", "Dataset", "Dataset2D", "DateDataset", "Error", "File",
-           "Integer", "Number", "Switch", "Text", "TextDataset", "TextList", "Value", "reader",
-           "warn"]
+__all__ = ["API", "Choice", "Data", "Data2D", "Data2DOut", "DatasetND", "Dataset", "Dataset2D",
+           "DateDataset", "DateOut", "Error", "File", "Integer", "Number", "Switch", "Text",
+           "TextData", "TextDataset", "TextList", "TextOut", "Value", "VariableOut", "operation",
+           "reader", "warn"]
 
 # The number of this interface: a plugin names the one it is written for
 API = 1
@@ -33,7 +34,8 @@ _DATE_ZERO = datetime.datetime(2009, 1, 1)
 _RESERVED = frozenset(("plugin", "filename", "linked", "encoding", "prefix", "suffix", "renames",
                        "tags", "saved"))
 
-# What is being loaded or run in this thread: .readers and .warnings, lists
+# What is being loaded or run in this thread: .readers, .operations and
+# .warnings, lists
 _now = threading.local()
 
 
@@ -240,6 +242,50 @@ class TextList(Setting):
         return v
 
 
+class _Input(Setting):
+    """A setting that names data of the document. The function gets the data."""
+
+    result = ""
+
+    def __init__(self, label, *, optional=False):
+        super().__init__(label)
+        self.optional = bool(optional)
+
+    def initial(self):
+        return ""
+
+    def check(self, value):
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            raise ValueError("%r is not the name of a dataset" % (value,))
+        return value
+
+    def options(self):
+        return {"optional": self.optional}
+
+
+class Data(_Input):
+    """A dataset of numbers, or an expression of datasets. The function gets a
+    Dataset: `data` and, if there are any, `serr`, `perr` and `nerr` (the last
+    are negative), as arrays that cannot be changed. With `optional` it is None
+    if nothing was chosen."""
+
+    kind, result = "data", "1d"
+
+
+class Data2D(_Input):
+    """A 2D dataset. The function gets a Dataset2D."""
+
+    kind, result = "data2d", "2d"
+
+
+class TextData(_Input):
+    """A dataset of texts. The function gets a TextDataset."""
+
+    kind, result = "textdata", "text"
+
+
 # --------------------------------------------------------------------------
 # Results. Each is given to Feusz as (kind, values): see runtime.cpp's
 # pluginValues()
@@ -437,22 +483,76 @@ def _result(value):
 
 
 # --------------------------------------------------------------------------
-# Readers
+# What an operation makes, told before it is calculated
 
-class Reader:
-    """A reader as Feusz has it."""
+class Output:
+    kind = "1d"
 
-    def __init__(self, function, title, extensions):
+    def __init__(self, name):
+        if not isinstance(name, str) or not name.strip():
+            raise TypeError("an output needs a name, not %r" % (name,))
+        self.name = name
+
+
+class Data2DOut(Output):
+    """An output that is a Dataset2D."""
+
+    kind = "2d"
+
+
+class TextOut(Output):
+    """An output that is a TextDataset."""
+
+    kind = "text"
+
+
+class DateOut(Output):
+    """An output that is a DateDataset."""
+
+    kind = "date"
+
+
+class VariableOut(Output):
+    """An output that is a Value, which becomes a variable. `kind` is that of its
+    value: "number", "text" or "date"."""
+
+    def __init__(self, name, kind="number"):
+        super().__init__(name)
+        if kind not in ("number", "text", "date"):
+            raise TypeError("a variable is a \"number\", a \"text\" or a \"date\", not %r" %
+                            (kind,))
+        self.kind = "value:" + kind
+
+
+def _outputs(given):
+    """[(name, kind)] of outputs as they are declared."""
+    if isinstance(given, (str, Output)):
+        given = [given]
+    out = [o if isinstance(o, Output) else Output(o) for o in given]
+    names = [o.name for o in out]
+    if not out:
+        raise TypeError("an operation needs outputs, such as [\"y\"]")
+    for n in names:
+        if names.count(n) > 1:
+            raise TypeError("there are two outputs named '%s'" % n)
+    return [(o.name, o.kind) for o in out]
+
+
+# --------------------------------------------------------------------------
+# Readers and operations
+
+class _Function:
+    """A function of a plugin as Feusz has it, with its settings."""
+
+    def __init__(self, function, title):
         self.function = function
         self.name = function.__name__
         self.title = title
-        self.extensions = extensions
         self.description = inspect.getdoc(function) or ""
         self.settings = {}  # name: (setting, default)
-        parameters = list(inspect.signature(function, eval_str=True).parameters.values())
-        if not parameters:
-            raise TypeError("%s() needs a parameter for the file" % self.name)
-        for p in parameters[1:]:
+
+    def _take(self, parameters, reserved):
+        for p in parameters:
             if p.kind not in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY):
                 raise TypeError("%s(): each setting needs a parameter of its own, not %s" %
                                 (self.name, p))
@@ -463,7 +563,7 @@ class Reader:
             if not isinstance(setting, Setting):
                 raise TypeError("%s(): %s needs its kind, such as %s: fp.Number(\"...\")" %
                                 (self.name, p.name, p.name))
-            if p.name in _RESERVED:
+            if p.name in reserved:
                 raise TypeError("%s(): a setting cannot be named %s, as an argument of "
                                 "ImportFilePlugin()" % (self.name, p.name))
             try:
@@ -486,14 +586,11 @@ class Reader:
                 raise Error("%s: %s" % (setting.label, e)) from None
         return out
 
-    def read(self, path, encoding, settings):
-        """[(name, kind, values)] of what the function returns."""
-        found = self.function(File(path, encoding), **settings)
+    def results(self, found):
+        """[(name, kind, values)] of what the function returned."""
         if not isinstance(found, dict):
             raise Error("%s() returned %s, not a dict of names and values" %
                         (self.name, "nothing" if found is None else type(found).__name__))
-        if not found:
-            raise Error("There are no data in the file")
         out = []
         for name, value in found.items():
             if not isinstance(name, str) or not name.strip():
@@ -504,6 +601,111 @@ class Reader:
                 raise Error("'%s' cannot be used: %s" % (name, e)) from None
             out.append((name, kind, values))
         return out
+
+
+class Reader(_Function):
+    def __init__(self, function, title, extensions):
+        super().__init__(function, title)
+        self.extensions = extensions
+        parameters = list(inspect.signature(function, eval_str=True).parameters.values())
+        if not parameters:
+            raise TypeError("%s() needs a parameter for the file" % self.name)
+        self._take(parameters[1:], _RESERVED)
+        for name, (setting, _) in self.settings.items():
+            if isinstance(setting, _Input):
+                raise TypeError("%s(): %s cannot be data of the document, which only operations "
+                                "get" % (self.name, name))
+
+    def read(self, path, encoding, settings):
+        """[(name, kind, values)] of what the function returns."""
+        out = self.results(self.function(File(path, encoding), **settings))
+        if not out:
+            raise Error("There are no data in the file")
+        return out
+
+
+def _given(kind, values):
+    """Data of the document (as pluginArray() has them), for a function."""
+    import numpy as np
+
+    def array(a):
+        if a is None:
+            return None
+        # (made of bytes, so it cannot be changed)
+        return np.frombuffer(a[0], dtype=np.float64).reshape(a[1])
+
+    if kind == "text":
+        return TextDataset(values)
+    if kind == "2d":
+        d = Dataset2D.__new__(Dataset2D)
+        (d.data, d.xrange, d.yrange, d.xedge, d.yedge, d.xcent, d.ycent) = (
+            array(values[0]), values[1], values[2], *map(array, values[3:]))
+        return d
+    d = Dataset.__new__(Dataset)
+    d.data, d.serr, d.perr, d.nerr = map(array, values)
+    return d
+
+
+class Operation(_Function):
+    def __init__(self, function, title, outputs):
+        super().__init__(function, title)
+        self._take(inspect.signature(function, eval_str=True).parameters.values(), ())
+        self.declared = outputs if callable(outputs) else _outputs(outputs)
+
+    def outputs(self, settings):
+        """[(name, kind)] of what it makes."""
+        if not callable(self.declared):
+            return self.declared
+        return _outputs(self.declared(settings))
+
+    def run(self, settings, data):
+        """[(name, kind, values)] of what the function returns. `data`:
+        (kind, values) by setting."""
+        given = dict(settings)
+        for name, (setting, _) in self.settings.items():
+            if isinstance(setting, _Input):
+                given[name] = _given(*data[name]) if name in data else None
+                if given[name] is None and not setting.optional:
+                    raise Error("choose data for \"%s\"" % setting.label)
+        found = self.results(self.function(**given))
+        want = dict(self.outputs(settings))
+        for name, kind, values in found:
+            if name not in want:
+                raise Error("%s() returned '%s', which is not among its outputs" %
+                            (self.name, name))
+            is_ = "value:" + values[0] if kind == "value" else kind
+            if want.pop(name) != is_:
+                raise Error("%s() returned '%s' as another kind than its outputs say" %
+                            (self.name, name))
+        if want:
+            raise Error("%s() did not return %s" % (self.name,
+                                                    ", ".join("'%s'" % n for n in want)))
+        return found
+
+
+def _register(kind, f):
+    known = getattr(_now, kind, None)
+    if known is not None:
+        both = known + (getattr(_now, "operations" if kind == "readers" else "readers", None) or [])
+        if any(other.name == f.name for other in both):
+            raise TypeError("there are two %s named %s" % (kind, f.name))
+        known.append(f)
+
+
+def operation(title, *, outputs):
+    """Makes a function an operation, shown as `title`. Its parameters are its
+    settings and data, each with its kind as the annotation. It returns a dict
+    with each of its `outputs`: names of datasets, or Data2DOut, TextOut, DateOut
+    and VariableOut; or a function that gives them for a dict of the settings.
+    What it returns must follow from what it is given, and from nothing else."""
+    if not isinstance(title, str) or not title:
+        raise TypeError("an operation needs a title: @fp.operation(\"Baseline\", outputs=[...])")
+
+    def made(function):
+        _register("operations", Operation(function, title, outputs))
+        return function
+
+    return made
 
 
 def reader(title, *, extensions=()):
@@ -520,12 +722,7 @@ def reader(title, *, extensions=()):
     kinds = [e.lower() for e in extensions]
 
     def made(function):
-        r = Reader(function, title, kinds)
-        readers = getattr(_now, "readers", None)
-        if readers is not None:
-            if any(other.name == r.name for other in readers):
-                raise TypeError("there are two readers named %s" % r.name)
-            readers.append(r)
+        _register("readers", Reader(function, title, kinds))
         return function
 
     return made

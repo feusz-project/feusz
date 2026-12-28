@@ -346,6 +346,36 @@ public:
         throw Error(QStringLiteral("the import plugin '%1' is not available").arg(name));
     }
 
+    // (Feusz, dev_log/plugin_spec_operations.md) Operation `name` ("<plugin's
+    // id>:<operation>") of a plugin of the user's. `load`: its file is run if
+    // that is needed; without, an operation not loaded is a problem, but the
+    // version and digest of the plugin are told.
+    struct PluginOperation {
+        QString title, description, problem;
+        std::vector<PluginField> fields;
+        QString version = {}, sha256 = {};
+    };
+    virtual PluginOperation pluginOperation(const QString& name, bool load) {
+        (void)load;
+        return {{}, {}, QStringLiteral("'%1' needs Python").arg(name), {}};
+    }
+    // What it makes: of a dataset its kind as in PluginOutput, of a variable
+    // "value:number", "value:text" or "value:date". Throws feusz::Error.
+    virtual std::vector<std::pair<QString, QString>> pluginOutputs(const QString& name,
+                                                                   const QVariantMap& settings) {
+        (void)settings;
+        throw Error(QStringLiteral("'%1' needs Python").arg(name));
+    }
+    // Calculates it from `data`, by the settings that name them. Throws
+    // feusz::Error as readWithPlugin().
+    virtual PluginRead calculateWithPlugin(
+        const QString& name, const QVariantMap& settings,
+        const std::map<QString, std::shared_ptr<const Dataset>>& data) {
+        (void)settings;
+        (void)data;
+        throw Error(QStringLiteral("'%1' needs Python").arg(name));
+    }
+
     // The plugin in the file or folder `path`, switched on or not. `run`:
     // its code is run if that is needed (Again: in any case); otherwise only
     // what it says of itself is read. Does not throw.

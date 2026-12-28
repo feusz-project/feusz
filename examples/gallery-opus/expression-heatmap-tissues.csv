@@ -1,0 +1,9 @@
+tissue,tissue_at,mean
+Brain,1,-0.24394
+Heart,2,-0.23807
+Muscle,3,-0.14076
+Liver,4,-0.034892
+Kidney,5,-0.4784
+Lung,6,-0.23698
+Spleen,7,-0.35354
+Skin,8,-0.29887

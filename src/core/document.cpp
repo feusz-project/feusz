@@ -244,6 +244,9 @@ std::unique_ptr<Document> Document::snapshot() const {
         if (e.outOfDate)
             out->m_freshness.emplace(name, e);
     out->m_pluginValues = m_pluginValues;
+    out->m_pluginsWait = m_pluginsWait;
+    out->m_waitForRun = m_waitForRun;
+    out->m_keptRuns = m_keptRuns;
     copyTree(*m_root, *out->m_root, out.get());
     out->m_savedOffset = m_savedOffset;
     out->m_evaluationEpoch = m_evaluationEpoch;
@@ -924,6 +927,24 @@ std::shared_ptr<const AnalysisResult> Document::analysisResult(const QString& na
             result = a->results;
         uses = frame.uses;
     }
+    if (const auto kept = m_keptRuns.find(key); !result && kept != m_keptRuns.end()) {
+        UsesFrame frame(this, true);
+        addUse(datasetUse(key));
+        const DataScopeGuard top{QString()};
+        if (inputDigests(*a, kept->second.inputs) == kept->second.inputs)
+            result = kept->second.result;
+        uses += frame.uses;
+    }
+    if (!result && m_trusted && (m_pluginsWait || m_waitForRun.contains(key)) &&
+        isUserKind(a->kind)) {
+        auto waits = std::make_shared<AnalysisResult>();
+        waits->waits = true;
+        waits->log << (m_waitForRun.contains(key)
+                           ? QStringLiteral("operation '%1' has to be calculated again").arg(key)
+                           : QStringLiteral("operation '%1' is being calculated").arg(key));
+        uses.insert(datasetUse(key));
+        result = waits;
+    }
     if (!result) {
         // (also by what the saved results were calculated from: they are used
         // again if that is as it was)
@@ -1033,6 +1054,89 @@ QVariantMap Document::inputDigests(const Analysis& a, const QVariantMap& inputs)
         out[use] = digest;
     }
     return out;
+}
+
+Document::AnalysisRun Document::currentRun(const QString& name) const {
+    const Analysis* a = analysis(name);
+    if (!a)
+        return {};
+    const QString key = datapath::canonical(name);
+    const auto result = analysisResult(key);
+    const auto it = m_analysisResults.find(key);
+    const DataScopeGuard top{QString()};
+    return {result, digestsOf(key, *a, it == m_analysisResults.end() ? Uses() : it->second.uses)};
+}
+
+void Document::setPluginsWait(bool wait) {
+    if (std::exchange(m_pluginsWait, wait) == wait)
+        return;
+    Uses changed;
+    for (const auto& [name, e] : m_analysisResults)
+        if (e.result && e.result->waits)
+            changed.insert(datasetUse(name));
+    if (!changed.isEmpty())
+        forgetUses(changed);
+}
+
+QStringList Document::waitingOperations() const {
+    QStringList out;
+    if (!m_pluginsWait || !m_trusted)
+        return out;
+    for (const auto& [name, part] : m_parts)
+        if (const auto* a = std::get_if<Analysis>(&part);
+            a && !a->manual && isUserKind(a->kind) && !m_waitForRun.contains(name) &&
+            analysisResult(name)->waits)
+            out << name;
+    return out;
+}
+
+void Document::setWaitsForRun(const QString& name, bool waits) {
+    if (m_waitForRun.contains(name) == waits)
+        return;
+    if (waits)
+        m_waitForRun.insert(name);
+    else
+        m_waitForRun.remove(name);
+    forgetUses({datasetUse(name)});
+}
+
+bool Document::waitsForRun(const QString& name) const {
+    const Analysis* a = m_waitForRun.contains(name) ? analysis(name) : nullptr;
+    return a && !a->manual && m_trusted && isUserKind(a->kind) && analysisResult(name)->waits;
+}
+
+void Document::letPluginsRun() {
+    const QSet<QString> names = std::exchange(m_waitForRun, {});
+    Uses changed;
+    for (const QString& name : names)
+        changed.insert(datasetUse(name));
+    if (!changed.isEmpty())
+        forgetUses(changed);
+    setPluginsWait(false);
+}
+
+void Document::keepResult(const QString& name, AnalysisRun run) {
+    m_keptRuns[name] = std::move(run);
+    forgetUses({datasetUse(name)});
+}
+
+void Document::forgetFailedResults() {
+    Uses changed;
+    for (auto it = m_keptRuns.begin(); it != m_keptRuns.end();) {
+        if (it->second.result->ok) {
+            ++it;
+            continue;
+        }
+        changed.insert(datasetUse(it->first));
+        it = m_keptRuns.erase(it);
+    }
+    if (!changed.isEmpty())
+        forgetUses(changed);
+}
+
+void Document::tellResults() {
+    emit aboutToChange();
+    emit changed();
 }
 
 bool Document::outOfDate(const QString& name) const {

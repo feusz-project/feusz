@@ -593,7 +593,9 @@ bool ExportDialog::exportPages() {
         bool complete = false;
     };
     Outcome outcome;
-    std::shared_ptr<const Document> copy = m_doc->snapshot();
+    const std::shared_ptr<Document> own = m_doc->snapshot();
+    own->letPluginsRun();
+    const std::shared_ptr<const Document> copy = own;
     QStringList pagePaths;
     for (const Widget* page : pages)
         pagePaths << page->path();

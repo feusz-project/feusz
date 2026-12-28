@@ -192,6 +192,7 @@ public:
     VariablesPane* variablesPane() const;
     FunctionsPane* functionsPane() const;
     AnalysisPane* analysisPane() const;
+    OperationRunner& operations() const { return m_session->operations(); }
     ColorsPane* colorsPane() const;
     // (plan §7.6) function `name` plotted, or its equation written, in the
     // graph chosen, or in a new one

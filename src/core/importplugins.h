@@ -67,6 +67,11 @@ struct UserPlugin {
     QString problem, traceback, command;
     // empty if it was not loaded; `name` is "<id>:<reader>"
     std::vector<ImportPluginInfo> readers;
+    // its operations, `name` as AddOperation() takes it
+    struct Operation {
+        QString name, title, description;
+    };
+    std::vector<Operation> operations = {};
 };
 
 // The plugins Feusz reads, as Veusz registers them (importpluginregistry;

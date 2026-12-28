@@ -210,10 +210,13 @@ feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
   too. **Cancel** stops one that takes too long. After more than two seconds
   the file is read again only when you press **Read** or **Import**.
   Single values of the file become variables, linked to it as the datasets are.
+  A plugin can also add operations to **New** in the Analysis mode. Their results
+  are saved in the document, so it opens the same without the plugin.
   [Writing a plugin](plugins.md) has an example to copy.
 - `--use-plugin` uses such a plugin, a Python file or folder, for this
   run, as `ImportFilePlugin('<id>:<reader>', …)`
-  in documents names it. In a document it runs only if you trust that. In Python,
+  in documents names it, or `AddOperation('b', '<id>:<operation>', {…})`.
+  In a document it runs only if you trust that. In Python,
   `feusz.load_plugin(file)` does the same. If Feusz ended while a plugin was
   running, it says so at the next start; `--no-plugins` uses none.
 - Plugins written for Veusz are not loaded (`--veusz-plugin` is accepted, and

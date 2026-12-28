@@ -2475,3 +2475,15 @@ approved it as the base from here on.
 - Results of another version of the plugin than the one that is there are kept, with
   a warning, until the operation is run or something it uses changes.
 - Not yet in the window (step 3).
+
+## 2026-12-28: operation plugins, steps 3 and 4
+
+- Operations of plugins are under New in the Analysis mode, below those of Feusz. The
+  Plugins tab of the preferences lists them.
+- They are calculated on another thread. Meanwhile what uses them says so, and Stop
+  ends it. One that took more than 2 seconds, or was stopped, waits for Calculate, and
+  is counted by the button in the status bar.
+- Calculate also works for automatic operations of plugins, to use a new version.
+- Exporting and printing calculate what is missing.
+- The manual page on plugins has a part on operations, with the example
+  `examples/plugins/baseline`. A test runs it.

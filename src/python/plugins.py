@@ -349,7 +349,7 @@ def use(paths):
 def about(path, run, again, packages=''):
     """What the window shows of the plugin in `path`, switched on or not:
     (id, name, version, problem, traceback, command to install what is
-    missing, readers). `run`: also runs its file if needed, `again` in any
+    missing, readers, operations). `run`: also runs its file if needed, `again` in any
     case; otherwise the readers are those of before."""
     key = _same(path)
     with _lock:
@@ -373,13 +373,14 @@ def about(path, run, again, packages=''):
     except Exception as e:
         problem = Problem('%s: %s' % (type(e).__name__, e))
     if p is None:
-        return '', '', '', str(problem), '', '', []
+        return '', '', '', str(problem), '', '', [], []
     readers = [('%s:%s' % (p.id, r.name), r.title, r.description, list(r.extensions),
                 [(s.kind, name, s.label, default, s.options())
                  for name, (s, default) in r.settings.items()])
                for r in p.readers.values()]
     return (p.id, p.name, p.version, str(problem) if problem else '',
-            getattr(problem, 'trace', ''), getattr(problem, 'command', ''), readers)
+            getattr(problem, 'trace', ''), getattr(problem, 'command', ''), readers,
+            [('%s:%s' % (p.id, o.name), o.title, o.description) for o in p.operations.values()])
 
 def add(path):
     """Makes the plugin in `path` known, without running it. Returns

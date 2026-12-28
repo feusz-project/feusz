@@ -166,6 +166,12 @@ The plan is `project_plan.md`; what was built when is in
   `resultsHold()`, else calculates; the document is not changed by that, so what is
   saved comes from `analysisToSave()`. `outputsOf()` tells what an operation makes
   also without its kind, by `AnalysisResult::made`.
+- **Operations of plugins in the window**: `Document::setPluginsWait()` makes
+  `analysisResult()` give `waits` instead of calculating. `OperationRunner`, one a
+  session and made before the views, calculates `waitingOperations()` on a copy and
+  gives the results with `keepResult()`, outside the undo steps. They hold while the
+  digests do, so undoing finds them again. `tellResults()` sends `changed()` without
+  a new `changeset()`. A copy that has to be complete calls `letPluginsRun()`.
 - **A plugin's code in the window** runs on a thread with a `CancelScope`;
   `stopCancelledPlugins()` raises `KeyboardInterrupt` there after its flag was set.
   Code in C hears of it only at its end, so nobody waits for such a thread:

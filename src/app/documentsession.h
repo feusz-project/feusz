@@ -8,6 +8,8 @@
 #include "core/commandinterface.h"
 #include "core/document.h"
 
+#include "operationrunner.h"
+
 #include <QPointer>
 #include <QWidget>
 
@@ -28,6 +30,7 @@ public:
     Document& document() { return *m_doc; }
     const Document& document() const { return *m_doc; }
     CommandInterface& commands() { return *m_ci; }
+    OperationRunner& operations() { return *m_operations; }
 
     // `widget`, deleted when the session closes. Widgets are deleted in
     // the reverse of the order they were bound in: bind what others use
@@ -51,6 +54,7 @@ public:
 private:
     std::unique_ptr<Document> m_doc;
     std::unique_ptr<CommandInterface> m_ci;
+    std::unique_ptr<OperationRunner> m_operations;
     std::vector<QPointer<QWidget>> m_bound;
 };
 

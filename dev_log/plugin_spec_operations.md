@@ -1,7 +1,7 @@
 # Operation and command plugins
 
 Written by Opus on 2026-12-28, after import plugins (`plugin_spec.md`) were built.
-**Agreed by the owner on 2026-12-28, as proposed. Steps 1 and 2 are built.** The file, its block,
+**Agreed by the owner on 2026-12-28, as proposed. Steps 1 to 4 are built.** The file, its block,
 settings, loading, trust and the Plugins tab are those of import plugins and are not
 repeated here. Where this differs from the three proposals, this page counts.
 
@@ -76,7 +76,10 @@ too: without the plugin nothing else tells them.
   results have no values, and what uses them says that it is being calculated.
 - An automatic operation runs a moment after a change. If it takes more than 2
   seconds, it waits for Run, and says so. This is the rule of the import dialog.
-- An export waits for what is being calculated.
+- An export waits for what is being calculated: its copy of the document calculates
+  it.
+- In the console of the window, results may not be there right after a change:
+  `RunOperation('b1')` calculates at once.
 
 This is the hard part: Feusz' own operations are calculated at the moment their
 values are asked for, also while drawing. A plugin may take minutes there.
@@ -95,8 +98,10 @@ does not mention it.
 2. **`fp.operation`**, for scripts, the command line and documents (done,
    2026-12-28). *Accepted when* a figure opens and exports the same without the plugin, and a changed input there
    gives an error.
-3. **The Analysis mode**: New, the settings, running in the background, Cancel.
-4. **The manual**, with an example a test runs.
+3. **The Analysis mode**: New, the settings, running in the background, Stop (done,
+   2026-12-28).
+4. **The manual**, with an example a test runs (done, 2026-12-28:
+   `examples/plugins/baseline`).
 5. **Commands**, if wanted.
 
 ## Decided by the owner

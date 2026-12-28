@@ -6,7 +6,8 @@
 namespace feusz::app {
 
 DocumentSession::DocumentSession(std::unique_ptr<Document> doc)
-    : m_doc(std::move(doc)), m_ci(std::make_unique<CommandInterface>(*m_doc)) {}
+    : m_doc(std::move(doc)), m_ci(std::make_unique<CommandInterface>(*m_doc)),
+      m_operations(std::make_unique<OperationRunner>(m_doc.get())) {}
 
 DocumentSession::~DocumentSession() { close(); }
 
@@ -19,6 +20,7 @@ void DocumentSession::close() {
         delete w.data();
     }
     m_ci.reset();
+    m_operations.reset();
 }
 
 int DocumentSession::openCount() const {

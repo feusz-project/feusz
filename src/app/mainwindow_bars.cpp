@@ -501,6 +501,10 @@ void MainWindow::createToolbars() {
     newIn(Mode::Variables, "NewVariable", tr("Variable"));
     newIn(Mode::Functions, "NewFunction", tr("Function"));
     connect(newParts, &QMenu::aboutToShow, this, [this, newParts] {
+        if (newParts->property("feuszFilled").toBool()) {
+            m_analysis->addUserKinds(newParts);
+            return;
+        }
         const qsizetype before = newParts->actions().size();
         for (const AnalysisPane::NewGroup& g : AnalysisPane::newGroups()) {
             if (newParts->property("feuszFilled").toBool())
@@ -917,8 +921,10 @@ void MainWindow::updateBar() {
     m_showEquation->setEnabled(m_mode == Mode::Functions && m_functions->isFunction());
     m_fitFunction->setEnabled(m_mode == Mode::Functions && m_functions->canFit());
     const Analysis* a = m_mode == Mode::Analysis ? doc.analysis(m_analysis->current()) : nullptr;
-    m_calculate->setEnabled(a && a->manual);
-    m_calculate->setToolTip(a && !a->manual
+    // (one of a plugin also to use another version of that)
+    const bool can = a && (a->manual || isUserKind(a->kind));
+    m_calculate->setEnabled(can);
+    m_calculate->setToolTip(a && !can
                                 ? tr("It is calculated again whenever something it uses changes")
                                 : tr("Calculate the operation shown again"));
     m_calculate->setStatusTip(m_calculate->toolTip());
@@ -1218,11 +1224,21 @@ void MainWindow::showValue(const QString& name) {
 
 // --- what is out of date ---
 
+namespace {
+
+// Whether the user has to calculate operation `name`
+bool toCalculate(const Document& doc, const QString& name) {
+    const Analysis* a = doc.analysis(name);
+    return a && (a->manual ? doc.outOfDate(name) : doc.waitsForRun(name));
+}
+
+} // namespace
+
 QStringList MainWindow::outOfDateOperations() const {
     // (only those the user calculates: the others follow by themselves)
     QStringList out;
     for (const auto& [name, part] : document()->parts())
-        if (const auto* a = std::get_if<Analysis>(&part); a && a->manual && document()->outOfDate(name))
+        if (const auto* a = std::get_if<Analysis>(&part); a && toCalculate(*document(), name))
             out << name;
     return out;
 }
@@ -1242,7 +1258,9 @@ QStringList MainWindow::partProblems(Mode mode) const {
             if (seen.contains(used))
                 continue;
             seen << used;
-            if (doc.analysis(used) ? !doc.hasResult(used) : waits(used, seen))
+            if (doc.analysis(used)
+                    ? !doc.hasResult(used) || doc.analysisResult(used)->waits || waits(used, seen)
+                    : waits(used, seen))
                 return true;
         }
         return false;
@@ -1252,8 +1270,10 @@ QStringList MainWindow::partProblems(Mode mode) const {
         QString problem;
         if (const auto* a = std::get_if<Analysis>(&part); a && mode == Mode::Analysis) {
             // (those the user calculates are told as out of date)
+            QStringList seen{name};
             if (!a->manual && doc.hasResult(name))
-                if (const auto r = doc.analysisResult(name); !r->ok)
+                if (const auto r = doc.analysisResult(name);
+                    !r->ok && !r->waits && !waits(name, seen))
                     problem = r->problem();
         } else if (const auto* v = std::get_if<Variable>(&part);
                    v && mode == Mode::Variables && v->from.isEmpty()) {
@@ -1313,7 +1333,7 @@ void addOperationsUsed(const Document& doc, const QString& name, QStringList& se
         if (seen.contains(used))
             continue;
         seen << used;
-        if (const Analysis* a = doc.analysis(used); a && a->manual)
+        if (const Analysis* a = doc.analysis(used); a && (a->manual || doc.waitsForRun(used)))
             out << used;
         else
             addOperationsUsed(doc, used, seen, out);
@@ -1341,7 +1361,9 @@ void MainWindow::calculateAll() {
             if (any([&](const QString& n) { return failed.contains(n) || left.contains(n); })) {
                 left << name;
                 more = true;
-            } else if (!any([&](const QString& n) { return document()->outOfDate(n); })) {
+            } else if (!any([&](const QString& n) {
+                           return document()->outOfDate(n) || document()->waitsForRun(n);
+                       })) {
                 next = name;
                 break;
             }
@@ -1363,7 +1385,7 @@ void MainWindow::calculateAll() {
             break;
         case AnalysisPane::Outcome::Done:
             // (still old, as if it changed what it uses: not again and again)
-            if (document()->outOfDate(next)) {
+            if (toCalculate(*document(), next)) {
                 if (failed.isEmpty())
                     why = tr("It is out of date again once calculated");
                 failed << next;

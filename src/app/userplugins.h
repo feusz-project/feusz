@@ -39,6 +39,8 @@ public:
     std::vector<UserPlugin> plugins() const;
     // The reader named so, and the file of its plugin; null if not in use
     const ImportPluginInfo* reader(const QString& name, QString* file = nullptr) const;
+    // What operation `name` is called; empty if it is not one in use
+    QString operationTitle(const QString& name) const;
     // What was found when loading the plugin (it is kept for the next start)
     void update(const UserPlugin& plugin);
     // Loads those not loaded since they changed, on a thread

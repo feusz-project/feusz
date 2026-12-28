@@ -14783,6 +14783,174 @@ private slots:
     // dev_log/plugin_spec.md, step 3: a plugin switched on in the preferences,
     // its reader in the import dialog with a preview made on a thread, and
     // what a faulty or a slow one does
+    // Operations of the user's plugins: made from the menus, calculated on
+    // another thread, stopped, and only when asked if they take long
+    void operationPlugins() {
+#ifndef FEUSZ_WITH_PYTHON
+        QSKIP("Feusz was built without Python");
+#else
+        using feusz::Analysis;
+        using feusz::app::AnalysisPane;
+        using feusz::app::LatestWork;
+        using feusz::app::UserPlugins;
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString file = tmp.filePath(QStringLiteral("p.py"));
+        const auto write = [&](const char* version, int factor) {
+            QFile f(file);
+            const QByteArray text = QByteArray(R"(# /// script
+# [tool.feusz]
+# id = "gui.op"
+# name = "Tests"
+# version = "%1"
+# api = 1
+# ///
+import time
+import feusz.plugin as fp
+
+@fp.operation("Times", outputs=["y", fp.VariableOut("n")])
+def times(y: fp.Data("Data"), wait: fp.Number("Wait") = 0, loop: fp.Switch("Loop") = False):
+    """Data times a number."""
+    time.sleep(wait)
+    while loop:
+        pass
+    return {"y": y.data * %2, "n": fp.Value(len(y.data))}
+)").replace("%1", version).replace("%2", QByteArray::number(factor));
+            if (!f.open(QIODevice::WriteOnly) || f.write(text) != text.size())
+                qFatal("cannot write");
+        };
+        write("1.0", 2);
+        const QString kind = QStringLiteral("gui.op:times");
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        UserPlugins::instance().setEnabled({file}, {file});
+        const auto off = qScopeGuard([] { UserPlugins::instance().setEnabled({}, {}); });
+        // (loaded here, and not by the window's own thread: Python may need
+        // long to start)
+        UserPlugins::instance().update(feusz::expressionEvaluator()->userPlugin(
+            file, feusz::ExpressionEvaluator::PluginRun::IfNeeded));
+        QCOMPARE(UserPlugins::instance().plugins().front().problem, QString());
+        QCOMPARE(UserPlugins::instance().operationTitle(kind), QStringLiteral("Times"));
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        ci.SetData(QStringLiteral("x"), QVariantList{1.0, 2.0, 3.0});
+        const auto values = [&](const char* name) {
+            const auto ds = doc.evaluated(QLatin1String(name));
+            const auto* d = dynamic_cast<const feusz::Dataset1D*>(ds.get());
+            return d ? QVector<double>(d->data().begin(), d->data().end()) : QVector<double>();
+        };
+
+        // made from the menu, each time it is shown
+        w.setMode(MainWindow::Mode::Analysis);
+        AnalysisPane* pane = w.analysisPane();
+        QMenu* menu = pane->findChild<QPushButton*>(QStringLiteral("NewPart"))->menu();
+        for (int i = 0; i < 2; ++i)
+            emit menu->aboutToShow();
+        const auto actions = menu->findChildren<QAction*>(QStringLiteral("NewOperation") + kind) +
+                             pane->findChildren<QAction*>(QStringLiteral("NewOperation") + kind);
+        QCOMPARE(QSet<QAction*>(actions.begin(), actions.end()).size(), 1);
+        actions.first()->trigger();
+        QVERIFY2(pane->current() == QStringLiteral("times1"), qPrintable(pane->problem() + pane->names().join(QLatin1Char(' '))));
+        QVERIFY(pane->problem().contains(QStringLiteral("choose data for \"Data\"")));
+        QVERIFY(pane->findChild<QWidget*>(QStringLiteral("AnalysisFields")));
+        const auto set = [&](const QVariantMap& settings) {
+            QVariantMap all{{QStringLiteral("y"), QStringLiteral("x")}};
+            all.insert(settings);
+            ci.AddOperation(QStringLiteral("times1"), kind, all, QStringLiteral("auto"));
+        };
+        set({});
+        QCOMPARE(values("times1/y"), (QVector<double>{2, 4, 6}));
+        QCOMPARE(pane->problem(), QString());
+        if (const QString to = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !to.isEmpty()) {
+            QTest::qWait(200);
+            w.grab().save(QFileInfo(to).path() + QStringLiteral("/operation.png"));
+        }
+
+        // on another thread: no values meanwhile, and what uses it says why
+        auto* state = pane->findChild<QLabel*>(QStringLiteral("AnalysisState"));
+        auto* stop = pane->findChild<QPushButton*>(QStringLiteral("AnalysisStop"));
+        auto* stale = w.findChild<QToolButton*>(QStringLiteral("OutOfDate"));
+        QVERIFY(state && stop && stale);
+        LatestWork::setWait(0);
+        const auto back = qScopeGuard([] { LatestWork::setWait(-1); });
+        set({{QStringLiteral("wait"), 0.5}});
+        QVERIFY(values("times1/y").isEmpty());
+        QVERIFY(doc.evaluationProblem(QStringLiteral("times1/y"))
+                    .contains(QStringLiteral("is being calculated")));
+        QTRY_VERIFY(state->text().contains(QStringLiteral("Being calculated")));
+        QVERIFY(stop->isVisible());
+        QCOMPARE(pane->problem(), QString());
+        // (a copy to export calculates it)
+        {
+            const auto copy = doc.snapshot();
+            copy->letPluginsRun();
+            QVERIFY(copy->analysisResult(QStringLiteral("times1"))->ok);
+        }
+        QTRY_COMPARE(values("times1/y"), (QVector<double>{2, 4, 6}));
+        QTRY_VERIFY(!stop->isVisible());
+        // what was calculated before is used again
+        ci.SetData(QStringLiteral("x"), QVariantList{5.0});
+        QVERIFY(values("times1/y").isEmpty());
+        doc.undo();
+        QCOMPARE(values("times1/y"), (QVector<double>{2, 4, 6}));
+
+        // one that takes long waits for the user after that
+        w.operations().setLongest(200);
+        ci.SetData(QStringLiteral("x"), QVariantList{1.0, 1.0});
+        QTRY_COMPARE(values("times1/y"), (QVector<double>{2, 2}));
+        QVERIFY(!doc.waitsForRun(QStringLiteral("times1")));
+        ci.SetData(QStringLiteral("x"), QVariantList{7.0});
+        QVERIFY(doc.waitsForRun(QStringLiteral("times1")));
+        QTRY_VERIFY(state->text().contains(QStringLiteral("It takes long")));
+        QTRY_VERIFY(stale->isVisible());
+        QVERIFY(!stop->isVisible());
+        QCOMPARE(pane->calculate(), AnalysisPane::Outcome::Done);
+        QCOMPARE(values("times1/y"), (QVector<double>{14}));
+        QTRY_VERIFY(!stale->isVisible());
+
+        // stopped
+        ci.RemovePart(QStringLiteral("times1"));
+        ci.AddOperation(QStringLiteral("endless"), kind,
+                        {{QStringLiteral("y"), QStringLiteral("x")}, {QStringLiteral("loop"), true}});
+        pane->select(QStringLiteral("endless"));
+        QTRY_VERIFY(stop->isVisible());
+        QTRY_COMPARE(w.operations().running(), QStringLiteral("endless"));
+        stop->click();
+        QVERIFY(doc.waitsForRun(QStringLiteral("endless")));
+        QTRY_VERIFY(!stop->isVisible());
+        ci.RemovePart(QStringLiteral("endless"));
+
+        // saved results of another version are shown, and told
+        LatestWork::setWait(-1);
+        ci.AddOperation(QStringLiteral("a"), kind, {{QStringLiteral("y"), QStringLiteral("x")}});
+        QCOMPARE(values("a/y"), (QVector<double>{14}));
+        const QString saved = tmp.filePath(QStringLiteral("a.fsz"));
+        feusz::saveDocumentFile(doc, saved);
+        write("2.0", 3);
+        QVERIFY(feusz::analysisKind(kind, true));
+        doc.setModified(false); // (else it asks)
+        QVERIFY(w.openFile(saved, false));
+        feusz::Document& opened = *w.document();
+        opened.setTrusted(true);
+        w.setMode(MainWindow::Mode::Analysis);
+        pane = w.analysisPane();
+        pane->select(QStringLiteral("a"));
+        state = pane->findChild<QLabel*>(QStringLiteral("AnalysisState"));
+        QTRY_VERIFY2(state->text().contains(QStringLiteral("version 2.0 is there now")),
+                     qPrintable(state->text()));
+        const auto first = [&] {
+            const auto ds = opened.evaluated(QStringLiteral("a/y"));
+            const auto* d = dynamic_cast<const feusz::Dataset1D*>(ds.get());
+            return d && !d->data().empty() ? d->data()[0] : -1;
+        };
+        QCOMPARE(first(), 14.0);
+        QCOMPARE(pane->calculate(), AnalysisPane::Outcome::Done);
+        QCOMPARE(first(), 21.0);
+        QTRY_VERIFY(!state->text().contains(QStringLiteral("version")));
+#endif
+    }
+
     void userPlugins() {
 #ifndef FEUSZ_WITH_PYTHON
         QSKIP("Feusz was built without Python");

@@ -137,6 +137,8 @@ struct LatestWork::Job {
 
 void LatestWork::setWait(int ms) { g_latestWait = ms; }
 
+int LatestWork::moment() { return g_latestWait; }
+
 LatestWork::~LatestWork() {
     cancel();
     for (QThread* worker : std::exchange(m_workers, {})) {

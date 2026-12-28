@@ -128,6 +128,24 @@ class Plugins(unittest.TestCase):
             sys.dont_write_bytecode = writes
         self.assertGreater(read_foo(fp.File(file), channel=2)["counts"].data[0], 0)
 
+        # the operation, on what was read
+        folder = os.path.join(EXAMPLES, "baseline")
+        name = "example.baseline:straight"
+        self.assertEqual(feusz.load_plugin(os.path.join(folder, "baseline.py")), [name])
+        settings = {"x": "wavelength", "y": "counts", "left": 690, "right": 698}
+        doc.AddOperation("b", name, settings)
+        x, y = (np.array(doc.GetData(n)[0]) for n in ("wavelength", "counts"))
+        self.assertTrue(x.min() <= 690 and x.max() >= 698)
+        ends = np.interp([690, 698], x, y)
+        line = ends[0] + (x - 690) * (ends[1] - ends[0]) / 8
+        np.testing.assert_allclose(doc.GetData("b/baseline")[0], line)
+        np.testing.assert_allclose(doc.GetData("b/corrected")[0], y - line)
+        np.testing.assert_array_equal(doc.GetData("b/corrected")[1], doc.GetData("counts")[1])
+        self.assertAlmostEqual(doc.GetVariable("b/area"), np.trapezoid(y - line, x))
+        doc.AddOperation("b", name, {**settings, "right": 690})
+        with self.assertRaisesRegex(RuntimeError, "The two positions are the same$"):
+            doc.RunOperation("b")
+
     def test_spa(self):
         """examples/plugins/Thermo_Scientific: its real file."""
         folder = os.path.join(EXAMPLES, "Thermo_Scientific")

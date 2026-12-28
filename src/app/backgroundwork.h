@@ -46,6 +46,7 @@ public:
     bool isRunning() const { return m_job != nullptr; }
     // how long start() waits (ms; -1: to the end). Default 60
     static void setWait(int ms);
+    static int moment();
 
 private:
     struct Job;

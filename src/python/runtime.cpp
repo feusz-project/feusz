@@ -1580,6 +1580,14 @@ public:
                 info.fields.push_back(userField(s));
             out.readers.push_back(std::move(info));
         }
+        QVariantList operations;
+        pySequence(p.value(7), &operations);
+        for (const QVariant& entry : operations) {
+            QVariantList o;
+            pySequence(entry, &o);
+            out.operations.push_back(
+                {o.value(0).toString(), o.value(1).toString(), o.value(2).toString()});
+        }
         return out;
     }
 

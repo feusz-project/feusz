@@ -37,6 +37,7 @@ struct AnalysisResult {
     // kind is not there; else empty.
     QMap<QString, QString> made;
     QStringList log;   // why it failed, and what it tells
+    bool waits = false; // (not ok) it was not calculated: Document::setPluginsWait()
     QString problem() const { return log.join(QStringLiteral("; ")); }
 };
 

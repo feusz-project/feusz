@@ -244,6 +244,8 @@ void PluginsPage::showDetails() {
         lines << tr("Problem: %1").arg(p.problem);
     for (const ImportPluginInfo& r : p.readers)
         lines << tr("Reads: %1 %2").arg(r.title, r.extensions.join(QLatin1Char(' '))).trimmed();
+    for (const UserPlugin::Operation& o : p.operations)
+        lines << tr("Calculates: %1").arg(o.title);
     m_command->setText(p.command);
     m_command->setCursorPosition(0);
     m_details->setText(lines.join(QLatin1Char('\n')));

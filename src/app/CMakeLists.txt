@@ -46,6 +46,7 @@ add_library(feusz_gui STATIC
     importdialog.h importdialog.cpp
     importplugintab.h importplugintab.cpp
     userplugins.h userplugins.cpp
+    operationrunner.h operationrunner.cpp
     pluginspage.h pluginspage.cpp
     importtreemodel.h importtreemodel.cpp
     settingicons.h settingicons.cpp

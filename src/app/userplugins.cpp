@@ -119,7 +119,13 @@ QJsonObject toJson(const UserPlugin& p, const QString& stamp) {
                                 QJsonArray::fromStringList(r.extensions)},
                                {QStringLiteral("settings"), fields}};
     }
-    return {{QStringLiteral("path"), p.path},       {QStringLiteral("id"), p.id},
+    QJsonArray operations;
+    for (const UserPlugin::Operation& o : p.operations)
+        operations << QJsonObject{{QStringLiteral("name"), o.name},
+                                  {QStringLiteral("title"), o.title},
+                                  {QStringLiteral("description"), o.description}};
+    return {{QStringLiteral("operations"), operations},
+            {QStringLiteral("path"), p.path},       {QStringLiteral("id"), p.id},
             {QStringLiteral("name"), p.name},       {QStringLiteral("version"), p.version},
             {QStringLiteral("stamp"), stamp},       {QStringLiteral("readers"), readers}};
 }
@@ -143,6 +149,10 @@ UserPlugin pluginFromJson(const QJsonObject& o) {
             info.fields.push_back(fieldFromJson(f.toObject()));
         p.readers.push_back(std::move(info));
     }
+    for (const QJsonValue& v : o[QStringLiteral("operations")].toArray())
+        p.operations.push_back({v[QStringLiteral("name")].toString(),
+                                v[QStringLiteral("title")].toString(),
+                                v[QStringLiteral("description")].toString()});
     return p;
 }
 
@@ -252,6 +262,15 @@ const ImportPluginInfo* UserPlugins::reader(const QString& name, QString* file) 
     return nullptr;
 }
 
+QString UserPlugins::operationTitle(const QString& name) const {
+    for (const QString& f : enabled())
+        if (const Known* k = known(f))
+            for (const UserPlugin::Operation& o : k->plugin.operations)
+                if (o.name == name)
+                    return o.title;
+    return {};
+}
+
 UserPlugins::Known* UserPlugins::known(const QString& file) const {
     load();
     for (Known& k : m_known)
@@ -269,10 +288,13 @@ void UserPlugins::update(const UserPlugin& plugin) {
     };
     const QByteArray before = told(*k);
     std::vector<ImportPluginInfo> readers = std::move(k->plugin.readers);
+    std::vector<UserPlugin::Operation> operations = std::move(k->plugin.operations);
     k->plugin = plugin;
     // (one with a mistake just made keeps its settings in the dialog)
-    if (!plugin.problem.isEmpty())
+    if (!plugin.problem.isEmpty()) {
         k->plugin.readers = std::move(readers);
+        k->plugin.operations = std::move(operations);
+    }
     if (k->plugin.name.isEmpty())
         k->plugin.name = QFileInfo(plugin.path).fileName();
     k->stamp = plugin.problem.isEmpty() ? stamp(plugin.path) : QString();
@@ -316,13 +338,17 @@ void UserPlugins::load() const {
         return;
     for (const QJsonValue& v : QJsonDocument::fromJson(f.readAll()).array())
         if (UserPlugin p = pluginFromJson(v.toObject()); !p.path.isEmpty())
-            m_known.push_back({std::move(p), v[QStringLiteral("stamp")].toString()});
+            // (loaded again if kept by a version that knew no operations)
+            m_known.push_back({std::move(p), v[QStringLiteral("operations")].isArray()
+                                                 ? v[QStringLiteral("stamp")].toString()
+                                                 : QString()});
 }
 
 void UserPlugins::save() const {
     QJsonArray all;
     for (const Known& k : m_known)
-        if (!k.plugin.readers.empty() && QFileInfo::exists(k.plugin.path))
+        if ((!k.plugin.readers.empty() || !k.plugin.operations.empty()) &&
+            QFileInfo::exists(k.plugin.path))
             all << toJson(k.plugin, k.stamp);
     // (only a help for the next start)
     QDir().mkpath(dataFolder());

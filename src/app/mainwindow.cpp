@@ -462,6 +462,8 @@ void MainWindow::createDocks() {
     m_analysis->setFitSettings([this] { return fitSettings({}); });
     connect(m_analysis, &AnalysisPane::editDatasetRequested, this, &MainWindow::recreateDataset);
     connectPane(m_analysis);
+    m_analysis->setRunner(&m_session->operations());
+    connect(m_analysis, &AnalysisPane::madeFromMenu, this, [this] { setMode(Mode::Analysis); });
     m_colors = new ColorsPane(document());
     m_modes->addWidget(m_colors);
     connectPane(m_colors);
@@ -3222,7 +3224,9 @@ QString MainWindow::printPages(QPagedPaintDevice& device, const std::vector<int>
     QStringList paths;
     for (const auto& [page, list] : drawn)
         paths << all[size_t(page)]->path();
-    const std::shared_ptr<const Document> copy = document()->snapshot();
+    const std::shared_ptr<Document> own = document()->snapshot();
+    own->letPluginsRun();
+    const std::shared_ptr<const Document> copy = own;
     QString error;
     const bool finished = runInBackground(
         this, tr("Printing…"), int(drawn.size()),

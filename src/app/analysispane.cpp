@@ -4,10 +4,12 @@
 #include "backgroundwork.h"
 #include "icons.h"
 #include "insertgroups.h"
+#include "operationrunner.h"
 #include "plugindialog.h"
 #include "pluginfields.h"
 #include "teardown.h"
 #include "uicolors.h"
+#include "userplugins.h"
 
 #include "core/analysis.h"
 #include "core/commandinterface.h"
@@ -16,6 +18,7 @@
 #include "core/derived.h"
 #include "core/document.h"
 #include "core/error.h"
+#include "core/expression.h"
 #include "core/operations.h"
 #include "core/pyrepr.h"
 #include "render/export.h"
@@ -32,7 +35,9 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QTableWidget>
+#include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -90,6 +95,15 @@ QStringList outputsInOrder(const Document& doc, const QString& name) {
 
 } // namespace
 
+namespace {
+
+QString shownKind(const QString& kind) {
+    const QString title = UserPlugins::instance().operationTitle(kind);
+    return title.isEmpty() ? kind : title;
+}
+
+} // namespace
+
 AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, parent) {
     setObjectName(QStringLiteral("AnalysisPane"));
     setEmptyText(tr("An operation calculates from the data: a fit gives the parameters of a "
@@ -102,7 +116,9 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
     m_auto->setObjectName(QStringLiteral("AnalysisAuto"));
     editorLayout()->addWidget(m_auto);
     connect(m_auto, &QCheckBox::clicked, this, [this](bool on) {
-        if (on && !maySelfCalculate())
+        const Analysis* a = document()->analysis(current());
+        // (one of a plugin does not hold the window)
+        if (on && !(a && isUserKind(a->kind)) && !maySelfCalculate())
             m_auto->setChecked(false);
         else
             commit();
@@ -111,6 +127,17 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
     m_state->setObjectName(QStringLiteral("AnalysisState"));
     m_state->setWordWrap(true);
     editorLayout()->addWidget(m_state);
+    m_stop = new QPushButton(tr("Stop"), this);
+    m_stop->setObjectName(QStringLiteral("AnalysisStop"));
+    editorLayout()->addWidget(m_stop, 0, Qt::AlignLeft);
+    connect(m_stop, &QPushButton::clicked, this, [this] {
+        if (m_runner)
+            m_runner->stop();
+    });
+    connect(&UserPlugins::instance(), &UserPlugins::changed, this, [this] {
+        m_tried.clear();
+        refresh();
+    });
     m_other = new QLabel(tr("Made by an older command. It is calculated again whenever something "
                             "it uses changes."),
                          this);
@@ -250,8 +277,10 @@ void AnalysisPane::addKinds(QMenu* menu, const QStringList& kinds) {
 
 void AnalysisPane::fillNewMenu() {
     QMenu* menu = newMenu();
-    if (!menu->isEmpty())
+    if (!menu->isEmpty()) {
+        addUserKinds(menu);
         return;
+    }
     for (const NewGroup& g : newGroups()) {
         if (g.kinds.isEmpty()) {
             addMenuHeading(menu, tr(g.title));
@@ -266,9 +295,58 @@ void AnalysisPane::fillNewMenu() {
     }
 }
 
-void AnalysisPane::addOtherKinds(QMenu* menu) {
-    if (menu->property("feuszFilled").toBool())
+void AnalysisPane::addUserKinds(QMenu* menu) {
+    // (new each time: others may be in use)
+    const char* const own = "feuszUserKind";
+    for (QAction* a : menu->actions())
+        if (a->property(own).toBool())
+            delete a;
+    UserPlugins::instance().refresh();
+    bool first = true;
+    for (const UserPlugin& p : UserPlugins::instance().plugins())
+        for (const UserPlugin::Operation& o : p.operations) {
+            QList<QAction*> added;
+            if (std::exchange(first, false))
+                added << menu->addSeparator();
+            added << menu->addAction(o.title, this, [this, name = o.name] {
+                addOperation(name);
+                emit madeFromMenu();
+            });
+            added.last()->setObjectName(QStringLiteral("NewOperation") + o.name);
+            const QString told = o.description.isEmpty() ? p.name
+                                                         : p.name + QLatin1Char('\n') + o.description;
+            added.last()->setToolTip(told);
+            added.last()->setStatusTip(told.section(QLatin1Char('\n'), 0, 1)
+                                           .replace(QLatin1Char('\n'), QLatin1String(": ")));
+            for (QAction* a : added) {
+                a->setProperty(own, true);
+                connect(this, &QObject::destroyed, a, &QObject::deleteLater);
+            }
+        }
+}
+
+void AnalysisPane::loadKind(const QString& name) {
+    ExpressionEvaluator* e = expressionEvaluator();
+    if (!e || m_tried.contains(name) || !document()->isTrusted())
         return;
+    m_tried << name;
+    // (it may never end: neither waited for nor deleted then)
+    QThread* worker = QThread::create([e, name] { e->pluginOperation(name, true); });
+    worker->setStackSize(16 * 1024 * 1024);
+    connect(worker, &QThread::finished, this, [this, name] {
+        if (const Analysis* a = document()->analysis(current()); a && a->kind == name && !m_fields)
+            load(current());
+    });
+    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    worker->start();
+}
+
+void AnalysisPane::addOtherKinds(QMenu* menu) {
+    if (menu->property("feuszFilled").toBool()) {
+        addUserKinds(menu);
+        return;
+    }
+    const auto users = qScopeGuard([&] { addUserKinds(menu); });
     menu->setProperty("feuszFilled", true);
     QStringList known, others;
     for (const NewGroup& g : newGroups())
@@ -307,14 +385,18 @@ QList<PartsPane::Row> AnalysisPane::rows() const {
         const auto* a = std::get_if<Analysis>(&part);
         if (!a)
             continue;
-        Row r{name, a->kind};
+        const QString kind = shownKind(a->kind);
+        Row r{name, kind};
         const auto result = doc.analysisResult(name);
         if (a->manual && !a->results)
-            r.value = tr("%1 (not calculated yet)").arg(a->kind);
+            r.value = tr("%1 (not calculated yet)").arg(kind);
+        else if (result->waits)
+            r.value = (doc.waitsForRun(name) ? tr("%1 (out of date)") : tr("%1 (being calculated)"))
+                          .arg(kind);
         else if (!result->ok)
             r.problem = result->problem();
         else if (doc.outOfDate(name))
-            r.value = tr("%1 (out of date)").arg(a->kind);
+            r.value = tr("%1 (out of date)").arg(kind);
         out << r;
     }
     for (const Older& o : olderOperations(doc)) {
@@ -338,6 +420,10 @@ void AnalysisPane::load(const QString& name) {
                        static_cast<QWidget*>(m_outputs), static_cast<QWidget*>(m_log)})
         w->setVisible(a);
     const auto kind = a ? analysisKind(a->kind) : nullptr;
+    const bool user = a && isUserKind(a->kind);
+    if (user && !kind)
+        loadKind(a->kind);
+    m_stop->hide();
     if (!a || a->kind != m_fieldsOf) {
         // (perhaps in one's own signal)
         if (m_fields) {
@@ -361,7 +447,8 @@ void AnalysisPane::load(const QString& name) {
         m_image = {};
         return;
     }
-    m_kind->setText(kind ? QStringLiteral("<b>%1</b> — %2").arg(a->kind.toHtmlEscaped(),
+    m_kind->setText(kind ? QStringLiteral("<b>%1</b> — %2").arg((kind->title.isEmpty() ? a->kind : kind->title)
+                                                                    .toHtmlEscaped(),
                                                                 kind->description.toHtmlEscaped())
                          : tr("%1 (not known here)").arg(a->kind));
     if (kind && !m_fields) {
@@ -377,14 +464,23 @@ void AnalysisPane::load(const QString& name) {
     m_auto->setChecked(!a->manual);
     const auto result = doc.analysisResult(name);
     const bool old = doc.outOfDate(name);
-    m_state->setText(!kind && result->ok && !old
+    const QString other = user ? otherVersion(*a) : QString();
+    m_stop->setVisible(result->waits && !doc.waitsForRun(name));
+    m_state->setText(result->waits
+                         ? doc.waitsForRun(name)
+                               ? tr("Out of date. It takes long, so it is calculated again only by "
+                                    "“Calculate”")
+                               : tr("Being calculated…")
+                     : !other.isEmpty()
+                         ? tr("%1. “Calculate” calculates them again").arg(other)
+                     : !kind && result->ok && !old && !(user && doc.isTrusted())
                          ? tr("Shown as saved with the document. %1").arg(analysisKindProblem(a->kind))
                      : !a->manual ? old ? tr("It uses results that are out of date") : QString()
                      : !a->results ? tr("Not calculated yet")
                      : old         ? tr("Out of date: something it uses has changed")
                                    : tr("Up to date"));
     m_log->setText(result->ok ? result->log.join(QLatin1Char('\n')) : QString());
-    if (!result->ok && !(a->manual && !a->results))
+    if (!result->ok && !result->waits && !(a->manual && !a->results))
         showProblem(result->problem());
 
     if (fit) {
@@ -615,7 +711,11 @@ void AnalysisPane::commit() {
                 }
             } else if (!old->manual) {
                 // (what it gives now is kept)
-                const Document::AnalysisRun run = document()->runAnalysis(name);
+                const Document::AnalysisRun run = isUserKind(a.kind)
+                                                      ? document()->resultToSave(name)
+                                                      : document()->runAnalysis(name);
+                if (!run.result)
+                    throw Error(document()->analysisResult(name)->problem());
                 if (run.result->ok) {
                     a.results = run.result;
                     a.inputs = run.inputs;
@@ -680,6 +780,9 @@ AnalysisPane::Outcome AnalysisPane::calculate() {
         return Outcome::Failed;
     Document::AnalysisRun run;
     const std::unique_ptr<Document> copy = document()->snapshot();
+    copy->letPluginsRun();
+    QElapsedTimer time;
+    time.start();
     const quint64 changeset = document()->changeset();
     if (!runInBackground(this, tr("Calculating %1…").arg(name), 0,
                          [&](const std::atomic<bool>&, std::atomic<int>&) {
@@ -692,6 +795,8 @@ AnalysisPane::Outcome AnalysisPane::calculate() {
             throw Error(tr("The document was changed meanwhile: calculate again"));
         if (!run.result->ok)
             throw Error(run.result->problem());
+        if (m_runner && time.elapsed() <= m_runner->longest())
+            document()->setWaitsForRun(name, false);
         document()->applyOperation(analysisResultOperation(*document(), name, run));
     });
     return done ? Outcome::Done : Outcome::Failed;
@@ -703,12 +808,19 @@ QString AnalysisPane::addOperation(const QString& kindName, const QVariantMap& s
     finishTyping();
     QString made;
     if (!attempt([&] {
-            const auto kind = analysisKind(kindName);
+            auto kind = analysisKind(kindName);
+            if (!kind && isUserKind(kindName)) {
+                if (!runInBackground(this, tr("Loading the plugin…"), 0,
+                                     [&](const std::atomic<bool>&, std::atomic<int>&) {
+                                         kind = analysisKind(kindName, true);
+                                     }))
+                    return;
+            }
             if (!kind)
                 throw Error(analysisKindProblem(kindName));
-            // ("fit", "movingaverage")
+            // ("fit", "movingaverage"; of a plugin the operation's own name)
             QString stem;
-            for (const QChar c : kindName.toLower())
+            for (const QChar c : kindName.section(QLatin1Char(':'), -1).toLower())
                 if (c.isLetterOrNumber() && c.unicode() < 128)
                     stem += c;
             if (!partNameProblem(stem).isEmpty())

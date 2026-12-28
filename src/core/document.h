@@ -274,6 +274,26 @@ public:
     // now. If it cannot be calculated, those that were saved before, which
     // are used again if what it used is as it was then.
     AnalysisRun resultToSave(const QString& name) const;
+    // What operation `name` gives now, an automatic one
+    AnalysisRun currentRun(const QString& name) const;
+
+    // In a window the automatic operations of the user's plugins may take
+    // long: with setPluginsWait(true) they are not calculated when their
+    // results are asked for, but have none (AnalysisResult::waits) until
+    // keepResult() gives them, which holds while what they used is as it was.
+    // waitingOperations(): those to be calculated now, without those of
+    // setWaitsForRun(), which the user calculates.
+    void setPluginsWait(bool wait);
+    QStringList waitingOperations() const;
+    void setWaitsForRun(const QString& name, bool waits);
+    // whether it is one of these, and has to be calculated
+    bool waitsForRun(const QString& name) const;
+    // From now on all are calculated when they are asked for
+    void letPluginsRun();
+    void keepResult(const QString& name, AnalysisRun run);
+    void forgetFailedResults();
+    // Tells that values changed, though the document did not
+    void tellResults();
     // Whether what operation `name` gives is there without calculating it
     bool hasResult(const QString& name) const;
     // Whether operation `name` is manual and what it used has changed since
@@ -453,6 +473,9 @@ private:
     mutable std::map<QString, VariableEvaluation> m_variableValues;
     mutable std::map<QString, AnalysisEvaluation> m_analysisResults; // (automatic ones)
     mutable std::map<QString, Freshness> m_freshness;
+    bool m_pluginsWait = false;
+    QSet<QString> m_waitForRun;
+    std::map<QString, AnalysisRun> m_keptRuns; // (keepResult())
     std::shared_ptr<const VariableValue>
     computed(const QString& key, const std::function<VariableValue()>& compute) const;
     AnalysisRun calculate(const QString& key, const Analysis& a, Uses* uses) const;

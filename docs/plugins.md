@@ -1,12 +1,17 @@
 # Writing a plugin
 
-A plugin is a Python file that teaches Feusz to read another kind of file. What it
-reads becomes datasets and variables, as with Feusz' own readers, and can stay
-linked to the file. This page starts from an example that works, then lists what a
-plugin can do.
+A plugin is a Python file that adds to Feusz:
 
-Plugins only read files so far. Those written for Veusz are not loaded; their code
-for reading a file can usually be moved into a function as below.
+- **Readers** of other kinds of files. What they read becomes datasets and
+  variables, as with Feusz' own readers, and can stay linked to the file.
+- **Operations** for the Analysis mode, which calculate datasets and variables from
+  others.
+
+This page starts from a reader that works, then lists what a plugin can do.
+[Operations](#calculating-operations) are written in the same way.
+
+Plugins written for Veusz are not loaded. Their code can usually be moved into a
+function as below.
 
 ```{warning}
 A plugin is a program: it can do anything you can do on your computer. Use only
@@ -133,6 +138,68 @@ if the plugin is switched on. Then:
 - If a variable or dataset would get a name that something else has, you are told.
   When importing, choose a prefix or suffix.
 
+(calculating-operations)=
+## Calculating: operations
+
+An operation gets data of the document instead of a file. This one,
+[baseline.py](../examples/plugins/baseline/baseline.py), subtracts a straight line
+from a signal:
+
+```{literalinclude} ../examples/plugins/baseline/baseline.py
+:language: python
+```
+
+To try it on the example above, switch it on in the preferences in the same way.
+Choose **New > Straight baseline** in the Analysis mode, then `wavelength` as the
+positions and `counts` as the signal, and type from where to where. The results are
+in a folder named as the operation: `straight1/corrected`, `straight1/baseline` and
+the variable `straight1/area`.
+
+### Data
+
+These are settings too, beside those of readers:
+
+| Kind | The function gets |
+|---|---|
+| `fp.Data("Signal")` | Numbers: `y.data`, and the errors `y.serr`, `y.perr` and `y.nerr`, each `None` if there are none. An expression such as `counts/2` can be typed too |
+| `fp.Data2D("Image")` | `im.data`, whose `[0]` is the lowest row, and `im.xrange`, `im.yrange` |
+| `fp.TextData("Names")` | `t.data`, the texts |
+
+With `fp.Data("Weights", optional=True)` nothing has to be chosen; the function then
+gets `None`. The arrays cannot be changed: make a copy with `y.data.copy()`.
+
+### Outputs
+
+The document has to know what an operation makes before it is calculated, so it is
+declared with `outputs`: a name for a dataset of numbers, or `fp.Data2DOut("map")`,
+`fp.TextOut("names")`, `fp.DateOut("times")` and `fp.VariableOut("area")`. The
+function returns a dict with exactly these.
+
+If they depend on the settings, give a function instead. It gets the settings as a
+dict, and should be quick:
+
+```python
+@fp.operation("Split", outputs=lambda s: ["part%d" % i for i in range(s["parts"])])
+```
+
+The results must follow from the data and the settings alone. Do not read files or
+the time in an operation: Feusz would not know when to calculate it again.
+
+### When it is calculated
+
+- It is calculated in the background whenever something it uses changes. **Stop**
+  ends it.
+- If that takes more than 2 seconds, it is calculated again only when you press
+  **Calculate**. A button in the status bar tells you that it is out of date. To
+  always decide yourself, switch off *Calculate again whenever something it uses
+  changes*.
+- Exporting and printing wait for the results.
+- The results are saved in the document. Anybody can open it without the plugin and
+  sees them. If something they were calculated from is changed there, you are told
+  that they have to be calculated again, and the old values are not shown.
+- With another version of the plugin the saved results stay, and you are told.
+  **Calculate** uses the new version.
+
 ## In scripts
 
 The [command](python.md) for a reader is `ImportFilePlugin` with `id:function` and
@@ -146,10 +213,20 @@ doc = feusz.Document()
 doc.ImportFilePlugin("example.foo:read_foo", "ruby.foo", linked=True, channel=2)
 ```
 
+An operation is `AddOperation` with a name for it. It is calculated when its results
+are used:
+
+```python
+feusz.load_plugin("baseline.py")
+doc.AddOperation("b", "example.baseline:straight",
+                 {"x": "wavelength", "y": "counts", "left": 690, "right": 698})
+print(doc.GetVariable("b/area"))
+```
+
 The program uses a plugin for one run with
 `feusz --use-plugin foo_spectrometer.py figure.fsz`.
 
-A reader is still an ordinary function, which you can test without a document:
+Readers and operations are still ordinary functions, which you can test without a document:
 
 ```python
 import feusz.plugin as fp
@@ -158,10 +235,14 @@ from foo_spectrometer import read_foo
 assert read_foo(fp.File("ruby.foo"), channel=2)["counts"].data[0] > 0
 ```
 
+An operation gets `fp.Dataset([1, 2, 3])` for its data there.
+
 ## Everything in `feusz.plugin`
 
 ```{eval-rst}
 .. autofunction:: feusz.plugin.reader
+
+.. autofunction:: feusz.plugin.operation
 
 .. autofunction:: feusz.plugin.warn
 
@@ -176,6 +257,9 @@ assert read_foo(fp.File("ruby.foo"), channel=2)["counts"].data[0] > 0
 .. autoclass:: feusz.plugin.Choice
 .. autoclass:: feusz.plugin.Text
 .. autoclass:: feusz.plugin.TextList
+.. autoclass:: feusz.plugin.Data
+.. autoclass:: feusz.plugin.Data2D
+.. autoclass:: feusz.plugin.TextData
 
 .. autoclass:: feusz.plugin.Dataset
 .. autoclass:: feusz.plugin.Dataset2D
@@ -183,4 +267,9 @@ assert read_foo(fp.File("ruby.foo"), channel=2)["counts"].data[0] > 0
 .. autoclass:: feusz.plugin.TextDataset
 .. autoclass:: feusz.plugin.DateDataset
 .. autoclass:: feusz.plugin.Value
+
+.. autoclass:: feusz.plugin.Data2DOut
+.. autoclass:: feusz.plugin.TextOut
+.. autoclass:: feusz.plugin.DateOut
+.. autoclass:: feusz.plugin.VariableOut
 ```

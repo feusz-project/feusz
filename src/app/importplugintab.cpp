@@ -284,7 +284,8 @@ void PluginTab::updatePlugins() {
     for (const UserPlugin& p : UserPlugins::instance().plugins()) {
         for (const ImportPluginInfo& r : p.readers)
             own.push_back({r.title, r.name, {}});
-        if (p.readers.empty())
+        // (one with operations only has nothing to offer here)
+        if (p.readers.empty() && p.operations.empty())
             own.push_back({tr("%1 (not loaded)").arg(p.name), {},
                            p.problem.isEmpty()
                                ? tr("The plugin was not loaded yet")

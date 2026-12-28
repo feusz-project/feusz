@@ -25,6 +25,7 @@ struct AnalysisKind;
 namespace feusz::app {
 
 class LatestWork;
+class OperationRunner;
 
 class PluginFields;
 
@@ -67,16 +68,22 @@ public:
     // what a new fit starts with (the data of the plot chosen)
     void setFitSettings(std::function<QVariantMap()> settings) { m_fitSettings = std::move(settings); }
     void addOtherKinds(QMenu* menu);
+    // the operations of the user's plugins in `menu`, as they are now
+    void addUserKinds(QMenu* menu);
     // the actions of `menu` from `first` on taken away with this pane, which
     // they act on: the menus of the window stay for the next document
     void ownActions(QMenu* menu, qsizetype first);
     // the picture of a fit, made when it is needed
     const QImage& preview();
     void setLongest(int ms) { m_longest = ms; } // (tests)
+    // what calculates the automatic operations of plugins
+    void setRunner(OperationRunner* runner) { m_runner = runner; }
 
 signals:
     // the dialog of the command that made dataset `name`
     void editDatasetRequested(const QString& name);
+    // an operation of a plugin was made, perhaps in another mode
+    void madeFromMenu();
 
 protected:
     QList<Row> rows() const override;
@@ -93,6 +100,8 @@ private:
     void commit();
     void commitFormat(int row);
     void fillNewMenu();
+    // kind `name` of a plugin is loaded, then shown
+    void loadKind(const QString& name);
     void loadOutputs(const QString& name);
     void drawPreview();
     // whether the operation shown is to be calculated by itself: asked if it
@@ -106,6 +115,9 @@ private:
     QTableWidget *m_params, *m_outputs;
     QCheckBox* m_auto;
     QPushButton* m_edit;
+    QPushButton* m_stop;
+    OperationRunner* m_runner = nullptr;
+    QStringList m_tried; // (kinds loaded, or not to be: loadKind())
     QTimer* m_timer = nullptr;
     std::function<QVariantMap()> m_fitSettings;
     bool m_undrawn = false; // (while it was not shown)

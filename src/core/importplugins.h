@@ -21,7 +21,7 @@ namespace feusz {
 bool hasImportPlugin(const QString& name);
 
 // (Feusz) Whether `name` is of a reader of a plugin of the user's,
-// "<plugin's id>:<reader>" (dev_log/plugin_spec.md). Veusz' have no colon.
+// "<plugin's id>:<reader>" (dev_log/knowledge.md). Veusz' have no colon.
 bool isUserReader(const QString& name);
 
 // Veusz ImportPlugin.doImport() of plugin `name` for `filename` (found

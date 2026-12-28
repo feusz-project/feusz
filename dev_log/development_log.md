@@ -2388,7 +2388,7 @@ approved it as the base from here on.
 
 ## 2026-12-28: import plugins, step 1
 
-- `plugin_spec.md` settles import plugins after three proposals. Documents and the
+- `plugin_spec.md` (now in `knowledge.md`) settles import plugins after three proposals. Documents and the
   built-in readers stay as in Veusz; how a plugin is written is new.
 - Values read by a user's plugin are saved with their link, so a document has its
   data without the plugin or the file. Reading and saving this is done, for all
@@ -2457,7 +2457,7 @@ approved it as the base from here on.
 
 ## 2026-12-28: operation plugins, step 1
 
-- `plugin_spec_operations.md` settles operations of the user's plugins. Commands are
+- `plugin_spec_operations.md` (now in `knowledge.md`) settles operations of the user's plugins. Commands are
   left for later.
 - An operation whose plugin is not there now gives the results saved with it. Once
   something it used has changed, an automatic one is an error that says so, and a

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// (Feusz, dev_log/plugin_spec.md) The Plugins tab of the preferences: the
+// (Feusz, dev_log/knowledge.md) The Plugins tab of the preferences: the
 // user's plugins, which of them are switched on, and what is wrong with
 // those that cannot be used.
 #pragma once

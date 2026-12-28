@@ -26,7 +26,7 @@ public:
     LinkedFile(QString command, QStringList fixed, QVariantMap defaults, QVariantMap params,
                QMap<QString, QString> renamed = {});
 
-    // (Feusz, plugin_spec.md) A file read by a plugin of the user's: the
+    // (Feusz, dev_log/knowledge.md) A file read by a plugin of the user's: the
     // values are saved with the link, so that they are there without the
     // plugin or the file. `given`: the import's arguments but the plugin
     // and the file, each saved again; `saved`: what the document tells of

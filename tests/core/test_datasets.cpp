@@ -124,7 +124,7 @@ class TestDatasets : public QObject {
     Q_OBJECT
 
 private slots:
-    // (dev_log/plugin_spec_operations.md) The saved results of an operation
+    // (dev_log/knowledge.md) The saved results of an operation
     // whose plugin is not here, or that is: used as long as nothing changed
     void savedResults() {
         const auto s = [](const char* t) { return QString::fromUtf8(t); };
@@ -1521,7 +1521,7 @@ private slots:
         QVERIFY(!rb.warnings.isEmpty());
     }
 
-    // (plugin_spec.md) values saved with a link to a file that a plugin of the
+    // (dev_log/knowledge.md) values saved with a link to a file that a plugin of the
     // user's read: they are there without the plugin
     void savedValuesOfLinks() {
         QTemporaryDir tmp;

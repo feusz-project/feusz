@@ -51,7 +51,7 @@ struct Variable {
     // the operation that gives it, in place of `value` and `error`
     // (core/analysis.h); empty: none
     QString from = {};
-    // (dev_log/plugin_spec.md) the file a plugin of the user's read it from;
+    // (dev_log/knowledge.md) the file a plugin of the user's read it from;
     // it changes only with that. null: none
     std::shared_ptr<const LinkedFile> link = {};
 

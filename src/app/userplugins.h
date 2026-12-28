@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The user's plugins in the window (dev_log/plugin_spec.md): which there
+// The user's plugins in the window (dev_log/knowledge.md): which there
 // are, which are switched on, and their readers as they were when they were
 // last loaded, so that menus, dialogs and dropped files need no Python.
 #pragma once

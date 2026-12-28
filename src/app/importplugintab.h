@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Plugins tab of the import dialog (Veusz dialog_plugin.py
 // ImportTabPlugins): a plugin chosen, with controls for its settings.
-// (Feusz, dev_log/plugin_spec.md) The user's readers are here too. They run
+// (Feusz, dev_log/knowledge.md) The user's readers are here too. They run
 // on a thread, a moment after something changed, and what they gave is shown
 // beside the file itself; it is what Import then puts in the document.
 #pragma once

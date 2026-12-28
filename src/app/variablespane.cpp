@@ -81,7 +81,7 @@ VariablesPane::VariablesPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     m_format->setInsertPolicy(QComboBox::NoInsert);
     m_format->setToolTip(tr("How it is shown in labels, as the number format of an axis"));
     editorForm()->addRow(tr("Format"), m_format);
-    // (dev_log/plugin_spec.md) of a variable a plugin read from a file
+    // (dev_log/knowledge.md) of a variable a plugin read from a file
     m_linkRow = new QWidget(this);
     m_link = new QLabel(m_linkRow);
     m_link->setObjectName(QStringLiteral("VariableLink"));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Calculates the automatic operations of the user's plugins of a document
-// shown in a window on another thread (dev_log/plugin_spec_operations.md).
+// shown in a window on another thread (dev_log/knowledge.md).
 // One that takes long is calculated again only when the user asks.
 #pragma once
 

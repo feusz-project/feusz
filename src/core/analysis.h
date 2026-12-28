@@ -67,7 +67,7 @@ struct AnalysisKind {
     bool manual = false; // unless told otherwise
     bool plugin = false;
     // its results are saved with the document also if it is automatic, as it
-    // may not be there on another computer (plugin_spec_operations.md)
+    // may not be there on another computer (dev_log/knowledge.md)
     bool keeps = false;
     QString title = {}; // shown instead of its name, if it has one
     // how its datasets "x" and "y" are drawn, if they are a curve; Bars: its

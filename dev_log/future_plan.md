@@ -118,8 +118,7 @@ themselves.
 
 ### Low
 
-- **Plugins:** readers and operations are done (`plugin_spec.md`,
-  `plugin_spec_operations.md`). Commands are left until someone has a use for
+- **Plugins:** readers and operations are done (`docs/plugins.md`, `knowledge.md`). Commands are left until someone has a use for
   them; functions as results, `DataND` and progress for operations too. Then a
   signed static catalogue in `feusz/plugins`, searchable and installable from
   the application, which needs users first.

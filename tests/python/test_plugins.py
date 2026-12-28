@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The user's plugins (dev_log/plugin_spec.md) in the feusz package: reading
+"""The user's plugins (dev_log/knowledge.md) in the feusz package: reading
 files, what is saved, and that a faulty plugin only gives a message."""
 
 import datetime
@@ -29,7 +29,7 @@ HEADER = '''\
 # ///
 '''
 
-# the example of plugin_spec.md, but for its single value
+# an example of a reader
 EXAMPLE = '''
 import numpy as np
 import feusz.plugin as fp

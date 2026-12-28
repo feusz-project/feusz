@@ -312,7 +312,7 @@ public:
     // The dataset plugins in their registry order. Throws feusz::Error.
     virtual std::vector<PluginInfo> datasetPlugins() { return {}; }
 
-    // (Feusz, dev_log/plugin_spec.md) Reads `filename` with the reader
+    // (Feusz, dev_log/knowledge.md) Reads `filename` with the reader
     // `name` ("<plugin's id>:<reader>") of a plugin of the user's, which
     // runs the plugin's code. `settings` are all of the reader's. Throws
     // feusz::Error with what is wrong, also with the plugin.
@@ -346,7 +346,7 @@ public:
         throw Error(QStringLiteral("the import plugin '%1' is not available").arg(name));
     }
 
-    // (Feusz, dev_log/plugin_spec_operations.md) Operation `name` ("<plugin's
+    // (Feusz, dev_log/knowledge.md) Operation `name` ("<plugin's
     // id>:<operation>") of a plugin of the user's. `load`: its file is run if
     // that is needed; without, an operation not loaded is a problem, but the
     // version and digest of the plugin are told.

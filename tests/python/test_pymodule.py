@@ -513,7 +513,7 @@ class TestModule(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(sub)), [".._escaped.png", "_NUL.png", "a_b.png"])
 
     def test_strict_export_of_saved_values(self):
-        # (plugin_spec.md) values of a linked file that was not read
+        # (dev_log/knowledge.md) values of a linked file that was not read
         with tempfile.TemporaryDirectory() as tmp:
             name = os.path.join(tmp, 'a.fsz')
             with open(name, 'w') as f:

@@ -14891,7 +14891,7 @@ private slots:
         QCOMPARE(w2.fileName(), reopen); // the open document is kept
     }
 
-    // dev_log/plugin_spec.md, step 3: a plugin switched on in the preferences,
+    // a plugin of the user's switched on in the preferences,
     // its reader in the import dialog with a preview made on a thread, and
     // what a faulty or a slow one does
     // Operations of the user's plugins: made from the menus, calculated on

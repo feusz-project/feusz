@@ -314,7 +314,7 @@ private slots:
         QVERIFY2(running, error.constData());
     }
 
-    // (dev_log/plugin_spec.md) plugins of the user's in the program itself: a
+    // (dev_log/knowledge.md) plugins of the user's in the program itself: a
     // faulty one, also one that ends the program, never keeps it from starting
     void plugins() {
         QTemporaryDir dir;

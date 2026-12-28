@@ -143,7 +143,23 @@ The plan is `project_plan.md`; what was built when is in
   breaks `test_golden` round trips, `SETTING()` references (#597) and
   plugins that set the setting again. Hide the setting instead.
 
-- **Files read by a user's plugin** (`plugin_spec.md`): the values are saved as
+- **Plugins of the user: what is decided** (owner, 2026-12-28; how to write one is in
+  `docs/plugins.md`):
+  - What a plugin gave is always saved in the document, with the version and SHA-256
+    of the plugin. Built-in readers do not save linked data, as in Veusz.
+  - Two switches, both needed: the user enabled the plugin, and the document is
+    trusted. Importing by hand needs only the first. A document never installs,
+    enables or finds a plugin, and Feusz never installs a library.
+  - None runs at the start, so that a faulty one never keeps Feusz from starting.
+  - An operation whose input changed while its plugin cannot run is an error where
+    its results are used, not old numbers. Reading again that fails keeps the values.
+  - Opening with another version of an operation's plugin shows the saved results and
+    tells it. Linked files are read again, and it is told.
+  - No command such as `UsePlugin(…)` for documents: a Feusz without it takes the
+    document for a Python program and does not open it. Hence the argument `saved`.
+  - Functions with declared settings, not Veusz' classes; those files are not loaded.
+  - Variables from files have names in ASCII only, as all names of parts.
+- **Files read by a user's plugin**: the values are saved as
   ordinary data, then the import with `saved={'datasets': […]}`
   (`LinkedFile::keepingValues()`). The names are those the link has when it is
   saved. On loading, `ScriptRunner` links the values; those that HDF5 files bring
@@ -160,7 +176,7 @@ The plan is `project_plan.md`; what was built when is in
   `keptImports()`). For Veusz' dialect the import is written after the variables,
   as setting one that is linked already would be refused. A text with `%{{` is
   stored as an expression giving it (`literalLabel()`): a file's text is never run.
-- **Results of operations that are saved** (`plugin_spec_operations.md`):
+- **Results of operations that are saved**:
   `Analysis::results` with the digests in `inputs`. For an automatic one this is only
   so if its kind is not there or `keeps`. `analysisResult()` gives them while
   `resultsHold()`, else calculates; the document is not changed by that, so what is

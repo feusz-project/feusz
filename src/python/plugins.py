@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The user's plugins (dev_log/plugin_spec.md): what a file says of itself,
+"""The user's plugins (dev_log/knowledge.md): what a file says of itself,
 read without running it, then loading it and running its readers.
 
 Every problem of a plugin is given as a text. Nothing it raises gets out,

@@ -41,7 +41,7 @@ QString pythonHomeProblem(const QString& home);
 // into it with the same version of Python: pip install --target <folder>
 QString userPackagesDir();
 
-// (dev_log/plugin_spec.md) The files of the user's plugins that are switched
+// (dev_log/knowledge.md) The files of the user's plugins that are switched
 // on, instead of those before. Nothing is read before one is needed, so that a faulty one does not
 // keep Feusz from starting.
 void setPluginFiles(const QStringList& files);

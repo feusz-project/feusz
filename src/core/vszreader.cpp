@@ -1658,7 +1658,7 @@ struct ScriptRunner::Impl {
 
     Impl(Document& d, bool py) : doc(d), ci(d), python(py) {}
 
-    // (Feusz, plugin_spec.md) An import by a plugin of the user's, in a file:
+    // (Feusz, dev_log/knowledge.md) An import by a plugin of the user's, in a file:
     // it is read again if it can be. If not and the document has the values,
     // they are linked to the file. False if it has not.
     bool importByPlugin(const ScriptStatement& st, QVariant& result) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Which plugin ran when Feusz ended (dev_log/plugin_spec.md): a plugin's
+// Which plugin ran when Feusz ended (dev_log/knowledge.md): a plugin's
 // code can end the program, or never return so that it is killed. While it
 // runs a file has its name; one left by a program that is gone tells it.
 #pragma once

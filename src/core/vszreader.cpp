@@ -1748,12 +1748,16 @@ struct ScriptRunner::Impl {
         const auto is = [&](const char* key) {
             return link->saved().value(QLatin1String(key)).toString();
         };
-        if (was("version") != is("version"))
+        // (what the document does not say cannot be compared)
+        const auto differs = [&](const char* key) {
+            return !was(key).isEmpty() && was(key) != is(key);
+        };
+        if (differs("version"))
             warnings << QStringLiteral("Line %1: '%2' was read by the plugin '%3' %4, and the "
                                        "saved values by its version %5")
                             .arg(st.line)
                             .arg(file, pluginOf(st), is("version"), was("version"));
-        else if (was("sha256") != is("sha256"))
+        else if (differs("sha256"))
             warnings << QStringLiteral("Line %1: the plugin '%2', which read '%3', has changed "
                                        "since the document was saved")
                             .arg(st.line)

@@ -383,6 +383,13 @@ private slots:
         enable({});
         QCOMPARE(run(goodDoc, {unsafe, use, good}), 0);
         QVERIFY2(err.isEmpty(), err.constData());
+        // (warnings are told on every system, also by a windowed program)
+        const QString changedDoc = writeFile(
+            dir, QStringLiteral("changed.fsz"),
+            "SetData('x', [1.0, 2.0])\nImportFilePlugin('test.good:read', 'a.foo', linked=True, "
+            "saved={'datasets': ['x'], 'version': '1', 'sha256': '00'})\nAdd('page')\n");
+        QCOMPARE(run(changedDoc, {unsafe, use, good}), 0);
+        QVERIFY2(err.contains("has changed since"), err.constData());
         QCOMPARE(run(goodDoc, {unsafe}), 1);
         QVERIFY2(err.contains("not available"), err.constData());
         // not for a document that is not trusted: its values

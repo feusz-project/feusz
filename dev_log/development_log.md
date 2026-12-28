@@ -2522,3 +2522,10 @@ approved it as the base from here on.
   that of the installed copy.
 - `feusz.exe` and `feusz_ole.exe` have an icon and version details
   (`feusz_windows_details()`), which they lacked.
+
+## 2026-12-29: warnings of exports from the command line
+
+- CI on Linux failed in `test_batch`: a document that does not say the SHA-256 of a
+  plugin was told that the plugin has changed. What it does not say is not compared.
+- Windows passed because warnings never reached the console there: `qWarning()` of a
+  windowed program goes to a debugger. `exportDocument()` writes to `stderr` itself.

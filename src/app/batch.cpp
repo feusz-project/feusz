@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 
 namespace feusz::app {
@@ -302,6 +303,13 @@ QStringList exportCommand(Document& doc, const std::vector<ScriptArg>& args) {
     return warnings;
 }
 
+// Not qWarning(): that of a windowed program on Windows goes only to a
+// debugger, with much of Qt's own
+static void warn(const QString& text) {
+    std::fputs(qPrintable(text + QLatin1Char('\n')), stderr);
+    std::fflush(stderr);
+}
+
 QString exportDocument(const QString& document, const QString& output, const BatchExport& how,
                        bool unsafeMode) {
     installDrawing();
@@ -331,13 +339,13 @@ QString exportDocument(const QString& document, const QString& output, const Bat
         return QStringLiteral("Could not open %1: %2").arg(document, why);
     }
     for (const QString& w : r.warnings)
-        qWarning().noquote() << QStringLiteral("%1: %2").arg(document, w);
+        warn(QStringLiteral("%1: %2").arg(document, w));
 
     QStringList warnings;
     const QString error =
         exportPages(*doc, document, output, how, render::ExportNaming::Literal, warnings);
     for (const QString& w : std::as_const(warnings))
-        qWarning().noquote() << w;
+        warn(w);
     return error;
 }
 

@@ -3,6 +3,7 @@
 
 #include "core/customs.h"
 #include "core/dataset.h"
+#include "core/datatree.h"
 #include "core/operations.h"
 #include "core/parts.h"
 #include "core/spec.h"
@@ -306,6 +307,20 @@ public:
     void replacePart(QString name, std::optional<Part> part);
     // Whether a dataset or a part has the name
     bool nameTaken(const QString& name) const;
+    // (Feusz, dev_log/data_structure.md) The order and the attributes of the
+    // datasets and parts, which are one tree of data (core/datatree.h)
+    const DataTreeState& dataTree() const {
+        noteUse(kUsesNames);
+        return m_tree;
+    }
+    DataAttributes dataAttributes(const QString& name) const;
+    // (Feusz, data_structure.md §5.3) What things name is found in their own
+    // folders. While a document of Veusz is read, whose names are all at the
+    // top level, there; as it ends they are written as their folders need.
+    bool namesAtTop() const { return m_namesAtTop; }
+    void setNamesAtTop(bool top) { m_namesAtTop = top; }
+    // Low-level replacement used by OperationDataTreeSet
+    void replaceDataTree(DataTreeState state);
     // The key of the part that reference `ref` names in the data scope of
     // this thread's expressions: one in it, else that of the name at the
     // top level. Empty if none.
@@ -416,6 +431,21 @@ private:
     QStringList m_preserved;
     std::map<QString, DatasetEntry> m_data;
     Parts m_parts; // (no name is in both)
+    // Of a step only its additions at the end of the order are kept for undo,
+    // unless something else changes: then all as it was before the step
+    DataTreeState m_tree;
+    std::optional<DataTreeState> m_treeBefore;
+    qsizetype m_treeSize = 0; // (of the order before the step)
+    bool m_namesAtTop = false;
+    bool m_treeFixed = false; // (undoing: the history has it)
+    class TreeChange;
+    void beginTreeStep();
+    void aboutToChangeTree();
+    void treeNameSet(const QString& name, bool there);
+    // the change of the step, or nullptr
+    std::unique_ptr<Operation> treeChange();
+    void restoreTree();
+    std::unique_ptr<Operation> withTreeChange(std::unique_ptr<Operation> op);
     CustomList m_customs[kCustomKinds];
     bool m_trusted = false;
     QString m_fileName;
@@ -477,7 +507,8 @@ private:
     QSet<QString> m_waitForRun;
     std::map<QString, AnalysisRun> m_keptRuns; // (keepResult())
     std::shared_ptr<const VariableValue>
-    computed(const QString& key, const std::function<VariableValue()>& compute) const;
+    computed(const QString& key, const QString& folder,
+             const std::function<VariableValue()>& compute) const;
     AnalysisRun calculate(const QString& key, const Analysis& a, Uses* uses) const;
     // the digests of what operation `key` used
     QVariantMap digestsOf(const QString& key, const Analysis& a, const Uses& uses) const;

@@ -2768,3 +2768,34 @@ The style stays; I approved it as the base from here on.
 - Tests: `noSavingForVeusz` and `styleSheetForVeusz` in `test_vszio`, `test_save_mode` in
   `test_pymodule`, `saveAsProtectsExistingFiles` in the window. Those of Veusz' documents
   and drawings are unchanged.
+
+## 2026-12-30: one tree of data, and names read in folders
+
+- Stages 2a and 2b of `data_structure.md`, done together: moving things and reading names
+  need the same knowledge of which name means what.
+- `core/datatree.h`: `Document::dataTree()` has the order of all things, folders with nothing
+  in them, and `DataAttributes` (quantity, unit, rows). What the things are stays in
+  `datasets()` and `parts()`. The document compares the tree at the start and end of each
+  step and adds the change to it, so every operation keeps the order and undo restores it.
+- One set of operations for columns, values, functions, operations and folders:
+  `moveDataOperation()` (rename or move, also exchanging names), `copyDataOperation()`,
+  `removeDataOperation()`, `orderDataOperation()`, `addFolderOperation()` and
+  `dataAttributesOperation()`. Commands: `MoveData`, `CopyData`, `RemoveData`, `OrderData`,
+  `AddFolder`, `SetDataAttributes`. They replace `RenameFolder`, `MoveDatasets` and
+  `DeleteFolder` (D37).
+- Definitions are read in their own folder, and plots in their data scope. **A name that is
+  not there is missing: it is never taken from outside.** What a user or script types is
+  written as the path to what it means (`k` becomes `` `/k` ``) when it is set.
+- Veusz' documents and scripts mean names from the top level. Their loader reads them so
+  (`Document::namesAtTop()`) and `writeNamesInFolders()` rewrites them at the end. Histograms,
+  filters and plugin outputs of Veusz' commands keep names from the top.
+- `Renamer` in `datasetrename.cpp` writes all texts anew from what they name. A quoted name
+  can have a part or a call after it: `` `my x`_serr ``. The rename no longer refuses names
+  that need quotes.
+- Values, functions and operations can be in folders with any name (F4).
+  `x.unit`, `x.quantity` and `x.error` in expressions and labels (F9).
+- Fixed on the way: a fit's band was missing where its function was named by a path, as
+  expressions with only quoted names were not substituted.
+- Until stage 3, documents save quantities, units and empty folders, but not the order.
+- Tests: `test_tree`, a small document of two runs, a shared constant, unequal sampling and
+  two panels.

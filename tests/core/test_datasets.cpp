@@ -2418,15 +2418,15 @@ private slots:
         QVERIFY(expressionNamesDataset(QStringLiteral("`my data`+1"), QStringLiteral("my data")));
         QVERIFY(!expressionNamesDataset(QStringLiteral("my data"), QStringLiteral("my data")));
 
-        auto rename = [&](const char* expr, const char* to, bool* ok = nullptr) {
-            return renameDatasetInExpression(QLatin1String(expr), x, QLatin1String(to), ok);
+        auto rename = [&](const char* expr, const char* to) {
+            return renameDatasetInExpression(QLatin1String(expr), x, QLatin1String(to));
         };
         QCOMPARE(rename("x+x_serr*2+`x`-xx", "u"), QStringLiteral("u+u_serr*2+`u`-xx"));
         QCOMPARE(rename("sin(x)", "my data"), QStringLiteral("sin(`my data`)"));
         QCOMPARE(rename("x+1", "u_data"), QStringLiteral("`u_data`+1")); // (not a part)
-        bool ok = true;
-        QCOMPARE(rename("x_serr", "my data", &ok), QStringLiteral("x_serr"));
-        QVERIFY(!ok);
+        QCOMPARE(rename("x_serr", "my data"), QStringLiteral("`my data`_serr"));
+        QVERIFY(expressionNamesDataset(QStringLiteral("`x`_serr"), x));
+        QCOMPARE(rename("`x`_serr", "my data"), QStringLiteral("`my data`_serr"));
     }
 
     // Feusz (dataset_editor.md E9): renaming a dataset, with what refers
@@ -2438,8 +2438,7 @@ private slots:
         const QString expr = QStringLiteral("run.x.mean() + run.x_serr + x");
         const QString from = QStringLiteral("run/x");
         QVERIFY(expressionNamesDataset(expr, from, {}, &doc));
-        QCOMPARE(renameDatasetInExpression(expr, from, QStringLiteral("old/run/y"), nullptr,
-                                           {}, &doc),
+        QCOMPARE(renameDatasetInExpression(expr, from, QStringLiteral("old/run/y"), {}, &doc),
                  QStringLiteral("old.run.y.mean() + old.run.y_serr + x"));
         QVERIFY(!expressionNamesDataset(expr, QStringLiteral("mean"), {}, &doc));
         QCOMPARE(renameDatasetInExpression(QStringLiteral("run . x + 'keep run.x here'"), from,
@@ -2494,12 +2493,6 @@ private slots:
                         }));
         // a name that does not exist: what would refer to it
         QCOMPARE(datasetReferences(doc, QStringLiteral("zz")).size(), size_t(1));
-        // a part cannot follow a name needing quotes
-        for (const DatasetReference& r :
-             datasetReferences(doc, QStringLiteral("x"), QStringLiteral("my x")))
-            QCOMPARE(r.changeable, r.what != QLatin1String("symmetric error") &&
-                                       r.what != QLatin1String("filter input"));
-
         const auto get = [&](const char* path) { return ci.Get(QLatin1String(path)); };
         doc.applyOperation(
             datasetRenameOperation(doc, QStringLiteral("x"), QStringLiteral("u"), true));

@@ -2212,32 +2212,19 @@ void MainWindow::fitSelected() { addOperation(QStringLiteral("Fit"), fitSettings
 
 QVariantMap MainWindow::fitSettings(const QVariantMap& more) {
     QVariantMap settings;
-    bool refused = false;
     for (const Widget* w : selectedWidgets()) {
         if (w->typeName() != QLatin1String("xy"))
             continue;
-        try {
-            const QString scope = effectiveDataScope(*w);
-            for (const auto& [from, to] : {std::pair{"xData", "x"}, std::pair{"yData", "y"}}) {
-                const Setting* s = w->settings().setting(QLatin1String(from));
-                if (s->value().typeId() == QMetaType::QString)
-                    settings[QLatin1String(to)] =
-                        expressionAtTopLevel(*document(), s->value().toString(), scope);
-            }
-        } catch (const Error& e) {
-            // (not other data in its place: to be given in the new fit)
-            refused = true;
-            for (const char* n : {"x", "y"})
-                settings[QLatin1String(n)] = QString();
-            // (once the fit is made and shown)
-            QTimer::singleShot(0, this, [this, path = w->path(), why = e.message()] {
-                m_analysis->setProblem(tr("Give the data to fit: those of %1 cannot be used here. %2")
-                                           .arg(path, why));
-            });
+        const QString scope = effectiveDataScope(*w);
+        for (const auto& [from, to] : {std::pair{"xData", "x"}, std::pair{"yData", "y"}}) {
+            const Setting* s = w->settings().setting(QLatin1String(from));
+            if (s->value().typeId() == QMetaType::QString)
+                settings[QLatin1String(to)] =
+                    dataMoved(*document(), s->value().toString(), scope, {});
         }
         break;
     }
-    if (!refused && settings.value(QStringLiteral("y")).toString().isEmpty()) {
+    if (settings.value(QStringLiteral("y")).toString().isEmpty()) {
         // (the plots' names of data)
         settings.clear();
         for (const char* n : {"x", "y"})
@@ -2289,10 +2276,10 @@ QVariant writtenIn(const Document& doc, const Widget& graph, const QString& sett
     const QString scope = effectiveDataScope(graph);
     if (setting == QLatin1String("function") || setting == QLatin1String("fnx") ||
         setting == QLatin1String("fny") || setting == QLatin1String("fnz"))
-        return partsInScope(doc, v.toString(), scope);
+        return expressionMoved(doc, v.toString(), {}, scope);
     if (setting == QLatin1String("label"))
         return changedLabel(v.toString(),
-                            [&](const QString& e) { return partsInScope(doc, e, scope); });
+                            [&](const QString& e) { return expressionMoved(doc, e, {}, scope); });
     return v;
 }
 

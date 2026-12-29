@@ -61,10 +61,25 @@ QString CommandInterface::Add(const QString& widgetType, const KwArgs& kwargs) {
             settings.append(kv);
         }
     }
-    return m_doc
-        .applyOperation(std::make_unique<OperationWidgetAdd>(
-            at->path(), widgetType, name, autoadd, index, settings))
-        .toString();
+    const QString parent = at->path();
+    const QString added = m_doc
+                              .applyOperation(std::make_unique<OperationWidgetAdd>(
+                                  parent, widgetType, name, autoadd, index, settings))
+                              .toString();
+    if (m_namesAsWritten || m_doc.namesAtTop())
+        return added;
+    const Widget* w = m_doc.resolveWidget(nullptr, parent)->child(added);
+    if (!w || effectiveDataScope(*w).isEmpty())
+        return added;
+    auto names = std::make_unique<OperationMultiple>(QStringLiteral("add"));
+    for (const auto& [setting, value] : settings)
+        if (const Setting* s = w->settings().findSetting(
+                QString(setting).replace(QStringLiteral("__"), QStringLiteral("/"))))
+            if (const QVariant v = qualifiedSetting(m_doc, *s, value); v != value)
+                names->add(OperationSettingSet::value(s->path(), v));
+    if (!names->isEmpty())
+        m_doc.applyOperationJoined(std::move(names));
+    return added;
 }
 
 namespace {
@@ -248,6 +263,8 @@ void CommandInterface::Set(const QString& settingPath, const QVariant& value) {
         bool changed = false;
         v = withThemePalettesAsAuto(value, changed);
     }
+    if (!m_namesAsWritten && !m_doc.namesAtTop())
+        v = qualifiedSetting(m_doc, *s, v);
     m_doc.applyOperation(OperationSettingSet::value(s->path(), v));
     convertOldColorSetting(*s);
     convertOldBindingSetting(*s);
@@ -341,7 +358,11 @@ void CommandInterface::SetToReference(const QString& settingPath, const QString&
 
 void CommandInterface::SetToExpression(const QString& settingPath, const QString& expression) {
     Setting* s = m_doc.resolveSetting(currentWidget(), settingPath);
-    m_doc.applyOperation(OperationSettingSet::expression(s->path(), expression));
+    const QString scope = m_namesAsWritten || m_doc.namesAtTop() || !s->widget()
+                              ? QString()
+                              : effectiveDataScope(*s->widget());
+    m_doc.applyOperation(OperationSettingSet::expression(
+        s->path(), expressionQualified(m_doc, expression, scope)));
 }
 
 QVariant CommandInterface::Get(const QString& path) const {
@@ -551,8 +572,10 @@ void CommandInterface::SetDataExpression(const QString& name, const QString& val
         if (!pySequence(parametric, &p) || p.size() != 3)
             throw Error(QStringLiteral("parametric must be (min, max, steps)"));
     }
+    const auto named = [&](const QString& e) { return qualified(name, e); };
     auto expr = std::make_shared<DatasetExpression>(
-        DatasetExpression::Parts{val, symerr, negerr, poserr}, parametric);
+        DatasetExpression::Parts{named(val), named(symerr), named(negerr), named(poserr)},
+        parametric);
     std::shared_ptr<const Dataset> ds = expr;
     if (!linked) {
         // Veusz OperationDatasetCreateExpression: a copy of the values
@@ -563,9 +586,22 @@ void CommandInterface::SetDataExpression(const QString& name, const QString& val
     m_doc.applyOperation(OperationDatasetsSet::one(name, std::move(ds)));
 }
 
+QString CommandInterface::qualified(const QString& name, const QString& expr) const {
+    return m_namesAsWritten || m_doc.namesAtTop()
+               ? expr
+               : expressionQualified(m_doc, expr, datapath::folderOf(datapath::canonical(name)));
+}
+
+void CommandInterface::setPart(const QString& name, Part part) {
+    if (!m_namesAsWritten && !m_doc.namesAtTop())
+        qualifyPart(m_doc, part, datapath::folderOf(datapath::canonical(name)));
+    m_doc.applyOperation(OperationPartsSet::one(name, std::move(part)));
+}
+
 std::shared_ptr<const Dataset> CommandInterface::computed(const QString& name,
                                                           const DerivedDataset& ds) {
     QStringList log;
+    const DataScopeGuard folder(m_doc.namesAtTop() ? QString() : definitionScope(&ds, name));
     auto values = ds.compute(m_doc, log);
     if (!log.isEmpty())
         warn(QStringLiteral("Dataset '%1': %2")
@@ -664,13 +700,13 @@ void CommandInterface::FilterDatasets(const QString& filterexpr, const QStringLi
 void CommandInterface::SetData2DXYFunc(const QString& name, const QVariant& xstep,
                                        const QVariant& ystep, const QString& expr, bool linked) {
     m_doc.applyOperation(OperationDatasetsSet::one(
-        name, link2D(name, std::make_shared<Dataset2DXYFunc>(xstep, ystep, expr), linked)));
+        name, link2D(name, std::make_shared<Dataset2DXYFunc>(xstep, ystep, qualified(name, expr)), linked)));
 }
 
 void CommandInterface::SetData2DExpression(const QString& name, const QString& expr,
                                            bool linked) {
     m_doc.applyOperation(OperationDatasetsSet::one(
-        name, link2D(name, std::make_shared<Dataset2DExpression>(expr), linked)));
+        name, link2D(name, std::make_shared<Dataset2DExpression>(qualified(name, expr)), linked)));
 }
 
 void CommandInterface::SetData2DExpressionXYZ(const QString& name, const QString& xexpr,
@@ -678,7 +714,11 @@ void CommandInterface::SetData2DExpressionXYZ(const QString& name, const QString
                                               bool linked) {
     m_doc.applyOperation(OperationDatasetsSet::one(
         name,
-        link2D(name, std::make_shared<Dataset2DXYZExpression>(xexpr, yexpr, zexpr), linked)));
+        link2D(name,
+               std::make_shared<Dataset2DXYZExpression>(qualified(name, xexpr),
+                                                        qualified(name, yexpr),
+                                                        qualified(name, zexpr)),
+               linked)));
 }
 
 namespace {
@@ -813,7 +853,7 @@ void CommandInterface::SetVariable(const QString& name, const QVariant& value,
     v.value = expressionText(value, "The value");
     v.error = expressionText(error, "The error");
     v.format = format;
-    m_doc.applyOperation(OperationPartsSet::one(name, v));
+    setPart(name, v);
 }
 
 QVariant CommandInterface::GetVariable(const QString& name, const QString& part) const {
@@ -862,7 +902,7 @@ void CommandInterface::SetFunction(const QString& name, const QVariant& expr, co
     }
     f.implicit = implicit;
     f.format = format;
-    m_doc.applyOperation(OperationPartsSet::one(name, f));
+    setPart(name, f);
 }
 
 QStringList CommandInterface::GetParts(const QString& kind) const {
@@ -891,9 +931,16 @@ void CommandInterface::AddOperation(const QString& name, const QString& kindName
     Analysis a;
     a.kind = kindName;
     a.settings = settings;
+    const DataScopeGuard folder(m_doc.namesAtTop() ? QString()
+                                                   : datapath::folderOf(datapath::canonical(name)));
     const auto kind = analysisKind(kindName, !results && m_doc.isTrusted());
     if (kind) {
         a.settings = completeSettings(*kind, settings);
+        if (!m_namesAsWritten && !m_doc.namesAtTop()) {
+            Part named = a;
+            qualifyPart(m_doc, named, expressionDataScope());
+            a = std::get<Analysis>(named);
+        }
         if (kind->complete && !results)
             a.settings = kind->complete(m_doc, a.settings, true);
     } else if (!results && update.isEmpty()) {
@@ -916,7 +963,7 @@ void CommandInterface::AddOperation(const QString& name, const QString& kindName
         }
         if (kind || !saved->made.isEmpty())
             try {
-                for (const auto& o : outputsOf(m_doc, a))
+                for (const auto& o : outputsOf(m_doc, a, expressionDataScope()))
                     if (o.what == AnalysisOutput::What::Dataset)
                         if (const QString n = datapath::joined(key, o.name);
                             m_doc.dataset(n) && madeBy(m_doc, n).isEmpty()) {
@@ -1809,47 +1856,47 @@ QStringList CommandInterface::GetDatasets(const QString& folder, bool recursive)
 QStringList CommandInterface::GetFolders(const QString& folder, bool recursive) const {
     const QString f = folderArg(folder);
     QStringList out;
-    for (const QString& g : datapath::folders(GetDatasets()))
-        if (g != f && (recursive ? datapath::isWithin(g, f) : datapath::folderOf(g) == f))
-            out << g;
+    for (const DataNode& n : recursive ? dataDescendants(m_doc, f) : dataChildren(m_doc, f))
+        if (n.kind == DataNode::Kind::Folder)
+            out << n.path;
     return out;
 }
 
-void CommandInterface::RenameFolder(const QString& oldname, const QString& newname) {
-    const QString from = folderArg(oldname), to = folderArg(newname);
-    if (from.isEmpty())
-        throw Error(QStringLiteral("The top level cannot be renamed"));
-    if (from == to)
-        return;
-    applyRenames(m_doc, folderRenames(m_doc, from, to), true, QStringLiteral("rename folder"),
-                 {{from, to}});
+void CommandInterface::AddFolder(const QString& name) {
+    m_doc.applyOperation(addFolderOperation(m_doc, name));
 }
 
-void CommandInterface::MoveDatasets(const QStringList& names, const QString& folder) {
-    QStringList keys;
-    for (const QString& n : names)
-        keys << datapath::canonical(n);
-    const DatasetRenames renames = moveRenames(m_doc, keys, folderArg(folder));
-    if (!renames.empty())
-        applyRenames(m_doc, renames, true, QStringLiteral("move datasets"));
+void CommandInterface::MoveData(const std::vector<std::pair<QString, QString>>& moves) {
+    m_doc.applyOperation(moveDataOperation(m_doc, moves));
+}
+
+void CommandInterface::CopyData(const QString& name, const QString& newname) {
+    m_doc.applyOperation(copyDataOperation(m_doc, name, newname));
+}
+
+void CommandInterface::RemoveData(const QStringList& names) {
+    m_doc.applyOperation(removeDataOperation(m_doc, names));
+}
+
+void CommandInterface::OrderData(const QString& name, const QString& before) {
+    m_doc.applyOperation(orderDataOperation(m_doc, name, before));
+}
+
+void CommandInterface::SetDataAttributes(const QString& name,
+                                         const std::optional<QString>& quantity,
+                                         const std::optional<QString>& unit,
+                                         const std::optional<QString>& rows) {
+    const QString key = datapath::canonical(name);
+    DataAttributes a = m_doc.dataAttributes(key);
+    a.quantity = quantity.value_or(a.quantity);
+    a.unit = unit.value_or(a.unit);
+    a.rows = rows.value_or(a.rows);
+    m_doc.applyOperation(dataAttributesOperation(m_doc, {{key, a}}));
 }
 
 QString CommandInterface::DatasetReference(const QString& name, const QString& widget) const {
     return scopedReference(*m_doc.resolveWidget(currentWidget(), widget),
                            datapath::canonical(name));
-}
-
-void CommandInterface::DeleteFolder(const QString& folder) {
-    const QString f = folderArg(folder);
-    if (f.isEmpty())
-        throw Error(QStringLiteral("The top level cannot be deleted"));
-    OperationDatasetsSet::Datasets gone;
-    for (const QString& n : GetDatasets(f))
-        gone[n] = nullptr;
-    if (gone.empty())
-        throw Error(QStringLiteral("No folder '%1'").arg(f));
-    m_doc.applyOperation(
-        std::make_unique<OperationDatasetsSet>(std::move(gone), QStringLiteral("delete folder")));
 }
 
 } // namespace feusz

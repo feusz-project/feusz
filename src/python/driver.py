@@ -179,7 +179,14 @@ def _attribute_chain(node):
     chain.append(node.id)
     return chain[::-1]
 
-def _substitute_scoped(names, expression, thispart):
+def _at(folder, name):
+    """(Feusz) `name` as read in `folder` ('' the top), from the top: "/run1/x".
+    `folder` None: as it is"""
+    if folder is None or name[:1] == '/':
+        return name
+    return '/%s/%s' % (folder, name) if folder else '/' + name
+
+def _substitute_scoped(names, expression, thispart, folder=None):
     """(Feusz) _substitute() for expressions with lambdas or
     comprehensions: their own variables are not datasets (Veusz replaces
     them by datasets of the same name: Veusz #606); (dataset hierarchy H3)
@@ -206,7 +213,7 @@ def _substitute_scoped(names, expression, thispart):
 
     def ds(name, part):
         return ast.Call(func=ast.Name(id='_DS_', ctx=ast.Load()),
-                        args=[ast.Constant(name), ast.Constant(part)], keywords=[])
+                        args=[ast.Constant(_at(folder, name)), ast.Constant(part)], keywords=[])
 
     class Replace(ast.NodeTransformer):
         def __init__(self):
@@ -253,9 +260,9 @@ def _substitute_scoped(names, expression, thispart):
             return self.generic_visit(node)
 
         def visit_Name(self, node):
-            m = re.fullmatch(r'_FEUSZ_BQ_([0-9]+)_', node.id)
+            m = re.fullmatch(r'_FEUSZ_BQ_([0-9]+)_(?:_(data|serr|perr|nerr))?', node.id)
             if m:
-                return ds(quoted[int(m.group(1))], thispart)
+                return ds(quoted[int(m.group(1))], m.group(2) or thispart)
             if not isinstance(node.ctx, ast.Load) or any(node.id in b for b in self.bound):
                 return node
             found = _dataset_part(node.id, names, thispart)
@@ -263,10 +270,26 @@ def _substitute_scoped(names, expression, thispart):
 
     return ast.unparse(ast.fix_missing_locations(Replace().visit(tree)))
 
+_attribute_re = re.compile(
+    r"""(_DS_\((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"), ')(?:data|serr|perr|nerr)('\))"""
+    r"""\s*\.\s*(unit|quantity|error)\b""")
+_attribute_name_re = re.compile(r'\.\s*(?:unit|quantity|error)\b')
+_ATTRIBUTES = {'unit': 'unit', 'quantity': 'quantity', 'error': 'serr'}
+
+def _substitute(names, expression, thispart, folder=None):
+    """_substitute_names() with (Feusz, data_structure.md 5.3) the attributes of
+    things: "x.unit", "x.quantity" and "x.error" (as x_serr)"""
+    text = _substitute_names(names, expression, thispart, folder)
+    if not _attribute_name_re.search(expression):
+        return text
+    return _attribute_re.sub(lambda m: m.group(1) + _ATTRIBUTES[m.group(3)] + m.group(2), text)
+
 @functools.lru_cache(maxsize=512)
-def _substitute(names, expression, thispart):
-    """Veusz substituteDatasets(): dataset names become _DS_(name, part)."""
-    scoped = _substitute_scoped(names, expression, thispart)
+def _substitute_names(names, expression, thispart, folder=None):
+    """Veusz substituteDatasets(): dataset names become _DS_(name, part).
+    (Feusz) With `folder`, which `names` are in, the names from the top; and
+    a quoted name can have a part: `my x`_serr."""
+    scoped = _substitute_scoped(names, expression, thispart, folder)
     if scoped is not None:
         return scoped
     # (what is within strings is left as it is; Veusz replaces it too)
@@ -285,7 +308,10 @@ def _substitute(names, expression, thispart):
         part = thispart
         if _quote_re.match(bit):
             bit = bit[1:-1]
-            bits[i] = '_DS_(%s, %s)' % (repr(bit), repr(part))
+            if i + 1 < len(bits) and bits[i + 1][:1] == '_' and bits[i + 1][1:] in _PARTS:
+                part = bits[i + 1][1:]
+                bits[i + 1] = ''
+            bits[i] = '_DS_(%s, %s)' % (repr(_at(folder, bit)), repr(part))
         else:
             bitbits = bit.split('_')
             if len(bitbits) > 1:
@@ -293,7 +319,7 @@ def _substitute(names, expression, thispart):
                     part = bitbits.pop(-1)
                 bit = '_'.join(bitbits)
             if bit in names and not keyword(i):
-                bits[i] = '_DS_(%s, %s)' % (repr(bit), repr(part))
+                bits[i] = '_DS_(%s, %s)' % (repr(_at(folder, bit)), repr(part))
     return ''.join(bits)
 
 class UnsafeExpression(Exception):
@@ -1275,7 +1301,7 @@ _calls = threading.local()  # (names: the functions being called)
 class _Function:
     """(Feusz, plan 7.6) A function of the document. Called with the values
     of the variables it runs over, and those of parameters by name. Its
-    expressions name datasets and parts at the top level; `ds`: what gives
+    expressions name datasets and parts of its folder; `ds`: what gives
     their values."""
 
     __slots__ = ('name', 'exprs', 'over', 'params', 'implicit', 'format', 'ds', '_code')
@@ -1289,16 +1315,24 @@ class _Function:
     def _own(self):
         return frozenset(self.over) | frozenset(self.params)
 
+    def _folder(self):
+        return self.name.rpartition('/')[0]
+
+    def named(self, text, own=()):
+        """`text`, read in its folder, naming datasets and parts by _DS_(),
+        from the top"""
+        names = _feusz.context(self._folder())[0]
+        return _substitute(frozenset(n for n in names if n.split('/')[0] not in own), text,
+                           'data', self._folder())
+
     def substituted(self):
         """Its expressions, naming datasets and parts by _DS_()"""
-        names = _feusz.context()[0]
         own = self._own()
-        names = frozenset(n for n in names if n.split('/')[0] not in own)
-        return [_substitute(names, e, 'data') for e in self.exprs]
+        return [self.named(e, own) for e in self.exprs]
 
     def _compiled(self):
         if self._code is None:
-            _, imports, definitions, trusted = _feusz.context()
+            _, imports, definitions, trusted = _feusz.context("")
             ctx = _context(trusted, tuple(map(tuple, imports)), tuple(map(tuple, definitions)))[0]
             own = self._own()
             for e in self.exprs:
@@ -1308,10 +1342,6 @@ class _Function:
                            for e in self.substituted()], ctx, trusted)
         return self._code
 
-    def _top(self, name, part):
-        # (in every data scope)
-        return self.ds('/' + name.lstrip('/'), part)
-
     def param(self, name):
         """The value parameter `name` has of its own"""
         import numpy as N
@@ -1320,10 +1350,11 @@ class _Function:
             return N.float64(text)
         except ValueError:
             pass
-        names, imports, definitions, trusted = _feusz.context()
+        names, imports, definitions, trusted = _feusz.context(self._folder())
         ctx = _context(trusted, tuple(map(tuple, imports)), tuple(map(tuple, definitions)))[0]
         try:
-            out = N.asarray(_evaluate(ctx, names, trusted, text, 'data', None, self._top),
+            out = N.asarray(_evaluate(ctx, names, trusted, text, 'data', None,
+                                      lambda n, p: self.ds(_at(self._folder(), n), p)),
                             dtype=N.float64)
         except (UnsafeExpression, EvaluationTimeout, EvaluationCancelled):
             raise
@@ -1366,7 +1397,7 @@ class _Function:
                     values[p] = self.param(p)
             codes, ctx, trusted = self._compiled()
             env = dict(ctx)
-            env['_DS_'] = self._top
+            env['_DS_'] = self.ds
             env.update(values)
             out = [_result(eval(c, env), trusted) for c in codes]
         finally:
@@ -1394,9 +1425,11 @@ def _called(out, points, given=()):
 def _with_parts(expr, own=()):
     """(Feusz, plan 7.6) An expression that uses no datasets, with the
     document's variables in it; `own`: the names it has a meaning of its
-    own for. (As it is, if the document has none.)"""
-    names = frozenset(n for n in _feusz.part_names() if n.split('/')[0] not in own)
-    return _substitute(names, expr, 'data') if names else expr
+    own for. (As it is, if it can name none.)"""
+    # (with an attribute, those of datasets too: "run1.T.unit" in a label)
+    names = (_feusz.scoped_names() if _attribute_name_re.search(expr) else _feusz.part_names())
+    names = frozenset(n for n in names if n.split('/')[0] not in own)
+    return _substitute(names, expr, 'data') if names or '`' in expr else expr
 
 _compiled = {}
 
@@ -1649,7 +1682,7 @@ def _error_carriers(expr):
             if fname == '_DS_' and isinstance(f, ast.Name):
                 if (len(node.args) == 2 and isinstance(node.args[0], ast.Constant)
                         and not node.keywords):
-                    key = _feusz.key(('/' if inside else '') + node.args[0].value)
+                    key = _feusz.key(node.args[0].value)
                     if not index and key not in found:
                         found.append(key)
                     return True
@@ -1673,9 +1706,7 @@ def _error_carriers(expr):
                         # (one that has no errors to carry, as mean(y), is a number)
                         if p not in given:
                             before = list(found)
-                            if not ok(ast.parse(_substitute(
-                                    frozenset(_feusz.context()[0]), text, 'data'), mode='eval'),
-                                      index):
+                            if not ok(ast.parse(fn.named(text), mode='eval'), index):
                                 found[:] = before
                     return ok(ast.parse(fn.substituted()[0], mode='eval'), index)
                 except SyntaxError:
@@ -1767,7 +1798,7 @@ class _PointErrors:
             f = node.func
             if isinstance(f, ast.Name) and f.id == '_DS_':
                 value = self.plain(node, env, top)
-                key = _feusz.key(('/' if top else '') + node.args[0].value)
+                key = _feusz.key(node.args[0].value)
                 if node.args[1].value != 'data' or key not in self.moves:
                     return value, []
                 data, up, down = self.moves[key]
@@ -1779,7 +1810,7 @@ class _PointErrors:
                 for p, text in fn.params.items():
                     if p in given:
                         continue
-                    text = _substitute(frozenset(_feusz.context()[0]), text, 'data')
+                    text = fn.named(text)
                     if _error_carriers(text) is None:
                         given[p] = (fn.param(p), [])
                     else:
@@ -2398,8 +2429,8 @@ class _Formula:
         name, part = node.args[0].value, node.args[1].value
         if part != 'data':
             raise _Plain()
-        if self.values is not None and _feusz.part_kind('/' + name) == 'variable':
-            return self.number(_feusz.part_text('/' + name, 'value'))
+        if self.values is not None and _feusz.part_kind(name) == 'variable':
+            return self.number(_feusz.part_text(name, 'value'))
         return _name_markup(name.rsplit('/', 1)[-1]), _ATOM
 
     def power(self, base, exponent):
@@ -2492,12 +2523,11 @@ def _equation(f, how='values', definitions=()):
     values = None
     if how == 'values':
         values = {}
-        names = frozenset(_feusz.context()[0])
         for p, text in f.params.items():
             # (a variable alone: to the digits its error allows)
-            m = _one_part_re.match(_substitute(names, text.strip(), 'data'))
-            if m and _feusz.part_kind('/' + ast.literal_eval(m.group(1))) == 'variable':
-                values[p] = _feusz.part_text('/' + ast.literal_eval(m.group(1)), 'value')
+            m = _one_part_re.match(f.named(text.strip()))
+            if m and _feusz.part_kind(ast.literal_eval(m.group(1))) == 'variable':
+                values[p] = _feusz.part_text(ast.literal_eval(m.group(1)), 'value')
             else:
                 values[p] = _feusz.number_text(float(f.param(p)))
     if f.format:
@@ -2552,7 +2582,7 @@ def _text_functions(filename, lang):
     def DATA(name, part='data'):
         if part not in ('data', 'perr', 'serr', 'nerr'):
             raise RuntimeError("Invalid dataset part '%s'" % part)
-        if name not in {d[0] for d in _feusz.datasets()}:
+        if _feusz.key(name) not in {d[0] for d in _feusz.datasets()}:
             raise RuntimeError("Dataset '%s' does not exist" % name)
         try:
             return _dataset(name, part)

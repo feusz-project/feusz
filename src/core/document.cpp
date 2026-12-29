@@ -11,6 +11,7 @@
 
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QScopedValueRollback>
 #include <algorithm>
 #include <atomic>
 #include <map>
@@ -226,6 +227,7 @@ std::unique_ptr<Document> Document::snapshot() const {
     out->m_preserved = m_preserved;
     out->m_data = m_data;
     out->m_parts = m_parts;
+    out->m_tree = m_tree;
     for (int i = 0; i < kCustomKinds; ++i)
         out->m_customs[i] = m_customs[i];
     out->m_trusted = m_trusted;
@@ -332,24 +334,144 @@ std::unique_ptr<Operation> withBindings(Document& doc, std::unique_ptr<Operation
 
 } // namespace
 
+// (Feusz, data_structure.md) The change of the tree of data in a step
+class Document::TreeChange final : public Operation {
+public:
+    explicit TreeChange(QStringList added) : m_added(std::move(added)) {}
+    TreeChange(DataTreeState before, DataTreeState after)
+        : m_before(std::move(before)), m_after(std::move(after)) {}
+    QString description() const override { return QStringLiteral("change data"); }
+    QStringList commands() const override { return {}; }
+    QVariant apply(Document& doc) override {
+        if (m_after)
+            doc.replaceDataTree(*m_after);
+        else
+            doc.m_tree.order += m_added;
+        return {};
+    }
+    void revert(Document& doc) override {
+        if (m_before)
+            doc.replaceDataTree(*m_before);
+        else
+            doc.m_tree.order.resize(doc.m_tree.order.size() - m_added.size());
+    }
+
+private:
+    QStringList m_added;
+    std::optional<DataTreeState> m_before, m_after;
+};
+
+void Document::beginTreeStep() {
+    m_treeBefore.reset();
+    m_treeSize = m_tree.order.size();
+}
+
+void Document::aboutToChangeTree() {
+    if (m_treeBefore || m_treeFixed)
+        return;
+    m_treeBefore = m_tree;
+    m_treeBefore->order.resize(std::min(m_treeSize, m_treeBefore->order.size()));
+}
+
+void Document::treeNameSet(const QString& name, bool there) {
+    if (m_treeFixed)
+        return;
+    if (there)
+        m_tree.order << name; // (one that is there before is dropped at the end)
+    else
+        aboutToChangeTree();
+}
+
+std::unique_ptr<Operation> Document::treeChange() {
+    if (!m_treeBefore) {
+        if (m_tree.order.size() <= m_treeSize)
+            return nullptr;
+        return std::make_unique<TreeChange>(m_tree.order.mid(m_treeSize));
+    }
+    // (what is gone, and a second place of what was removed and made again)
+    QSet<QString> seen;
+    QStringList order;
+    for (const QString& name : std::as_const(m_tree.order))
+        if ((name.endsWith(datapath::kSeparator) || m_data.count(name) || m_parts.count(name)) &&
+            !seen.contains(name)) {
+            seen.insert(name);
+            order << name;
+        }
+    m_tree.order = std::move(order);
+    m_tree.attributes.removeIf([&](const auto& it) { return !seen.contains(it.key()); });
+    DataTreeState before = std::move(*m_treeBefore);
+    m_treeBefore.reset();
+    if (before == m_tree)
+        return nullptr;
+    return std::make_unique<TreeChange>(std::move(before), m_tree);
+}
+
+void Document::restoreTree() {
+    if (m_treeBefore)
+        replaceDataTree(*m_treeBefore);
+    else
+        m_tree.order.resize(std::min(m_treeSize, m_tree.order.size()));
+    beginTreeStep();
+}
+
+std::unique_ptr<Operation> Document::withTreeChange(std::unique_ptr<Operation> op) {
+    auto change = treeChange();
+    if (!change)
+        return op;
+    auto joined = std::make_unique<OperationMultiple>(op->description());
+    joined->addApplied(std::move(op));
+    joined->addApplied(std::move(change));
+    return joined;
+}
+
+DataAttributes Document::dataAttributes(const QString& name) const {
+    noteUse(datasetUse(name));
+    return m_tree.attributes.value(name);
+}
+
+void Document::replaceDataTree(DataTreeState state) {
+    aboutToChangeTree();
+    Uses changed;
+    if (state.attributes != m_tree.attributes) {
+        const auto compare = [&](const auto& one, const auto& other) {
+            for (const auto& [name, a] : one.asKeyValueRange())
+                if (!(other.value(name) == a))
+                    changed.insert(datasetUse(name));
+        };
+        compare(state.attributes, m_tree.attributes);
+        compare(m_tree.attributes, state.attributes);
+    }
+    m_tree = std::move(state);
+    if (!changed.isEmpty())
+        forgetUses(std::move(changed));
+}
+
 QVariant Document::applyOperation(std::unique_ptr<Operation> op) {
     // (in a batch, listeners hear of the change once, at its end)
     if (m_batch) {
-        QVariant result = op->apply(*this); // throws -> nothing recorded
+        QVariant result;
+        try {
+            result = op->apply(*this); // throws -> nothing recorded
+        } catch (...) {
+            aboutToChangeTree(); // (names it left there are dropped at the end)
+            throw;
+        }
         m_batch->addApplied(std::move(op));
         ++m_changeset;
         return result;
     }
     emit aboutToChange();
+    beginTreeStep();
     QVariant result;
     try {
         result = op->apply(*this); // throws -> nothing recorded
     } catch (...) {
+        restoreTree();
         emit changeAborted();
         throw;
     }
     const Operation* told = op.get();
-    recordStep(withBindings(*this, std::move(op)), told);
+    recordStep(withBindings(*this, withTreeChange(std::move(op))), told);
     return result;
 }
 
@@ -387,10 +509,12 @@ QVariant Document::applyOperationJoined(std::unique_ptr<Operation> op) {
     if (m_batch || m_group || m_undo.empty())
         return applyOperation(std::move(op));
     emit aboutToChange();
+    beginTreeStep();
     QVariant result;
     try {
         result = op->apply(*this); // throws -> nothing recorded
     } catch (...) {
+        restoreTree();
         emit changeAborted();
         throw;
     }
@@ -399,7 +523,7 @@ QVariant Document::applyOperationJoined(std::unique_ptr<Operation> op) {
     auto joined = std::make_unique<OperationMultiple>(last->description());
     joined->addApplied(std::move(last));
     const Operation* told = op.get();
-    joined->addApplied(withBindings(*this, std::move(op)));
+    joined->addApplied(withBindings(*this, withTreeChange(std::move(op))));
     m_undo.push_back(std::move(joined));
     m_redo.clear();
     emit stepRecorded(*told, true);
@@ -413,6 +537,7 @@ void Document::beginBatch(const QString& descr) {
     if (m_batch)
         throw Error(QStringLiteral("Operations are already being batched"));
     emit aboutToChange();
+    beginTreeStep();
     m_batch = std::make_unique<OperationMultiple>(descr);
 }
 
@@ -429,6 +554,8 @@ void Document::endBatch() {
         emit changeAborted();
         return;
     }
+    if (auto change = treeChange())
+        batch->addApplied(std::move(change));
     try {
         if (auto synced = binding::sync(*this))
             batch->addApplied(std::move(synced));
@@ -445,7 +572,11 @@ void Document::abortBatch() {
         emit changeAborted();
         return;
     }
-    batch->revert(*this);
+    {
+        const QScopedValueRollback<bool> fixed(m_treeFixed, true);
+        batch->revert(*this);
+    }
+    restoreTree();
     markChanged();
 }
 
@@ -483,7 +614,10 @@ void Document::undo() {
     emit aboutToChange();
     std::unique_ptr<Operation> op = std::move(m_undo.back());
     m_undo.pop_back();
-    op->revert(*this);
+    {
+        const QScopedValueRollback<bool> fixed(m_treeFixed, true);
+        op->revert(*this);
+    }
     m_redo.push_back(std::move(op));
     if (m_savedOffset)
         --*m_savedOffset;
@@ -500,7 +634,10 @@ void Document::redo() {
     std::unique_ptr<Operation> op = std::move(m_redo.back());
     m_redo.pop_back();
     try {
+        {
+        const QScopedValueRollback<bool> fixed(m_treeFixed, true);
         op->apply(*this);
+    }
     } catch (...) {
         m_redo.push_back(std::move(op));
         emit changeAborted();
@@ -657,6 +794,8 @@ void Document::replaceDatasetEntry(QString name, std::optional<DatasetEntry> ent
     const auto it = m_data.find(name);
     const auto was = it == m_data.end() ? nullptr : it->second.dataset;
     const auto now = entry ? entry->dataset : nullptr;
+    if (bool(entry) != (it != m_data.end()))
+        treeNameSet(name, bool(entry));
     if (entry)
         m_data[name] = std::move(*entry);
     else
@@ -721,9 +860,9 @@ std::shared_ptr<const Dataset> Document::evaluated(const QString& spelt) const {
     // (not left as being computed, if computing throws)
     auto forget = qScopeGuard([&] { m_evaluations.erase(name); });
     QStringList log;
-    // ((Feusz, dataset hierarchy H3) its names at the top level, as in
-    // Veusz, whichever widget needs it)
-    const DataScopeGuard top{QString()};
+    // ((Feusz, data_structure.md §5.3) its names in its folder, whichever
+    // widget needs it)
+    const DataScopeGuard folder(definitionScope(*this, name));
     std::shared_ptr<const Dataset> values;
     Uses uses;
     {
@@ -810,6 +949,8 @@ void Document::replacePart(QString name, std::optional<Part> part) {
     Uses changed{datasetUse(name)};
     if (it == m_parts.end() || !part || it->second.index() != part->index())
         changed.insert(kUsesNames);
+    if (bool(part) != (it != m_parts.end()))
+        treeNameSet(name, bool(part));
     if (part)
         m_parts.insert_or_assign(name, std::move(*part));
     else
@@ -826,25 +967,19 @@ QString Document::partKey(const QString& ref) const {
     if (m_parts.empty())
         return {};
     const QString scope = expressionDataScope();
-    const auto known = [&](const QString& key) { return !key.isEmpty() && part(key); };
-    if (!scope.isEmpty())
-        if (const auto path = datapath::resolve(ref, scope); path && known(*path))
-            return *path;
-    const QString key = datapath::canonical(ref);
-    return known(key) ? key : QString();
+    const std::optional<QString> path =
+        scope.isEmpty() ? datapath::canonical(ref) : datapath::resolve(ref, scope);
+    return path && !path->isEmpty() && part(*path) ? *path : QString();
 }
 
 QStringList Document::partNames() const {
     noteUse(kUsesNames);
     QStringList out;
     const QString scope = expressionDataScope();
-    for (const auto& kv : m_parts) {
-        if (std::holds_alternative<Analysis>(kv.second))
-            continue; // (a folder of what it makes)
-        if (!scope.isEmpty() && datapath::isWithin(kv.first, scope))
+    for (const auto& kv : m_parts)
+        if (!std::holds_alternative<Analysis>(kv.second) && // (a folder of what it makes)
+            datapath::isWithin(kv.first, scope))
             out << datapath::reference(kv.first, scope);
-        out << kv.first;
-    }
     return out;
 }
 
@@ -870,8 +1005,8 @@ VariableValue outputValue(const Document& doc, const QString& key, const Variabl
 
 Document::AnalysisRun Document::calculate(const QString& key, const Analysis& a,
                                           Uses* uses) const {
-    // (its names at the top level, whichever widget needs it)
-    const DataScopeGuard top{QString()};
+    // (its names in its folder, whichever widget needs it)
+    const DataScopeGuard folder(definitionScope(*this, key));
     auto result = std::make_shared<AnalysisResult>();
     UsesFrame frame(this, true);
     addUse(datasetUse(key));
@@ -1008,8 +1143,10 @@ QVariantMap Document::digestsOf(const QString& key, const Analysis& a, const Use
         if (use == kUsesNames || use == datasetUse(key))
             continue;
         if (const QString used = use.mid(2);
-            use.startsWith(QLatin1String("d/")) && (!nameTaken(used) || madeBy(*this, used) == key))
-            continue; // (a name looked for and not there; a parameter of its own)
+            use.startsWith(QLatin1String("d/")) &&
+            (used.startsWith(datapath::kSeparator) || !nameTaken(used) || madeBy(*this, used) == key))
+            continue; // (a name looked for and not there, or noted by its key too; a parameter of
+                      // its own)
         inputs[use] = QString();
     }
     return inputDigests(a, inputs);
@@ -1197,7 +1334,7 @@ std::shared_ptr<const VariableValue> Document::variableValue(const QString& name
     if (!v)
         return nullptr;
     const QString key = m_parts.count(name) ? name : datapath::canonical(name);
-    return computed(key, [&] {
+    return computed(key, definitionScope(*this, key), [&] {
         return v->from.isEmpty() ? computeVariable(*this, *v) : outputValue(*this, key, *v);
     });
 }
@@ -1208,7 +1345,10 @@ std::shared_ptr<const VariableValue> Document::expressionValue(const QString& ex
     const auto prefix = want == ExpressionWant::Number ? QLatin1String("=")
                         : want == ExpressionWant::Text ? QLatin1String("=text:")
                                                        : QLatin1String("=list:");
-    return computed(prefix + expr, [&] {
+    // (an expression of a widget: its names in the widget's data scope)
+    const QString scope = expressionDataScope();
+    const QString id = scope.isEmpty() ? prefix + expr : prefix + scope + QLatin1Char('\n') + expr;
+    return computed(id, scope, [&] {
         static const QRegularExpression name(
             QStringLiteral(R"(^(?:`([^`]+)`|([A-Za-z_][\w.]*))$)"));
         if (const auto m = name.match(expr); m.hasMatch()) {
@@ -1251,7 +1391,8 @@ std::shared_ptr<const VariableValue> Document::expressionValue(const QString& ex
 }
 
 std::shared_ptr<const VariableValue>
-Document::computed(const QString& key, const std::function<VariableValue()>& compute) const {
+Document::computed(const QString& key, const QString& folder,
+                   const std::function<VariableValue()>& compute) const {
     if (auto it = m_variableValues.find(key); it != m_variableValues.end()) {
         if (it->second.value) {
             addUses(it->second.uses);
@@ -1264,8 +1405,8 @@ Document::computed(const QString& key, const std::function<VariableValue()>& com
     m_variableValues[key] = {};
     // (not left as being computed, if computing throws)
     auto forget = qScopeGuard([&] { m_variableValues.erase(key); });
-    // (its names at the top level, whichever widget needs it)
-    const DataScopeGuard top{QString()};
+    // (its names in its folder, whichever widget needs it)
+    const DataScopeGuard in(folder);
     std::shared_ptr<const VariableValue> value;
     Uses uses;
     {

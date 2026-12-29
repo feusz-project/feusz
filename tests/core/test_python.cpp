@@ -1534,7 +1534,10 @@ private slots:
         {
             const ExpressionWidgetScope scope(*ci.currentWidget());
             QStringList log;
-            QCOMPARE(evaluateDataset1D(doc, QStringLiteral("y*b"), log)->data(), (Column{6, 12}));
+            QCOMPARE(evaluateDataset1D(doc, QStringLiteral("y*`/b`"), log)->data(), (Column{6, 12}));
+            // (what is not in the folder is not taken from outside it)
+            QVERIFY(!evaluateDataset1D(doc, QStringLiteral("y*b"), log));
+            QCOMPARE(ci.Get(QStringLiteral("xy1/yData")).toString(), QStringLiteral("y*`/b`"));
         }
         // where they are used
         QStringList where;
@@ -1573,11 +1576,12 @@ private slots:
         // renamed with what refers to it, in one step
         ci.RenamePart(QStringLiteral("fit/a"), QStringLiteral("slope"));
         check(doc, QStringLiteral("b"), 6);
-        QCOMPARE(ci.Get(QStringLiteral("function1/function")).toString(), QStringLiteral("slope*x"));
+        QCOMPARE(ci.Get(QStringLiteral("function1/function")).toString(),
+                 QStringLiteral("`/slope`*x"));
         QCOMPARE(ci.Get(QStringLiteral("label1/label")).toString(),
-                 QStringLiteral("%{{ slope }}% and %{{ b }}%"));
+                 QStringLiteral("%{{ `/slope` }}% and %{{ `/b` }}%"));
         ci.RenamePart(QStringLiteral("b"), QStringLiteral("new/b"));
-        QCOMPARE(ci.Get(QStringLiteral("xy1/yData")).toString(), QStringLiteral("y*`new/b`"));
+        QCOMPARE(ci.Get(QStringLiteral("xy1/yData")).toString(), QStringLiteral("y*`/new/b`"));
         doc.undo();
         doc.undo();
         QCOMPARE(documentSaveText(doc).section(u'\n', 3), saved.section(u'\n', 3));
@@ -1744,7 +1748,7 @@ private slots:
                                {name("label"), name("%{{ m.mean }}% %{{ SUMMARY(m) }}%")}});
         ci.RenamePart(name("m"), name("res/m"));
         QCOMPARE(doc.resolveSetting(nullptr, name("/pg/l/label"))->value().toString(),
-                 name("%{{ res.m.mean }}% %{{ SUMMARY(`res/m`) }}%"));
+                 name("%{{ res.m.mean }}% %{{ SUMMARY(res.m) }}%"));
         QCOMPARE(doc.analysis(name("m2"))->settings.value(name("data")).toString(),
                  name("[res.m.mean, 1]"));
         QVERIFY(!doc.part(name("m/mean")) && doc.part(name("res/m/mean")));
@@ -1754,7 +1758,7 @@ private slots:
         doc.redo();
         doc.applyOperation(datasetRenameOperation(doc, name("x"), name("time"), true));
         QVERIFY(!doc.outOfDate(name("res/m")));
-        QCOMPARE(doc.analysis(name("res/m"))->settings.value(name("data")).toString(), name("time"));
+        QCOMPARE(doc.analysis(name("res/m"))->settings.value(name("data")).toString(), name("/time"));
         // (a filter's outputs keep their names)
         QCOMPARE(valuesOf(doc, name("big/x")), (Column{30, 80}));
 
@@ -2018,7 +2022,7 @@ private slots:
         QVERIFY(functionNamed(doc, QStringLiteral(" circle ")) != nullptr);
         QVERIFY(functionNamed(doc, QStringLiteral("fit.line(x, a=(1))")) != nullptr);
         QVERIFY(!functionNamed(doc, QStringLiteral("fit.line(x) + (1)")));
-        QCOMPARE(*functionDomain(doc, *doc.function(QStringLiteral("circle")), QStringLiteral("t")).max,
+        QCOMPARE(*functionDomain(doc, *doc.function(QStringLiteral("circle")), QStringLiteral("t"), {}).max,
                  2 * std::acos(-1.));
 
         // what cannot be one
@@ -2034,7 +2038,7 @@ private slots:
         QCOMPARE(ci.GetParts(QStringLiteral("function")).size(), 7);
         Function f;
         f.exprs = {QStringLiteral("amp*exp(-(x/tau)**2) + fit.a + 1e5 + xs + k(where=c)")};
-        QCOMPARE(unknownNames(doc, f), (QStringList{QStringLiteral("amp"), QStringLiteral("tau"),
+        QCOMPARE(unknownNames(doc, f, {}), (QStringList{QStringLiteral("amp"), QStringLiteral("tau"),
                                                     QStringLiteral("k"), QStringLiteral("c")}));
         // old definitions as parts
         const auto old = definitionPart(QStringLiteral("f(x, a)"), QStringLiteral("a*x"));
@@ -2329,9 +2333,9 @@ private slots:
         ci.Set(QStringLiteral("label1/label"), QStringLiteral("%{{ EQ(twice) }}%"));
         QStringList log;
         const auto y = [&](const Document& d) {
-            // (the function's own names are those at the top level)
+            // (the function's own names are those of its folder)
             const DataScopeGuard scope(QStringLiteral("run"));
-            return evaluateDataset1D(d, QStringLiteral("fit.line(x)"), log)->data();
+            return evaluateDataset1D(d, QStringLiteral("`/fit/line`(x)"), log)->data();
         };
         QCOMPARE(y(doc), (Column{5, 9}));
         QCOMPARE(partInputs(doc, QStringLiteral("fit/line")),
@@ -2341,21 +2345,23 @@ private slots:
         ci.SetVariable(QStringLiteral("a"), 100);
         ci.RenamePart(QStringLiteral("a"), QStringLiteral("a2"));
         QCOMPARE(doc.function(QStringLiteral("fit/line"))->exprs.first(),
-                 QStringLiteral("a*x*k + fit.b"));
+                 QStringLiteral("a*x*`/k` + b"));
         ci.RenamePart(QStringLiteral("fit/line"), QStringLiteral("model"));
         QCOMPARE(doc.function(QStringLiteral("twice"))->exprs.first(),
                  QStringLiteral("2*model(x, a=c)"));
         QCOMPARE(doc.resolveSetting(nullptr, QStringLiteral("/page1/graph1/xy1/yData"))
                      ->value().toString(),
-                 QStringLiteral("model(x)"));
+                 QStringLiteral("`/model`(x)"));
         ci.RenamePart(QStringLiteral("k"), QStringLiteral("gain"));
         const Function f = *doc.function(QStringLiteral("model"));
-        QCOMPARE(f.exprs.first(), QStringLiteral("a*x*gain + fit.b"));
-        QCOMPARE(f.params.at(QStringLiteral("a")), QStringLiteral("gain"));
-        QCOMPARE(f.domain.at(QStringLiteral("x")).min, QStringLiteral("gain"));
-        // (a name a function has for itself would hide it)
-        QVERIFY_THROWS_EXCEPTION(Error,
-                                 ci.RenamePart(QStringLiteral("gain"), QStringLiteral("a")));
+        // (still in quotes, though it does not need them here)
+        QCOMPARE(f.exprs.first(), QStringLiteral("a*x*`gain` + fit.b"));
+        QCOMPARE(f.params.at(QStringLiteral("a")), QStringLiteral("`gain`"));
+        QCOMPARE(f.domain.at(QStringLiteral("x")).min, QStringLiteral("`gain`"));
+        // (a name a function has for itself hides it but in quotes)
+        ci.RenamePart(QStringLiteral("gain"), QStringLiteral("a"));
+        QCOMPARE(doc.function(QStringLiteral("model"))->exprs.first(),
+                 QStringLiteral("a*x*`a` + fit.b"));
         ci.RenamePart(QStringLiteral("model"), QStringLiteral("fit/line"));
 
         const QString saved = documentSaveText(doc);

@@ -85,7 +85,7 @@ QStringList outputsInOrder(const Document& doc, const QString& name) {
     const Analysis* a = doc.analysis(name);
     try {
         if (a)
-            for (const AnalysisOutput& o : outputsOf(doc, *a))
+            for (const AnalysisOutput& o : outputsOf(doc, *a, datapath::folderOf(name)))
                 if (const QString n = datapath::joined(name, o.name); all.removeAll(n))
                     out << n;
     } catch (const Error&) {
@@ -700,6 +700,10 @@ void AnalysisPane::commit() {
     if (!attempt([&] {
             Analysis a = *old;
             a.settings = settingsShown();
+            const DataScopeGuard folder(datapath::folderOf(name));
+            Part named = a;
+            qualifyPart(*document(), named, expressionDataScope());
+            a = std::get<Analysis>(named);
             const auto kind = analysisKind(a.kind);
             if (kind && kind->complete)
                 a.settings = kind->complete(*document(), a.settings, false);
@@ -836,8 +840,8 @@ QString AnalysisPane::addOperation(const QString& kindName, const QVariantMap& s
 }
 
 void AnalysisPane::copy(const QString& name, const QString& copy) {
-    if (const Analysis* a = document()->analysis(name))
-        document()->applyOperation(OperationPartsSet::one(copy, *a));
+    if (document()->analysis(name))
+        document()->applyOperation(copyDataOperation(*document(), name, copy));
     else
         throw Error(tr("It cannot be copied here"));
 }

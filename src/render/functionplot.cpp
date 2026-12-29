@@ -10,6 +10,7 @@
 
 #include "core/document.h"
 #include "core/error.h"
+#include "core/datapath.h"
 #include "core/expression.h"
 #include "core/parts.h"
 #include "core/setting.h"
@@ -89,10 +90,11 @@ DomainRange limitsOf(const Document& doc, const Widget& f) {
     DomainRange out{floatOrAuto(s, QStringLiteral("min")), floatOrAuto(s, QStringLiteral("max"))};
     if ((out.min && out.max) || f.typeName() != QLatin1String("function"))
         return out;
+    QString path;
     if (const Function* fn = functionNamed(
-            doc, settingString(s, QStringLiteral("function"), QStringLiteral("x")));
+            doc, settingString(s, QStringLiteral("function"), QStringLiteral("x")), &path);
         fn && fn->over.size() == 1) {
-        const DomainRange d = functionDomain(doc, *fn, fn->over.first());
+        const DomainRange d = functionDomain(doc, *fn, fn->over.first(), datapath::folderOf(path));
         if (!out.min)
             out.min = d.min;
         if (!out.max)

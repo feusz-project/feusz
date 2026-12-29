@@ -5,6 +5,7 @@
 #include "render/plotters3d.h"
 
 #include "core/error.h"
+#include "core/datapath.h"
 #include "core/expression.h"
 #include "core/parts.h"
 #include "core/setting.h"
@@ -316,13 +317,15 @@ std::optional<std::vector<Vec>> evalCoords(const Context& ctx, const CoordExprs&
 // an expression has for itself
 DomainRange ownRange(const Context& ctx, const QStringList& exprs, const QString& name, int i,
                      int count) {
+    QString path;
     for (const QString& e : exprs)
-        if (const Function* f = functionNamed(ctx.document(), e); f && f->over.size() == count) {
+        if (const Function* f = functionNamed(ctx.document(), e, &path); f && f->over.size() == count) {
             QStringList over = f->over;
             if (!over.contains(name))
                 over.sort();
             try {
-                return functionDomain(ctx.document(), *f, over.contains(name) ? name : over[i]);
+                return functionDomain(ctx.document(), *f, over.contains(name) ? name : over[i],
+                                      datapath::folderOf(path));
             } catch (const Error& err) {
                 ctx.warn(err.message());
             }

@@ -1524,8 +1524,10 @@ void PageView::finishLabelEdit(bool accept) {
     if (accept) {
         try {
             const QString path = m_labelEditPath + QStringLiteral("/label");
-            if (m_doc->resolveSetting(nullptr, path)->value().toString() != text)
-                m_doc->applyOperation(OperationSettingSet::value(path, text));
+            if (const Setting* s = m_doc->resolveSetting(nullptr, path);
+                s->value().toString() != text)
+                m_doc->applyOperation(
+                    OperationSettingSet::value(path, qualifiedSetting(*m_doc, *s, text)));
         } catch (const Error&) {
             // (gone meanwhile)
         }

@@ -12,6 +12,7 @@
 #include <QStringList>
 #include <QVariantMap>
 
+#include <map>
 #include <memory>
 
 namespace feusz {
@@ -65,10 +66,10 @@ public:
     // (Feusz) "ImportFileXLSX", which Veusz does not have at all
     static QString excelCommand() { return QStringLiteral("ImportFileXLSX"); }
 
-    // Veusz OperationDatasetRename.do(): this file with the dataset now
-    // named `from` read as `to` (its renames parameter); nullptr if the
-    // command has no renames parameter
-    std::shared_ptr<const LinkedFile> withRename(const QString& from, const QString& to) const;
+    // Veusz OperationDatasetRename.do(): this file with the datasets now
+    // named as the keys of `names` read as their values (its renames
+    // parameter); nullptr if the command has no renames parameter
+    std::shared_ptr<const LinkedFile> withRenames(const std::map<QString, QString>& names) const;
 
 private:
     // (whether saveText() writes parameter `par` as a keyword)

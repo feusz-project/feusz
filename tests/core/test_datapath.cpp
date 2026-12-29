@@ -21,6 +21,12 @@
 using namespace feusz;
 namespace dp = feusz::datapath;
 
+namespace {
+void move(Document& doc, const char* from, const char* to) {
+    doc.applyOperation(moveDataOperation(doc, {{QLatin1String(from), QLatin1String(to)}}));
+}
+} // namespace
+
 class TestDatapath : public QObject {
     Q_OBJECT
 
@@ -383,9 +389,7 @@ private slots:
         QCOMPARE(value("/p/g/a/xData"), QStringLiteral("x"));
 
         // a folder renamed: the scopes follow, the names in them stay
-        applyRenames(doc, folderRenames(doc, QStringLiteral("run1"), QStringLiteral("runA")), true,
-                     QStringLiteral("rename folder"),
-                     {{QStringLiteral("run1"), QStringLiteral("runA")}});
+        move(doc, "run1", "runA");
         QCOMPARE(value("/p/g/dataScope"), QStringLiteral("runA"));
         QCOMPARE(value("/p/g/b/dataScope"), QStringLiteral("sub"));
         QCOMPARE(value("/p/g/a/xData"), QStringLiteral("x"));
@@ -394,9 +398,7 @@ private slots:
         QCOMPARE(value("/p/g/b/yData"), QStringLiteral("`../x`"));
         QCOMPARE(value("/p/top/c/xData"), QStringLiteral("`runA/x`+1"));
         // a folder in a scope moved elsewhere: absolute
-        applyRenames(doc, folderRenames(doc, QStringLiteral("runA/sub"), QStringLiteral("subs/s")),
-                     true, QStringLiteral("move folder"),
-                     {{QStringLiteral("runA/sub"), QStringLiteral("subs/s")}});
+        move(doc, "runA/sub", "subs/s");
         QCOMPARE(value("/p/g/b/dataScope"), QStringLiteral("/subs/s"));
         QCOMPARE(value("/p/g/b/xData"), QStringLiteral("w*2"));
         // (one undo step each)
@@ -424,9 +426,8 @@ private slots:
             return out.join(QLatin1Char(' '));
         };
 
-        const DatasetRenames r = folderRenames(doc, QStringLiteral("a"), QStringLiteral("run1/a"));
-        QCOMPARE(r.size(), size_t(2));
-        applyRenames(doc, r, true, QStringLiteral("rename folder"));
+        doc.applyOperation(moveDataOperation(doc, {{QStringLiteral("a"), QStringLiteral("run1/a")}},
+                                             QStringLiteral("rename folder")));
         QCOMPARE(names(), QStringLiteral("c/x run1/a/b/y run1/a/x z"));
         QCOMPARE(ci.Get(QStringLiteral("/page1/g/p/xData")), QVariant(QStringLiteral("run1/a/x")));
         QCOMPARE(ci.Get(QStringLiteral("/page1/g/p/yData")),
@@ -437,45 +438,38 @@ private slots:
         QCOMPARE(ci.Get(QStringLiteral("/page1/g/p/xData")), QVariant(QStringLiteral("a/x")));
 
         // to the top level, and datasets moved by their last names
-        applyRenames(doc, folderRenames(doc, QStringLiteral("a/b"), QStringLiteral("/")), true,
-                     QStringLiteral("move"));
+        move(doc, "a/b", "/");
         QCOMPARE(names(), QStringLiteral("a/x c/x y z"));
         doc.undo();
-        applyRenames(doc,
-                     moveRenames(doc, {QStringLiteral("z"), QStringLiteral("a/b/y")},
-                                 QStringLiteral("d")),
-                     true, QStringLiteral("move"));
+        doc.applyOperation(moveDataOperation(
+            doc, movesInto(doc, {QStringLiteral("z"), QStringLiteral("a/b/y")}, QStringLiteral("d"))));
         QCOMPARE(names(), QStringLiteral("a/x c/x d/y d/z"));
         doc.undo();
         // (one already there: left out)
-        QCOMPARE(moveRenames(doc, {QStringLiteral("a/x")}, QStringLiteral("a")).size(), size_t(0));
+        QCOMPARE(movesInto(doc, {QStringLiteral("a/x")}, QStringLiteral("a")).size(), size_t(0));
 
         // refused, nothing changed
-        QVERIFY_THROWS_EXCEPTION(Error, folderRenames(doc, QStringLiteral("a"), QStringLiteral("c")));
-        QVERIFY_THROWS_EXCEPTION(Error,
-                                 folderRenames(doc, QStringLiteral("a"), QStringLiteral("a/b/q")));
-        QVERIFY_THROWS_EXCEPTION(Error, folderRenames(doc, QStringLiteral("no"), QStringLiteral("q")));
-        QVERIFY_THROWS_EXCEPTION(Error,
-                                 folderRenames(doc, QStringLiteral("a"), QStringLiteral("q/../r")));
+        for (const auto& [from, to] : {std::pair{"a", "c"}, std::pair{"a", "a/b/q"},
+                                       std::pair{"no", "q"}, std::pair{"a", "q/../r"}})
+            QVERIFY_THROWS_EXCEPTION(Error, move(doc, from, to));
         QVERIFY_THROWS_EXCEPTION(
-            Error, moveRenames(doc, {QStringLiteral("a/x"), QStringLiteral("c/x")},
-                               QStringLiteral("e")));
-        QVERIFY_THROWS_EXCEPTION(Error, moveRenames(doc, {QStringLiteral("q")}, QStringLiteral("e")));
+            Error, moveDataOperation(doc, movesInto(doc, {QStringLiteral("a/x"), QStringLiteral("c/x")},
+                                                    QStringLiteral("e"))));
+        QVERIFY_THROWS_EXCEPTION(Error, movesInto(doc, {QStringLiteral("q")}, QStringLiteral("e")));
         QCOMPARE(names(), QStringLiteral("a/b/y a/x c/x z"));
 
-        // datasets that take each other's names go in turn: "y" leaves
-        // "d/y" free for... (a chain, not a swap)
+        // datasets that take each other's names, one after the other or both
         ci.SetData(QStringLiteral("d/y"), QVariantList{1});
-        applyRenames(doc, {{QStringLiteral("a/b/y"), QStringLiteral("d/y")},
-                           {QStringLiteral("d/y"), QStringLiteral("e/y")}},
-                     true, QStringLiteral("chain"));
+        doc.applyOperation(moveDataOperation(doc, {{QStringLiteral("a/b/y"), QStringLiteral("d/y")},
+                                                   {QStringLiteral("d/y"), QStringLiteral("e/y")}}));
         QVERIFY(doc.dataset(QStringLiteral("e/y")) && doc.dataset(QStringLiteral("d/y")));
         doc.undo();
-        QVERIFY_THROWS_EXCEPTION(Error,
-                                 applyRenames(doc,
-                                              {{QStringLiteral("a/x"), QStringLiteral("c/x")},
-                                               {QStringLiteral("c/x"), QStringLiteral("a/x")}},
-                                              true, QStringLiteral("swap")));
+        doc.applyOperation(moveDataOperation(doc, {{QStringLiteral("a/x"), QStringLiteral("d/y")},
+                                                   {QStringLiteral("d/y"), QStringLiteral("a/x")}}));
+        QCOMPARE(doc.dataset(QStringLiteral("a/x"))->size(), 1);
+        QCOMPARE(doc.dataset(QStringLiteral("d/y"))->size(), 2);
+        QCOMPARE(ci.Get(QStringLiteral("/page1/g/p/xData")), QVariant(QStringLiteral("d/y")));
+        doc.undo();
         QCOMPARE(names(), QStringLiteral("a/b/y a/x c/x d/y z"));
     }
 
@@ -513,7 +507,7 @@ private slots:
                  QStringLiteral("t"));
 
         // renamed: the scope follows, the relative name stays
-        ci.RenameFolder(QStringLiteral("run1"), QStringLiteral("old/run1"));
+        ci.MoveData({{QStringLiteral("run1"), QStringLiteral("old/run1")}});
         QVERIFY(doc.dataset(QStringLiteral("old/run1/sub/y")));
         QCOMPARE(ci.Get(QStringLiteral("/p/g/dataScope")).toString(),
                  QStringLiteral("old/run1"));
@@ -523,21 +517,21 @@ private slots:
         QCOMPARE(ci.Get(QStringLiteral("/p/g/dataScope")).toString(), QStringLiteral("run1"));
 
         // moved: the reference follows
-        ci.MoveDatasets({QStringLiteral("run2/x")}, QStringLiteral("/run3"));
+        ci.MoveData({{QStringLiteral("run2/x"), QStringLiteral("/run3/x")}});
         QVERIFY(doc.dataset(QStringLiteral("run3/x")) && !doc.dataset(QStringLiteral("run2/x")));
         QCOMPARE(ci.Get(QStringLiteral("/p/g/a/yData")).toString(), QStringLiteral("`/run3/x`"));
         doc.undo();
         QVERIFY(doc.dataset(QStringLiteral("run2/x")));
 
         // deleted, in one step
-        ci.DeleteFolder(QStringLiteral("run1"));
+        ci.RemoveData({QStringLiteral("run1")});
         QCOMPARE(ci.GetDatasets(), (QStringList{QStringLiteral("run2/x"), QStringLiteral("t")}));
         doc.undo();
         QCOMPARE(ci.GetDatasets().size(), 4);
-        QVERIFY_THROWS_EXCEPTION(Error, ci.DeleteFolder(QStringLiteral("nothing")));
-        QVERIFY_THROWS_EXCEPTION(Error, ci.DeleteFolder(QString()));
-        QVERIFY_THROWS_EXCEPTION(Error, ci.RenameFolder(QStringLiteral("run1"),
-                                                        QStringLiteral("run1/in")));
+        QVERIFY_THROWS_EXCEPTION(Error, ci.RemoveData({QStringLiteral("nothing")}));
+        QVERIFY_THROWS_EXCEPTION(Error, ci.RemoveData({QString()}));
+        QVERIFY_THROWS_EXCEPTION(Error, ci.MoveData({{QStringLiteral("run1"),
+                                                      QStringLiteral("run1/in")}}));
 
         // in a script
         // (as typed in the console)
@@ -547,7 +541,7 @@ private slots:
         };
         QCOMPARE(run.run(statement("GetFolders('run1')")).toStringList(),
                  QStringList{QStringLiteral("run1/sub")});
-        run.run(statement("MoveDatasets(('t',), folder='run2')"));
+        run.run(statement("MoveData({'t': 'run2/t'})"));
         QVERIFY(doc.dataset(QStringLiteral("run2/t")));
     }
 
@@ -596,8 +590,7 @@ private slots:
             return doc.resolveSetting(nullptr, QString::fromLatin1(path))->value().toString();
         };
         const QString before = documentSaveText(doc).section(u'\n', 2);
-        applyRenames(doc, folderRenames(doc, QStringLiteral("a/b"), QStringLiteral("c")), true,
-                     QStringLiteral("move folder"), {{QStringLiteral("a/b"), QStringLiteral("c")}});
+        move(doc, "a/b", "c");
         QCOMPARE(value("/p/g/dataScope"), QStringLiteral("c"));
         QCOMPARE(value("/p/g/s/xData"), QStringLiteral("/a/x"));
         QCOMPARE(value("/p/g/s/yData"), QStringLiteral("`/a/x`*y + `/a/x`"));

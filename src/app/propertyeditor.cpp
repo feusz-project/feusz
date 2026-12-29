@@ -1432,7 +1432,8 @@ private:
 class TextPopup : public QFrame {
 public:
     // (`doc`: of a label, which can show values of it)
-    TextPopup(const QString& text, bool readOnly, const Document* doc, QWidget* parent,
+    TextPopup(const QString& text, bool readOnly, const Document* doc, const QString& scope,
+              QWidget* parent,
               std::function<void(const QString&)> closing)
         : QFrame(parent), m_orig(text), m_closing(std::move(closing)) {
         setObjectName(QStringLiteral("TextPopupFrame"));
@@ -1464,7 +1465,7 @@ public:
             values->setPopupMode(QToolButton::InstantPopup);
             auto* menu = new QMenu(values);
             menu->setObjectName(QStringLiteral("InsertValueMenu"));
-            fillValueMenu(menu, *doc, [this](const QString& markup) {
+            fillValueMenu(menu, *doc, scope, [this](const QString& markup) {
                 m_edit->insertPlainText(markup);
                 m_edit->setFocus();
             });
@@ -1542,7 +1543,8 @@ QWidget* PropertyEditor::withTextBox(const QString& path, QWidget* editor,
         const Setting* s = m_doc->findSetting(path);
         const bool label = s && isLabelSetting(*s);
         auto* popup =
-            new TextPopup(before, readOnly, label ? m_doc : nullptr, more, [this, path, before, readOnly](const QString& t) {
+            new TextPopup(before, readOnly, label ? m_doc : nullptr, dataScope(), more,
+                          [this, path, before, readOnly](const QString& t) {
                 // (Veusz boxClosing())
                 if (!readOnly && t != before)
                     commit(path, t);
@@ -2681,7 +2683,7 @@ QWidget* PropertyEditor::functionCombo(const QString& path, const QString& type,
         } else if ((type == QLatin1String("axis-function") ||
                     type == QLatin1String("nonorthfunc")) &&
                    f->over.size() == 1 && f->exprs.size() == 1 && !f->implicit) {
-            add(name, *f, {{setting, partReference(name)}});
+            add(name, *f, {{setting, expressionReference(name, dataScope())}});
         }
     }
     if (!combo->count()) {
@@ -2862,11 +2864,13 @@ QStringList PropertyEditor::axisNames(const Setting& s) const {
 
 namespace {
 // What typed `text` does to setting `s`: "= limit*1.1" is what it follows
-std::unique_ptr<OperationSettingSet> changeTo(const Setting& s, const QString& path,
-                                              const QString& text) {
+std::unique_ptr<OperationSettingSet> changeTo(const Document& doc, const Setting& s,
+                                              const QString& path, const QString& text) {
     if (s.takesExpression() && text.trimmed().startsWith(QLatin1Char('=')))
-        return OperationSettingSet::expression(path, text.trimmed().mid(1).trimmed());
-    return OperationSettingSet::value(path, s.fromUIText(text));
+        return OperationSettingSet::expression(
+            path, expressionQualified(doc, text.trimmed().mid(1).trimmed(),
+                                      s.widget() ? effectiveDataScope(*s.widget()) : QString()));
+    return OperationSettingSet::value(path, qualifiedSetting(doc, s, s.fromUIText(text)));
 }
 } // namespace
 
@@ -2891,7 +2895,7 @@ void PropertyEditor::commit(const QString& settingPath, const QString& text) {
             for (const QString& path : QStringList{settingPath} + others) {
                 Setting* s = m_doc->resolveSetting(nullptr, path);
                 if (s->editText() != text)
-                    op->add(changeTo(*s, path, text));
+                    op->add(changeTo(*m_doc, *s, path, text));
             }
             if (op->isEmpty())
                 return;
@@ -2917,7 +2921,7 @@ void PropertyEditor::commit(const QString& settingPath, const QString& text) {
         if (s->editText() == text)
             return;
         auto change = std::make_shared<std::unique_ptr<OperationSettingSet>>(
-            changeTo(*s, settingPath, text));
+            changeTo(*m_doc, *s, settingPath, text));
         // Defer: the edit may come from an editor that rebuild() deletes.
         QMetaObject::invokeMethod(
             this,
@@ -3049,7 +3053,7 @@ QMenu* PropertyEditor::settingMenu(const QString& settingPath) {
             const auto* v = std::get_if<Variable>(&part);
             if (!v || ((color || choice) && v->kind != Variable::Kind::Text))
                 continue;
-            const QString expr = partReference(name);
+            const QString expr = expressionReference(name, dataScope());
             if (expr == now)
                 one = name;
             const auto value = m_doc->variableValue(name);
@@ -3307,7 +3311,7 @@ QMenu* PropertyEditor::settingMenu(const QString& settingPath) {
         QMenu* values = menu->addMenu(tr("Insert value"));
         values->setObjectName(QStringLiteral("InsertValueMenu"));
         const QString text = s->value().toString();
-        fillValueMenu(values, *m_doc, [this, settingPath, text](const QString& markup) {
+        fillValueMenu(values, *m_doc, dataScope(), [this, settingPath, text](const QString& markup) {
             const bool space = !text.isEmpty() && !text.back().isSpace();
             commit(settingPath, text + (space ? QStringLiteral(" ") : QString()) + markup);
         });

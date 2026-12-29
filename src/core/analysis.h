@@ -90,11 +90,9 @@ struct AnalysisKind {
     std::function<QStringList(const QVariantMap& settings)> parameters;
     // names in a "FieldFunction" that are its own (parameters)
     std::function<QStringList(const QVariantMap& settings)> ownNames;
-    // what else changes in the settings `was` as dataset `from` in them is
-    // now `to` (those that keep the names of the outputs)
-    std::function<void(const QVariantMap& was, QVariantMap& now, const QString& from,
-                       const QString& to)>
-        inputRenamed;
+    // what else changes in the settings `was` as the names in them are now
+    // those in `now` (the names of the outputs are kept)
+    std::function<void(const QVariantMap& was, QVariantMap& now)> inputsRenamed;
 
     QVariantMap defaults() const;
     const ExpressionEvaluator::PluginField* field(const QString& wanted) const;
@@ -118,8 +116,10 @@ QString otherVersion(const Analysis& a);
 // Why there is no such kind: also that its plugin could not be read
 QString analysisKindProblem(const QString& name);
 // What operation `a` makes. If its kind is not there, or cannot tell: what its
-// results have. Throws feusz::Error without these.
-std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a);
+// results have. Throws feusz::Error without these. `folder`: where it is, in
+// which its functions name things
+std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a,
+                                      const QString& folder);
 // Operation `name` with the results to save with it, if any: as it is, or an
 // automatic one with those it has now
 Analysis analysisToSave(const Document& doc, const QString& name);

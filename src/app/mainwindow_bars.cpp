@@ -1273,7 +1273,7 @@ QStringList MainWindow::partProblems(Mode mode) const {
         QStringList inputs = partInputs(doc, name);
         if (const auto ds = doc.dataset(name))
             for (const QString& e : datasetExpressions(*ds))
-                inputs += expressionInputs(doc, e);
+                inputs += expressionInputs(doc, e, {}, definitionScope(ds.get(), name));
         for (const QString& i : std::as_const(inputs)) {
             const QString by = madeBy(doc, i);
             const QString& used = by.isEmpty() ? i : by;
@@ -1348,7 +1348,7 @@ void addOperationsUsed(const Document& doc, const QString& name, QStringList& se
     QStringList inputs = partInputs(doc, name);
     if (const auto ds = doc.dataset(name))
         for (const QString& e : datasetExpressions(*ds))
-            inputs += expressionInputs(doc, e);
+            inputs += expressionInputs(doc, e, {}, definitionScope(ds.get(), name));
     for (const QString& i : std::as_const(inputs)) {
         const QString by = madeBy(doc, i);
         const QString& used = by.isEmpty() ? i : by;

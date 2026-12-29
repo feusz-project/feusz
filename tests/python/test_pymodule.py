@@ -374,7 +374,7 @@ class TestModule(unittest.TestCase):
         d = feusz.Document()
         d.SetData("run/x", [2., 5.], symerr=[1., 2.])
         d.SetDataExpression("result", "run.x + run.x_serr", linked=True)
-        d.RenameFolder("run", "archive/first")
+        d.MoveData("run", "archive/first")
         self.assertEqual(list(d.GetData("result")[0]), [3., 7.])
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "renamed.fsz")
@@ -391,10 +391,10 @@ class TestModule(unittest.TestCase):
         doc.SetData("run2/x", [3, 4])
         self.assertEqual(list(doc.GetFolders()), ["run1", "run2"])
         self.assertEqual(list(doc.GetDatasets(folder="run2")), ["run2/x"])
-        doc.RenameFolder("run2", "old/run2")
+        doc.MoveData("run2", "old/run2")
         self.assertEqual(list(doc.GetDatasets("old", recursive=True)), ["old/run2/x"])
-        doc.MoveDatasets(["run1/x"], "old")
-        doc.DeleteFolder("old/run2")
+        doc.MoveData("run1/x", "old/x")
+        doc.RemoveData("old/run2")
         self.assertEqual(list(doc.GetDatasets()), ["old/x"])
 
     def test_drawing(self):

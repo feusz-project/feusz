@@ -9031,8 +9031,8 @@ private slots:
         QCOMPARE(text(made + QStringLiteral("/label")), QStringLiteral("k = %{{ `/k` }}%"));
         made = add("run/k", "VariableLabel");
         QVERIFY(!text(made + QStringLiteral("/label")).contains(QStringLiteral("`/k`")));
-        made = add("m", "VariableLabel"); // (hidden by none: as ever)
-        QCOMPARE(text(made + QStringLiteral("/label")), QStringLiteral("m = %{{ m }}%"));
+        made = add("m", "VariableLabel"); // (hidden by none, but not in the folder)
+        QCOMPARE(text(made + QStringLiteral("/label")), QStringLiteral("m = %{{ `/m` }}%"));
         made = add("f", "FunctionPlot");
         QCOMPARE(text(made + QStringLiteral("/function")), QStringLiteral("`/f`"));
         add("f", "FunctionEquation");
@@ -9049,7 +9049,7 @@ private slots:
             QVERIFY2(QLatin1String(want).endsWith(drawn.last()), qPrintable(drawn.last()));
         }
 
-        // a fit of data that cannot be named outside: told, not x and y
+        // a fit of data whose name needs quotes, with a part of it
         ci.SetData(QStringLiteral("x"), QVariantList{1.0, 2.0, 3.0});
         ci.SetData(QStringLiteral("y"), QVariantList{1.0, 2.0, 3.0});
         ci.SetData(QStringLiteral("my run/a"), QVariantList{1.0, 2.0, 3.0},
@@ -9063,8 +9063,9 @@ private slots:
         QCOMPARE(w.mode(), MainWindow::Mode::Analysis);
         const auto* fit = doc.analysis(w.analysisPane()->current());
         QVERIFY(fit);
-        QCOMPARE(fit->settings.value(QStringLiteral("y")).toString(), QString());
-        QTRY_VERIFY(w.analysisPane()->problem().contains(graph + QStringLiteral("/xy1")));
+        QCOMPARE(fit->settings.value(QStringLiteral("x")).toString(), QStringLiteral("my run/a"));
+        QCOMPARE(fit->settings.value(QStringLiteral("y")).toString(),
+                 QStringLiteral("`my run/a`_serr*2"));
         doc.setModified(false);
 #endif
     }
@@ -9295,7 +9296,7 @@ private slots:
         doc.undo();
         QVERIFY(!doc.dataset(QStringLiteral("e")) && !doc.dataset(QStringLiteral("f")));
         // commands that are batches of their own
-        c->enter(QStringLiteral("SetData('run/a', [1])\nRenameFolder('run', 'day')\n"
+        c->enter(QStringLiteral("SetData('run/a', [1])\nMoveData('run', 'day')\n"
                                 "To('/page1')\nAdd('graph')"));
         QVERIFY(doc.dataset(QStringLiteral("day/a")));
         QCOMPARE(doc.undoDescriptions().size(), steps + 1);

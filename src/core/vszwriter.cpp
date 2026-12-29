@@ -335,6 +335,21 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
 
     text += customsSaveText(doc);
     text += operationsSaveText(doc);
+
+    // (Feusz, data_structure.md) what the tree has besides the things
+    const DataTreeState& tree = doc.dataTree();
+    for (const auto& [name, a] : tree.attributes.asKeyValueRange())
+        if (madeBy(doc, name).isEmpty()) {
+            text += QStringLiteral("SetDataAttributes(%1").arg(pyReprString(name));
+            for (const auto& [arg, value] : {std::pair{"quantity", a.quantity},
+                                             std::pair{"unit", a.unit}, std::pair{"rows", a.rows}})
+                if (!value.isEmpty())
+                    text += QStringLiteral(", %1=%2").arg(QLatin1String(arg), pyReprString(value));
+            text += QLatin1String(")\n");
+        }
+    for (const QString& name : tree.order)
+        if (name.endsWith(QLatin1Char('/')))
+            text += QStringLiteral("AddFolder(%1)\n").arg(pyReprString(name.chopped(1)));
     return text;
 }
 

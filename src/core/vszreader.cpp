@@ -579,8 +579,9 @@ CommandClass classify(const QString& f) {
         QStringLiteral("Remove"),         QStringLiteral("Rename"),
         QStringLiteral("CloneWidget"),    QStringLiteral("MoveWidget"),
         // (Feusz, dataset hierarchy H5)
-        QStringLiteral("RenameFolder"),   QStringLiteral("MoveDatasets"),
-        QStringLiteral("DeleteFolder"),
+        QStringLiteral("AddFolder"),      QStringLiteral("MoveData"),
+        QStringLiteral("CopyData"),       QStringLiteral("RemoveData"),
+        QStringLiteral("OrderData"),      QStringLiteral("SetDataAttributes"),
         // (Feusz, plan §7.6)
         QStringLiteral("SetVariable"),    QStringLiteral("RemovePart"),
         QStringLiteral("SetToExpression"),
@@ -1183,14 +1184,31 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
         Args a(st, {QStringLiteral("tag"), QStringLiteral("datasets")});
         strict(a);
         ci.TagDatasets(a.requiredString(QStringLiteral("tag")), a.required(QStringLiteral("datasets")));
-    } else if (f == QLatin1String("RenameFolder")) {
-        // (Feusz, dataset hierarchy H5)
-        Args a(st, {QStringLiteral("oldname"), QStringLiteral("newname")});
+    } else if (f == QLatin1String("AddFolder")) {
+        // (Feusz, data_structure.md)
+        Args a(st, {QStringLiteral("name")});
         strict(a);
-        ci.RenameFolder(a.requiredString(QStringLiteral("oldname")),
-                        a.requiredString(QStringLiteral("newname")));
-    } else if (f == QLatin1String("MoveDatasets")) {
-        Args a(st, {QStringLiteral("names"), QStringLiteral("folder")});
+        ci.AddFolder(a.requiredString(QStringLiteral("name")));
+    } else if (f == QLatin1String("MoveData")) {
+        Args a(st, {QStringLiteral("name"), QStringLiteral("newname")});
+        strict(a);
+        const QVariant v = a.required(QStringLiteral("name"));
+        if (v.typeId() != QMetaType::QVariantMap) {
+            ci.MoveData({{a.requiredString(QStringLiteral("name")),
+                          a.requiredString(QStringLiteral("newname"))}});
+        } else {
+            std::vector<std::pair<QString, QString>> moves;
+            for (const auto& [from, to] : v.toMap().asKeyValueRange())
+                moves.emplace_back(from, to.toString());
+            ci.MoveData(moves);
+        }
+    } else if (f == QLatin1String("CopyData")) {
+        Args a(st, {QStringLiteral("name"), QStringLiteral("newname")});
+        strict(a);
+        ci.CopyData(a.requiredString(QStringLiteral("name")),
+                    a.requiredString(QStringLiteral("newname")));
+    } else if (f == QLatin1String("RemoveData")) {
+        Args a(st, {QStringLiteral("names")});
         strict(a);
         const QVariant v = a.required(QStringLiteral("names"));
         QStringList names;
@@ -1201,12 +1219,24 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
             for (const QVariant& n : items)
                 names << n.toString();
         else
-            throw Error(QStringLiteral("MoveDatasets() needs a list of dataset names"));
-        ci.MoveDatasets(names, a.requiredString(QStringLiteral("folder")));
-    } else if (f == QLatin1String("DeleteFolder")) {
-        Args a(st, {QStringLiteral("folder")});
+            throw Error(QStringLiteral("RemoveData() needs a name or a list of names"));
+        ci.RemoveData(names);
+    } else if (f == QLatin1String("OrderData")) {
+        Args a(st, {QStringLiteral("name"), QStringLiteral("before")});
         strict(a);
-        ci.DeleteFolder(a.requiredString(QStringLiteral("folder")));
+        ci.OrderData(a.requiredString(QStringLiteral("name")),
+                     a.optionalString(QStringLiteral("before")));
+    } else if (f == QLatin1String("SetDataAttributes")) {
+        Args a(st, {QStringLiteral("name"), QStringLiteral("quantity"), QStringLiteral("unit"),
+                    QStringLiteral("rows")});
+        strict(a);
+        const auto given = [&](const char* arg) -> std::optional<QString> {
+            return a.optional(QLatin1String(arg)).isNull()
+                       ? std::nullopt
+                       : std::optional(a.optionalString(QLatin1String(arg)));
+        };
+        ci.SetDataAttributes(a.requiredString(QStringLiteral("name")), given("quantity"),
+                             given("unit"), given("rows"));
     } else if (f == QLatin1String("SetVariable")) {
         // (Feusz, plan §7.6)
         Args a(st, {QStringLiteral("name"), QStringLiteral("value"), QStringLiteral("error"),
@@ -1679,6 +1709,10 @@ struct ScriptRunner::Impl {
     decltype(LoadResult::savedLinks) savedLinks;
 
     Impl(Document& d, bool py) : doc(d), ci(d), python(py) {}
+    ~Impl() {
+        if (!live)
+            doc.setNamesAtTop(false);
+    }
 
     // (Feusz, dev_log/knowledge.md) An import by a plugin of the user's, in a file:
     // it is read again if it can be. If not and the document has the values,
@@ -1854,6 +1888,7 @@ struct ScriptRunner::Impl {
 
 ScriptRunner::ScriptRunner(Document& doc, const QString& directory, bool python)
     : d(std::make_unique<Impl>(doc, python)) {
+    doc.setNamesAtTop(true);
     clearDocument(doc);
     doc.setCompatLevel(0);
     doc.setTrusted(false);
@@ -1875,6 +1910,7 @@ void runCommandsOnDocument(Document& doc, const QString& text, const QString& de
     doc.beginBatch(descr);
     try {
         ScriptRunner runner(doc, ScriptRunner::Live{});
+        runner.setNamesInFolders();
         runner.allowOnly(allowed);
         for (const ScriptStatement& st : parseCommandScript(restoreFeuszStatements(text))) {
             if (!st.isLiteralCall)
@@ -1933,7 +1969,8 @@ QStringList ScriptRunner::knownCommands() {
           // (later Veusz; Veusz #432)
           "MoveWidget",
           // (Feusz, dataset hierarchy H5)
-          "GetFolders", "RenameFolder", "MoveDatasets", "DeleteFolder", "DatasetReference",
+          "GetFolders", "AddFolder", "MoveData", "CopyData", "RemoveData", "OrderData",
+          "SetDataAttributes", "DatasetReference",
           // (Feusz, plan §7.6)
           "SetVariable", "SetFunction", "GetVariable", "GetParts", "RemovePart", "RenamePart",
           "AddOperation", "RunOperation", "SetToExpression",
@@ -2065,12 +2102,21 @@ QVariant ScriptRunner::run(const ScriptStatement& st) {
     return {};
 }
 
+void ScriptRunner::setNamesInFolders() {
+    d->ci.setNamesAsWritten(true);
+    if (!d->live)
+        d->doc.setNamesAtTop(false);
+}
+
 void ScriptRunner::allowFiles() { d->files = d->plugins = true; }
 
 void ScriptRunner::allowPlugins() { d->plugins = true; }
 
 void ScriptRunner::finish(LoadResult& r) {
     Document& doc = d->doc;
+    // (a document of Veusz: its names are from the top level)
+    if (doc.namesAtTop())
+        writeNamesInFolders(doc);
     QStringList preservedText;
     for (const auto& p : d->preserved)
         preservedText << p.first;
@@ -2099,6 +2145,10 @@ void ScriptRunner::abort() {
     d->doc.setFileName({}); // (nothing of the file is in it)
     d->doc.clearHistory();
     d->doc.setModified(false);
+}
+
+bool isFeuszText(const QString& text) {
+    return text.startsWith(QLatin1String("# Feusz saved document"));
 }
 
 LoadResult loadCommandScript(Document& doc, const QString& text, const QString& directory,
@@ -2133,6 +2183,8 @@ LoadResult loadCommandScript(Document& doc, const QString& text, const QString& 
     }
 
     ScriptRunner runner(doc, directory);
+    if (isFeuszText(text))
+        runner.setNamesInFolders();
     doc.setTrusted(trusted);
     try {
         for (const ScriptStatement& st : stmts) {

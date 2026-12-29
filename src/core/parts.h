@@ -106,19 +106,22 @@ struct Analysis {
 QStringList expressionWords(const QString& expr);
 // The parameters of `f` as they first appear in its expressions
 QStringList parameterOrder(const Function& f);
-// Names in `f`'s expressions that nothing else has: likely parameters
-QStringList unknownNames(const Document& doc, const Function& f);
+// Names in the expressions of `f`, of folder `folder`, that nothing else has:
+// likely parameters
+QStringList unknownNames(const Document& doc, const Function& f, const QString& folder);
 // Throws feusz::Error if `f` cannot be a function
 void checkFunction(const Function& f);
 // The function expression `expr` is, called or by its name alone
-// ("fit1.model", "line(x, a=2)"); nullptr if it is another expression
-const Function* functionNamed(const Document& doc, const QString& expr);
+// ("fit1.model", "line(x, a=2)") in the data scope in force; nullptr if it is
+// another expression. `path`: its path
+const Function* functionNamed(const Document& doc, const QString& expr, QString* path = nullptr);
 // The part of the domain of `f` for variable `var` that is given: its
-// expressions computed. Throws feusz::Error if they are not numbers.
+// expressions computed in folder `folder`, its own. Throws feusz::Error if they are not numbers.
 struct DomainRange {
     std::optional<double> min, max;
 };
-DomainRange functionDomain(const Document& doc, const Function& f, const QString& var);
+DomainRange functionDomain(const Document& doc, const Function& f, const QString& var,
+                           const QString& folder);
 QString variableKindName(Variable::Kind kind); // "number", "text", "date"
 // Throws feusz::Error for another name.
 Variable::Kind variableKind(const QString& name);

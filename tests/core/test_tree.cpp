@@ -1,0 +1,338 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// (Feusz, dev_log/data_structure.md §9) The data of a document as one tree, on
+// a small document: two runs that share a calibration, sampled unequally, with
+// a fit, drawn in two panels.
+#include "core/analysis.h"
+#include "core/commandinterface.h"
+#include "core/dataset.h"
+#include "core/datasetrename.h"
+#include "core/datatree.h"
+#include "core/document.h"
+#include "core/error.h"
+#include "core/expression.h"
+#include "core/operations.h"
+#include "core/vszreader.h"
+#include "core/vszwriter.h"
+#include "core/widget.h"
+#include "python/runtime.h"
+
+#include <QtTest>
+
+using namespace feusz;
+
+namespace {
+
+QString q(const char* s) { return QString::fromUtf8(s); }
+
+// Both runs have the same names in them
+void makeRun(CommandInterface& ci, const QString& run, int n, double slope) {
+    QVariantList time, raw, bath;
+    for (int i = 0; i < n; ++i) {
+        time << i;
+        raw << slope * i;
+        if (i % 2 == 0)
+            bath << 300 + i;
+    }
+    ci.SetData(run + q("/time"), time);
+    ci.SetData(run + q("/raw"), raw, QVariantList(n, 0.5));
+    ci.SetData(run + q("/bath"), bath);
+    ci.SetVariable(run + q("/R"), slope);
+    // (its own and the shared, as typed in the folder)
+    ci.SetDataExpression(run + q("/x"), q("raw*k"), {}, {}, {}, true);
+    ci.SetVariable(run + q("/kr"), q("k*R"));
+}
+
+struct Fixture {
+    Document doc;
+    CommandInterface ci{doc};
+    Fixture() {
+        doc.setTrusted(true);
+        ci.SetVariable(q("calibration/offset"), 0.5);
+        ci.SetVariable(q("R"), 1000); // (not that of the runs)
+        ci.SetVariable(q("k"), 2);
+        makeRun(ci, q("run1"), 6, 1);
+        makeRun(ci, q("run2"), 4, 3);
+        ci.SetDataAttributes(q("run1/time"), q("Time"), q("s"), {});
+        ci.SetDataAttributes(q("run1/raw"), q("Signal"), q("mV"), q("time"));
+        ci.SetDataAttributes(q("run1/R"), {}, q("Ω"), {});
+        ci.Add(q("page"), {{q("name"), q("p")}});
+        ci.To(q("/p"));
+        ci.Add(q("grid"), {{q("name"), q("two")}});
+        for (const char* run : {"run1", "run2"}) {
+            ci.To(q("/p/two"));
+            ci.Add(q("graph"), {{q("name"), q(run)}});
+            ci.To(q(run));
+            ci.Set(q("dataScope"), q("/") + q(run));
+            ci.Add(q("xy"), {{q("name"), q("a")}, {q("xData"), q("time")}, {q("yData"), q("x/k")}});
+            ci.Add(q("label"), {{q("name"), q("l")}, {q("label"), q("%{{ R }}% %{{ k }}%")}});
+        }
+        ci.To(q("/"));
+    }
+    QString text(const char* path) const {
+        return doc.resolveSetting(nullptr, q(path))->value().toString();
+    }
+    QString label(const char* path) const {
+        const Setting* s = doc.resolveSetting(nullptr, q(path));
+        const SettingWidgetScope scope(s);
+        QString out;
+        for (const QString& part : s->value().toString().split(q("%{{")))
+            if (const qsizetype end = part.indexOf(q("}}%")); end >= 0)
+                out += (out.isEmpty() ? QString() : q("|")) +
+                       expressionEvaluator()->evaluateText(doc, part.left(end).trimmed());
+        return out;
+    }
+    Column values(const char* name) const {
+        const auto ds = std::dynamic_pointer_cast<const Dataset1D>(doc.evaluated(q(name)));
+        return ds ? ds->data() : Column{};
+    }
+    QString expr(const char* name) const {
+        const auto ds = doc.dataset(q(name));
+        const auto* e = dynamic_cast<const DatasetExpression*>(ds.get());
+        return e ? datasetExpressions(*e).value(0) : QString();
+    }
+    QStringList names(const char* folder = "") const {
+        QStringList out;
+        for (const DataNode& n : dataChildren(doc, q(folder)))
+            out << n.path + (n.isFolder() ? q("/") : QString());
+        return out;
+    }
+    QString saved() const { return documentSaveText(doc).section(QLatin1Char('\n'), 3); }
+};
+
+} // namespace
+
+class TestTree : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() {
+        QString error;
+        QVERIFY2(python::initialize(&error), qPrintable(error));
+        python::installExpressionEvaluator();
+    }
+
+    // In the order things were made, and as the user puts them
+    void order() {
+        Fixture f;
+        QCOMPARE(f.names(), (QStringList{q("calibration/"), q("R"), q("k"), q("run1/"), q("run2/")}));
+        const QStringList run{q("run1/time"), q("run1/raw"), q("run1/bath"), q("run1/R"),
+                              q("run1/x"), q("run1/kr")};
+        QCOMPARE(f.names("run1"), run);
+        f.ci.OrderData(q("run2"), q("run1"));
+        QCOMPARE(f.names(), (QStringList{q("calibration/"), q("R"), q("k"), q("run2/"), q("run1/")}));
+        f.ci.OrderData(q("run1/kr"), q("run1/time"));
+        QCOMPARE(f.names("run1").first(), q("run1/kr"));
+        f.doc.undo();
+        QCOMPARE(f.names("run1"), run);
+        f.doc.undo();
+        QCOMPARE(f.names().value(3), q("run1/"));
+        f.doc.redo();
+        QCOMPARE(f.names().value(3), q("run2/"));
+        // a value set again stays where it is; one deleted comes back there
+        f.ci.SetVariable(q("run1/R"), 5);
+        QCOMPARE(f.names("run1"), run);
+        f.ci.RemoveData({q("run1/raw")});
+        QVERIFY(!f.names("run1").contains(q("run1/raw")));
+        QVERIFY(f.doc.dataAttributes(q("run1/raw")).isEmpty());
+        f.doc.undo();
+        QCOMPARE(f.names("run1"), run);
+        QCOMPARE(f.doc.dataAttributes(q("run1/raw")).unit, q("mV"));
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.OrderData(q("run1/x"), q("run2/x")));
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.OrderData(q("no"), QString()));
+    }
+
+    // Folders without anything in them stay until they are deleted
+    void emptyFolders() {
+        Fixture f;
+        f.ci.AddFolder(q("notes/today"));
+        QCOMPARE(f.names().last(), q("notes/"));
+        QCOMPARE(f.names("notes"), QStringList{q("notes/today/")});
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.AddFolder(q("notes")));
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.AddFolder(q("k")));
+        f.ci.MoveData({{q("notes"), q("run1/notes")}});
+        QCOMPARE(f.names("run1").last(), q("run1/notes/"));
+        Fixture g;
+        QVERIFY(loadCommandScript(g.doc, documentSaveText(f.doc)).ok);
+        QVERIFY(isDataFolder(g.doc, q("run1/notes/today")));
+        f.ci.RemoveData({q("run1/notes")});
+        QVERIFY(!isDataFolder(f.doc, q("run1/notes")));
+        f.doc.undo();
+        f.doc.undo();
+        f.doc.undo();
+        QVERIFY(!isDataFolder(f.doc, q("notes")));
+    }
+
+    // Names in a folder are those in it; what is typed for one around it is
+    // written as the path to it
+    void references() {
+        Fixture f;
+        QCOMPARE(f.expr("run1/x"), q("raw*`/k`"));
+        QCOMPARE(f.doc.variable(q("run1/kr"))->value, q("`/k`*R"));
+        QCOMPARE(f.text("/p/two/run2/a/yData"), q("x/`/k`"));
+        QCOMPARE(f.doc.variableValue(q("run1/kr"))->number, 2.);
+        QCOMPARE(f.doc.variableValue(q("run2/kr"))->number, 6.);
+        QCOMPARE(f.values("run2/x"), (Column{0, 6, 12, 18}));
+        QCOMPARE(f.label("/p/two/run1/l/label"), q("1|2"));
+        QCOMPARE(f.label("/p/two/run2/l/label"), q("3|2"));
+
+        // one that is gone is missing, though the top has one of that name
+        f.ci.RemoveData({q("run1/R")});
+        QVERIFY(!f.doc.variableValue(q("run1/kr"))->ok);
+        QVERIFY(f.label("/p/two/run1/l/label").contains(q("not defined")));
+        f.doc.undo();
+        QCOMPARE(f.doc.variableValue(q("run1/kr"))->number, 2.);
+
+        // the scope of a graph changed: its inputs together, the calibration stays
+        f.ci.Set(q("/p/two/run1/dataScope"), q("/run2"));
+        QCOMPARE(f.text("/p/two/run1/a/yData"), q("x/`/k`"));
+        QCOMPARE(f.label("/p/two/run1/l/label"), q("3|2"));
+        f.doc.undo();
+        QCOMPARE(f.label("/p/two/run1/l/label"), q("1|2"));
+    }
+
+    // "x.unit", "x.quantity" and "x.error" (F9)
+    void attributes() {
+        Fixture f;
+        f.ci.To(q("/p"));
+        f.ci.Add(q("label"), {{q("name"), q("top")}});
+        const auto shown = [&](const char* text) {
+            f.ci.Set(q("/p/top/label"), q(text));
+            return f.label("/p/top/label");
+        };
+        QCOMPARE(shown("%{{ run1.time.quantity }}% %{{ run1.time.unit }}%"), q("Time|s"));
+        QCOMPARE(shown("%{{ run1.R.unit }}% %{{ `run1/raw`.unit }}%"), q("Ω|mV"));
+        QCOMPARE(shown("%{{ run2.time.unit }}%"), QString());
+        f.ci.SetVariable(q("m"), 3, 0.25);
+        QCOMPARE(shown("%{{ m.error }}% %{{ m.error*2 }}%"), q("0.25|0.5"));
+        f.ci.SetDataExpression(q("e"), q("run1.raw.error*2"), {}, {}, {}, true);
+        QCOMPARE(f.values("e"), Column(6, 1.0));
+        // renamed with what has them, in expressions too
+        shown("%{{ run1.time.unit }}%");
+        f.ci.MoveData({{q("run1/time"), q("run1/t")}});
+        QCOMPARE(f.text("/p/top/label"), q("%{{ run1.t.unit }}%"));
+        QCOMPARE(f.label("/p/top/label"), q("s"));
+        QCOMPARE(f.doc.dataAttributes(q("run1/raw")).rows, q("t"));
+        f.doc.undo();
+        QCOMPARE(f.doc.dataAttributes(q("run1/raw")).rows, q("time"));
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.SetDataAttributes(q("no"), {}, q("s"), {}));
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.SetDataAttributes(q("k"), q("Constant"), {}, {}));
+        // what shows a unit is drawn again when it changes
+        f.ci.SetDataAttributes(q("run1/time"), {}, q("min"), {});
+        QCOMPARE(f.label("/p/top/label"), q("min"));
+    }
+
+    // One step for all in a folder, and what refers to it follows (F1-F4, F10)
+    void moved() {
+        Fixture f;
+        const QString before = f.saved();
+        const QStringList order = f.doc.dataTree().order;
+        f.ci.MoveData({{q("run1"), q("old runs/sample-1")}, {q("k"), q("calibration/k0")}});
+        QCOMPARE(f.expr("old runs/sample-1/x"), q("raw*`/calibration/k0`"));
+        QCOMPARE(f.doc.variableValue(q("old runs/sample-1/kr"))->number, 2.);
+        QCOMPARE(f.doc.dataAttributes(q("old runs/sample-1/raw")).unit, q("mV"));
+        QCOMPARE(f.text("/p/two/run1/dataScope"), q("/old runs/sample-1"));
+        QCOMPARE(f.text("/p/two/run1/a/xData"), q("time"));
+        QCOMPARE(f.label("/p/two/run1/l/label"), q("1|2"));
+        QCOMPARE(f.label("/p/two/run2/l/label"), q("3|2"));
+        // (in the place of what was moved)
+        QCOMPARE(f.names("old runs/sample-1").first(), q("old runs/sample-1/time"));
+        // read again
+        Document back;
+        QVERIFY(loadCommandScript(back, documentSaveText(f.doc), {}, true).ok);
+        back.setTrusted(true);
+        QCOMPARE(back.variableValue(q("old runs/sample-1/kr"))->number, 2.);
+        f.doc.undo();
+        QCOMPARE(f.saved(), before);
+        QCOMPARE(f.doc.dataTree().order, order);
+        f.doc.redo();
+        QVERIFY(f.doc.part(q("old runs/sample-1/R")));
+        f.doc.undo();
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.MoveData({{q("run1"), q("run2")}}));
+        QCOMPARE(f.saved(), before);
+    }
+
+    // A copy uses its own things, and those outside that the first one uses
+    void copied() {
+        Fixture f;
+        f.ci.CopyData(q("run1"), q("run3"));
+        QCOMPARE(f.names("run3"),
+                 (QStringList{q("run3/time"), q("run3/raw"), q("run3/bath"), q("run3/R"),
+                              q("run3/x"), q("run3/kr")}));
+        QCOMPARE(f.doc.dataAttributes(q("run3/raw")), f.doc.dataAttributes(q("run1/raw")));
+        f.ci.SetVariable(q("run3/R"), 7);
+        QCOMPARE(f.doc.variableValue(q("run3/kr"))->number, 14.);
+        QCOMPARE(f.doc.variableValue(q("run1/kr"))->number, 2.);
+        f.ci.SetVariable(q("k"), 10);
+        QCOMPARE(f.doc.variableValue(q("run3/kr"))->number, 70.);
+        QCOMPARE(f.values("run3/x").at(1), 10.);
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.CopyData(q("run1"), q("run2")));
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.CopyData(q("run1"), q("run1/in")));
+    }
+
+    void deleted() {
+        Fixture f;
+        const QString before = f.saved();
+        const QStringList order = f.doc.dataTree().order;
+        f.ci.RemoveData({q("run1"), q("k")});
+        QCOMPARE(f.names(), (QStringList{q("calibration/"), q("R"), q("run2/")}));
+        QVERIFY(!f.doc.variableValue(q("run2/kr"))->ok);
+        f.doc.undo();
+        QCOMPARE(f.saved(), before);
+        QCOMPARE(f.doc.dataTree().order, order);
+        QCOMPARE(f.doc.variableValue(q("run2/kr"))->number, 6.);
+    }
+
+    // An operation is a folder of its results, which name what is beside it
+    void operation() {
+        Fixture f;
+        f.ci.AddOperation(q("run1/stat"), q("Statistics"), {{q("data"), q("raw")}});
+        const auto nodes = dataChildren(f.doc, q("run1"));
+        QCOMPARE(nodes.back().path, q("run1/stat"));
+        QVERIFY(nodes.back().kind == DataNode::Kind::Operation);
+        QVERIFY(!f.names("run1/stat").isEmpty());
+        QCOMPARE(f.doc.variableValue(q("run1/stat/mean"))->number, 2.5);
+        f.ci.CopyData(q("run1"), q("run3"));
+        QCOMPARE(f.doc.variableValue(q("run3/stat/mean"))->number, 2.5);
+        f.ci.SetData(q("run3/raw"), QVariantList{1, 1});
+        QCOMPARE(f.doc.variableValue(q("run3/stat/mean"))->number, 1.);
+        QCOMPARE(f.doc.variableValue(q("run1/stat/mean"))->number, 2.5);
+        f.ci.MoveData({{q("run3/stat"), q("run3/s2")}});
+        QCOMPARE(f.doc.variableValue(q("run3/s2/mean"))->number, 1.);
+        QVERIFY(!f.doc.part(q("run3/stat/mean")));
+        // (what it makes goes with it only)
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.RemoveData({q("run3/s2/mean")}));
+        QVERIFY_THROWS_EXCEPTION(Error, f.ci.AddFolder(q("run3/s2/in")));
+        f.ci.RemoveData({q("run3/s2")});
+        QVERIFY(!f.doc.part(q("run3/s2/mean")));
+    }
+
+    // Names of Veusz documents are from the top level, whatever they have in them
+    void veuszNames() {
+        Document doc;
+        const LoadResult r = loadCommandScript(
+            doc,
+            q("SetData('x', [1.0, 2.0])\nSetData('run/y', [3.0, 4.0])\n"
+              "SetDataExpression('run/z', 'x*2', linked=True)\n"
+              "SetDataExpression('run/w', '`run/y`+x', linked=True)\n"
+              "SetDataExpression('run/x', '`run/y`*10', linked=True)\n"),
+            {}, true);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        const auto values = [&](const Document& d, const char* name) {
+            return std::dynamic_pointer_cast<const Dataset1D>(d.evaluated(q(name)))->data();
+        };
+        const auto check = [&](const Document& d) {
+            QCOMPARE(values(d, "run/z"), (Column{2, 4})); // (not run/x)
+            QCOMPARE(values(d, "run/w"), (Column{4, 6}));
+            QCOMPARE(values(d, "run/x"), (Column{30, 40}));
+        };
+        check(doc);
+        Document back;
+        QVERIFY(loadCommandScript(back, documentSaveText(doc), {}, true).ok);
+        check(back);
+        // (made with it, not a change of it)
+        QVERIFY(!doc.isModified());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestTree)
+#include "test_tree.moc"

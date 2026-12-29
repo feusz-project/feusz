@@ -77,7 +77,24 @@ QStringList parameterOrder(const Function& f) {
     return out;
 }
 
-QStringList unknownNames(const Document& doc, const Function& f) {
+namespace {
+// Why `word` cannot stand for a value in an expression (empty if it can)
+QString wordProblem(const QString& word) {
+    if (!isIdentifier(word))
+        return QStringLiteral("'%1' is not made of letters, digits and \"_\", starting with a "
+                              "letter").arg(word);
+    if (word.startsWith(QLatin1Char('_')))
+        return QStringLiteral("names starting with \"_\" are reserved");
+    if (pythonWord(word))
+        return QStringLiteral("'%1' is a word of Python").arg(word);
+    for (const char* suffix : {"_data", "_serr", "_perr", "_nerr"})
+        if (word.endsWith(QLatin1String(suffix)))
+            return QStringLiteral("\"%1\" at the end names a column").arg(QLatin1String(suffix));
+    return {};
+}
+} // namespace
+
+QStringList unknownNames(const Document& doc, const Function& f, const QString& folder) {
     QStringList out;
     ExpressionEvaluator* evaluator = expressionEvaluator();
     for (const QString& e : f.exprs)
@@ -85,12 +102,13 @@ QStringList unknownNames(const Document& doc, const Function& f) {
             if (out.contains(w) || f.over.contains(w) || f.params.count(w) || pythonWord(w) ||
                 !partNameProblem(w).isEmpty())
                 continue;
-            if (doc.nameTaken(w) || (evaluator && evaluator->knowsName(doc, w)))
+            if (doc.nameTaken(datapath::joined(folder, w)) || (evaluator && evaluator->knowsName(doc, w)))
                 continue;
             // (a folder: "fit1.a")
             const auto within = [&](const auto& names) {
-                const auto it = names.lower_bound(w + datapath::kSeparator);
-                return it != names.end() && it->first.startsWith(w + datapath::kSeparator);
+                const QString in = datapath::joined(folder, w) + datapath::kSeparator;
+                const auto it = names.lower_bound(in);
+                return it != names.end() && it->first.startsWith(in);
             };
             if (!within(doc.datasetsByName()) && !within(doc.parts()))
                 out << w;
@@ -123,7 +141,7 @@ void checkFunction(const Function& f) {
             throw Error(QStringLiteral("'%1' has a domain, but does not run").arg(var));
 }
 
-const Function* functionNamed(const Document& doc, const QString& expr) {
+const Function* functionNamed(const Document& doc, const QString& expr, QString* path) {
     static const QRegularExpression re(
         QStringLiteral(R"(^\s*(?:`([^`]+)`|([A-Za-z_][\w.]*))\s*(\(.*\))?\s*$)"),
         QRegularExpression::DotMatchesEverythingOption);
@@ -144,10 +162,13 @@ const Function* functionNamed(const Document& doc, const QString& expr) {
                              : m.captured(1);
     const QString key = doc.partKey(name);
     const Part* p = key.isEmpty() ? nullptr : doc.part(key);
+    if (path)
+        *path = key;
     return p ? std::get_if<Function>(p) : nullptr;
 }
 
-DomainRange functionDomain(const Document& doc, const Function& f, const QString& var) {
+DomainRange functionDomain(const Document& doc, const Function& f, const QString& var,
+                           const QString& folder) {
     DomainRange out;
     const auto it = f.domain.find(var);
     if (it == f.domain.end())
@@ -157,7 +178,7 @@ DomainRange functionDomain(const Document& doc, const Function& f, const QString
             return std::nullopt;
         Variable v;
         v.value = text;
-        const DataScopeGuard top{QString()};
+        const DataScopeGuard in(folder);
         const VariableValue r = computeVariable(doc, v);
         if (!r.ok || !std::isfinite(r.number))
             throw Error(QStringLiteral("The domain of %1: %2")
@@ -505,23 +526,15 @@ QString variableNumberText(const VariableValue& value, Variable::Kind kind,
 QString partNameProblem(const QString& name) {
     if (const QString why = datapath::nameProblem(name); !why.isEmpty())
         return why;
-    for (const QString& part : datapath::canonical(name).split(datapath::kSeparator)) {
-        if (!isIdentifier(part))
-            return QStringLiteral("'%1' is not made of letters, digits and \"_\", starting with a "
-                                  "letter").arg(part);
-        if (part.startsWith(QLatin1Char('_')))
-            return QStringLiteral("names starting with \"_\" are reserved");
-        if (pythonWord(part))
-            return QStringLiteral("'%1' is a word of Python").arg(part);
-        for (const char* suffix : {"_data", "_serr", "_perr", "_nerr"})
-            if (part.endsWith(QLatin1String(suffix)))
-                return QStringLiteral("\"%1\" at the end names a column").arg(QLatin1String(suffix));
-    }
-    return {};
+    // (its folders have any names: `sample-1/T`)
+    return wordProblem(datapath::leafOf(datapath::canonical(name)));
 }
 
 QString partReference(const QString& name) {
-    return QString(name).replace(datapath::kSeparator, QLatin1Char('.'));
+    const QStringList words = name.split(datapath::kSeparator);
+    const bool plain = std::all_of(words.begin(), words.end(),
+                                   [](const QString& w) { return wordProblem(w).isEmpty(); });
+    return plain ? words.join(QLatin1Char('.')) : QLatin1Char('`') + name + QLatin1Char('`');
 }
 
 std::optional<FunctionPlot> functionPlot(const QString& name, const Function& f) {

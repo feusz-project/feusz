@@ -53,23 +53,19 @@ bool expressionNamesDataset(const QString& expr, const QString& name, const QStr
                             const Document* doc = nullptr);
 
 // `expr` with dataset `from` named `to` instead. `to` is back-quoted if
-// it is not a plain identifier. Sets `ok` false (and returns `expr`) if a
-// reference cannot be written with the new name (a back-quoted name
-// cannot have a part, as in `x`_serr).
+// it is not a plain identifier.
 // (Feusz, dataset hierarchy H3) in data scope `scope`, `to` written
 // relative to it if in it, else from the top level ("/b/x").
 QString renameDatasetInExpression(const QString& expr, const QString& from, const QString& to,
-                                  bool* ok = nullptr, const QString& scope = {},
+                                  const QString& scope = {},
                                   const Document* doc = nullptr);
 
 // The places in `doc` that refer to dataset `name`, whether or not it
 // exists (for a name that does not, the references a dataset of that
 // name would get). Settings are given where they are used: a widget
 // setting that follows the style sheet is listed, the style sheet's
-// setting is changed. `newName`: whether each can be changed is for a
-// rename to it (by default, to a plain identifier).
-std::vector<DatasetReference> datasetReferences(const Document& doc, const QString& name,
-                                                const QString& newName = {});
+// setting is changed.
+std::vector<DatasetReference> datasetReferences(const Document& doc, const QString& name);
 
 // The datasets of `doc` that something refers to: those for which
 // datasetReferences() is not empty, found in one walk of the document.
@@ -99,23 +95,15 @@ std::unique_ptr<Operation> partRenameOperation(const Document& doc, const QStrin
 void renamePart(Document& doc, const QString& from, const QString& to);
 
 // The datasets and parts that part or definition `name` names in its
-// expressions, sorted; and those that expression `expr` names
+// expressions, sorted; and those that expression `expr` of folder `scope` names
 QStringList partInputs(const Document& doc, const QString& name);
 QStringList expressionInputs(const Document& doc, const QString& expr,
-                             const QStringList& own = {});
+                             const QStringList& own = {}, const QString& scope = {});
 // The old definitions that use definition `name`
 QStringList definitionUsers(const Document& doc, const QString& name);
 
 // The expressions of derived dataset `ds`
 QStringList datasetExpressions(const Dataset& ds);
-
-// `expr` of a widget whose data scope is `scope` as the top level names what
-// it uses. Throws feusz::Error if it cannot be written so.
-QString expressionAtTopLevel(const Document& doc, QString expr, const QString& scope,
-                             const QStringList& own = {});
-// `expr` of the top level as a widget whose data scope is `scope` writes it:
-// parts that others of the same names hide there are named from the top
-QString partsInScope(const Document& doc, QString expr, const QString& scope);
 
 // A setting that is an expression using parts, but no datasets: that of a
 // function plotted. The names it has of its own (x, a fit's parameters).
@@ -128,34 +116,5 @@ QStringList functionSettingNames(const Setting& setting);
 // has. Throws feusz::Error if it cannot be one.
 std::unique_ptr<Operation> registerFunctionOperation(const Document& doc, const QString& path,
                                                      QString* name);
-
-// (Feusz, dataset hierarchy H2) Renames: (from, to) pairs of dataset
-// names, applied in order by applyRenames().
-using DatasetRenames = std::vector<std::pair<QString, QString>>;
-
-// The renames moving each dataset in folder `from` (and the folders in it)
-// into folder `to` ("" is the root), keeping their names in it. Throws
-// feusz::Error if `from` has no datasets, `to` is not a valid folder or
-// is in `from`, or a dataset there has a name taken.
-DatasetRenames folderRenames(const Document& doc, const QString& from, const QString& to);
-
-// The renames moving datasets `names` into `folder` ("" is the root) by
-// their last names ("a/x" into "b" is "b/x"); those already there are
-// left out. Throws feusz::Error if a dataset does not exist, `folder` is
-// not valid, two would have one name or a name is taken.
-DatasetRenames moveRenames(const Document& doc, const QStringList& names, const QString& folder);
-
-// `renames` applied as one undo step named `descr` (datasetRenameOperation()
-// each, with the references changed if `references`); nothing if one
-// fails, which throws feusz::Error.
-// (Feusz, dataset hierarchy H3) `folders`, the folders moved (from, to),
-// are followed by the widgets' data scopes first, if `references`: a
-// widget in "a" moved to "b" reads its "x" in "b" as before.
-void applyRenames(Document& doc, const DatasetRenames& renames, bool references,
-                  const QString& descr, const DatasetRenames& folders = {});
-
-// (Feusz, dataset hierarchy H3) the dataScope settings to change when
-// `folders` (from, to) move: by their paths, the new values
-std::map<QString, QString> dataScopeRenames(const Document& doc, const DatasetRenames& folders);
 
 } // namespace feusz

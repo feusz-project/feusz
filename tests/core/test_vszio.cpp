@@ -643,10 +643,9 @@ private slots:
                                                         QStringLiteral("time"), references));
             }, "RenameDataset('t', 'time'");
         same("moved to a folder", [](Document& d) {
-            applyRenames(d, moveRenames(d, {QStringLiteral("t"), QStringLiteral("f")},
-                                        QStringLiteral("run")),
-                         true, QStringLiteral("move"));
-        }, "RenameDataset('t', 'run/t')");
+            d.applyOperation(moveDataOperation(
+                d, movesInto(d, {QStringLiteral("t"), QStringLiteral("f")}, QStringLiteral("run"))));
+        }, "MoveData({'t': 'run/t', 'f': 'run/f'})");
         same("definition renamed", [](Document& d) {
             renamePart(d, QStringLiteral("a"), QStringLiteral("other"));
         }, "RenamePart('a', 'other')");

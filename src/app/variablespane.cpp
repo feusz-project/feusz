@@ -2,6 +2,7 @@
 #include "variablespane.h"
 
 #include "teardown.h"
+#include "core/datapath.h"
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
 #include "core/document.h"
@@ -299,7 +300,9 @@ void VariablesPane::commit() {
                 return;
             }
         }
-        doc.applyOperation(std::make_unique<OperationPartsSet>(definitionsToParts(doc, name, v)));
+        Part part = v;
+        qualifyPart(doc, part, datapath::folderOf(name));
+        doc.applyOperation(std::make_unique<OperationPartsSet>(definitionsToParts(doc, name, part)));
     });
 }
 
@@ -320,14 +323,15 @@ QString VariablesPane::create() {
 }
 
 void VariablesPane::copy(const QString& name, const QString& copy) {
-    if (auto v = variableNamed(*document(), name)) {
-        if (!v->from.isEmpty()) {
-            // (a variable of its own, worth the same)
-            v->value = partReference(name);
-            v->from.clear();
-        }
-        v->link = nullptr;
-        document()->applyOperation(OperationPartsSet::one(copy, *v));
+    if (const Variable* old = document()->variable(name); old && old->from.isEmpty()) {
+        document()->applyOperation(copyDataOperation(*document(), name, copy));
+        return;
+    } else if (old) {
+        // (of an operation: a variable of its own, worth the same)
+        Variable v = *old;
+        v.value = expressionReference(name, datapath::folderOf(copy));
+        v.from.clear();
+        document()->applyOperation(OperationPartsSet::one(copy, v));
         return;
     }
     for (const auto& [n, value] : document()->customs(CustomKind::Definition))

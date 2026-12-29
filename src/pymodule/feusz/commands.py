@@ -218,19 +218,36 @@ class Commands:
 
     @_command
     def GetFolders(self, folder='', recursive=True):
-        """(Feusz) The folders of datasets, or those in a folder."""
+        """(Feusz) The folders of the data, or those in a folder."""
 
     @_command
-    def RenameFolder(self, oldname, newname):
-        """(Feusz) Give a folder of datasets another name or place."""
+    def AddFolder(self, name):
+        """(Feusz) A new empty folder."""
 
     @_command
-    def MoveDatasets(self, names, folder):
-        """(Feusz) Move datasets into a folder ('' is the top level)."""
+    def MoveData(self, name, newname=None):
+        """(Feusz) Give what is in the data another name or place, whatever
+        it is: a column, a value, a function, an operation or a folder with
+        all in it. What refers to it follows. Several: {name: newname}."""
 
     @_command
-    def DeleteFolder(self, folder):
-        """(Feusz) Delete the datasets in a folder."""
+    def CopyData(self, name, newname):
+        """(Feusz) Copy what is in the data. What a folder refers to in
+        itself, its copy refers to in the copy."""
+
+    @_command
+    def RemoveData(self, names):
+        """(Feusz) Delete what is in the data: a name or a list of names."""
+
+    @_command
+    def OrderData(self, name, before=''):
+        """(Feusz) Put it before another of its folder, or at the end."""
+
+    @_command
+    def SetDataAttributes(self, name, quantity=None, unit=None, rows=None):
+        """(Feusz) What a column, grid or value measures, and its unit, as
+        they are shown; `rows`: the columns whose points are the same have
+        the same name of them here."""
 
     @_command
     def DatasetReference(self, name, widget='.'):

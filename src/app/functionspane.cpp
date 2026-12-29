@@ -4,6 +4,7 @@
 #include "teardown.h"
 #include "uicolors.h"
 
+#include "core/datapath.h"
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
 #include "core/document.h"
@@ -551,7 +552,8 @@ void FunctionsPane::drawPreview() {
                         continue;
                     along = axis;
                     const DomainRange d = f.over.size() == 1
-                                              ? functionDomain(*doc, f, f.over.first())
+                                              ? functionDomain(*doc, f, f.over.first(),
+                                                               datapath::folderOf(name))
                                               : DomainRange{};
                     ci.Set(axis + QStringLiteral("/min"), d.min.value_or(d.max ? *d.max - 10 : -5));
                     ci.Set(axis + QStringLiteral("/max"), d.max.value_or(d.min ? *d.min + 10 : 5));
@@ -584,7 +586,7 @@ void FunctionsPane::drawPreview() {
             try {
                 std::vector<std::pair<QString, Column>> at;
                 for (const QString& v : f.over) {
-                    const DomainRange d = functionDomain(*doc, f, v);
+                    const DomainRange d = functionDomain(*doc, f, v, datapath::folderOf(name));
                     at.emplace_back(v, Column{d.min.value_or(d.max.value_or(1))});
                 }
                 QStringList log;
@@ -700,7 +702,7 @@ void FunctionsPane::commit() {
             });
             it = used ? std::next(it) : f.params.erase(it);
         }
-        for (const QString& n : unknownNames(*document(), f))
+        for (const QString& n : unknownNames(*document(), f, datapath::folderOf(current())))
             f.params[n] = QStringLiteral("1");
     }
     for (QLineEdit* e : {m_over, m_format, m_exprs[0], m_exprs[1], m_exprs[2]})
@@ -709,9 +711,12 @@ void FunctionsPane::commit() {
         apply(f);
 }
 
-void FunctionsPane::apply(const Function& f) {
+void FunctionsPane::apply(const Function& typed) {
     Document& doc = *document();
     const QString name = current();
+    Part part = typed;
+    qualifyPart(doc, part, datapath::folderOf(name));
+    const Function f = std::get<Function>(part);
     if (!attempt([&] {
             checkFunction(f);
             if (!doc.function(name)) {
@@ -792,9 +797,25 @@ QString FunctionsPane::create() {
 }
 
 void FunctionsPane::copy(const QString& name, const QString& copy) {
-    if (auto f = functionNamedIn(*document(), name)) {
-        f->from.clear();
-        document()->applyOperation(OperationPartsSet::one(copy, *f));
+    if (const Function* f = document()->function(name); f && f->from.isEmpty()) {
+        document()->applyOperation(copyDataOperation(*document(), name, copy));
+    } else if (f) {
+        // (one of an operation: its own then, with the values of now)
+        Function own = *f;
+        own.from.clear();
+        const QString from = datapath::folderOf(name), to = datapath::folderOf(copy);
+        QStringList words = own.over;
+        for (const auto& [p, value] : own.params)
+            words << p;
+        for (QString& e : own.exprs)
+            e = expressionMoved(*document(), e, from, to, {}, words);
+        for (auto& [p, value] : own.params)
+            value = expressionMoved(*document(), value, from, to);
+        for (auto& [v, range] : own.domain) {
+            range.min = expressionMoved(*document(), range.min, from, to);
+            range.max = expressionMoved(*document(), range.max, from, to);
+        }
+        document()->applyOperation(OperationPartsSet::one(copy, own));
     } else if (const int at = definitionAt(*document(), name); at >= 0) {
         const auto [call, value] = document()->customs(CustomKind::Definition)[size_t(at)];
         changeDefinition(*document(), {}, copy + call.mid(call.indexOf(QLatin1Char('('))),

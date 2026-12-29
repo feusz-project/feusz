@@ -131,23 +131,24 @@ QString LinkedFile::saveText(const QString& relDir, const QStringList& datasets,
     return QStringLiteral("%1(%2)\n").arg(m_command, args.join(QStringLiteral(", ")));
 }
 
-std::shared_ptr<const LinkedFile> LinkedFile::withRename(const QString& from,
-                                                         const QString& to) const {
+std::shared_ptr<const LinkedFile>
+LinkedFile::withRenames(const std::map<QString, QString>& names) const {
     const QString key = QStringLiteral("renames");
     if (!m_defaults.contains(key))
         return nullptr;
-    QVariantMap renames = m_params.value(key).toMap();
-    // (renamed before: the name read from the file is renamed again)
-    QString orig = from;
-    for (auto it = renames.constBegin(); it != renames.constEnd(); ++it)
-        if (it.value().toString() == from) {
-            orig = it.key();
-            break;
-        }
-    if (orig == to)
-        renames.remove(orig); // (back to the name in the file)
-    else
-        renames[orig] = to;
+    const QVariantMap was = m_params.value(key).toMap();
+    QVariantMap renames = was;
+    for (const auto& [from, to] : names) {
+        // (renamed before: the name read from the file is renamed again)
+        QString orig = from;
+        for (const auto& [read, name] : was.asKeyValueRange())
+            if (name.toString() == from)
+                orig = read;
+        if (orig == to)
+            renames.remove(orig); // (back to the name in the file)
+        else
+            renames[orig] = to;
+    }
     QVariantMap params = m_params;
     params[key] = renames.isEmpty() ? QVariant() : QVariant(renames);
     auto out = std::make_shared<LinkedFile>(*this);

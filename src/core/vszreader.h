@@ -133,6 +133,11 @@ public:
     QVariant run(const ScriptStatement& statement);
     // Refuse all commands but these (what is pasted: only what is copied)
     void allowOnly(const QStringList& commands);
+    // (Feusz, data_structure.md §5.3) What the commands name is found in the
+    // folders of what uses it, and written there as it is: text Feusz saved.
+    // Otherwise a runner that is not live takes the names as Veusz means them,
+    // from the top level, until finish().
+    void setNamesInFolders();
     // (for a live runner) Export() and Save() write files: for what the user
     // runs, the console and tools plugins; refused elsewhere, as in a
     // stylesheet or what is pasted
@@ -178,6 +183,9 @@ void runCommandsOnDocument(Document& doc, const QString& text, const QString& de
 // ... of a file (a stylesheet or custom definitions). Returns a warning
 // about text that is not UTF-8, or nothing.
 QString runCommandFile(Document& doc, const QString& filename, const QString& descr);
+
+// Whether `text` was saved by Feusz
+bool isFeuszText(const QString& text);
 
 // Replace the contents of `doc` with the commands of a script. On
 // failure the document is left empty. The undo history is cleared and

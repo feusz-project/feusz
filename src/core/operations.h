@@ -8,6 +8,7 @@
 
 #include "core/customs.h"
 #include "core/dataset.h"
+#include "core/datatree.h"
 #include "core/parts.h"
 #include "core/setting.h"
 
@@ -16,6 +17,7 @@
 #include <QString>
 #include <QVariant>
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -312,6 +314,25 @@ private:
     QString m_descr;
     bool m_unlinks = false;
     std::optional<CustomList> m_definitions; // before, if changed
+};
+
+// (Feusz, data_structure.md) The order or the attributes of the data changed.
+// Undoing is the document's (Document::TreeChange): it keeps for each step
+// what the tree was.
+class OperationDataTreeSet final : public Operation {
+public:
+    using Change = std::function<void(const Document&, DataTreeState&)>;
+    OperationDataTreeSet(QString descr, Change change, QStringList told = {})
+        : m_descr(std::move(descr)), m_change(std::move(change)), m_told(std::move(told)) {}
+    QString description() const override { return m_descr; }
+    QStringList commands() const override { return m_told; }
+    QVariant apply(Document& doc) override;
+    void revert(Document&) override {}
+
+private:
+    QString m_descr;
+    Change m_change;
+    QStringList m_told;
 };
 
 // (Feusz) What manual operations `names` used noted as it is now: after a

@@ -26,7 +26,7 @@ bool isLabelSetting(const Setting& setting) {
            (cls == QLatin1String("Str") || cls == QLatin1String("DatasetOrStr"));
 }
 
-void fillValueMenu(QMenu* menu, const Document& doc,
+void fillValueMenu(QMenu* menu, const Document& doc, const QString& scope,
                    const std::function<void(const QString&)>& insert) {
     const auto add = [&](const QString& name, const QString& shown, const QString& expr) {
         QAction* a = menu->addAction(QStringLiteral("%1\t%2").arg(name, shown.left(60)));
@@ -35,7 +35,7 @@ void fillValueMenu(QMenu* menu, const Document& doc,
                          [insert, expr] { insert(QStringLiteral("%{{ %1 }}%").arg(expr)); });
     };
     for (const auto& [name, part] : doc.parts()) {
-        const QString ref = partReference(name);
+        const QString ref = expressionReference(name, scope);
         if (const auto* v = std::get_if<Variable>(&part)) {
             const auto value = doc.variableValue(name);
             add(ref, value->ok ? variableText(*value, v->kind, v->format) : tr("(no value)"), ref);

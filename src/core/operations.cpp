@@ -292,7 +292,7 @@ void OperationPartsSet::makeOutputs(Document& doc) {
             const Analysis a = *doc.analysis(op);
             std::vector<AnalysisOutput> outputs;
             try {
-                outputs = outputsOf(doc, a);
+                outputs = outputsOf(doc, a, definitionScope(doc, op));
             } catch (const Error&) {
                 continue; // (as they were; its result says what is wrong)
             }
@@ -341,8 +341,22 @@ void OperationPartsSet::makeOutputs(Document& doc) {
                 if (o.what == AnalysisOutput::What::Function) {
                     Function f = o.function;
                     f.from = op;
+                    // (it is in the folder of the operation)
+                    const QString folder = definitionScope(doc, op);
+                    const auto moved = [&](QString& e, const QStringList& own) {
+                        e = expressionMoved(doc, e, folder, doc.namesAtTop() ? QString() : op, {}, own);
+                    };
+                    QStringList own = f.over + o.params;
+                    for (const auto& [p, value] : f.params)
+                        own << p;
+                    for (QString& e : f.exprs)
+                        moved(e, own);
+                    for (auto& [var, range] : f.domain) {
+                        moved(range.min, {});
+                        moved(range.max, {});
+                    }
                     for (const QString& p : o.params)
-                        f.params[p] = partReference(datapath::joined(op, p));
+                        f.params[p] = doc.namesAtTop() ? partReference(datapath::joined(op, p)) : p;
                     wanted = f;
                 } else {
                     Variable v;
@@ -389,6 +403,13 @@ void OperationPartsSet::heldDatasets(std::vector<const Dataset*>& out) const {
     for (const auto& [name, entry] : m_oldDatasets)
         if (entry)
             out.push_back(entry->dataset.get());
+}
+
+QVariant OperationDataTreeSet::apply(Document& doc) {
+    DataTreeState tree = doc.dataTree();
+    m_change(doc, tree);
+    doc.replaceDataTree(std::move(tree));
+    return {};
 }
 
 QVariant OperationInputsNoted::apply(Document& doc) {

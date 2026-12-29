@@ -5792,7 +5792,7 @@ private slots:
         // renamed with what it gives
         renamePart(doc, QStringLiteral("fit5"), QStringLiteral("steep"));
         QCOMPARE(doc.function(QStringLiteral("steep/model"))->params.at(QStringLiteral("a")),
-                 QStringLiteral("steep.a"));
+                 QStringLiteral("a"));
 #endif
     }
 

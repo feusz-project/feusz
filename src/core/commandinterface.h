@@ -81,6 +81,10 @@ public:
     // as an expression that failed and left its dataset empty (Veusz logs
     // them): for the user. Taking them clears them.
     void warn(const QString& message) { m_warnings << message; }
+    // (Feusz, data_structure.md §5.3) A name that is not in the folder of what
+    // uses it, but in one around it, is written so that it stays that thing;
+    // not if `as` (a document read, which says what it means)
+    void setNamesAsWritten(bool as) { m_namesAsWritten = as; }
     QStringList takeWarnings() { return std::exchange(m_warnings, {}); }
     void Rename(const QString& path, const QString& newName);
     // (Feusz) neither a value, a reference nor an expression any more
@@ -331,13 +335,18 @@ public:
     // (Feusz, dataset hierarchy H5) the folders in `folder`, sorted; their
     // full names
     QStringList GetFolders(const QString& folder = {}, bool recursive = true) const;
-    // (Feusz, dataset hierarchy H5) folder `oldname` renamed (moved)
-    // `newname`, datasets `names` moved into `folder`, the datasets of
-    // `folder` deleted: one undo step each; references and data scopes
-    // follow
-    void RenameFolder(const QString& oldname, const QString& newname);
-    void MoveDatasets(const QStringList& names, const QString& folder);
-    void DeleteFolder(const QString& folder);
+    // (Feusz, data_structure.md) What is in the data, whatever it is: a column, a
+    // value, a function, an operation or a folder with all in it. One undo step
+    // each; what refers to it follows. `before`: of the same folder, or empty.
+    void AddFolder(const QString& name);
+    void MoveData(const std::vector<std::pair<QString, QString>>& moves);
+    void CopyData(const QString& name, const QString& newname);
+    void RemoveData(const QStringList& names);
+    void OrderData(const QString& name, const QString& before = {});
+    // The quantity, the unit and the row axis of a column, grid or value; those
+    // that are nullopt stay
+    void SetDataAttributes(const QString& name, const std::optional<QString>& quantity,
+                           const std::optional<QString>& unit, const std::optional<QString>& rows);
     // (Feusz, dataset hierarchy H5) dataset `name` (from the top level) as
     // written in the data scope of widget `widget`: for plugins writing
     // names into settings
@@ -398,12 +407,16 @@ private:
     QStringList m_importTags;
     QHash<QString, int> m_invalids;
     // (the values of `ds` now, warning of problems)
+    // `expr` of the thing `name` as setNamesAsWritten() says
+    QString qualified(const QString& name, const QString& expr) const;
+    void setPart(const QString& name, Part part);
     std::shared_ptr<const Dataset> computed(const QString& name, const DerivedDataset& ds);
     // Veusz OperationDataset2DBase.do(): unless linked, a copy of the values
     std::shared_ptr<const Dataset> link2D(const QString& name,
                                           std::shared_ptr<const DerivedDataset> ds, bool linked);
     QStringList m_actionLog;
     QStringList m_warnings;
+    bool m_namesAsWritten = false;
 };
 
 } // namespace feusz

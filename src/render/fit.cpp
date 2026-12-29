@@ -1037,10 +1037,23 @@ FitModel fitModel(const Document& doc, const QVariantMap& settings) {
         throw Error(QStringLiteral("there is no function to fit"));
     const QVariantMap given = settings.value(QStringLiteral("start")).toMap();
     FitModel out;
-    if (const Function* f = functionNamed(doc, model); f && !model.contains(QLatin1Char('('))) {
+    QString path;
+    if (const Function* f = functionNamed(doc, model, &path); f && !model.contains(QLatin1Char('('))) {
         if (f->over.size() != 1 || f->exprs.size() != 1)
             throw Error(QStringLiteral("'%1' is not a function of one variable").arg(model));
         out.function = *f;
+        // (its names, as those of the operation's folder)
+        const QString folder = datapath::folderOf(path), here = expressionDataScope();
+        QStringList own = f->over;
+        for (const auto& [name, value] : f->params)
+            own << name;
+        for (QString& e : out.function.exprs)
+            e = expressionMoved(doc, e, folder, here, {}, own);
+        for (auto& [var, range] : out.function.domain) {
+            range.min = expressionMoved(doc, range.min, folder, here);
+            range.max = expressionMoved(doc, range.max, folder, here);
+        }
+        const DataScopeGuard in(folder);
         for (const auto& [name, value] : f->params) {
             if (given.contains(name)) {
                 out.start[name] = given.value(name);
@@ -1060,7 +1073,7 @@ FitModel fitModel(const Document& doc, const QVariantMap& settings) {
                 out.start[name] = value;
                 out.function.params[name] = pyRepr(value);
             }
-        for (const QString& name : unknownNames(doc, out.function))
+        for (const QString& name : unknownNames(doc, out.function, expressionDataScope()))
             out.start[name] = 1.;
     }
     for (const auto& [name, value] : out.start.asKeyValueRange()) {
@@ -1813,13 +1826,14 @@ QString convertFit(Document& doc, const QString& path) {
     QVariantMap settings;
     const auto data = [&](const char* name) {
         const QVariant v = s.setting(QLatin1String(name))->value();
-        return v.typeId() == QMetaType::QString ? expressionAtTopLevel(doc, v.toString(), scope, {}) : pyRepr(v);
+        return v.typeId() == QMetaType::QString ? dataMoved(doc, v.toString(), scope, {}) : pyRepr(v);
     };
     settings[QStringLiteral("x")] = data(varX ? "xData" : "yData");
     settings[QStringLiteral("y")] = data(varX ? "yData" : "xData");
     settings[QStringLiteral("variable")] = in.variable;
     settings[QStringLiteral("model")] =
-        expressionAtTopLevel(doc, in.function, scope, QStringList{in.variable} + in.values.keys());
+        expressionMoved(doc, in.function, scope, {}, {},
+                        QStringList{in.variable} + in.values.keys());
     if (range) {
         const double lo = std::min((*range)[0], (*range)[1]), hi = std::max((*range)[0], (*range)[1]);
         in.min = in.min ? std::max(*in.min, lo) : lo;
@@ -1892,12 +1906,15 @@ QString convertFit(Document& doc, const QString& path) {
             else if (now->value() != one.value)
                 doc.applyOperation(OperationSettingSet::value(base + one.path, one.value));
         }
-        const QString model = partReference(datapath::joined(name, QStringLiteral("model")));
+        const QString model = expressionReference(datapath::joined(name, QStringLiteral("model")),
+                                                  effectiveDataScope(*made));
         doc.applyOperation(OperationSettingSet::value(base + QStringLiteral("function"), model));
         if (!labelPath.isEmpty())
             doc.applyOperation(OperationSettingSet::value(
                 labelPath + QStringLiteral("/label"),
-                QStringLiteral("%{{ SUMMARY(%1) }}%").arg(partReference(name))));
+                QStringLiteral("%{{ SUMMARY(%1) }}%")
+                    .arg(expressionReference(
+                        name, effectiveDataScope(*doc.resolveWidget(nullptr, labelPath))))));
     });
     return name;
 }

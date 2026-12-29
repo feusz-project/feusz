@@ -20,7 +20,7 @@ namespace feusz::app {
 bool isLabelSetting(const Setting& setting);
 
 // `menu` filled with them, `insert` called with the markup of the one chosen
-void fillValueMenu(QMenu* menu, const Document& doc,
+void fillValueMenu(QMenu* menu, const Document& doc, const QString& scope,
                    const std::function<void(const QString&)>& insert);
 
 } // namespace feusz::app

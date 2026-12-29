@@ -503,30 +503,21 @@ bool DataBrowser::moveToFolder(const QStringList& names, const QStringList& fold
                                const QString& folder) {
     try {
         const QString to = datapath::canonical(folder);
-        // (a dataset in a folder moved too goes with its folder; a folder
-        // already there or moved into itself stays)
-        DatasetRenames renames, foldersMoved;
-        QStringList moving;
-        for (const QString& f : folders) {
-            const QString dest = datapath::joined(to, datapath::leafOf(f));
-            if (dest == f || datapath::isWithin(to, f) || to == f)
-                continue;
-            const DatasetRenames r = folderRenames(*m_doc, f, dest);
-            renames.insert(renames.end(), r.begin(), r.end());
-            foldersMoved.emplace_back(f, dest);
-            moving << f;
-        }
-        QStringList loose;
-        for (const QString& n : names)
-            if (std::none_of(moving.begin(), moving.end(),
-                             [&](const QString& f) { return datapath::isWithin(n, f); }))
-                loose << n;
-        const DatasetRenames r = moveRenames(*m_doc, loose, to);
-        renames.insert(renames.end(), r.begin(), r.end());
-        if (renames.empty())
+        // (a folder moved into itself stays)
+        QStringList paths = names;
+        for (const QString& f : folders)
+            if (f != to && !datapath::isWithin(to, f))
+                paths << f + datapath::kSeparator;
+        const auto moves = movesInto(*m_doc, paths, to);
+        if (moves.empty())
             return false;
-        applyRenames(*m_doc, renames, true, tr("move datasets"), foldersMoved);
-        emit message(tr("%n dataset(s) moved to %1", nullptr, int(renames.size()))
+        qsizetype count = 0;
+        for (const auto& [name, entry] : m_doc->datasets())
+            count += std::any_of(moves.begin(), moves.end(), [&](const auto& m) {
+                return m.first == name || name.startsWith(datapath::canonical(m.first) + datapath::kSeparator);
+            });
+        m_doc->applyOperation(moveDataOperation(*m_doc, moves, tr("move datasets")));
+        emit message(tr("%n dataset(s) moved to %1", nullptr, int(count))
                          .arg(to.isEmpty() ? tr("the top level") : to));
         return true;
     } catch (const Error& e) {
@@ -539,8 +530,8 @@ bool DataBrowser::renameFolder(const QString& from, const QString& to) {
     if (datapath::canonical(to) == from)
         return false;
     try {
-        applyRenames(*m_doc, folderRenames(*m_doc, from, to), true, tr("rename folder"),
-                     {{from, datapath::canonical(to)}});
+        m_doc->applyOperation(moveDataOperation(*m_doc, {{from + datapath::kSeparator, to}},
+                                                tr("rename folder")));
         return true;
     } catch (const Error& e) {
         emit errorMessage(e.message());
@@ -1240,7 +1231,7 @@ bool DataBrowser::renameDataset(const QString& from, const QString& to) {
     try {
         // (a name that cannot be used: said before asking anything)
         datasetRenameOperation(*m_doc, from, to, false);
-        const std::vector<DatasetReference> refs = datasetReferences(*m_doc, from, to);
+        const std::vector<DatasetReference> refs = datasetReferences(*m_doc, from);
         const QString caveat = datasetRenameCaveat(*m_doc, from);
         // (references to a name that is not a dataset: they find it now)
         const size_t joined = m_doc->dataset(to) ? 0 : datasetReferences(*m_doc, to).size();

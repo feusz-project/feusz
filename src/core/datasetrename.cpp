@@ -103,13 +103,6 @@ bool namesDataset(const Document& doc, const QString& text, const QString& name,
     return expressionNamesDataset(text, name, scope, &doc);
 }
 
-QString renamed(const Document& doc, const QString& text, const QString& from, const QString& to,
-                bool whole, bool* ok, const QString& scope = {}) {
-    if (whole && sameName(text, from, scope))
-        return scopedName(to, scope);
-    return renameDatasetInExpression(text, from, to, ok, scope, &doc);
-}
-
 bool isDatasetSetting(const QString& cls) {
     return cls == QLatin1String("Dataset") || cls == QLatin1String("DatasetExtended") ||
            cls == QLatin1String("DatasetOrStr") || cls == QLatin1String("Datasets") ||
@@ -167,25 +160,6 @@ bool settingNames(const Document& doc, const QString& cls, const QVariant& v, co
     if (cls == QLatin1String("DatasetOrStr") || cls == QLatin1String("Dataset"))
         return sameName(v.toString(), name, scope);
     return namesDataset(doc, v.toString(), name, true, scope);
-}
-
-// `v` with `from` renamed `to`; `ok` false if it cannot be written
-QVariant settingRenamed(const Document& doc, const QString& cls, const QVariant& v, const QString& from,
-                        const QString& to, bool* ok, const QString& scope) {
-    const QString written = scopedName(to, scope);
-    if (cls == QLatin1String("Datasets")) {
-        QVariantList items;
-        pySequence(v, &items);
-        for (QVariant& i : items)
-            if (sameName(i.toString(), from, scope))
-                i = written;
-        if (v.metaType() == QMetaType::fromType<PyTuple>())
-            return QVariant::fromValue(PyTuple{items});
-        return items;
-    }
-    if (cls == QLatin1String("DatasetOrStr") || cls == QLatin1String("Dataset"))
-        return written;
-    return renamed(doc, v.toString(), from, to, true, ok, scope);
 }
 
 // (Feusz, dataset hierarchy H3) the data scope setting `s` is read in:
@@ -254,53 +228,38 @@ void forEachPartSetting(const Document& doc,
 // Whether the text of a setting forEachPartSetting() gives names `name`
 bool partSettingNames(const Document& doc, const Setting& s, const QString& text, bool label,
                       const QString& name) {
+    const QString scope = settingScope(s);
     if (s.state().expression)
-        return expressionNamesDataset(text, name, {}, &doc);
+        return expressionNamesDataset(text, name, scope, &doc);
     if (!label)
-        return !functionSettingNames(s).contains(name.section(datapath::kSeparator, 0, 0)) &&
-               expressionNamesDataset(text, name, {}, &doc);
+        return !functionSettingNames(s).contains(
+                   datapath::reference(name, scope).section(datapath::kSeparator, 0, 0)) &&
+               expressionNamesDataset(text, name, scope, &doc);
     bool found = false;
     changedLabel(text, [&](const QString& expr) {
-        found = found || expressionNamesDataset(expr, name, {}, &doc);
+        found = found || expressionNamesDataset(expr, name, scope, &doc);
         return expr;
     });
     return found;
 }
 
-QString partTextRenamed(const Document& doc, const QString& text, bool label, const QString& from,
-                        const QString& to, bool* ok) {
-    const auto one = [&](const QString& expr) {
-        return renameDatasetInExpression(expr, from, to, ok, {}, &doc);
-    };
-    return label ? changedLabel(text, one) : one(text);
-}
-
 // (`own`: the words with another meaning in it)
 bool textNames(const Document& doc, const QString& text, TextKind kind, const QStringList& own,
-               const QString& name) {
-    if (own.contains(name.section(datapath::kSeparator, 0, 0)))
+               const QString& name, const QString& scope) {
+    if (own.contains(datapath::reference(name, scope).section(datapath::kSeparator, 0, 0)))
         return false;
     bool found = false;
     const auto one = [&](const QString& expr) {
-        found = found || expressionNamesDataset(expr, name, {}, &doc);
+        found = found || expressionNamesDataset(expr, name, scope, &doc);
         return expr;
     };
     if (kind == TextKind::Data)
-        return namesDataset(doc, text, name, true);
+        return namesDataset(doc, text, name, true, scope);
     if (kind == TextKind::Label)
         changedLabel(text, one);
     else
         one(text);
     return found;
-}
-
-// ... the scope name `name` is read in: a part at the top level can be
-// used in every scope that has no such name
-QString scopeFor(const Document& doc, const QString& name, const Setting& s) {
-    const QString scope = settingScope(s);
-    return !scope.isEmpty() && isPartName(doc, name) && !doc.nameTaken(datapath::joined(scope, name))
-               ? QString()
-               : scope;
 }
 
 QString datasetWhere(const QString& name) {
@@ -349,66 +308,6 @@ DerivedTexts derivedTexts(const Dataset& ds, bool forPart = false) {
         add("function", xy->expr(), false);
     }
     return out;
-}
-
-// The dataset `ds` with its expressions renamed (nullptr if it has
-// none or they cannot be written)
-std::shared_ptr<const Dataset>
-derivedRenamed(const Document& doc, const Dataset& ds, const QString& from, const QString& to,
-               std::map<const void*, std::shared_ptr<const void>>& shared) {
-    bool ok = true;
-    if (const auto* e = dynamic_cast<const DatasetExpression*>(&ds)) {
-        DatasetExpression::Parts p = e->parts();
-        for (QString* t : {&p.data, &p.serr, &p.nerr, &p.perr})
-            *t = renamed(doc, *t, from, to, false, &ok);
-        return ok ? std::make_shared<DatasetExpression>(p, e->parametric()) : nullptr;
-    }
-    if (const auto* e2 = dynamic_cast<const Dataset2DExpression*>(&ds)) {
-        const QString x = renamed(doc, e2->expr(), from, to, true, &ok);
-        return ok ? std::make_shared<Dataset2DExpression>(x) : nullptr;
-    }
-    if (const auto* xyz = dynamic_cast<const Dataset2DXYZExpression*>(&ds)) {
-        const QString x = renamed(doc, xyz->exprX(), from, to, false, &ok);
-        const QString y = renamed(doc, xyz->exprY(), from, to, false, &ok);
-        const QString z = renamed(doc, xyz->exprZ(), from, to, false, &ok);
-        return ok ? std::make_shared<Dataset2DXYZExpression>(x, y, z) : nullptr;
-    }
-    if (const auto* xy = dynamic_cast<const Dataset2DXYFunc*>(&ds)) {
-        const QString x = renamed(doc, xy->expr(), from, to, false, &ok);
-        return ok ? std::make_shared<Dataset2DXYFunc>(xy->xstep(), xy->ystep(), x) : nullptr;
-    }
-    // (histograms and filters share their parameters between outputs,
-    // which keep sharing the renamed ones)
-    auto histo = [&](const std::shared_ptr<const HistogramParams>& old)
-        -> std::shared_ptr<const HistogramParams> {
-        auto& p = shared[old.get()];
-        if (!p) {
-            HistogramParams n = *old;
-            n.expr = renamed(doc, n.expr, from, to, true, &ok);
-            p = std::make_shared<const HistogramParams>(n);
-        }
-        return std::static_pointer_cast<const HistogramParams>(p);
-    };
-    if (const auto* hb = dynamic_cast<const DatasetHistoBins*>(&ds)) {
-        auto p = histo(hb->params());
-        return ok ? std::make_shared<DatasetHistoBins>(p) : nullptr;
-    }
-    if (const auto* hv = dynamic_cast<const DatasetHistoValues*>(&ds)) {
-        auto p = histo(hv->params());
-        return ok ? std::make_shared<DatasetHistoValues>(p) : nullptr;
-    }
-    if (const auto* f = dynamic_cast<const DatasetFiltered*>(&ds)) {
-        auto& p = shared[f->params().get()];
-        if (!p) {
-            FilterParams n = *f->params();
-            n.expr = renamed(doc, n.expr, from, to, true, &ok);
-            p = std::make_shared<const FilterParams>(n);
-        }
-        return ok ? std::make_shared<DatasetFiltered>(
-                        std::static_pointer_cast<const FilterParams>(p), f->input(), f->dataType())
-                  : nullptr;
-    }
-    return nullptr;
 }
 
 bool variantNames(const QVariant& v, const QString& name) {
@@ -464,7 +363,8 @@ std::vector<Match> expressionMatches(const QStringList& bits, const QString& nam
                 found.push_back({i, i, {}});
             continue;
         }
-        if (i % 2 || bits[i].isEmpty() || (i && bits[i - 1].trimmed() == QLatin1String(".")))
+        if (i % 2 || bits[i].isEmpty() || (i && quoted(bits[i - 1])) ||
+            (i && bits[i - 1].trimmed() == QLatin1String(".")))
             continue;
         QString prefix = scope;
         for (qsizetype j = i; ; j += 2) {
@@ -490,8 +390,7 @@ bool canWriteDotted(const QString& to, const QString& scope, const Document* doc
     QString prefix = scope;
     const auto parts = to.split(QLatin1Char('/'));
     for (qsizetype i = 0; i < parts.size(); ++i) {
-        QString part;
-        if (!isIdentifier(parts[i]) || wordName(parts[i], &part) != parts[i])
+        if (!partNameProblem(parts[i]).isEmpty())
             return false;
         prefix = datapath::joined(prefix, parts[i]);
         if (i + 1 < parts.size() && doc && doc->nameTaken(prefix) && !doc->analysis(prefix))
@@ -536,64 +435,38 @@ bool expressionNamesDataset(const QString& expr, const QString& name, const QStr
 }
 
 QString renameDatasetInExpression(const QString& expr, const QString& fromName,
-                                  const QString& toName, bool* ok, const QString& scope,
+                                  const QString& toName, const QString& scope,
                                   const Document* doc) {
     QStringList bits = splitBits(expr);
     const QString to = scopedName(toName, scope);
     const bool writable = canWriteDotted(to, scope, doc);
     for (const auto& match : expressionMatches(bits, fromName, scope, doc)) {
-        const auto first = match.first;
-        if (writable && !quoted(bits[first]) &&
-            (first != match.last || !match.part.isEmpty() || isIdentifier(to))) {
-            bits[first] = QString(to).replace(QLatin1Char('/'), QLatin1Char('.'));
-            if (!match.part.isEmpty())
-                bits[first] += QLatin1Char('_') + match.part;
-        } else if (match.part.isEmpty()) {
-            bits[first] = QLatin1Char('`') + to + QLatin1Char('`');
-        } else {
-            if (ok)
-                *ok = false;
-            return expr;
-        }
-        for (qsizetype k = first + 1; k <= match.last; ++k)
+        const bool dotted = writable && !quoted(bits[match.first]);
+        bits[match.first] = dotted ? QString(to).replace(QLatin1Char('/'), QLatin1Char('.'))
+                                   : QLatin1Char('`') + to + QLatin1Char('`');
+        // (after a quoted name its part is there already)
+        if (!match.part.isEmpty())
+            bits[match.first] += QLatin1Char('_') + match.part;
+        for (qsizetype k = match.first + 1; k <= match.last; ++k)
             bits[k].clear();
     }
     return bits.join(QString());
 }
 
-std::vector<DatasetReference> datasetReferences(const Document& doc, const QString& name,
-                                                const QString& newName) {
+std::vector<DatasetReference> datasetReferences(const Document& doc, const QString& name) {
     std::vector<DatasetReference> out;
-    const QString to = newName.isEmpty() ? QStringLiteral("x") : newName;
     forEachDatasetSetting(doc, [&](const Setting& s, const Setting& owner) {
         const QVariant v = owner.value();
-        const QString scope = scopeFor(doc, name, s);
-        if (!settingNames(doc, s.spec().cls, v, name, scope))
-            return;
-        DatasetReference r{s.path(), s.name()};
-        bool ok = true;
-        settingRenamed(doc, s.spec().cls, v, name, to, &ok, scope);
-        if (!ok) {
-            r.changeable = false;
-            r.why = QStringLiteral("the name would need back-quotes, which cannot have a part");
-        }
-        out.push_back(r);
+        if (settingNames(doc, s.spec().cls, v, name, settingScope(s)))
+            out.push_back({s.path(), s.name()});
     });
     for (const auto& [other, entry] : doc.datasets()) {
         const Dataset& ds = *entry.dataset;
         const DerivedTexts t = derivedTexts(ds, isPartName(doc, name));
-        for (size_t i = 0; i < t.texts.size(); ++i) {
-            if (!namesDataset(doc, t.texts[i].second, name, t.whole[i]))
-                continue;
-            DatasetReference r{datasetWhere(other), t.texts[i].first};
-            bool ok = true;
-            renamed(doc, t.texts[i].second, name, to, t.whole[i], &ok);
-            if (!ok) {
-                r.changeable = false;
-                r.why = QStringLiteral("the name would need back-quotes, which cannot have a part");
-            }
-            out.push_back(r);
-        }
+        const QString scope = definitionScope(&ds, other);
+        for (size_t i = 0; i < t.texts.size(); ++i)
+            if (namesDataset(doc, t.texts[i].second, name, t.whole[i], scope))
+                out.push_back({datasetWhere(other), t.texts[i].first});
         if (const auto* f = dynamic_cast<const DatasetFiltered*>(&ds); f && sameName(f->input(), name))
             out.push_back({datasetWhere(other), QStringLiteral("filter input"), false,
                            QStringLiteral("the filter names its outputs after its inputs")});
@@ -607,7 +480,7 @@ std::vector<DatasetReference> datasetReferences(const Document& doc, const QStri
             continue; // (its operation refers to it)
         Part copy = part;
         forEachPartText(copy, [&](const char* what, QString& text, TextKind kind, const QStringList& own) {
-            if (textNames(doc, text, kind, own, name))
+            if (textNames(doc, text, kind, own, name, datapath::folderOf(other)))
                 out.push_back({partKind(part) + QLatin1Char(' ') + other, QLatin1String(what)});
         });
     }
@@ -659,7 +532,9 @@ std::set<QString> referencedDatasets(const Document& doc, const QString& under) 
         const Dataset& ds = *entry.dataset;
         const DerivedTexts t = derivedTexts(ds);
         for (size_t i = 0; i < t.texts.size(); ++i)
-            check([&](const QString& n) { return namesDataset(doc, t.texts[i].second, n, t.whole[i]); });
+            check([&](const QString& n) {
+                return namesDataset(doc, t.texts[i].second, n, t.whole[i], definitionScope(&ds, other));
+            });
         if (const auto* f = dynamic_cast<const DatasetFiltered*>(&ds))
             used.insert(f->input());
         if (const auto* p = dynamic_cast<const DatasetPluginOutput*>(&ds))
@@ -668,7 +543,9 @@ std::set<QString> referencedDatasets(const Document& doc, const QString& under) 
     for (const auto& [other, part] : doc.parts()) {
         Part copy = part;
         forEachPartText(copy, [&](const char*, QString& text, TextKind kind, const QStringList& own) {
-            check([&](const QString& n) { return textNames(doc, text, kind, own, n); });
+            check([&](const QString& n) { 
+                return textNames(doc, text, kind, own, n, datapath::folderOf(other));
+            });
         });
     }
     for (const QString& st : doc.preservedStatements())
@@ -684,131 +561,922 @@ QString datasetRenameCaveat(const Document& doc, const QString& name) {
     if (dynamic_cast<const DatasetFiltered*>(it->second.dataset.get()))
         return QStringLiteral("A filtered dataset gets its name from its input again when the "
                               "document is opened.");
-    if (it->second.link && !it->second.link->withRename(name, name + QLatin1Char('_')))
+    if (it->second.link && !it->second.link->withRenames({{name, name + QLatin1Char('_')}}))
         return QStringLiteral("The file it is linked to gives it its old name again when the "
                               "document is opened.");
     return {};
 }
 
 namespace {
-void renameInDatasets(const Document& doc, const QString& from, const QString& to,
-                      OperationDatasetEntriesSet::Entries& entries);
-void renameInParts(const Document& doc, const QString& from, const QString& to,
-                   OperationPartsSet::New& parts);
-void renameInSettings(const Document& doc, const QString& from, const QString& to,
-                      OperationMultiple& op);
-void renameOutsideParts(const Document& doc, const QString& from, const QString& to,
-                        OperationMultiple& op);
-void renameInExpressions(const Document& doc, const QString& from, const QString& to,
-                         OperationMultiple& op, bool all = false);
 
-// What was read from the same file as `renamed`, now with the link `now`
-// that remembers the rename
-void shareLink(const Document& doc, const LinkedFile* was,
-               const std::shared_ptr<const LinkedFile>& now, const QString& renamed,
-               OperationDatasetEntriesSet::Entries& entries, OperationPartsSet::New& parts) {
-    for (const auto& [other, entry] : doc.datasets())
-        if (other != renamed && entry.link.get() == was) {
+// The dataset, part or old definition with path `key`
+bool isThing(const Document& doc, const QString& key) {
+    return doc.nameTaken(key) || (!key.contains(datapath::kSeparator) && isDefinition(doc, key));
+}
+
+// One place in an expression that names a thing: bits first to last
+struct NameUse {
+    qsizetype first, last;
+    QString part, key;
+};
+
+// What bits[i] and those after it name, read from folder `prefix`; as
+// driver.py::_folder_dataset
+std::optional<NameUse> chainUse(const Document& doc, const QStringList& bits, qsizetype i,
+                                QString prefix, bool partsOnly) {
+    const auto there = [&](const QString& key) {
+        return partsOnly ? isPartName(doc, key) : isThing(doc, key);
+    };
+    const auto next = [&](qsizetype j) {
+        return j + 2 < bits.size() && bits[j + 1].trimmed() == QLatin1String(".") &&
+               isIdentifier(bits[j]) && isIdentifier(bits[j + 2]);
+    };
+    for (qsizetype j = i;; j += 2) {
+        QString part;
+        const QString key = datapath::joined(prefix, wordName(bits[j], &part));
+        if (there(key)) {
+            // (an operation is the folder of its results too)
+            QString ignored;
+            const bool through = part.isEmpty() && next(j) && doc.analysis(key) &&
+                                 there(datapath::joined(key, wordName(bits[j + 2], &ignored)));
+            if (!through) {
+                if (argumentName(bits, j))
+                    return std::nullopt;
+                return NameUse{i, j, part, key};
+            }
+        }
+        if (!next(j))
+            return std::nullopt;
+        prefix = datapath::joined(prefix, bits[j]);
+    }
+}
+
+// The part after a quoted name, "_serr" in "`my x`_serr", or empty
+QString quotedPart(const QStringList& bits, qsizetype i) {
+    const QString after = bits.value(i + 1);
+    return after.startsWith(QLatin1Char('_')) && isPart(after.mid(1)) ? after.mid(1) : QString();
+}
+
+// Whether bits[i] can begin a name
+bool canBeginName(const QStringList& bits, qsizetype i, const QStringList& own) {
+    if (quoted(bits[i]))
+        return true;
+    return !(i % 2) && !bits[i].isEmpty() && !(i && quoted(bits[i - 1])) &&
+           !(i && bits[i - 1].trimmed() == QLatin1String(".")) && !own.contains(bits[i]);
+}
+
+std::vector<NameUse> namesUsed(const Document& doc, const QStringList& bits, const QString& scope,
+                               const QStringList& own) {
+    std::vector<NameUse> out;
+    for (qsizetype i = 0; i < bits.size(); ++i) {
+        if (!canBeginName(bits, i, own))
+            continue;
+        std::optional<NameUse> use;
+        if (quoted(bits[i])) {
+            const auto key = datapath::resolve(bits[i].mid(1, bits[i].size() - 2), scope);
+            if (key && isThing(doc, *key)) {
+                const QString part = quotedPart(bits, i);
+                use = NameUse{i, part.isEmpty() ? i : i + 1, part, *key};
+            }
+        } else {
+            use = chainUse(doc, bits, i, scope, false);
+        }
+        if (use) {
+            out.push_back(*use);
+            i = use->last;
+        }
+    }
+    return out;
+}
+
+// bits `use` as name `to` (as written in its scope); `dotted`: without quotes
+void writeName(QStringList& bits, const NameUse& use, const QString& to, bool dotted) {
+    bits[use.first] = dotted ? QString(to).replace(datapath::kSeparator, QLatin1Char('.'))
+                             : QLatin1Char('`') + to + QLatin1Char('`');
+    if (!use.part.isEmpty())
+        bits[use.first] += QLatin1Char('_') + use.part;
+    for (qsizetype k = use.first + 1; k <= use.last; ++k)
+        bits[k].clear();
+}
+
+bool isDefinitionOnly(const Document& doc, const QString& key) { return !doc.nameTaken(key); }
+
+// The document as things get other paths, and with them what refers to them
+class Renamer {
+public:
+    Renamer(const Document& doc, std::map<QString, QString> renamed)
+        : m_doc(doc), m_renamed(std::move(renamed)) {}
+
+    QString now(const QString& key) const {
+        const auto it = m_renamed.find(key);
+        return it == m_renamed.end() ? key : it->second;
+    }
+
+    // `text` read in folder `from`, for folder `to`
+    QString expression(const QString& text, const QString& from, const QString& to,
+                       const QStringList& own = {}) const {
+        if (text.isEmpty())
+            return text;
+        QStringList bits = splitBits(text);
+        bool changed = false;
+        for (const NameUse& use : namesUsed(m_doc, bits, from, own)) {
+            const QString target = now(use.key);
+            const bool quotes = quoted(bits[use.first]);
+            if (target == use.key && from == to)
+                continue;
+            // (as it is, if it is read so there)
+            QString written;
+            if (quotes) {
+                written = bits[use.first].mid(1, bits[use.first].size() - 2);
+            } else {
+                QStringList words;
+                for (qsizetype k = use.first; k <= use.last; k += 2)
+                    words << bits[k];
+                if (!use.part.isEmpty())
+                    words.last().chop(use.part.size() + 1);
+                written = words.join(datapath::kSeparator);
+            }
+            if (const auto r = datapath::resolve(written, to); r && *r == target)
+                continue;
+            const QString name = scopedName(target, to);
+            const bool dotted = !quotes && canWriteDotted(name, to, &m_doc) &&
+                                !own.contains(name.section(datapath::kSeparator, 0, 0));
+            writeName(bits, use, name, dotted);
+            changed = true;
+        }
+        return changed ? bits.join(QString()) : text;
+    }
+
+    // ... that can be a dataset's name, whatever it is
+    QString name(const QString& text, const QString& from, const QString& to, bool* is) const {
+        const auto key = datapath::resolve(text, from);
+        *is = key && isThing(m_doc, *key);
+        if (!*is)
+            return text;
+        const QString target = now(*key);
+        const auto there = datapath::resolve(text, to);
+        return there && *there == target ? text : scopedName(target, to);
+    }
+
+    QString data(const QString& text, const QString& from, const QString& to,
+                 const QStringList& own = {}) const {
+        bool is = false;
+        const QString as = name(text, from, to, &is);
+        return is ? as : expression(text, from, to, own);
+    }
+
+    QString label(const QString& text, const QString& from, const QString& to) const {
+        return changedLabel(text, [&](const QString& e) { return expression(e, from, to); });
+    }
+
+    QString text(const QString& text, TextKind kind, const QString& from, const QString& to,
+                 const QStringList& own) const {
+        return kind == TextKind::Data    ? data(text, from, to, own)
+               : kind == TextKind::Label ? label(text, from, to)
+                                         : expression(text, from, to, own);
+    }
+
+    // the value of a setting of class `cls`
+    QVariant setting(const QString& cls, const QVariant& v, const QString& from,
+                     const QString& to) const {
+        bool is = false;
+        if (cls == QLatin1String("Datasets")) {
+            QVariantList items;
+            if (!pySequence(v, &items))
+                return v;
+            for (QVariant& i : items)
+                i = name(i.toString(), from, to, &is);
+            if (v.metaType() == QMetaType::fromType<PyTuple>())
+                return QVariant::fromValue(PyTuple{items});
+            return items;
+        }
+        if (!isString(v))
+            return v;
+        // Veusz DatasetOrStr and Dataset getData(): the name only
+        if (cls == QLatin1String("DatasetOrStr") || cls == QLatin1String("Dataset"))
+            return name(v.toString(), from, to, &is);
+        return data(v.toString(), from, to);
+    }
+
+    // the dataset `ds`, or one with its expressions changed
+    std::shared_ptr<const Dataset> dataset(const std::shared_ptr<const Dataset>& ds,
+                                           const QString& from, const QString& to);
+
+    // part `name`, whose names are read in folder `from`, for folder `to`
+    Part part(const QString& name, const QString& from, const QString& to) const;
+
+    // the changes in all but what is renamed
+    void rest(OperationDatasetEntriesSet::Entries& entries, OperationPartsSet::New& parts);
+
+private:
+    const Document& m_doc;
+    std::map<QString, QString> m_renamed;
+    std::map<const void*, std::shared_ptr<const void>> m_shared;
+};
+
+std::shared_ptr<const Dataset> Renamer::dataset(const std::shared_ptr<const Dataset>& ds,
+                                                const QString& from, const QString& to) {
+    bool changed = false;
+    // (`whole`: evalDatasetExpression(), else substituteDatasets())
+    const auto text = [&](const QString& t, bool whole) {
+        const QString n = whole ? data(t, from, to) : expression(t, from, to);
+        changed = changed || n != t;
+        return n;
+    };
+    if (const auto* e = dynamic_cast<const DatasetExpression*>(ds.get())) {
+        DatasetExpression::Parts p = e->parts();
+        for (QString* t : {&p.data, &p.serr, &p.nerr, &p.perr})
+            *t = text(*t, false);
+        return changed ? std::make_shared<DatasetExpression>(p, e->parametric()) : ds;
+    }
+    if (const auto* e2 = dynamic_cast<const Dataset2DExpression*>(ds.get())) {
+        const QString x = text(e2->expr(), true);
+        return changed ? std::make_shared<Dataset2DExpression>(x) : ds;
+    }
+    if (const auto* xyz = dynamic_cast<const Dataset2DXYZExpression*>(ds.get())) {
+        const QString x = text(xyz->exprX(), false), y = text(xyz->exprY(), false),
+                      z = text(xyz->exprZ(), false);
+        return changed ? std::make_shared<Dataset2DXYZExpression>(x, y, z) : ds;
+    }
+    if (const auto* xy = dynamic_cast<const Dataset2DXYFunc*>(ds.get())) {
+        const QString x = text(xy->expr(), false);
+        return changed ? std::make_shared<Dataset2DXYFunc>(xy->xstep(), xy->ystep(), x) : ds;
+    }
+    // (histograms and filters share their parameters between outputs,
+    // which keep sharing the renamed ones)
+    const auto sharing = [&](const auto& old) {
+        using Params = std::remove_cvref_t<decltype(*old)>;
+        auto& p = m_shared[old.get()];
+        if (!p) {
+            Params n = *old;
+            n.expr = text(n.expr, true);
+            p = changed ? std::make_shared<const Params>(std::move(n)) : old;
+        }
+        return std::static_pointer_cast<const Params>(p);
+    };
+    if (const auto* hb = dynamic_cast<const DatasetHistoBins*>(ds.get())) {
+        const auto p = sharing(hb->params());
+        return p == hb->params() ? ds : std::make_shared<DatasetHistoBins>(p);
+    }
+    if (const auto* hv = dynamic_cast<const DatasetHistoValues*>(ds.get())) {
+        const auto p = sharing(hv->params());
+        return p == hv->params() ? ds : std::make_shared<DatasetHistoValues>(p);
+    }
+    if (const auto* f = dynamic_cast<const DatasetFiltered*>(ds.get())) {
+        const auto p = sharing(f->params());
+        return p == f->params() ? ds
+                                : std::make_shared<DatasetFiltered>(p, f->input(), f->dataType());
+    }
+    return ds;
+}
+
+Part Renamer::part(const QString& name, const QString& from, const QString& to) const {
+    const Part& was = *m_doc.part(name);
+    // (a plugin that was not needed yet tells which settings are names)
+    if (const auto* a = std::get_if<Analysis>(&was); a && m_doc.isTrusted())
+        analysisKind(a->kind, true);
+    Part out = was;
+    forEachPartText(out, [&](const char*, QString& t, TextKind kind, const QStringList& own) {
+        const QString n = text(t, kind, from, to, own);
+        if (n != t)
+            t = n;
+    });
+    auto* a = std::get_if<Analysis>(&out);
+    if (!a)
+        return out;
+    const auto kind = analysisKind(a->kind);
+    const auto& settings = std::get<Analysis>(was).settings;
+    if (kind && kind->inputsRenamed && settings != a->settings)
+        kind->inputsRenamed(settings, a->settings);
+    const QString use = QStringLiteral("d/");
+    // (of a kind that is not here: settings that are what it used)
+    if (!kind) {
+        const auto one = [&](QVariant& v) {
+            const auto key = datapath::resolve(v.toString(), from);
+            bool is = false;
+            if (key && isString(v) && a->inputs.contains(use + *key))
+                v = this->name(v.toString(), from, to, &is);
+        };
+        for (QVariant& v : a->settings) {
+            QVariantList items;
+            if (isString(v)) {
+                one(v);
+            } else if (pySequence(v, &items)) {
+                const QVariantList before = items;
+                for (QVariant& i : items)
+                    one(i);
+                if (items != before)
+                    v = items;
+            }
+        }
+    }
+    QVariantMap inputs;
+    for (const auto& [input, digest] : a->inputs.asKeyValueRange())
+        inputs[input.startsWith(use) ? use + now(input.mid(2)) : input] = digest;
+    a->inputs = inputs;
+    return out;
+}
+
+void Renamer::rest(OperationDatasetEntriesSet::Entries& entries, OperationPartsSet::New& parts) {
+    for (const auto& [name, entry] : m_doc.datasets()) {
+        if (m_renamed.count(name))
+            continue;
+        const QString scope = definitionScope(entry.dataset.get(), name);
+        if (auto ds = dataset(entry.dataset, scope, scope); ds != entry.dataset) {
             DatasetEntry e = entry;
-            e.link = now;
-            entries[other] = e;
+            e.dataset = std::move(ds);
+            entries[name] = e;
         }
-    for (const auto& [other, part] : doc.parts())
-        if (const auto* v = std::get_if<Variable>(&part);
-            v && other != renamed && v->link.get() == was) {
-            Variable changed = *v;
-            changed.link = now;
-            parts[other] = changed;
-        }
+    }
+    for (const auto& [name, was] : m_doc.parts()) {
+        if (m_renamed.count(name) || !madeBy(m_doc, name).isEmpty())
+            continue; // (it follows its operation)
+        const QString folder = datapath::folderOf(name);
+        if (Part now = part(name, folder, folder); !(now == was))
+            parts[name] = std::move(now);
+    }
+}
+
+// The data scopes of the widgets as folders move: before and after
+struct WidgetScopes {
+    std::map<const Widget*, std::pair<QString, QString>> scopes;
+    std::map<QString, QString> settings; // dataScope settings to change
+};
+
+WidgetScopes widgetScopes(const Document& doc,
+                          const std::vector<std::pair<QString, QString>>& folders) {
+    WidgetScopes out;
+    if (!doc.root())
+        return out;
+    // where a folder goes ("" the top level stays)
+    const auto moved = [&](const QString& f) {
+        for (const auto& [from, to] : folders)
+            if (f == from || datapath::isWithin(f, from))
+                return datapath::joined(to, f.mid(from.size() + 1));
+        return f;
+    };
+    // top down: each widget's scope before and after (its parent's as
+    // changed), and its own value rewritten only if it no longer reads so
+    const std::function<void(const Widget&, const QString&, const QString&)> walk =
+        [&](const Widget& w, const QString& oldParent, const QString& newParent) {
+            QString oldScope = oldParent, newScope = newParent;
+            const Setting* s = w.settings().setting(QStringLiteral("dataScope"));
+            const QString v = s ? s->value().toString().trimmed() : QString();
+            if (!v.isEmpty()) {
+                const auto r = oldParent == kNoDataScope ? std::nullopt
+                                                         : datapath::resolveFolder(v, oldParent);
+                if (!r) {
+                    oldScope = newScope = QString(kNoDataScope);
+                } else {
+                    oldScope = *r;
+                    newScope = moved(*r);
+                    const auto now = newParent == kNoDataScope
+                                         ? std::nullopt
+                                         : datapath::resolveFolder(v, newParent);
+                    if (!now || *now != newScope) {
+                        const bool inside = newParent != kNoDataScope &&
+                                            datapath::isWithin(newScope, newParent);
+                        out.settings[s->path()] =
+                            v.startsWith(datapath::kSeparator) || !inside
+                                ? QString(datapath::kSeparator) + newScope
+                                : datapath::reference(newScope, newParent);
+                    }
+                }
+            }
+            out.scopes[&w] = {oldScope, newScope};
+            for (const auto& c : w.children())
+                walk(*c, oldScope, newScope);
+        };
+    walk(*doc.root(), QString(), QString());
+    return out;
+}
+
+// The settings of the widgets that name what `r` renames
+void renameInSettings(const Document& doc, const Renamer& r, const WidgetScopes& scopes,
+                      OperationMultiple& op) {
+    for (const auto& [path, v] : scopes.settings)
+        op.add(OperationSettingSet::value(path, v));
+    const auto of = [&](const Setting& s) {
+        const auto it = scopes.scopes.find(s.widget());
+        return it == scopes.scopes.end() ? std::pair<QString, QString>() : it->second;
+    };
+    std::map<QString, QVariant> values; // by the path of the setting changed
+    forEachDatasetSetting(doc, [&](const Setting& s, const Setting& owner) {
+        const auto [from, to] = of(s);
+        const QVariant v = owner.value();
+        if (values.count(owner.path()))
+            return;
+        if (const QVariant n = r.setting(s.spec().cls, v, from, to); !pyEqual(n, v))
+            values[owner.path()] = n;
+    });
+    for (const auto& [path, v] : values)
+        op.add(OperationSettingSet::value(path, v));
+    forEachPartSetting(doc, [&](const Setting& s, const QString& text, bool label) {
+        const auto [from, to] = of(s);
+        const bool follows = bool(s.state().expression);
+        const QString now = label ? r.label(text, from, to)
+                                  : r.expression(text, from, to,
+                                                 follows ? QStringList{} : functionSettingNames(s));
+        if (now != text)
+            op.add(follows ? OperationSettingSet::expression(s.path(), now)
+                           : OperationSettingSet::value(s.path(), now));
+    });
 }
 
 // The operations of `doc` whose results are up to date stay so: names alone
-// change (`from`, an operation, is `to` then)
-void noteInputs(const Document& doc, OperationMultiple& op, const QString& from = {},
-                const QString& to = {}) {
+// change
+void noteInputs(const Document& doc, OperationMultiple& op, const Renamer& r) {
     QStringList fresh;
     for (const auto& [name, part] : doc.parts())
         if (const auto* a = std::get_if<Analysis>(&part);
             a && a->results && (a->manual ? !doc.outOfDate(name) : doc.resultsHold(name)))
-            fresh << (name == from ? to : name);
+            fresh << r.now(name);
     if (!fresh.isEmpty())
         op.add(std::make_unique<OperationInputsNoted>(fresh));
 }
-} // namespace
 
-std::unique_ptr<Operation> datasetRenameOperation(const Document& doc, const QString& fromName,
-                                                  const QString& toName, bool references) {
-    // Veusz validateDatasetName(), and (Feusz) the names of folders
-    if (const QString why = datapath::nameProblem(toName); !why.isEmpty())
-        throw Error(QStringLiteral("'%1' is not a valid dataset name: %2").arg(toName, why));
-    const QString from = doc.datasetKey(fromName);
-    const QString to = datapath::canonical(toName);
-    auto it = doc.datasets().find(from);
-    if (from.isEmpty() || it == doc.datasets().end())
-        throw Error(QStringLiteral("No dataset '%1'").arg(fromName));
-    if (doc.datasets().count(to))
-        throw Error(QStringLiteral("A dataset '%1' already exists").arg(to));
-    if (const Part* p = doc.part(to))
-        throw Error(QStringLiteral("There is a %1 named '%2' already").arg(partKind(*p), to));
+// What moves or is copied: things by their paths, and folders
+struct Moved {
+    std::map<QString, QString> things;
+    std::vector<std::pair<QString, QString>> folders; // (those empty are among them)
+};
 
-    OperationDatasetEntriesSet::Entries entries;
-    OperationPartsSet::New parts;
-    DatasetEntry moved = it->second;
-    // Veusz OperationDatasetRename: the linked file remembers the rename;
-    // the datasets read from the same file share it
-    if (moved.link) {
-        if (auto link = moved.link->withRename(from, to)) {
-            shareLink(doc, moved.link.get(), link, from, entries, parts);
-            moved.link = link;
+Moved movedThings(const Document& doc, const std::vector<std::pair<QString, QString>>& moves,
+                  bool copies) {
+    Moved out;
+    std::set<QString> targets;
+    const auto add = [&](const QString& from, const QString& to) {
+        if (!out.things.emplace(from, to).second)
+            throw Error(QStringLiteral("'%1' cannot go to two places").arg(from));
+        if (!targets.insert(to).second)
+            throw Error(QStringLiteral("Two of them would be named '%1'").arg(to));
+    };
+    for (const auto& [fromName, toName] : moves) {
+        // ("run1/": the folder, if a dataset has its name too)
+        const bool folderOnly = fromName.trimmed().endsWith(datapath::kSeparator);
+        const QString from = datapath::canonical(fromName);
+        QString to = toName.trimmed();
+        while (to.size() > 1 && to.endsWith(datapath::kSeparator))
+            to.chop(1);
+        const bool top = to.isEmpty() || to == QString(datapath::kSeparator);
+        const bool thing = !folderOnly && doc.nameTaken(from);
+        const bool folder = !from.isEmpty() && isDataFolder(doc, from) &&
+                            (!thing || doc.analysis(from));
+        if (from.isEmpty())
+            throw Error(QStringLiteral("The top level cannot be renamed"));
+        if (!thing && !folder)
+            throw Error((folderOnly ? QStringLiteral("No folder '%1'")
+                                    : QStringLiteral("There is no '%1' in the data"))
+                            .arg(from));
+        if (const QString why = top && !thing ? QString() : datapath::nameProblem(to); !why.isEmpty())
+            throw Error((folder && !thing ? QStringLiteral("'%1' is not a valid folder: %2")
+                                          : QStringLiteral("'%1' is not a valid name: %2"))
+                            .arg(toName, why));
+        to = top ? QString() : datapath::canonical(to);
+        if (from == to)
+            continue;
+        if (thing) {
+            if (const QString op = madeBy(doc, from); !op.isEmpty())
+                throw Error(QStringLiteral("'%1' is made by operation '%2', and named by it")
+                                .arg(from, op));
+            add(from, to);
+        }
+        if (!folder)
+            continue;
+        if (datapath::isWithin(to, from) && !to.isEmpty())
+            throw Error(QStringLiteral("Folder '%1' cannot be moved into itself").arg(from));
+        out.folders.emplace_back(from, to);
+        for (const QString& name : doc.dataTree().order)
+            if (datapath::isWithin(name, from) && doc.nameTaken(name))
+                if (const QString now = datapath::joined(to, name.mid(from.size() + 1));
+                    !out.things.count(name) || out.things[name] != now)
+                    add(name, now);
+    }
+    for (const auto& [from, to] : out.things) {
+        const Part* p = doc.part(from);
+        if (const QString why = p ? partNameProblem(to) : datapath::nameProblem(to); !why.isEmpty())
+            throw Error(QStringLiteral("'%1' cannot be used as a name: %2").arg(to, why));
+        if (!copies && out.things.count(to))
+            ;
+        else if (const Part* there = doc.part(to))
+            throw Error(QStringLiteral("There is a %1 named '%2' already").arg(partKind(*there), to));
+        else if (!doc.datasetKey(to).isEmpty())
+            throw Error(QStringLiteral("A dataset '%1' already exists").arg(to));
+        else if (isDefinition(doc, to))
+            throw Error(QStringLiteral("The name '%1' is used already").arg(to));
+        // (only the results of an operation are in it)
+        const QString op = madeBy(doc, from);
+        for (QString f = datapath::folderOf(to); !f.isEmpty(); f = datapath::folderOf(f)) {
+            const auto own = out.things.find(op);
+            if (!op.isEmpty() && own != out.things.end() && own->second == f)
+                continue;
+            if (doc.analysis(f) && (copies || !out.things.count(f)))
+                throw Error(QStringLiteral("'%1' is an operation: only its results are in it").arg(f));
         }
     }
-    entries[from] = std::nullopt;
-    entries[to] = moved;
+    return out;
+}
 
-    auto op = std::make_unique<OperationMultiple>(QStringLiteral("rename dataset"));
-    op->tellAs({QStringLiteral("RenameDataset(%1, %2%3)")
-                    .arg(pyReprString(from), pyReprString(to),
-                         references ? QString() : QStringLiteral(", references=False"))});
-    if (references)
-        renameInDatasets(doc, from, to, entries);
-    op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries),
-                                                         QStringLiteral("rename dataset")));
-    // (a variable from a file has a value of its own: it names nothing)
-    if (references)
-        renameInParts(doc, from, to, parts);
-    if (!parts.empty())
-        op->add(std::make_unique<OperationPartsSet>(std::move(parts)));
-    if (references) {
-        renameInSettings(doc, from, to, *op);
-        renameInExpressions(doc, from, to, *op);
-        noteInputs(doc, *op);
+// The tree as things and folders move
+void moveInTree(const Moved& moved, bool copies, DataTreeState& tree) {
+    const auto now = [&](const QString& name) -> QString {
+        const auto it = moved.things.find(name);
+        if (it != moved.things.end())
+            return it->second;
+        if (name.endsWith(datapath::kSeparator))
+            for (const auto& [from, to] : moved.folders)
+                if (name == from + datapath::kSeparator)
+                    return to.isEmpty() ? to : to + datapath::kSeparator;
+                else if (datapath::isWithin(name, from))
+                    return datapath::joined(to, name.mid(from.size() + 1));
+        return name;
+    };
+    QStringList order, later;
+    QMap<QString, DataAttributes> attributes = copies ? tree.attributes
+                                                      : QMap<QString, DataAttributes>();
+    // (put at the end as they were made just now, in no order)
+    QSet<QString> made;
+    for (const auto& [from, to] : moved.things)
+        made.insert(to);
+    for (const QString& name : std::as_const(tree.order)) {
+        const QString to = now(name);
+        if ((copies || to == name) && !(made.contains(name) && !moved.things.count(name)))
+            order << name;
+        if (to == name || to.isEmpty() || to == QString(datapath::kSeparator))
+            continue;
+        // (in its place, unless it comes to another folder)
+        const bool renamed = std::any_of(
+            moved.folders.begin(), moved.folders.end(), [&](const auto& f) {
+                return (name == f.first || datapath::isWithin(name, f.first)) &&
+                       datapath::folderOf(f.first) == datapath::folderOf(f.second);
+            });
+        if (!copies && (renamed || datapath::folderOf(name) == datapath::folderOf(to)))
+            order << to;
+        else
+            later << to;
     }
+    // (their rows named by the same place)
+    for (const auto& [name, a] : tree.attributes.asKeyValueRange()) {
+        const QString to = now(name);
+        if (copies && to == name)
+            continue;
+        DataAttributes n = a;
+        if (const auto axis = datapath::resolve(a.rows, datapath::folderOf(name));
+            axis && !a.rows.isEmpty()) {
+            QString there = now(*axis);
+            if (there == *axis)
+                for (const auto& [from, folder] : moved.folders)
+                    if (datapath::isWithin(*axis, from))
+                        there = datapath::joined(folder, axis->mid(from.size() + 1));
+            const QString scope = datapath::folderOf(to);
+            if (const auto r = datapath::resolve(a.rows, scope); !r || *r != there)
+                n.rows = datapath::reference(there, scope);
+        }
+        attributes[to] = n;
+    }
+    tree.order = order + later;
+    tree.attributes = std::move(attributes);
+}
+
+// The tags of the results of operations that move: they are made anew
+void tagOutputs(const Document& doc, const Moved& moved, OperationMultiple& op) {
+    std::map<QString, QStringList> tagged;
+    for (const auto& [from, to] : moved.things)
+        if (!madeBy(doc, from).isEmpty())
+            if (const auto it = doc.datasets().find(from); it != doc.datasets().end())
+                for (const QString& tag : it->second.tags)
+                    tagged[tag] << to;
+    for (const auto& [tag, names] : tagged)
+        op.add(std::make_unique<OperationDataTag>(tag, names));
+}
+
+QString told(const char* command, const std::vector<std::pair<QString, QString>>& moves) {
+    if (moves.size() == 1)
+        return QStringLiteral("%1(%2, %3)")
+            .arg(QLatin1String(command), pyReprString(moves.front().first),
+                 pyReprString(moves.front().second));
+    QStringList items;
+    for (const auto& [from, to] : moves)
+        items << pyReprString(from) + QStringLiteral(": ") + pyReprString(to);
+    return QStringLiteral("%1({%2})").arg(QLatin1String(command), items.join(QStringLiteral(", ")));
+}
+
+std::unique_ptr<OperationMultiple>
+moveData(const Document& doc, const std::vector<std::pair<QString, QString>>& moves,
+         const QString& descr, bool references) {
+    auto op = std::make_unique<OperationMultiple>(descr);
+    const Moved moved = movedThings(doc, moves, false);
+    if (moved.things.empty() && moved.folders.empty())
+        return op;
+    Renamer r(doc, moved.things);
+    OperationDatasetEntriesSet::Entries entries;
+    OperationPartsSet::New parts;
+    if (references)
+        r.rest(entries, parts);
+    // Veusz OperationDatasetRename: the linked file remembers the renames; what
+    // was read from the same file shares it
+    std::map<const LinkedFile*, std::map<QString, QString>> linked;
+    std::map<const LinkedFile*, std::shared_ptr<const LinkedFile>> links;
+    const auto linkOf = [&](const QString& name) -> std::shared_ptr<const LinkedFile> {
+        if (const Variable* v = doc.variable(name))
+            return v->link;
+        const auto it = doc.datasets().find(name);
+        return it == doc.datasets().end() ? nullptr : it->second.link;
+    };
+    for (const auto& [from, to] : moved.things)
+        if (const auto link = linkOf(from))
+            linked[link.get()][from] = to;
+    for (const auto& [from, to] : moved.things)
+        if (const auto link = linkOf(from); link && !links.count(link.get()))
+            if (auto now = link->withRenames(linked[link.get()]))
+                links[link.get()] = std::move(now);
+    const auto relink = [&](std::shared_ptr<const LinkedFile>& link) {
+        const auto it = links.find(link.get());
+        if (it == links.end())
+            return false;
+        link = it->second;
+        return true;
+    };
+    if (!links.empty()) {
+        for (const auto& [name, entry] : doc.datasets()) {
+            const auto it = entries.find(name);
+            DatasetEntry e = it == entries.end() ? entry : *it->second;
+            if (!moved.things.count(name) && relink(e.link))
+                entries[name] = e;
+        }
+        for (const auto& [name, part] : doc.parts())
+            if (const auto* v = std::get_if<Variable>(&part); v && !moved.things.count(name)) {
+                Variable now = *v;
+                if (relink(now.link))
+                    parts[name] = now;
+            }
+    }
+    OperationPartsSet::New before; // (their names are those of datasets then)
+    for (const auto& [from, to] : moved.things) {
+        if (!madeBy(doc, from).isEmpty())
+            continue;
+        const auto it = doc.datasets().find(from);
+        if (it == doc.datasets().end()) {
+            Part now = references ? r.part(from, datapath::folderOf(from), datapath::folderOf(to)) : *doc.part(from);
+            if (auto* v = std::get_if<Variable>(&now))
+                relink(v->link);
+            parts[to] = std::move(now);
+            parts.try_emplace(from, std::nullopt);
+            continue;
+        }
+        DatasetEntry e = it->second;
+        if (references) {
+            e.dataset = r.dataset(e.dataset, definitionScope(e.dataset.get(), from),
+                                  definitionScope(e.dataset.get(), to));
+        }
+        relink(e.link);
+        entries[to] = std::move(e);
+        entries.try_emplace(from, std::nullopt);
+        if (doc.part(to))
+            before[to] = std::nullopt;
+    }
+    for (const auto& [name, part] : before)
+        if (const auto it = parts.find(name); it != parts.end() && !it->second)
+            parts.erase(it);
+    if (!before.empty())
+        op->add(std::make_unique<OperationPartsSet>(std::move(before), descr));
+    if (!entries.empty())
+        op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries), descr));
+    if (!parts.empty())
+        op->add(std::make_unique<OperationPartsSet>(std::move(parts), descr));
+    tagOutputs(doc, moved, *op);
+    if (references)
+        renameInSettings(doc, r, widgetScopes(doc, moved.folders), *op);
+    op->add(std::make_unique<OperationDataTreeSet>(
+        descr, [moved](const Document&, DataTreeState& tree) { moveInTree(moved, false, tree); }));
+    if (references)
+        noteInputs(doc, *op, r);
+    op->tellAs({told("MoveData", moves)});
     return op;
 }
 
-QStringList expressionInputs(const Document& doc, const QString& expr, const QStringList& own) {
-    QStringList out;
-    if (expr.trimmed().isEmpty())
-        return out;
-    const auto check = [&](const QString& name) {
-        if (!own.contains(name.section(datapath::kSeparator, 0, 0)) && !out.contains(name) &&
-            expressionNamesDataset(expr, name, {}, &doc))
-            out << name;
+} // namespace
+
+std::unique_ptr<Operation> moveDataOperation(const Document& doc,
+                                             const std::vector<std::pair<QString, QString>>& moves,
+                                             const QString& descr, bool references) {
+    return moveData(doc, moves, descr.isEmpty() ? QStringLiteral("move data") : descr, references);
+}
+
+std::vector<std::pair<QString, QString>> movesInto(const Document& doc, const QStringList& paths,
+                                                   const QString& folder) {
+    const QString to = datapath::canonical(folder);
+    if (const QString why = to.isEmpty() ? QString() : datapath::nameProblem(folder); !why.isEmpty())
+        throw Error(QStringLiteral("'%1' is not a valid folder: %2").arg(folder, why));
+    std::vector<std::pair<QString, QString>> out;
+    for (const QString& path : paths) {
+        const QString key = datapath::canonical(path);
+        if (!dataPathTaken(doc, key))
+            throw Error(QStringLiteral("There is no '%1' in the data").arg(path));
+        // (one in a folder that moves too goes with it)
+        const bool within = std::any_of(paths.begin(), paths.end(), [&](const QString& p) {
+            return datapath::isWithin(key, datapath::canonical(p)) &&
+                   isDataFolder(doc, datapath::canonical(p)) && !datapath::canonical(p).isEmpty();
+        });
+        const QString now = datapath::joined(to, datapath::leafOf(key));
+        if (!within && now != key)
+            out.emplace_back(path.trimmed().endsWith(datapath::kSeparator)
+                                 ? key + datapath::kSeparator
+                                 : key,
+                             now);
+    }
+    return out;
+}
+
+std::unique_ptr<Operation> copyDataOperation(const Document& doc, const QString& fromName,
+                                             const QString& toName) {
+    const QString descr = QStringLiteral("copy data");
+    const std::vector<std::pair<QString, QString>> moves{{fromName, toName}};
+    if (datapath::canonical(toName).isEmpty())
+        throw Error(QStringLiteral("A copy needs a name"));
+    const Moved moved = movedThings(doc, moves, true);
+    if (moved.things.empty() && moved.folders.empty())
+        throw Error(QStringLiteral("The copy of '%1' needs another name").arg(fromName));
+    for (const auto& [from, to] : moved.folders)
+        if (dataPathTaken(doc, to))
+            throw Error(QStringLiteral("The name '%1' is used already").arg(to));
+    Renamer r(doc, moved.things);
+    // A copy of all that was read from a file is read from it too; of a part of
+    // it, only the values are copied
+    std::map<const LinkedFile*, std::shared_ptr<const LinkedFile>> links;
+    const auto linked = [&](const std::shared_ptr<const LinkedFile>& link)
+        -> std::shared_ptr<const LinkedFile> {
+        if (!link)
+            return nullptr;
+        if (const auto it = links.find(link.get()); it != links.end())
+            return it->second;
+        std::map<QString, QString> names;
+        bool all = true;
+        for (const auto& [name, entry] : doc.datasets())
+            if (entry.link == link) {
+                const auto it = moved.things.find(name);
+                all = all && it != moved.things.end();
+                if (it != moved.things.end())
+                    names.insert(*it);
+            }
+        for (const auto& [name, part] : doc.parts())
+            if (const auto* v = std::get_if<Variable>(&part); v && v->link == link) {
+                const auto it = moved.things.find(name);
+                all = all && it != moved.things.end();
+                if (it != moved.things.end())
+                    names.insert(*it);
+            }
+        return links[link.get()] = all ? link->withRenames(names) : nullptr;
     };
-    for (const auto& kv : doc.datasets())
-        check(kv.first);
-    for (const auto& kv : doc.parts())
-        check(kv.first);
-    for (const auto& d : doc.customs(CustomKind::Definition))
-        check(definitionName(d.first));
+    OperationDatasetEntriesSet::Entries entries;
+    OperationPartsSet::New parts;
+    for (const auto& [from, to] : moved.things) {
+        if (!madeBy(doc, from).isEmpty())
+            continue;
+        const auto it = doc.datasets().find(from);
+        if (it == doc.datasets().end()) {
+            Part now = r.part(from, datapath::folderOf(from), datapath::folderOf(to));
+            if (auto* v = std::get_if<Variable>(&now))
+                v->link = linked(v->link);
+            parts[to] = std::move(now);
+            continue;
+        }
+        DatasetEntry e = it->second;
+        e.link = linked(e.link);
+        // (what a command of Veusz makes with others: its values)
+        if (dynamic_cast<const DatasetPluginOutput*>(e.dataset.get()) ||
+            dynamic_cast<const DatasetFiltered*>(e.dataset.get()))
+            e.dataset = doc.evaluated(from);
+        else
+            e.dataset = r.dataset(e.dataset, definitionScope(e.dataset.get(), from),
+                                  definitionScope(e.dataset.get(), to));
+        entries[to] = std::move(e);
+    }
+    auto op = std::make_unique<OperationMultiple>(descr);
+    if (!entries.empty())
+        op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries), descr));
+    if (!parts.empty())
+        op->add(std::make_unique<OperationPartsSet>(std::move(parts), descr));
+    tagOutputs(doc, moved, *op);
+    op->add(std::make_unique<OperationDataTreeSet>(
+        descr, [moved](const Document&, DataTreeState& tree) { moveInTree(moved, true, tree); }));
+    QStringList fresh;
+    for (const auto& [from, to] : moved.things)
+        if (const Analysis* a = doc.analysis(from);
+            a && a->results && (a->manual ? !doc.outOfDate(from) : doc.resultsHold(from)))
+            fresh << to;
+    if (!fresh.isEmpty())
+        op->add(std::make_unique<OperationInputsNoted>(fresh));
+    op->tellAs({told("CopyData", moves)});
+    return op;
+}
+
+QString expressionMoved(const Document& doc, const QString& expr, const QString& from,
+                        const QString& to, const std::map<QString, QString>& renamed,
+                        const QStringList& own) {
+    return Renamer(doc, renamed).expression(expr, from, to, own);
+}
+
+QString dataMoved(const Document& doc, const QString& text, const QString& from, const QString& to) {
+    return Renamer(doc, {}).data(text, from, to);
+}
+
+QString expressionQualified(const Document& doc, const QString& expr, const QString& scope,
+                            const QStringList& own, bool partsOnly) {
+    if (scope.isEmpty() || scope == kNoDataScope || expr.isEmpty())
+        return expr;
+    QStringList bits = splitBits(expr);
+    const std::vector<NameUse> local = namesUsed(doc, bits, scope, own);
+    std::vector<NameUse> found;
+    for (qsizetype i = 0; i < bits.size(); ++i) {
+        const auto in = std::find_if(local.begin(), local.end(),
+                                     [&](const NameUse& u) { return u.first == i; });
+        if (in != local.end()) {
+            i = in->last;
+            continue;
+        }
+        if (!canBeginName(bits, i, own))
+            continue;
+        std::optional<NameUse> use;
+        QString folder = scope;
+        do {
+            folder = datapath::folderOf(folder);
+            if (quoted(bits[i])) {
+                // ("../x" and "/x" say where it is)
+                const QString name = bits[i].mid(1, bits[i].size() - 2);
+                const auto key = datapath::resolve(name, folder);
+                if (!name.trimmed().startsWith(QLatin1Char('/')) &&
+                    !name.trimmed().startsWith(QLatin1Char('.')) && key &&
+                    (partsOnly ? isPartName(doc, *key) : isThing(doc, *key))) {
+                    const QString part = quotedPart(bits, i);
+                    use = NameUse{i, part.isEmpty() ? i : i + 1, part, *key};
+                }
+            } else {
+                use = chainUse(doc, bits, i, folder, partsOnly);
+            }
+        } while (!use && !folder.isEmpty());
+        if (use && !isDefinitionOnly(doc, use->key)) {
+            found.push_back(*use);
+            i = use->last;
+        }
+    }
+    for (const NameUse& use : found) {
+        const QString name = scopedName(use.key, scope);
+        writeName(bits, use, name, !quoted(bits[use.first]) && canWriteDotted(name, scope, &doc) &&
+                                       !own.contains(name.section(datapath::kSeparator, 0, 0)));
+    }
+    return found.empty() ? expr : bits.join(QString());
+}
+
+QString dataQualified(const Document& doc, const QString& text, const QString& scope) {
+    if (scope.isEmpty() || scope == kNoDataScope || text.trimmed().isEmpty())
+        return text;
+    if (const auto key = datapath::resolve(text, scope); key && isThing(doc, *key))
+        return text;
+    const QString name = text.trimmed();
+    if (!name.startsWith(QLatin1Char('/')) && !name.startsWith(QLatin1Char('.')))
+        for (QString folder = scope; !folder.isEmpty();) {
+            folder = datapath::folderOf(folder);
+            if (const auto key = datapath::resolve(text, folder); key && doc.nameTaken(*key))
+                return scopedName(*key, scope);
+        }
+    return expressionQualified(doc, text, scope);
+}
+
+QString labelQualified(const Document& doc, const QString& text, const QString& scope) {
+    if (scope.isEmpty() || !text.contains(QLatin1String("%{{")))
+        return text;
+    return changedLabel(text, [&](const QString& e) {
+        return expressionQualified(doc, e, scope, {}, true);
+    });
+}
+
+void qualifyPart(const Document& doc, Part& part, const QString& scope) {
+    if (!scope.isEmpty())
+        forEachPartText(part, [&](const char*, QString& text, TextKind kind, const QStringList& own) {
+            const QString now = kind == TextKind::Data    ? dataQualified(doc, text, scope)
+                                : kind == TextKind::Label ? labelQualified(doc, text, scope)
+                                                          : expressionQualified(doc, text, scope, own);
+            if (now != text)
+                text = now;
+        });
+}
+
+QStringList expressionInputs(const Document& doc, const QString& expr, const QStringList& own,
+                             const QString& scope) {
+    QStringList out;
+    for (const NameUse& use : namesUsed(doc, splitBits(expr), scope, own))
+        if (!out.contains(use.key))
+            out << use.key;
     out.sort();
     return out;
 }
 
 QStringList partInputs(const Document& doc, const QString& name) {
     QStringList out;
+    const QString scope = doc.part(name) ? datapath::folderOf(datapath::canonical(name)) : QString();
     const auto add = [&](const QString& expr, const QStringList& own = {}) {
-        for (const QString& n : expressionInputs(doc, expr, own))
+        for (const QString& n : expressionInputs(doc, expr, own, scope))
             if (!out.contains(n))
                 out << n;
         return expr;
@@ -818,7 +1486,7 @@ QStringList partInputs(const Document& doc, const QString& name) {
         forEachPartText(copy, [&](const char*, QString& text, TextKind kind, const QStringList& own) {
             if (kind == TextKind::Label)
                 changedLabel(text, [&](const QString& expr) { return add(expr); });
-            else if (const QString key = doc.datasetKey(text);
+            else if (const QString key = doc.datasetKey(datapath::resolve(text, scope).value_or(QString()));
                      kind == TextKind::Data && !key.isEmpty())
                 out += out.contains(key) ? QStringList{} : QStringList{key};
             else
@@ -889,7 +1557,7 @@ std::unique_ptr<Operation> registerFunctionOperation(const Document& doc, const 
         if (const Setting* v = w.setting(QStringLiteral("values")))
             for (const auto& [n, value] : v->value().toMap().asKeyValueRange())
                 f.params[n] = pyRepr(value);
-    for (const QString& n : unknownNames(doc, f))
+    for (const QString& n : unknownNames(doc, f, {}))
         f.params[n] = QStringLiteral("1");
     checkFunction(f);
     *name = uniquePartName(doc, QStringLiteral("f"));
@@ -899,469 +1567,138 @@ std::unique_ptr<Operation> registerFunctionOperation(const Document& doc, const 
     return op;
 }
 
-QString expressionAtTopLevel(const Document& doc, QString expr, const QString& scope,
-                             const QStringList& own) {
-    if (scope.isEmpty())
-        return expr;
-    // (variables and functions are found from every scope)
-    QStringList inputs;
-    for (const auto& [name, entry] : doc.datasetsByName())
-        if (!own.contains(name) && expressionNamesDataset(expr, name, scope, &doc))
-            inputs << name;
-    const QString between = uniquePartName(doc, QStringLiteral("feusz_moved"));
-    for (const QString& name : std::as_const(inputs)) {
-        bool ok = true;
-        const QString moved = renameDatasetInExpression(expr, name, between, &ok, scope, &doc);
-        if (ok && moved != expr)
-            expr = renameDatasetInExpression(moved, QLatin1Char('/') + between, name, &ok, {}, &doc);
-        if (!ok)
-            throw Error(QStringLiteral("'%1' cannot be written outside the widget's data scope")
-                            .arg(expr));
+QVariant qualifiedSetting(const Document& doc, const Setting& s, const QVariant& v) {
+    const QString scope = settingScope(s);
+    if (scope.isEmpty() || scope == kNoDataScope)
+        return v;
+    const QString& cls = s.spec().cls;
+    if (cls == QLatin1String("Datasets")) {
+        QVariantList items;
+        if (!pySequence(v, &items))
+            return v;
+        const QVariantList was = items;
+        for (QVariant& i : items)
+            i = dataQualified(doc, i.toString(), scope);
+        if (items == was)
+            return v;
+        return v.metaType() == QMetaType::fromType<PyTuple>() ? QVariant::fromValue(PyTuple{items})
+                                                              : QVariant(items);
     }
-    return expr;
+    if (!isString(v))
+        return v;
+    const QString text = v.toString();
+    if (isDatasetSetting(cls))
+        return dataQualified(doc, text, scope);
+    if (isFunctionSetting(s))
+        return expressionQualified(doc, text, scope, functionSettingNames(s), true);
+    return labelQualified(doc, text, scope);
 }
 
-QString partsInScope(const Document& doc, QString expr, const QString& scope) {
-    if (scope.isEmpty())
-        return expr;
-    const QString between = uniquePartName(doc, QStringLiteral("feusz_moved"));
-    for (const auto& [name, part] : doc.parts()) {
-        const auto there = datapath::resolve(name, scope);
-        if (!there || *there == name || !doc.nameTaken(*there) ||
-            !expressionNamesDataset(expr, name, {}, &doc))
-            continue;
-        bool ok = true;
-        const QString moved = renameDatasetInExpression(expr, name, between, &ok, {}, &doc);
-        const QString written =
-            ok ? renameDatasetInExpression(moved, datapath::joined(scope, between), name, &ok,
-                                           scope, &doc)
-               : QString();
-        if (!ok)
-            throw Error(QStringLiteral("'%1' cannot be written in the graph's data scope").arg(expr));
-        expr = written;
-    }
-    return expr;
+QString expressionReference(const QString& name, const QString& scope) {
+    const QString ref =
+        scope == kNoDataScope ? datapath::kSeparator + name : scopedName(name, scope);
+    return partReference(ref);
 }
 
-namespace {
-QString partRenamed(const QString& from, const QString& to) {
-    return QStringLiteral("RenamePart(%1, %2)").arg(pyReprString(from), pyReprString(to));
+void writeNamesInFolders(Document& doc) {
+    Renamer r(doc, {});
+    OperationDatasetEntriesSet::Entries entries;
+    OperationPartsSet::New parts;
+    for (const auto& [name, entry] : doc.datasets())
+        if (auto ds = r.dataset(entry.dataset, {}, definitionScope(entry.dataset.get(), name));
+            ds != entry.dataset) {
+            DatasetEntry e = entry;
+            e.dataset = std::move(ds);
+            entries[name] = e;
+        }
+    for (const auto& [name, was] : doc.parts())
+        if (madeBy(doc, name).isEmpty())
+            // (what an operation makes is made anew)
+            if (Part now = r.part(name, {}, datapath::folderOf(name));
+                !(now == was) || std::holds_alternative<Analysis>(was))
+                parts[name] = std::move(now);
+    doc.setNamesAtTop(false);
+    auto op = std::make_unique<OperationMultiple>(QStringLiteral("names"));
+    if (!entries.empty())
+        op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries), QString()));
+    if (!parts.empty())
+        op->add(std::make_unique<OperationPartsSet>(std::move(parts)));
+    forEachPartSetting(doc, [&](const Setting& s, const QString& text, bool) {
+        const bool follows = bool(s.state().expression);
+        const QString now = follows ? expressionQualified(doc, text, settingScope(s))
+                                    : qualifiedSetting(doc, s, text).toString();
+        if (now != text)
+            op->add(follows ? OperationSettingSet::expression(s.path(), now)
+                            : OperationSettingSet::value(s.path(), now));
+    });
+    if (!op->isEmpty())
+        doc.applyOperation(std::move(op));
 }
-} // namespace
+
+std::unique_ptr<Operation> datasetRenameOperation(const Document& doc, const QString& fromName,
+                                                  const QString& toName, bool references) {
+    // Veusz validateDatasetName(), and (Feusz) the names of folders
+    if (const QString why = datapath::nameProblem(toName); !why.isEmpty())
+        throw Error(QStringLiteral("'%1' is not a valid dataset name: %2").arg(toName, why));
+    const QString from = doc.datasetKey(fromName), to = datapath::canonical(toName);
+    if (from.isEmpty())
+        throw Error(QStringLiteral("No dataset '%1'").arg(fromName));
+    if (from == to)
+        throw Error(QStringLiteral("A dataset '%1' already exists").arg(to));
+    auto op = moveData(doc, {{from, to}}, QStringLiteral("rename dataset"), references);
+    op->tellAs({QStringLiteral("RenameDataset(%1, %2%3)")
+                    .arg(pyReprString(from), pyReprString(to),
+                         references ? QString() : QStringLiteral(", references=False"))});
+    return op;
+}
 
 std::unique_ptr<Operation> partRenameOperation(const Document& doc, const QString& fromName,
                                                const QString& toName, bool references) {
     const Part* part = doc.part(fromName);
-    const bool old = !part && isDefinition(doc, fromName);
-    if (!part && !old)
+    if (!part && !isDefinition(doc, fromName))
         throw Error(QStringLiteral("There is no variable or function '%1'").arg(fromName));
     if (const QString why = partNameProblem(toName); !why.isEmpty())
         throw Error(QStringLiteral("'%1' cannot be used as a name: %2").arg(toName, why));
     const QString from = datapath::canonical(fromName), to = datapath::canonical(toName);
     if (doc.nameTaken(to) || isDefinition(doc, to))
         throw Error(QStringLiteral("The name '%1' is used already").arg(to));
-    if (old && to.contains(datapath::kSeparator))
-        throw Error(QStringLiteral("A custom definition cannot be in a folder"));
-
-    const QString descr =
-        QStringLiteral("rename ") + (part ? partKind(*part) : QStringLiteral("definition"));
-    auto op = std::make_unique<OperationMultiple>(descr);
-    OperationPartsSet::New parts;
-    if (references)
-        renameInParts(doc, from, to, parts);
-    if (part && std::holds_alternative<Analysis>(*part))
-        throw Error(QStringLiteral("An operation is renamed with what it makes"));
-    if (const QString made = part ? madeBy(doc, from) : QString(); !made.isEmpty())
-        throw Error(QStringLiteral("'%1' is made by operation '%2', and named by it").arg(from, made));
+    const QString command =
+        QStringLiteral("RenamePart(%1, %2)").arg(pyReprString(from), pyReprString(to));
     if (part) {
-        Part moved = parts.count(from) ? *parts[from] : *part;
-        if (auto* v = std::get_if<Variable>(&moved); v && v->link)
-            if (const auto link = v->link->withRename(from, to)) {
-                OperationDatasetEntriesSet::Entries entries;
-                shareLink(doc, v->link.get(), link, from, entries, parts);
-                v->link = link;
-                if (!entries.empty())
-                    op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries), descr));
-            }
-        parts[to] = moved;
-        parts[from] = std::nullopt;
-    } else {
-        CustomList list = doc.customs(CustomKind::Definition);
-        for (auto& d : list) {
-            if (references && definitionNames(d, from))
-                d.second = renameDatasetInExpression(d.second.toString(), from, to);
-            if (definitionName(d.first) == from)
-                d.first = to + d.first.mid(d.first.indexOf(from) + from.size());
-        }
-        op->add(std::make_unique<OperationCustomsSet>(CustomKind::Definition, std::move(list)));
+        auto op = moveData(doc, {{from, to}}, QStringLiteral("rename ") + partKind(*part), references);
+        op->tellAs({command});
+        return op;
     }
-    if (!parts.empty())
-        op->add(std::make_unique<OperationPartsSet>(std::move(parts), descr));
+    // an old definition
+    if (to.contains(datapath::kSeparator))
+        throw Error(QStringLiteral("A custom definition cannot be in a folder"));
+    auto op = std::make_unique<OperationMultiple>(QStringLiteral("rename definition"));
+    CustomList list = doc.customs(CustomKind::Definition);
+    for (auto& d : list) {
+        if (references && definitionNames(d, from))
+            d.second = renameDatasetInExpression(d.second.toString(), from, to);
+        if (definitionName(d.first) == from)
+            d.first = to + d.first.mid(d.first.indexOf(from) + from.size());
+    }
+    op->add(std::make_unique<OperationCustomsSet>(CustomKind::Definition, std::move(list)));
     if (!references)
         return op;
-    op->tellAs({partRenamed(from, to)});
-    renameOutsideParts(doc, from, to, *op);
-    noteInputs(doc, *op);
+    Renamer r(doc, {{from, to}});
+    OperationDatasetEntriesSet::Entries entries;
+    OperationPartsSet::New parts;
+    r.rest(entries, parts);
+    if (!entries.empty())
+        op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries), QString()));
+    if (!parts.empty())
+        op->add(std::make_unique<OperationPartsSet>(std::move(parts)));
+    renameInSettings(doc, r, widgetScopes(doc, {}), *op);
+    noteInputs(doc, *op, r);
+    op->tellAs({command});
     return op;
 }
 
-void renamePart(Document& doc, const QString& fromName, const QString& toName) {
-    const Analysis* a = doc.analysis(fromName);
-    if (!a) {
-        doc.applyOperation(partRenameOperation(doc, fromName, toName, true));
-        return;
-    }
-    if (const QString why = partNameProblem(toName); !why.isEmpty())
-        throw Error(QStringLiteral("'%1' cannot be used as a name: %2").arg(toName, why));
-    const QString from = datapath::canonical(fromName), to = datapath::canonical(toName);
-    if (doc.nameTaken(to) || isDefinition(doc, to))
-        throw Error(QStringLiteral("The name '%1' is used already").arg(to));
-    OperationMultiple fresh({});
-    noteInputs(doc, fresh, from, to);
-    const auto edit = [&] {
-        // what refers to it and to what it makes, one name after the other
-        for (const QString& name : analysisOutputs(doc, from) + QStringList{from}) {
-            const QString now = to + name.mid(from.size());
-            auto op = std::make_unique<OperationMultiple>(QStringLiteral("rename operation"));
-            OperationPartsSet::New parts;
-            renameInParts(doc, name, now, parts);
-            if (!parts.empty())
-                op->add(std::make_unique<OperationPartsSet>(std::move(parts)));
-            renameOutsideParts(doc, name, now, *op);
-            if (!op->isEmpty())
-                doc.applyOperation(std::move(op));
-        }
-        OperationPartsSet::New parts;
-        parts[to] = *doc.part(from);
-        parts[from] = std::nullopt;
-        doc.applyOperation(std::make_unique<OperationPartsSet>(std::move(parts)));
-        if (auto notes = fresh.takeAll(); !notes.empty())
-            doc.applyOperation(std::move(notes.front()));
-    };
-    if (doc.isBatching())
-        edit();
-    else
-        doc.applyBatch(QStringLiteral("rename operation"), [&] {
-            edit();
-            doc.tellBatchAs({partRenamed(from, to)});
-        });
-}
-
-namespace {
-
-// `from` named `to` in the datasets and the settings of the widgets
-void renameOutsideParts(const Document& doc, const QString& from, const QString& to,
-                        OperationMultiple& op) {
-    OperationDatasetEntriesSet::Entries entries;
-    renameInDatasets(doc, from, to, entries);
-    if (!entries.empty())
-        op.add(std::make_unique<OperationDatasetEntriesSet>(std::move(entries),
-                                                            QStringLiteral("rename")));
-    renameInSettings(doc, from, to, op);
-    renameInExpressions(doc, from, to, op, true);
-}
-
-// ... in the expressions settings follow; `all`: in those of labels and
-// functions too, which can only name parts
-void renameInExpressions(const Document& doc, const QString& from, const QString& to,
-                         OperationMultiple& op, bool all) {
-    forEachPartSetting(doc, [&](const Setting& s, const QString& text, bool label) {
-        if ((!all && !s.state().expression) || !partSettingNames(doc, s, text, label, from))
-            return;
-        bool ok = true;
-        const QString now = partTextRenamed(doc, text, label, from, to, &ok);
-        if (ok)
-            op.add(s.state().expression ? OperationSettingSet::expression(s.path(), now)
-                                        : OperationSettingSet::value(s.path(), now));
-    });
-}
-
-// `from` named `to` in the expressions of the datasets: those changed
-void renameInDatasets(const Document& doc, const QString& from, const QString& to,
-                      OperationDatasetEntriesSet::Entries& entries) {
-    std::map<const void*, std::shared_ptr<const void>> shared;
-    for (const auto& [other, entry] : doc.datasets()) {
-        const DerivedTexts t = derivedTexts(*entry.dataset, isPartName(doc, from));
-        bool names = false;
-        for (size_t i = 0; i < t.texts.size(); ++i)
-            names = names || namesDataset(doc, t.texts[i].second, from, t.whole[i]);
-        if (!names)
-            continue;
-        if (auto ds = derivedRenamed(doc, *entry.dataset, from, to, shared)) {
-            const QString key = other == from ? to : other;
-            DatasetEntry e = entries.count(key) && entries[key] ? *entries[key] : entry;
-            e.dataset = ds;
-            entries[key] = e;
-        }
-    }
-}
-
-// ... of the parts
-void renameInParts(const Document& doc, const QString& from, const QString& to,
-                   OperationPartsSet::New& parts) {
-    for (const auto& [other, part] : doc.parts()) {
-        // (a plugin that was not needed yet tells which settings are names)
-        if (const auto* a = std::get_if<Analysis>(&part); a && doc.isTrusted())
-            analysisKind(a->kind, true);
-        if (!madeBy(doc, other).isEmpty())
-            continue; // (it follows its operation)
-        Part now = part;
-        forEachPartText(now, [&](const char*, QString& text, TextKind kind, const QStringList& own) {
-            if (!textNames(doc, text, kind, own, from))
-                return;
-            if (own.contains(to.section(datapath::kSeparator, 0, 0)))
-                throw Error(QStringLiteral("Function '%1' uses it, and has a variable '%2' of its own")
-                                .arg(other, to.section(datapath::kSeparator, 0, 0)));
-            bool ok = true;
-            const QString n =
-                kind == TextKind::Data
-                    ? renamed(doc, text, from, to, true, &ok)
-                    : partTextRenamed(doc, text, kind == TextKind::Label, from, to, &ok);
-            if (ok)
-                text = n;
-        });
-        if (auto* a = std::get_if<Analysis>(&now)) {
-            const auto kind = analysisKind(a->kind);
-            if (const auto& was = std::get<Analysis>(part).settings;
-                kind && kind->inputRenamed && was != a->settings)
-                kind->inputRenamed(was, a->settings, from, to);
-            const QString use = QStringLiteral("d/");
-            // (of a kind that is not here: settings that are its name)
-            if (!kind && a->inputs.contains(use + from))
-                for (QVariant& v : a->settings) {
-                    QVariantList items;
-                    if (v.typeId() == QMetaType::QString) {
-                        if (v.toString() == from)
-                            v = to;
-                    } else if (pySequence(v, &items) && items.contains(QVariant(from))) {
-                        for (QVariant& i : items)
-                            if (i == QVariant(from))
-                                i = to;
-                        v = items;
-                    }
-                }
-            if (a->inputs.contains(use + from))
-                a->inputs[use + to] = a->inputs.take(use + from);
-        }
-        if (!(now == part))
-            parts[other] = now;
-    }
-}
-
-// ... and in the settings that read datasets
-void renameInSettings(const Document& doc, const QString& from, const QString& to,
-                      OperationMultiple& op) {
-    std::map<QString, QVariant> values; // by the path of the setting changed
-    forEachDatasetSetting(doc, [&](const Setting& s, const Setting& owner) {
-        const QVariant v = owner.value();
-        const QString scope = scopeFor(doc, from, s);
-        if (values.count(owner.path()) || !settingNames(doc, s.spec().cls, v, from, scope))
-            return;
-        bool ok = true;
-        const QVariant n = settingRenamed(doc, s.spec().cls, v, from, to, &ok, scope);
-        if (ok)
-            values[owner.path()] = n;
-    });
-    for (auto& [path, v] : values)
-        op.add(OperationSettingSet::value(path, v));
-}
-
-} // namespace
-
-namespace {
-
-// Why `folder` cannot be a folder, or empty ("" is the root)
-QString folderProblem(const QString& folder) {
-    if (folder.trimmed().isEmpty() || folder.trimmed() == QString(datapath::kSeparator))
-        return {};
-    return datapath::nameProblem(folder);
-}
-
-// `renames` checked: names not taken (but by datasets renamed before
-// them), no two the same
-void checkRenames(const Document& doc, const DatasetRenames& renames) {
-    std::set<QString> to, from;
-    for (const auto& [a, b] : renames) {
-        if (!to.insert(b).second)
-            throw Error(QStringLiteral("Two datasets would be named '%1'").arg(b));
-        from.insert(a);
-    }
-    for (const auto& [a, b] : renames)
-        if (doc.datasets().count(b) && !from.count(b))
-            throw Error(QStringLiteral("A dataset '%1' already exists").arg(b));
-}
-
-} // namespace
-
-DatasetRenames folderRenames(const Document& doc, const QString& fromFolder,
-                             const QString& toFolder) {
-    const QString from = datapath::canonical(fromFolder);
-    if (const QString why = folderProblem(toFolder); !why.isEmpty())
-        throw Error(QStringLiteral("'%1' is not a valid folder: %2").arg(toFolder, why));
-    const QString to = datapath::canonical(toFolder);
-    if (from.isEmpty())
-        throw Error(QStringLiteral("The root is not a folder to move"));
-    if (to == from || datapath::isWithin(to, from))
-        throw Error(QStringLiteral("Folder '%1' cannot be moved into itself").arg(from));
-    DatasetRenames out;
-    for (const auto& [name, entry] : doc.datasets())
-        if (datapath::isWithin(name, from))
-            out.emplace_back(name, datapath::joined(to, name.mid(from.size() + 1)));
-    if (out.empty())
-        throw Error(QStringLiteral("No folder '%1'").arg(fromFolder));
-    checkRenames(doc, out);
-    return out;
-}
-
-DatasetRenames moveRenames(const Document& doc, const QStringList& names, const QString& folder) {
-    if (const QString why = folderProblem(folder); !why.isEmpty())
-        throw Error(QStringLiteral("'%1' is not a valid folder: %2").arg(folder, why));
-    const QString to = datapath::canonical(folder);
-    DatasetRenames out;
-    for (const QString& n : names) {
-        const QString key = doc.datasetKey(n);
-        if (key.isEmpty())
-            throw Error(QStringLiteral("No dataset '%1'").arg(n));
-        const QString moved = datapath::joined(to, datapath::leafOf(key));
-        if (moved != key)
-            out.emplace_back(key, moved);
-    }
-    checkRenames(doc, out);
-    return out;
-}
-
-std::map<QString, QString> dataScopeRenames(const Document& doc, const DatasetRenames& folders) {
-    std::map<QString, QString> out;
-    if (folders.empty() || !doc.root())
-        return out;
-    // where a folder goes ("" the top level stays)
-    auto moved = [&](const QString& f) {
-        for (const auto& [from, to] : folders)
-            if (f == from || datapath::isWithin(f, from))
-                return datapath::joined(to, f.mid(from.size() + 1));
-        return f;
-    };
-    // top down: each widget's scope before and after (its parent's as
-    // changed), and its own value rewritten only if it no longer reads so
-    std::function<void(const Widget&, const QString&, const QString&)> walk =
-        [&](const Widget& w, const QString& oldParent, const QString& newParent) {
-            QString oldScope = oldParent, newScope = newParent;
-            if (const Setting* s = w.settings().setting(QStringLiteral("dataScope"))) {
-                const QString v = s->value().toString().trimmed();
-                const bool noParent = oldParent == kNoDataScope;
-                if (!v.isEmpty() && !noParent) {
-                    const std::optional<QString> r = datapath::resolveFolder(v, oldParent);
-                    if (!r) {
-                        oldScope = newScope = QString(kNoDataScope);
-                    } else {
-                        oldScope = *r;
-                        newScope = moved(*r);
-                        const std::optional<QString> now =
-                            newParent == kNoDataScope ? std::nullopt
-                                                      : datapath::resolveFolder(v, newParent);
-                        if (!now || *now != newScope) {
-                            const bool absolute = v.startsWith(datapath::kSeparator);
-                            const bool inside = newParent != kNoDataScope &&
-                                                datapath::isWithin(newScope, newParent);
-                            out[s->path()] = absolute || !inside
-                                                 ? QString(datapath::kSeparator) + newScope
-                                                 : datapath::reference(newScope, newParent);
-                        }
-                    }
-                } else if (!v.isEmpty()) {
-                    oldScope = newScope = QString(kNoDataScope);
-                }
-            }
-            for (const auto& c : w.children())
-                walk(*c, oldScope, newScope);
-        };
-    walk(*doc.root(), QString(), QString());
-    return out;
-}
-
-namespace {
-
-// The data scopes `scopes` (by setting) set. Names in the widgets that
-// would then read otherwise, "../x" above a folder moved to another
-// depth, are written so that they name the same datasets.
-void applyScopeRenames(Document& doc, const std::map<QString, QString>& scopes,
-                       const DatasetRenames& renames) {
-    if (scopes.empty())
-        return;
-    std::map<QString, QString> before;
-    forEachDatasetSetting(doc, [&](const Setting& s, const Setting& owner) {
-        if (&s == &owner)
-            before[s.path()] = settingScope(s);
-    });
-    for (const auto& [path, v] : scopes)
-        doc.applyOperation(OperationSettingSet::value(path, v));
-
-    const std::map<QString, QString> moved(renames.begin(), renames.end());
-    std::map<QString, QVariant> values;
-    forEachDatasetSetting(doc, [&](const Setting& s, const Setting& owner) {
-        const auto was = before.find(s.path());
-        const QString now = settingScope(s);
-        if (&s != &owner || was == before.end() || was->second == now || now == kNoDataScope ||
-            was->second == kNoDataScope)
-            return;
-        const QString& cls = s.spec().cls;
-        QVariant v = owner.value();
-        for (const auto& [name, entry] : doc.datasets()) {
-            if (!settingNames(doc, cls, v, name, was->second))
-                continue;
-            // whether each place that names it names it still
-            const auto to = moved.find(name);
-            const QString& target = to == moved.end() ? name : to->second;
-            const QString other = QStringLiteral("/feusz_other");
-            bool ok = true;
-            if (settingNames(doc, cls, v, target, now) &&
-                pyEqual(settingRenamed(doc, cls, v, name, other, &ok, was->second),
-                        settingRenamed(doc, cls, v, target, other, &ok, now)))
-                continue;
-            // (one out of the scope gets its name from the top level)
-            ok = true;
-            const QVariant n = settingRenamed(doc, cls, v, name, name, &ok, was->second);
-            if (ok && !pyEqual(n, v))
-                values[s.path()] = v = n;
-        }
-    });
-    for (const auto& [path, v] : values)
-        doc.applyOperation(OperationSettingSet::value(path, v));
-}
-
-} // namespace
-
-void applyRenames(Document& doc, const DatasetRenames& renames, bool references,
-                  const QString& descr, const DatasetRenames& folders) {
-    if (renames.empty())
-        return;
-    // (one after the other: each finds the references as the last left
-    // them; a dataset renamed to a name another leaves goes after it)
-    DatasetRenames todo = renames, ordered;
-    while (!todo.empty()) {
-        const size_t before = todo.size();
-        for (auto it = todo.begin(); it != todo.end();) {
-            const bool waits = std::any_of(todo.begin(), todo.end(), [&](const auto& r) {
-                return &r != &*it && r.first == it->second;
-            });
-            if (waits) {
-                ++it;
-                continue;
-            }
-            ordered.push_back(*it);
-            it = todo.erase(it);
-        }
-        if (todo.size() == before)
-            throw Error(QStringLiteral("The datasets cannot be renamed in turn"));
-    }
-    doc.applyBatch(descr, [&] {
-        // ((the scopes first: their widgets' names then read in the new
-        // folders, and are left as they are))
-        if (references)
-            applyScopeRenames(doc, dataScopeRenames(doc, folders), renames);
-        for (const auto& [from, to] : ordered)
-            doc.applyOperation(datasetRenameOperation(doc, from, to, references));
-    });
+void renamePart(Document& doc, const QString& from, const QString& to) {
+    doc.applyOperation(partRenameOperation(doc, from, to, true));
 }
 
 } // namespace feusz

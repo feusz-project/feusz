@@ -81,7 +81,7 @@ AnalysisResult statistics(const Document& doc, const QVariantMap& settings) {
     if (!ds)
         throw Error(out.log.isEmpty() ? QStringLiteral("'%1' gives no numbers").arg(expr)
                                       : out.problem());
-    if (const QString why = doc.inputProblem(expr); !why.isEmpty())
+    if (const QString why = doc.inputProblem(doc.scopedKey(expr)); !why.isEmpty())
         throw Error(why);
     const bool weighted = settings.value(QStringLiteral("weighted")).toBool();
     if (weighted && !ds->serr() && !(ds->perr() && ds->nerr()))
@@ -181,12 +181,12 @@ AnalysisResult filter(const Document& doc, const QVariantMap& settings) {
         throw Error(QStringLiteral("no condition or no dataset is given"));
     AnalysisResult out;
     for (const auto& [input, output] : filterOutputs(settings)) {
-        const auto in = doc.dataset(input);
+        const auto in = doc.scopedDataset(input);
         if (!in)
             throw Error(QStringLiteral("there is no dataset '%1'").arg(input));
         QStringList log;
         out.datasets[output] = DatasetFiltered(params, input, in->dataType()).compute(doc, log);
-        if (const QString why = doc.inputProblem(input); !why.isEmpty())
+        if (const QString why = doc.inputProblem(doc.scopedKey(input)); !why.isEmpty())
             throw Error(why);
         for (const QString& l : std::as_const(log))
             if (!out.log.contains(l))
@@ -221,7 +221,7 @@ AnalysisResult histogram(const Document& doc, const QVariantMap& settings) {
     out.datasets[QStringLiteral("bins")] = DatasetHistoBins(params).compute(doc, out.log);
     QStringList log;
     out.datasets[QStringLiteral("values")] = DatasetHistoValues(params).compute(doc, log);
-    if (const QString why = doc.inputProblem(params->expr); !why.isEmpty())
+    if (const QString why = doc.inputProblem(doc.scopedKey(params->expr)); !why.isEmpty())
         throw Error(why);
     for (const QString& l : std::as_const(log))
         if (!out.log.contains(l))
@@ -427,21 +427,24 @@ std::vector<std::shared_ptr<const AnalysisKind>>& registry() {
                     // (what the outputs are called that are not named as the
                     // inputs: these have got other names since)
                     field("FieldHidden", "names", "Names", QVariantMap{})};
-        f.inputRenamed = [](const QVariantMap& was, QVariantMap& now, const QString& from,
-                            const QString& to) {
-            QVariantMap kept = was.value(QStringLiteral("names")).toMap();
+        f.inputsRenamed = [](const QVariantMap& was, QVariantMap& now) {
+            const QStringList before = names(was.value(QStringLiteral("datasets"))),
+                              after = names(now.value(QStringLiteral("datasets")));
+            std::map<QString, QString> outputs;
             for (const auto& [input, output] : filterOutputs(was))
-                if (datapath::canonical(input) == from) {
-                    kept.remove(input);
-                    if (output != datapath::leafOf(to))
-                        kept[to] = output;
-                }
+                outputs[input] = output;
+            QVariantMap kept;
+            now[QStringLiteral("names")] = kept;
+            // (only those that would get another name are said)
+            for (const auto& [input, output] : filterOutputs(now))
+                if (const QString old = outputs[before.value(after.indexOf(input))]; old != output)
+                    kept[input] = old;
             now[QStringLiteral("names")] = kept;
         };
         f.outputs = [](const Document& doc, const QVariantMap& settings) {
             std::vector<AnalysisOutput> o;
             for (const auto& [input, output] : filterOutputs(settings)) {
-                const auto in = doc.dataset(input);
+                const auto in = doc.scopedDataset(input);
                 o.push_back(dataset(output, in ? kindOfDataset(*in) : QStringLiteral("1d")));
             }
             return o;
@@ -576,7 +579,7 @@ QString analysisKindProblem(const QString& name) {
                : QStringLiteral("The kind of operation '%1' cannot be used: %2").arg(name, why);
 }
 
-std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a) {
+std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a, const QString& scope) {
     // (without need its plugin is not loaded)
     auto kind = analysisKind(a.kind);
     const bool saved = a.results && !a.results->made.isEmpty() && (!kind || kind->keeps);
@@ -588,6 +591,7 @@ std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a) {
         throw Error(analysisKindProblem(a.kind));
     if (kind)
         try {
+            const DataScopeGuard folder(scope);
             return kind->outputs(doc, a.settings);
         } catch (const Error&) {
             if (!saved)
@@ -737,7 +741,7 @@ QString analysisSummary(const Document& doc, const QString& name) {
     if (const auto kind = analysisKind(a->kind); kind && kind->summary)
         return kind->summary(doc, datapath::canonical(name));
     QStringList lines;
-    for (const AnalysisOutput& o : outputsOf(doc, *a))
+    for (const AnalysisOutput& o : outputsOf(doc, *a, definitionScope(doc, name)))
         if (const auto v = o.what == What::Variable
                                ? doc.variableValue(datapath::joined(name, o.name))
                                : nullptr;

@@ -410,6 +410,14 @@ nb::list partNames() {
     return out;
 }
 
+// _feusz.scoped_names(): the datasets and parts that expressions can name
+nb::list expressionNames(const Document& doc);
+nb::list scopedDatasetNames() {
+    if (!g_evalDoc)
+        raiseValueError(QStringLiteral("no expression is being evaluated"));
+    return expressionNames(*g_evalDoc);
+}
+
 // _feusz.part_text(name, part): it as a label shows it
 nb::str partText(nb::str pyname, nb::str part) {
     const QString key = g_evalDoc ? g_evalDoc->partKey(toQString(pyname)) : QString();
@@ -462,17 +470,17 @@ nb::str fullName(nb::str pyname) {
 
 nb::list customList(const Document& doc, Document::CustomKind kind);
 
-// _feusz.context(): (names of the datasets and parts at the top level,
-// imports, definitions, trusted), for the functions called
-nb::object functionContext() {
+// _feusz.context(folder): (names of the datasets and parts in it, as read
+// there, imports, definitions, trusted), for the functions called
+nb::object functionContext(nb::str folder) {
     if (!g_evalDoc)
         raiseValueError(QStringLiteral("no expression is being evaluated"));
     nb::list names;
-    for (const auto& kv : g_evalDoc->datasetsByName())
-        names.append(toPyStr(kv.first));
-    for (const auto& kv : g_evalDoc->parts())
-        if (!std::holds_alternative<Analysis>(kv.second))
-            names.append(toPyStr(kv.first));
+    const DataScopeGuard in(toQString(folder));
+    for (const QString& n : g_evalDoc->scopedNames())
+        names.append(toPyStr(n));
+    for (const QString& n : g_evalDoc->partNames())
+        names.append(toPyStr(n));
     return nb::make_tuple(names, customList(*g_evalDoc, Document::CustomKind::Import),
                           customList(*g_evalDoc, Document::CustomKind::Definition),
                           g_evalDoc->isTrusted());
@@ -491,6 +499,16 @@ nb::object datasetValues(nb::str pyname, nb::str pypart) {
     if (!g_evalDoc)
         raiseValueError(QStringLiteral("no expression is being evaluated"));
     const QString name = toQString(pyname), part = toQString(pypart);
+    // ((Feusz, data_structure.md §5.3) "x.unit" and "x.quantity")
+    if (part == QLatin1String("unit") || part == QLatin1String("quantity")) {
+        QString key = g_evalDoc->scopedKey(name);
+        if (key.isEmpty())
+            key = g_evalDoc->partKey(name);
+        if (key.isEmpty())
+            raiseValueError(QStringLiteral("'%1' is not defined").arg(name));
+        const DataAttributes a = g_evalDoc->dataAttributes(key);
+        return toPyStr(part == QLatin1String("unit") ? a.unit : a.quantity);
+    }
     // ((Feusz, dataset hierarchy H3) in the data scope: "x", "/x", "../b/x")
     const std::shared_ptr<const Dataset> ds = g_evalDoc->scopedEvaluated(name);
     if (ds)
@@ -647,6 +665,7 @@ NB_MODULE(_feusz, m) {
     m.def("dataset", &datasetValues);
     m.def("datasets", &datasetList);
     m.def("part_names", &partNames);
+    m.def("scoped_names", &scopedDatasetNames);
     m.def("part_text", &partText);
     m.def("part_shares", &partShares);
     m.def("error_correlation", &errorCorrelationOf);

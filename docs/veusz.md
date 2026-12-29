@@ -248,13 +248,18 @@ You can change the keys in Feusz.
 - **Folders of datasets.** A dataset named `run1/x` is shown in the folder
   `run1`. A page, graph or plot can have a **Data scope**, so that `x` means
   `run1/x` there. In expressions, write `run1.x` or `` `run1/x` ``.
+  An expression in a folder reads names there, never those outside it unless
+  they are written as a path, such as `` `/k` ``. Names in Veusz' documents
+  keep their meaning when they are opened.
 - **Several files in one import**, each into its own folder.
 - **Excel workbooks** (`.xlsx`) are imported sheet by sheet, with links
   (`ImportFileXLSX`).
 
 ### Minor
 
-- Renaming a dataset or folder updates what uses it.
+- Renaming or moving a dataset or folder updates what uses it, and a copy of a
+  folder uses its own datasets.
+- `x.unit` and `x.quantity` in labels show what `SetDataAttributes` sets.
 - The commands for a dataset are also in the right-click menus of the table's cells
   and column headers.
 - A CSV file can be split into folders by the values of a column.
@@ -398,7 +403,8 @@ doc.Export("figure.pdf", strict=True)
 - Jupyter shows a document as a figure.
 - New commands include `MoveWidget`, `SetVariable`, `SetFunction`,
   `AddOperation`, `RunOperation`, `SetToExpression`, `GetFolders`,
-  `RenameFolder`, `SetToDefault`, `RenameDataset`, `RemoveDatasets`,
+  `AddFolder`, `MoveData`, `CopyData`, `RemoveData`, `OrderData`,
+  `SetDataAttributes`, `SetToDefault`, `RenameDataset`, `RemoveDatasets`,
   `UnlinkDatasets` and `UntagDatasets`. `MoveWidget` takes `newname`, and
   `RemoveCustom` the type as well. Veusz 4.2.1 does not know them.
 - **Tools → Run a Python file** runs a script on the open document. The console

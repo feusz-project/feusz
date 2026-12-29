@@ -2599,3 +2599,11 @@ approved it as the base from here on.
 - CI failed in `gettingStarted`: `examples/decay.fsz` was saved with a white page
   (`Background/hide` False), which the guide's steps do not give. The document stays as
   the owner saved it; the test leaves this one line out of the comparison.
+
+## 2026-12-29: three figures fewer in the gallery
+
+- By the owner's wish, figures whose role another one has are gone, with their data,
+  pictures and generators: 09 RNA-seq volcano plot, 29 star cluster H–R diagram,
+  30 exoplanet transit light curve. The 51 left are numbered 01–51 again (10–28 one
+  less, 31–54 three less), so numbers in older entries here are the former ones.
+- The front pages show the other H–R diagram and the multi-band transit in their place.

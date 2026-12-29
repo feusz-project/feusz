@@ -8,16 +8,16 @@ free software for Windows, macOS and Linux:
 
 ````{container} gallery
 
-```{figure} ../examples/gallery/30_exoplanet_transit.png
+```{figure} ../examples/gallery/27_exoplanet_transit_publication.png
 :alt: A planet crosses its star
 :target: gallery.html
 
 **A planet crosses its star**
 
-Stacked panels, a model and its residuals
+A fitted model with its residuals, colour bands and a histogram
 ```
 
-```{figure} ../examples/gallery/36_xps_peak_fit.png
+```{figure} ../examples/gallery/33_xps_peak_fit.png
 :alt: Which bonds does the surface have?
 :target: gallery.html
 
@@ -26,7 +26,7 @@ Stacked panels, a model and its residuals
 Three peaks fitted, with their areas in the labels
 ```
 
-```{figure} ../examples/gallery/50_morphometrics_raincloud.png
+```{figure} ../examples/gallery/47_morphometrics_raincloud.png
 :alt: Three populations of a bird
 :target: gallery.html
 
@@ -35,7 +35,7 @@ Three peaks fitted, with their areas in the labels
 Distributions, box plots and every measurement
 ```
 
-```{figure} ../examples/gallery/38_ashby_chart.png
+```{figure} ../examples/gallery/35_ashby_chart.png
 :alt: Choosing a material
 :target: gallery.html
 
@@ -44,7 +44,7 @@ Distributions, box plots and every measurement
 Labelled points and regions on logarithmic axes
 ```
 
-```{figure} ../examples/gallery/40_cylinder_flow.png
+```{figure} ../examples/gallery/37_cylinder_flow.png
 :alt: Flow past a cylinder
 :target: gallery.html
 
@@ -53,7 +53,7 @@ Labelled points and regions on logarithmic axes
 An image, contours and arrows in one graph
 ```
 
-```{figure} ../examples/gallery/19_antenna_radiation_polar.png
+```{figure} ../examples/gallery/18_antenna_radiation_polar.png
 :alt: An antenna and its beams
 :target: gallery.html
 
@@ -62,7 +62,7 @@ An image, contours and arrows in one graph
 A polar graph, with measured points
 ```
 
-```{figure} ../examples/gallery/22_higgs_potential_3d.png
+```{figure} ../examples/gallery/21_higgs_potential_3d.png
 :alt: A potential in 3D
 :target: gallery.html
 
@@ -71,16 +71,16 @@ A polar graph, with measured points
 A surface and a curve on it
 ```
 
-```{figure} ../examples/gallery/29_star_cluster_hr_diagram.png
-:alt: The stars of a cluster
+```{figure} ../examples/gallery/08_hr_diagram_pointcolors.png
+:alt: The stars around the Sun
 :target: gallery.html
 
-**The stars of a cluster**
+**The stars around the Sun**
 
 Points coloured by temperature, on a dark page
 ```
 
-```{figure} ../examples/gallery/27_epidemic_seir_dashboard.png
+```{figure} ../examples/gallery/26_epidemic_seir_dashboard.png
 :alt: An epidemic at a glance
 :target: gallery.html
 

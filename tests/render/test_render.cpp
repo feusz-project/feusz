@@ -6169,6 +6169,32 @@ private slots:
         QCOMPARE(c.at(QStringLiteral("A1")), QColor(Qt::black));
     }
 
+    // (Feusz) a binding in a grid takes no cell
+    void bindingInGrid() {
+        const auto items = [](const QString& extra) {
+            Document doc;
+            loadCommandScript(
+                doc, QStringLiteral("Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                                    "Add('grid', name='grid1', autoadd=False, columns=1)\nTo('grid1')\n") +
+                         extra +
+                         QStringLiteral("Add('graph', name='a', autoadd=False)\n"
+                                        "Add('graph', name='b', autoadd=False)\n"));
+            std::vector<QRectF> out;
+            if (pages(doc).empty())
+                return out;
+            const RenderResult r = renderTest(doc, *pages(doc)[0]);
+            for (const MarginBox& box : r.marginBoxes)
+                if (box.path.endsWith(QLatin1String("/a")) || box.path.endsWith(QLatin1String("/b")))
+                    out.push_back(box.bounds);
+            std::sort(out.begin(), out.end(),
+                      [](const QRectF& p, const QRectF& q) { return p.top() < q.top(); });
+            return out;
+        };
+        const auto plain = items(QString());
+        QCOMPARE(plain.size(), size_t(2));
+        QCOMPARE(items(QStringLiteral("Add('binding', name='c')\n")), plain);
+    }
+
     // the ellipse of one standard deviation: of the data, or of matrices given
     void covarianceEllipses() {
         const auto ellipses = [](const QString& settings) {

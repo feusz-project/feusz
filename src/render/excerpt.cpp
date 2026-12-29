@@ -199,7 +199,7 @@ public:
         int col = 0, row = 0, ncols = 0, nrows = 0;
         int keptCol[2] = {INT_MAX, -1}, keptRow[2] = {INT_MAX, -1};
         for (const auto& c : w->children()) {
-            if (isAxisWidget(*c))
+            if (isAxisWidget(*c) || c->typeName() == QLatin1String("binding"))
                 continue;
             if (col + 1 > columns && columns >= 1) {
                 col = 0;

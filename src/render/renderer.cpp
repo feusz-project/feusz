@@ -229,8 +229,8 @@ private:
         const int columns = int(settingNumber(s, QStringLiteral("columns"), 2));
         std::vector<const Widget*> children;
         for (const auto& c : grid.children())
-            if (!isAxis(*c))
-                children.push_back(c.get());
+            if (!isAxis(*c) && c->typeName() != QLatin1String("binding"))
+                children.push_back(c.get()); // (Feusz: a binding is no graph)
 
         // Veusz _gridengine with 1x1 blocks
         std::vector<std::pair<int, int>> cells; // (column, row)

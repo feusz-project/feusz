@@ -2555,3 +2555,13 @@ approved it as the base from here on.
 - `auto` in a label is the theme's colour of its place, as in plots. It was the
   foreground; the owner accepts that change, as hardly any document has it.
 - A text whose value is missing has the label's own colour.
+
+## 2026-12-29: a binding in a grid takes no cell
+
+- A `binding` that is a child of a grid was counted as a graph, and moved the others
+  to other cells. Drawing a grid, and exporting a selection of it, now leave it out.
+- The gallery's figures give the colors of a series to its curve, points, bars, bands
+  and labels by bindings. They stand on the page, not in the grid, so that versions
+  before this one show them right.
+- Bar colors (`BarFill/fills`) are one setting for all the bars, so a binding cannot
+  give a color to one of them.

@@ -2,7 +2,7 @@
 
 > **As of 2026-12-29**, comparing:
 >
-> - **Feusz:** commit [`ae95f35`](https://github.com/feusz/feusz/commit/ae95f35),
+> - **Feusz:** commit [`b1c21b3`](https://github.com/feusz/feusz/commit/b1c21b3),
 >   shortly after release 0.2.0.
 > - **Veusz:** release [4.2.1](https://github.com/veusz/veusz/tree/veusz-4.2.1).
 >

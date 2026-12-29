@@ -443,7 +443,7 @@ private slots:
         QVERIFY(std::abs(v[0] - 10) < 1e-6 && std::abs(v[2] - 18) < 1e-6);
 
         // Feusz' own settings are saved only when not at their defaults
-        QVERIFY(documentSaveText(doc).contains(QStringLiteral("Set('sizeMode', 'axes')")));
+        QVERIFY(documentSaveText(doc).contains(QStringLiteral("'sizeMode': 'axes'")));
         ci.Set(QStringLiteral("/p/g/r/sizeMode"), QStringLiteral("relative"));
         QVERIFY(!documentSaveText(doc).contains(QStringLiteral("sizeMode")));
         QVERIFY(!styleSheetSaveText(doc).contains(QStringLiteral("sizeMode")));
@@ -526,7 +526,7 @@ private slots:
                                       std::abs(cb.left() - b.left()) < 0.01);
             }
         QVERIFY(clipped);
-        QVERIFY(documentSaveText(doc).contains(QStringLiteral("Set('cropLeft', 0.5)")));
+        QVERIFY(documentSaveText(doc).contains(QStringLiteral("'cropLeft': 0.5")));
     }
 
     // Veusz ControlKey: the places a key snaps to, its settings when
@@ -4433,7 +4433,7 @@ private slots:
         QCOMPARE(Context(own, QSizeF(1, 1)).color(fixed), a[1]);
         // (the line keeps the series' palette, the theme)
         const QString saved = documentSaveText(own);
-        QVERIFY(saved.contains(QStringLiteral("Set('MarkerFill/color', 'auto:viridis')")));
+        QVERIFY(saved.contains(QStringLiteral("'MarkerFill': {'color': 'auto:viridis'}")));
         // (in a style sheet for Veusz: "auto", then the palette for Feusz)
         {
             Document styled;

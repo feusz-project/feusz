@@ -271,7 +271,7 @@ private slots:
         QCOMPARE(runs, 1);
         QString saved = documentSaveText(doc);
         QCOMPARE(runs, 1);
-        QVERIFY(saved.contains(s("results={'variables': {'sum': [3.0, None]}, 'outputs': {'sum': 'number'}}")));
+        QVERIFY(saved.contains(s("items={\n            'sum': Value(3),\n")));
         Document again;
         QCOMPARE(load(again, saved), QString());
         QCOMPARE(again.variableValue(s("op/sum"))->number, 3.0);
@@ -280,7 +280,7 @@ private slots:
         other.SetData(s("in"), QVariantList{1.0, 5.0});
         QCOMPARE(again.variableValue(s("op/sum"))->number, 6.0);
         QCOMPARE(runs, 2);
-        QVERIFY(documentSaveText(again).contains(s("'sum': [6.0, None]")));
+        QVERIFY(documentSaveText(again).contains(s("'sum': Value(6)")));
         QCOMPARE(runs, 2);
         // another setting too
         other.SetData(s("b"), QVariantList{7.0});
@@ -289,8 +289,9 @@ private slots:
 
         // damaged
         Document bad;
-        saved.replace(s("'outputs': {'sum': 'number'}"), s("'outputs': {'sum': 'cube'}"));
-        QVERIFY(load(bad, saved).startsWith(s("failed")) || !bad.analysis(s("op")));
+        QVERIFY(saved.contains(s("'sum': Value(3)")));
+        saved.replace(s("'sum': Value(3)"), s("'sum': Cube(3)"));
+        QVERIFY(!loadCommandScript(bad, saved).ok && !bad.analysis(s("op")));
     }
 
     // (plan §7.6) Smooth, Derivative, Integral and Peaks. The numbers are
@@ -1635,7 +1636,8 @@ private slots:
             Document file;
             const LoadResult rf = loadDocumentFile(file, path);
             QVERIFY2(rf.ok, qPrintable(rf.error));
-            QCOMPARE(rf.warnings.size(), 1);
+            QCOMPARE(rf.warnings.size(), 0);
+            QCOMPARE(rf.sources.size(), 1); // (the file is missing)
             QCOMPARE(dataSaveText(file, tmp.path()), saved);
             QVERIFY(!file.isModified());
             QVERIFY(!file.canUndo());

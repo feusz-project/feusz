@@ -1,245 +1,347 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T02:03:40.352Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(1)
-ImportFileCSV('15_pca_covariance_ellipses.csv', linked=True, splitcolumn='group')
-AddCustom('color', 'ink', '#1E293B')
-AddCustom('color', 'muted', '#64748B')
-AddCustom('color', 'grid', '#E2E8F0')
-AddCustom('color', 'surface', '#F8FAFC')
-AddCustom('color', 'cobalt', '#2563EB')
-AddCustom('color', 'coral', '#E11D48')
-AddCustom('color', 'teal', '#0D9488')
-AddCustom('color', 'amber', '#D97706')
-AddCustom('color', 'violet', '#7C3AED')
-AddCustom('color', 'orange', '#EA580C')
-AddCustom('color', 'emerald', '#059669')
-AddCustom('color', 'indigo', '#4F46E5')
-AddCustom('color', 'sky', '#0284C7')
-AddCustom('color', 'pink', '#DB2777')
-AddCustom('color', 'slate', '#475569')
-AddCustom('color', 'cobalt_soft', '#DBEAFE')
-AddCustom('color', 'coral_soft', '#FFE4E6')
-AddCustom('color', 'teal_soft', '#CCFBF1')
-AddCustom('color', 'amber_soft', '#FEF3C7')
-AddCustom('color', 'violet_soft', '#EDE9FE')
-AddCustom('color', 'emerald_soft', '#D1FAE5')
-AddCustom('color', 'sky_soft', '#E0F2FE')
-Set('colorTheme', 'default-latest')
-Set('StyleSheet/Line/width', '0.8pt')
-Set('StyleSheet/Line/color', 'ink')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '10pt')
-Set('StyleSheet/Font/color', 'ink')
-Set('StyleSheet/axis/outerticks', True)
-Set('StyleSheet/axis/Line/color', 'ink')
-Set('StyleSheet/axis/Line/width', '0.8pt')
-Set('StyleSheet/axis/Label/size', '10.5pt')
-Set('StyleSheet/axis/Label/color', 'ink')
-Set('StyleSheet/axis/TickLabels/size', '9pt')
-Set('StyleSheet/axis/TickLabels/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/width', '0.7pt')
-Set('StyleSheet/axis/MajorTicks/length', '4.5pt')
-Set('StyleSheet/axis/MinorTicks/color', 'muted')
-Set('StyleSheet/axis/MinorTicks/width', '0.5pt')
-Set('StyleSheet/axis/MinorTicks/length', '2.5pt')
-Set('StyleSheet/axis/GridLines/color', 'grid')
-Set('StyleSheet/axis/GridLines/width', '0.5pt')
-Set('StyleSheet/axis/GridLines/style', 'solid')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Set('StyleSheet/graph/Border/color', 'ink')
-Set('StyleSheet/graph/Border/width', '0.8pt')
-Set('StyleSheet/key/Text/size', '8.5pt')
-Set('StyleSheet/key/Background/color', '#FFFFFF')
-Set('StyleSheet/key/Background/transparency', 8)
-Set('StyleSheet/key/Border/color', '#CBD5E1')
-Set('StyleSheet/key/Border/width', '0.6pt')
-Set('StyleSheet/label/Text/color', 'ink')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('width', '16.8cm')
-Set('height', '11.8cm')
-Set('Background/hide', False)
-Add('graph', name='graph1', autoadd=False)
-To('graph1')
-Set('leftMargin', '1.8cm')
-Set('rightMargin', '4.1cm')
-Set('topMargin', '1.2cm')
-Set('bottomMargin', '1.6cm')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'PC1  (48.3% explained variance)')
-Set('min', -5.4)
-Set('max', 5.6)
-Set('outerticks', False)
-Set('MajorTicks/step', 2.0)
-Set('GridLines/hide', False)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'PC2  (24.7% explained variance)')
-Set('min', -5.0)
-Set('max', 4.3)
-Set('outerticks', False)
-Set('direction', 'vertical')
-Set('MajorTicks/step', 2.0)
-Set('GridLines/hide', False)
-To('..')
-Add('function', name='h0', autoadd=False)
-To('h0')
-Set('function', '0')
-Set('Line/color', '#CBD5E1')
-Set('Line/width', '0.9pt')
-Set('Line/style', 'dashed')
-To('..')
-Add('function', name='v0', autoadd=False)
-To('v0')
-Set('function', '0')
-Set('variable', 'y')
-Set('Line/color', '#CBD5E1')
-Set('Line/width', '0.9pt')
-Set('Line/style', 'dashed')
-To('..')
-Add('xy', name='pts_wt', autoadd=False)
-To('pts_wt')
-Set('dataScope', 'WildType')
-Set('marker', 'circle')
-Set('markerSize', '3.4pt')
-Set('xData', 'PC1')
-Set('yData', 'PC2')
-Set('key', 'Wild-type control')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '0.7pt')
-Set('MarkerFill/color', 'teal')
-To('..')
-Add('xy', name='pts_dr', autoadd=False)
-To('pts_dr')
-Set('dataScope', 'Drought')
-Set('marker', 'square')
-Set('markerSize', '3.2pt')
-Set('xData', 'PC1')
-Set('yData', 'PC2')
-Set('key', 'Drought stress')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '0.7pt')
-Set('MarkerFill/color', 'coral')
-To('..')
-Add('xy', name='pts_sa', autoadd=False)
-To('pts_sa')
-Set('dataScope', 'Salinity')
-Set('marker', 'triangle')
-Set('markerSize', '3.6pt')
-Set('xData', 'PC1')
-Set('yData', 'PC2')
-Set('key', 'Salinity stress')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '0.7pt')
-Set('MarkerFill/color', 'cobalt')
-To('..')
-Add('ellipse', name='cov_wt', autoadd=False)
-To('cov_wt')
-Set('xPos', [-2.391])
-Set('yPos', [1.2819])
-Set('width', [4.5214])
-Set('height', [2.0463])
-Set('rotate', [145.08])
-Set('positioning', 'axes')
-Set('sizeMode', 'axes')
-Set('Fill/color', 'teal')
-Set('Fill/hide', False)
-Set('Fill/transparency', 70)
-Set('Fill/gradient', 'radial')
-Set('Fill/gradientColor', 'teal_soft')
-Set('Border/color', 'teal')
-Set('Border/width', '1.6pt')
-To('..')
-Add('ellipse', name='cov_dr', autoadd=False)
-To('cov_dr')
-Set('xPos', [2.224])
-Set('yPos', [1.4021])
-Set('width', [5.5254])
-Set('height', [2.1161])
-Set('rotate', [-143.74])
-Set('positioning', 'axes')
-Set('sizeMode', 'axes')
-Set('Fill/color', 'coral')
-Set('Fill/hide', False)
-Set('Fill/transparency', 70)
-Set('Fill/gradient', 'radial')
-Set('Fill/gradientColor', 'coral_soft')
-Set('Border/color', 'coral')
-Set('Border/width', '1.6pt')
-To('..')
-Add('ellipse', name='cov_sa', autoadd=False)
-To('cov_sa')
-Set('xPos', [0.3429])
-Set('yPos', [-2.3871])
-Set('width', [4.1588])
-Set('height', [2.9857])
-Set('rotate', [166.63])
-Set('positioning', 'axes')
-Set('sizeMode', 'axes')
-Set('Fill/color', 'cobalt')
-Set('Fill/hide', False)
-Set('Fill/transparency', 70)
-Set('Fill/gradient', 'radial')
-Set('Fill/gradientColor', 'cobalt_soft')
-Set('Border/color', 'cobalt')
-Set('Border/width', '1.6pt')
-To('..')
-Add('label', name='note', autoadd=False)
-To('note')
-Set('label', 'Shaded regions: 95% confidence covariance ellipses (n = 34 / group)')
-Set('xPos', [0.03])
-Set('yPos', [0.05])
-Set('Text/size', '8.0pt')
-Set('Text/color', 'slate')
-To('..')
-Add('key', name='key1', autoadd=False)
-To('key1')
-Set('title', 'Phenotype')
-Set('horzPosn', 'outside-right')
-Set('vertPosn', 'centre')
-Set('keyLength', '0.6cm')
-Set('titleSize', '9pt')
-Set('titleBold', True)
-To('..')
-Add('binding', name='phenotype_tints', autoadd=False)
-To('phenotype_tints')
-Set('values', 'teal_soft, coral_soft, cobalt_soft')
-Set('targets', ('../cov_wt/Fill/gradientColor', '../cov_dr/Fill/gradientColor', '../cov_sa/Fill/gradientColor'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='wildtype_color', autoadd=False)
-To('wildtype_color')
-Set('values', 'teal')
-Set('targets', ('../pts_wt/MarkerFill/color', '../cov_wt/Fill/color', '../cov_wt/Border/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='drought_color', autoadd=False)
-To('drought_color')
-Set('values', 'coral')
-Set('targets', ('../pts_dr/MarkerFill/color', '../cov_dr/Fill/color', '../cov_dr/Border/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='salinity_color', autoadd=False)
-To('salinity_color')
-Set('values', 'cobalt')
-Set('targets', ('../pts_sa/MarkerFill/color', '../cov_sa/Fill/color', '../cov_sa/Border/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', '\\bold{LC–MS Metabolomics PCA Score Plot with Covariance Ellipses}')
-Set('xPos', [0.45])
-Set('yPos', [0.97])
-Set('alignHorz', 'centre')
-Set('alignVert', 'top')
-Set('Text/size', '11.2pt')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'colors': {
+        'ink': '#1E293B',
+        'muted': '#64748B',
+        'grid': '#E2E8F0',
+        'surface': '#F8FAFC',
+        'cobalt': '#2563EB',
+        'coral': '#E11D48',
+        'teal': '#0D9488',
+        'amber': '#D97706',
+        'violet': '#7C3AED',
+        'orange': '#EA580C',
+        'emerald': '#059669',
+        'indigo': '#4F46E5',
+        'sky': '#0284C7',
+        'pink': '#DB2777',
+        'slate': '#475569',
+        'cobalt_soft': '#DBEAFE',
+        'coral_soft': '#FFE4E6',
+        'teal_soft': '#CCFBF1',
+        'amber_soft': '#FEF3C7',
+        'violet_soft': '#EDE9FE',
+        'emerald_soft': '#D1FAE5',
+        'sky_soft': '#E0F2FE',
+    },
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '15_pca_covariance_ellipses.csv',
+        {'splitcolumn': 'group'},
+        size=2406,
+        sha256='04e24cf61131efe3a7daa07c8ca429740609ac59bda50eaf830336267855617f',
+    ),
+    items={
+        'WildType': {
+            'PC1': Column(
+                [-1.8044, -3.8285, -1.3007, -2.4833, -3.1858, -4.6185, -2.0915, -2.2287, -2.0421,
+                    -2.2905, -2.6832, -2.1371, -2.5863, -2.2897, -2.7219, -2.4419, -2.266, -2.4847,
+                    -2.1091, -1.5506, -3.0579, -1.5759, -3.9262, -0.9054, -2.2617, -2.1633, -2.8241,
+                    -3.1512, -0.9189, -2.1912, -2.6497, -1.6882, -1.7223, -3.1135],
+                origin='WildType/PC1',
+            ),
+            'PC2': Column(
+                [1.0727, 1.2771, 2.5075, 1.4383, 1.4153, 0.08, 0.7854, 1.3625, 1.2878, 1.4251,
+                    1.1883, 1.4667, 0.999, 1.9309, -0.0737, 0.3039, 1.1799, 1.1286, 0.5884, 2.119,
+                    1.3149, 2.0255, 0.6549, 1.9254, 0.8779, 2.0502, 0.8337, 0.6295, 1.6967, 1.5104,
+                    1.058, 2.0803, 2.4968, 0.9465],
+                origin='WildType/PC2',
+            ),
+        },
+        'Drought': {
+            'PC1': Column(
+                [1.8995, 2.9033, 1.789, 3.2099, 2.7405, 3.0058, 1.7355, 0.2275, 2.8592, 1.9875,
+                    0.3065, 2.2228, 3.0169, 2.7586, 3.2889, 3.0938, 1.5491, 0.8585, 2.5375, 0.4403,
+                    1.3825, 2.6026, 2.5777, 2.5133, 1.9669, 1.8834, 1.8967, 1.0628, 2.4999, 3.8898,
+                    4.1333, 2.848, 2.4098, 1.518],
+                origin='Drought/PC1',
+            ),
+            'PC2': Column(
+                [1.4309, 1.0732, 1.8445, 1.5423, 1.3452, 1.2312, 1.5577, 2.1066, 0.869, 0.5697,
+                    3.2763, 1.4865, 1.9355, 0.3391, 1.0937, 1.1299, 2.3662, 2.6602, 0.6472, 1.5712,
+                    1.9916, 0.6613, 1.3398, 1.0564, 1.1337, 1.2423, 1.4338, 2.67, 1.0974, -0.5826,
+                    0.6458, 0.7591, 2.0965, 2.0512],
+                origin='Drought/PC2',
+            ),
+        },
+        'Salinity': {
+            'PC1': Column(
+                [-0.9479, -0.2094, -0.2222, 1.067, -0.067, 0.8849, 0.1037, 1.3462, -0.5786,
+                    0.8451, 0.4194, 0.0339, 1.2982, 0.5384, 0.6413, 0.9949, 2.1715, -0.5716, 0.2512,
+                    -0.3965, 0.5311, 0.3078, 0.3032, 0.587, -0.0193, 0.0589, 0.6462, 2.0809,
+                    -1.9688, 0.0497, -0.5837, 1.647, 0.2702, 0.1473],
+                origin='Salinity/PC1',
+            ),
+            'PC2': Column(
+                [-2.4588, -1.359, -2.3743, -2.2805, -3.968, -2.3655, -2.8943, -2.364, -1.9427,
+                    -2.0942, -2.8031, -2.4564, -3.2719, -3.1685, -2.0969, -2.7455, -2.3716, -1.4039,
+                    -2.8073, -2.7219, -1.282, -1.813, -2.3306, -2.3332, -2.5581, -2.5833, -2.0193,
+                    -1.012, -2.7096, -1.7949, -3.4366, -2.4729, -2.9429, -1.9238],
+                origin='Salinity/PC2',
+            ),
+        },
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'colorTheme': 'default-latest',
+        'StyleSheet': {
+            'Line': {'width': '0.8pt', 'color': 'ink'},
+            'Font': {'font': 'Arial', 'size': '10pt', 'color': 'ink'},
+            'axis': {
+                'outerticks': True,
+                'Line': {'color': 'ink', 'width': '0.8pt'},
+                'Label': {'size': '10.5pt', 'color': 'ink'},
+                'TickLabels': {'size': '9pt', 'color': 'ink'},
+                'MajorTicks': {'color': 'ink', 'width': '0.7pt', 'length': '4.5pt'},
+                'MinorTicks': {'color': 'muted', 'width': '0.5pt', 'length': '2.5pt'},
+                'GridLines': {'color': 'grid', 'width': '0.5pt', 'style': 'solid'},
+            },
+            'axis-function': {'autoRange': 'next-tick'},
+            'graph': {'Border': {'color': 'ink', 'width': '0.8pt'}},
+            'key': {
+                'Text': {'size': '8.5pt'},
+                'Background': {'color': '#FFFFFF', 'transparency': 8},
+                'Border': {'color': '#CBD5E1', 'width': '0.6pt'},
+            },
+            'label': {'Text': {'color': 'ink'}},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'width': '16.8cm', 'height': '11.8cm', 'Background': {'hide': False}},
+            items={
+                'graph1': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '1.8cm',
+                        'rightMargin': '4.1cm',
+                        'topMargin': '1.2cm',
+                        'bottomMargin': '1.6cm',
+                    },
+                    items={
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'PC1  (48.3% explained variance)',
+                                'min': -5.4,
+                                'max': 5.6,
+                                'outerticks': False,
+                                'MajorTicks': {'step': 2.0},
+                                'GridLines': {'hide': False},
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'label': 'PC2  (24.7% explained variance)',
+                                'min': -5.0,
+                                'max': 4.3,
+                                'outerticks': False,
+                                'direction': 'vertical',
+                                'MajorTicks': {'step': 2.0},
+                                'GridLines': {'hide': False},
+                            },
+                        ),
+                        'h0': Widget(
+                            'function',
+                            {
+                                'function': '0',
+                                'Line': {
+                                    'color': '#CBD5E1',
+                                    'width': '0.9pt',
+                                    'style': 'dashed',
+                                },
+                            },
+                        ),
+                        'v0': Widget(
+                            'function',
+                            {
+                                'function': '0',
+                                'variable': 'y',
+                                'Line': {
+                                    'color': '#CBD5E1',
+                                    'width': '0.9pt',
+                                    'style': 'dashed',
+                                },
+                            },
+                        ),
+                        'pts_wt': Widget(
+                            'xy',
+                            {
+                                'dataScope': 'WildType',
+                                'marker': 'circle',
+                                'markerSize': '3.4pt',
+                                'xData': 'PC1',
+                                'yData': 'PC2',
+                                'key': 'Wild-type control',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '0.7pt'},
+                                'MarkerFill': {'color': 'teal'},
+                            },
+                        ),
+                        'pts_dr': Widget(
+                            'xy',
+                            {
+                                'dataScope': 'Drought',
+                                'marker': 'square',
+                                'markerSize': '3.2pt',
+                                'xData': 'PC1',
+                                'yData': 'PC2',
+                                'key': 'Drought stress',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '0.7pt'},
+                                'MarkerFill': {'color': 'coral'},
+                            },
+                        ),
+                        'pts_sa': Widget(
+                            'xy',
+                            {
+                                'dataScope': 'Salinity',
+                                'marker': 'triangle',
+                                'markerSize': '3.6pt',
+                                'xData': 'PC1',
+                                'yData': 'PC2',
+                                'key': 'Salinity stress',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '0.7pt'},
+                                'MarkerFill': {'color': 'cobalt'},
+                            },
+                        ),
+                        'cov_wt': Widget(
+                            'ellipse',
+                            {
+                                'xPos': [-2.391],
+                                'yPos': [1.2819],
+                                'width': [4.5214],
+                                'height': [2.0463],
+                                'rotate': [145.08],
+                                'positioning': 'axes',
+                                'sizeMode': 'axes',
+                                'Fill': {
+                                    'color': 'teal',
+                                    'hide': False,
+                                    'transparency': 70,
+                                    'gradient': 'radial',
+                                    'gradientColor': 'teal_soft',
+                                },
+                                'Border': {'color': 'teal', 'width': '1.6pt'},
+                            },
+                        ),
+                        'cov_dr': Widget(
+                            'ellipse',
+                            {
+                                'xPos': [2.224],
+                                'yPos': [1.4021],
+                                'width': [5.5254],
+                                'height': [2.1161],
+                                'rotate': [-143.74],
+                                'positioning': 'axes',
+                                'sizeMode': 'axes',
+                                'Fill': {
+                                    'color': 'coral',
+                                    'hide': False,
+                                    'transparency': 70,
+                                    'gradient': 'radial',
+                                    'gradientColor': 'coral_soft',
+                                },
+                                'Border': {'color': 'coral', 'width': '1.6pt'},
+                            },
+                        ),
+                        'cov_sa': Widget(
+                            'ellipse',
+                            {
+                                'xPos': [0.3429],
+                                'yPos': [-2.3871],
+                                'width': [4.1588],
+                                'height': [2.9857],
+                                'rotate': [166.63],
+                                'positioning': 'axes',
+                                'sizeMode': 'axes',
+                                'Fill': {
+                                    'color': 'cobalt',
+                                    'hide': False,
+                                    'transparency': 70,
+                                    'gradient': 'radial',
+                                    'gradientColor': 'cobalt_soft',
+                                },
+                                'Border': {'color': 'cobalt', 'width': '1.6pt'},
+                            },
+                        ),
+                        'note': Widget(
+                            'label',
+                            {
+                                'label': 'Shaded regions: 95% confidence covariance ellipses (n = 34 / group)',
+                                'xPos': [0.03],
+                                'yPos': [0.05],
+                                'Text': {'size': '8.0pt', 'color': 'slate'},
+                            },
+                        ),
+                        'key1': Widget(
+                            'key',
+                            {
+                                'title': 'Phenotype',
+                                'horzPosn': 'outside-right',
+                                'vertPosn': 'centre',
+                                'keyLength': '0.6cm',
+                                'titleSize': '9pt',
+                                'titleBold': True,
+                            },
+                        ),
+                        'phenotype_tints': Widget(
+                            'binding',
+                            {
+                                'values': 'teal_soft, coral_soft, cobalt_soft',
+                                'targets': ('../cov_wt/Fill/gradientColor', '../cov_dr/Fill/gradientColor', '../cov_sa/Fill/gradientColor'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'wildtype_color': Widget(
+                            'binding',
+                            {
+                                'values': 'teal',
+                                'targets': ('../pts_wt/MarkerFill/color', '../cov_wt/Fill/color', '../cov_wt/Border/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'drought_color': Widget(
+                            'binding',
+                            {
+                                'values': 'coral',
+                                'targets': ('../pts_dr/MarkerFill/color', '../cov_dr/Fill/color', '../cov_dr/Border/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'salinity_color': Widget(
+                            'binding',
+                            {
+                                'values': 'cobalt',
+                                'targets': ('../pts_sa/MarkerFill/color', '../cov_sa/Fill/color', '../cov_sa/Border/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                    },
+                ),
+                'title': Widget(
+                    'label',
+                    {
+                        'label': '\\bold{LC–MS Metabolomics PCA Score Plot with Covariance Ellipses}',
+                        'xPos': [0.45],
+                        'yPos': [0.97],
+                        'alignHorz': 'centre',
+                        'alignVert': 'top',
+                        'Text': {'size': '11.2pt'},
+                    },
+                ),
+            },
+        ),
+    },
+)

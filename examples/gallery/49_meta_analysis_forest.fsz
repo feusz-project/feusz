@@ -1,563 +1,643 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T01:20:40.624Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(0)
-SetVariable('log_error', 'sqrt(1/sum(1/se**2))')
-SetVariable('log_ratio', 'sum(log(ratio)/se**2)/sum(1/se**2)')
-SetVariable('pooled', 'exp(log_ratio +0*log_error)', format='%.2f')
-SetVariable('pooled_high', 'exp(log_ratio +1.96*log_error)', format='%.2f')
-SetVariable('pooled_low', 'exp(log_ratio -1.96*log_error)', format='%.2f')
-SetVariable('w0', 'weight[0]', format='%.0f')
-SetVariable('w1', 'weight[1]', format='%.0f')
-SetVariable('w2', 'weight[2]', format='%.0f')
-SetVariable('w3', 'weight[3]', format='%.0f')
-SetVariable('w4', 'weight[4]', format='%.0f')
-SetVariable('w5', 'weight[5]', format='%.0f')
-SetVariable('w6', 'weight[6]', format='%.0f')
-SetVariable('w7', 'weight[7]', format='%.0f')
-SetVariable('w8', 'weight[8]', format='%.0f')
-SetVariable('r0', 'ratio[0]', error='0', format='%.2f')
-SetVariable('r1', 'ratio[1]', error='0', format='%.2f')
-SetVariable('r2', 'ratio[2]', error='0', format='%.2f')
-SetVariable('r3', 'ratio[3]', error='0', format='%.2f')
-SetVariable('r4', 'ratio[4]', error='0', format='%.2f')
-SetVariable('r5', 'ratio[5]', error='0', format='%.2f')
-SetVariable('r6', 'ratio[6]', error='0', format='%.2f')
-SetVariable('r7', 'ratio[7]', error='0', format='%.2f')
-SetVariable('r8', 'ratio[8]', error='0', format='%.2f')
-ImportFileCSV('49_meta_analysis_forest.csv', linked=True)
-ImportString('diamond_y(numeric)','''
-0.000000e+00
-2.800000e-01
-0.000000e+00
--2.800000e-01
-''')
-SetDataExpression('weight', '100/se**2/sum(1/se**2)', linked=True)
-Set('width', '15cm')
-Set('height', '10cm')
-Set('StyleSheet/Line/width', '0.6pt')
-Set('StyleSheet/Line/color', '#1f2937')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '9pt')
-Set('StyleSheet/Font/color', '#1f2937')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('Background/color', 'white')
-Set('Background/hide', False)
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', 'Nine trials, one answer')
-Set('xPos', [0.03])
-Set('yPos', [0.965])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '11pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='subtitle', autoadd=False)
-To('subtitle')
-Set('label', 'Forest plot of a meta-analysis (invented trials). Squares grow with the weight of a trial')
-Set('xPos', [0.03])
-Set('yPos', [0.9149999999999999])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('graph', name='graph1', autoadd=False)
-To('graph1')
-Set('leftMargin', '3.6cm')
-Set('rightMargin', '4.6cm')
-Set('topMargin', '2.3cm')
-Set('bottomMargin', '1.4cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('label', name='worse', autoadd=False)
-To('worse')
-Set('label', 'favours control →')
-Set('xPos', [1.07])
-Set('yPos', [9.95])
-Set('positioning', 'axes')
-Set('margin', '0pt')
-Set('Text/size', '7.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('label', name='better', autoadd=False)
-To('better')
-Set('label', '← favours treatment')
-Set('xPos', [0.93])
-Set('yPos', [9.95])
-Set('positioning', 'axes')
-Set('alignHorz', 'right')
-Set('margin', '0pt')
-Set('Text/size', '7.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('label', name='all_value', autoadd=False)
-To('all_value')
-Set('label', '%{{ pooled }}% (%{{ pooled_low }}%–%{{ pooled_high }}%)')
-Set('xPos', [1.42])
-Set('yPos', [0.0849056603773585])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#e11d48')
-Set('Text/bold', True)
-To('..')
-Add('label', name='all', autoadd=False)
-To('all')
-Set('label', 'All trials')
-Set('xPos', [-0.33])
-Set('yPos', [0.0849056603773585])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#e11d48')
-Set('Text/bold', True)
-To('..')
-Add('label', name='h3', autoadd=False)
-To('h3')
-Set('label', 'Weight')
-Set('xPos', [1.42])
-Set('yPos', [1.03])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='h2', autoadd=False)
-To('h2')
-Set('label', 'Ratio')
-Set('xPos', [1.12])
-Set('yPos', [1.03])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='h1', autoadd=False)
-To('h1')
-Set('label', 'Trial')
-Set('xPos', [-0.33])
-Set('yPos', [1.03])
-Set('positioning', 'relative')
-Set('alignHorz', 'left')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='weight8', autoadd=False)
-To('weight8')
-Set('label', "%{{ w8 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.1792452830188679])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value8', autoadd=False)
-To('value8')
-Set('label', "%{{ r8 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.1792452830188679])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study8', autoadd=False)
-To('study8')
-Set('label', 'Ito 2022')
-Set('xPos', [-0.33])
-Set('yPos', [0.1792452830188679])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='weight7', autoadd=False)
-To('weight7')
-Set('label', "%{{ w7 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.27358490566037735])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value7', autoadd=False)
-To('value7')
-Set('label', "%{{ r7 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.27358490566037735])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study7', autoadd=False)
-To('study7')
-Set('label', 'Haddad 2020')
-Set('xPos', [-0.33])
-Set('yPos', [0.27358490566037735])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='weight6', autoadd=False)
-To('weight6')
-Set('label', "%{{ w6 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.3679245283018868])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value6', autoadd=False)
-To('value6')
-Set('label', "%{{ r6 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.3679245283018868])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study6', autoadd=False)
-To('study6')
-Set('label', 'Garcia 2018')
-Set('xPos', [-0.33])
-Set('yPos', [0.3679245283018868])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='weight5', autoadd=False)
-To('weight5')
-Set('label', "%{{ w5 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.4622641509433963])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value5', autoadd=False)
-To('value5')
-Set('label', "%{{ r5 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.4622641509433963])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study5', autoadd=False)
-To('study5')
-Set('label', 'Fofana 2017')
-Set('xPos', [-0.33])
-Set('yPos', [0.4622641509433963])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='weight4', autoadd=False)
-To('weight4')
-Set('label', "%{{ w4 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.5566037735849058])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value4', autoadd=False)
-To('value4')
-Set('label', "%{{ r4 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.5566037735849058])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study4', autoadd=False)
-To('study4')
-Set('label', 'Eriksen 2015')
-Set('xPos', [-0.33])
-Set('yPos', [0.5566037735849058])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='weight3', autoadd=False)
-To('weight3')
-Set('label', "%{{ w3 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.6509433962264152])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value3', autoadd=False)
-To('value3')
-Set('label', "%{{ r3 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.6509433962264152])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study3', autoadd=False)
-To('study3')
-Set('label', 'Dubois 2014')
-Set('xPos', [-0.33])
-Set('yPos', [0.6509433962264152])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='weight2', autoadd=False)
-To('weight2')
-Set('label', "%{{ w2 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.7452830188679246])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value2', autoadd=False)
-To('value2')
-Set('label', "%{{ r2 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.7452830188679246])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study2', autoadd=False)
-To('study2')
-Set('label', 'Chen 2012')
-Set('xPos', [-0.33])
-Set('yPos', [0.7452830188679246])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='weight1', autoadd=False)
-To('weight1')
-Set('label', "%{{ w1 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.839622641509434])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value1', autoadd=False)
-To('value1')
-Set('label', "%{{ r1 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.839622641509434])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study1', autoadd=False)
-To('study1')
-Set('label', 'Brandt 2011')
-Set('xPos', [-0.33])
-Set('yPos', [0.839622641509434])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='weight0', autoadd=False)
-To('weight0')
-Set('label', "%{{ w0 }}% %")
-Set('xPos', [1.42])
-Set('yPos', [0.9339622641509434])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='value0', autoadd=False)
-To('value0')
-Set('label', "%{{ r0 }}%")
-Set('xPos', [1.12])
-Set('yPos', [0.9339622641509434])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('label', name='study0', autoadd=False)
-To('study0')
-Set('label', 'Aldana 2009')
-Set('xPos', [-0.33])
-Set('yPos', [0.9339622641509434])
-Set('positioning', 'relative')
-Set('alignVert', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9pt')
-Set('Text/color', '#1f2937')
-To('..')
-Add('polygon', name='pooled', autoadd=False)
-To('pooled')
-Set('xPos', '[pooled_low, pooled, pooled_high, pooled]')
-Set('yPos', 'diamond_y')
-Set('positioning', 'axes')
-Set('Line/hide', True)
-Set('Fill/color', '#e11d48')
-Set('Fill/hide', False)
-To('..')
-Add('xy', name='trials', autoadd=False)
-To('trials')
-Set('marker', 'square')
-Set('markerSize', '2.6pt')
-Set('xData', 'ratio')
-Set('yData', 'row')
-Set('scalePoints', 'sqrt(weight/8)')
-Set('PlotLine/hide', True)
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#4f46e5')
-Set('ErrorBarLine/color', '#4f46e5')
-Set('ErrorBarLine/width', '1.2pt')
-To('..')
-Add('function', name='none', autoadd=False)
-To('none')
-Set('function', '1')
-Set('variable', 'y')
-Set('Line/color', '#1f2937')
-Set('Line/width', '0.8pt')
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Hazard ratio with 95 % confidence interval')
-Set('min', 0.28)
-Set('max', 2.4)
-Set('log', True)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('TickLabels/format', '%g')
-Set('MajorTicks/length', '3.5pt')
-Set('MajorTicks/manualTicks', [0.3, 0.5, 1.0, 2.0])
-Set('MinorTicks/hide', True)
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('hide', True)
-Set('label', '')
-Set('min', -0.9)
-Set('max', 9.7)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('rect', name='shade', autoadd=False)
-To('shade')
-Set('xPos', '[pooled]')
-Set('yPos', [4.4])
-Set('width', '[pooled_high - pooled_low]')
-Set('height', [10.6])
-Set('positioning', 'axes')
-Set('sizeMode', 'axes')
-Set('Fill/color', '#4f46e5')
-Set('Fill/hide', False)
-Set('Fill/transparency', 90)
-Set('Border/hide', True)
-Set('clip', True)
-To('..')
-Add('binding', name='pooled_color', autoadd=False)
-To('pooled_color')
-Set('values', "'#e11d48'")
-Set('targets', ('../pooled/Fill/color', '../all/Text/color', '../all_value/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'compat': 0,
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '49_meta_analysis_forest.csv',
+        size=386,
+        sha256='a13e0396c9a14266c2f8f96168901265fc89d4a84007062d2c59768ed6b0e5c0',
+    ),
+    items={
+        'log_error': Value(Expression('sqrt(1/sum(1/se**2))')),
+        'log_ratio': Value(Expression('sum(log(ratio)/se**2)/sum(1/se**2)')),
+        'pooled': Value(Expression('exp(log_ratio +0*log_error)'), format='%.2f'),
+        'pooled_high': Value(Expression('exp(log_ratio +1.96*log_error)'), format='%.2f'),
+        'pooled_low': Value(Expression('exp(log_ratio -1.96*log_error)'), format='%.2f'),
+        'w0': Value(Expression('weight[0]'), format='%.0f'),
+        'w1': Value(Expression('weight[1]'), format='%.0f'),
+        'w2': Value(Expression('weight[2]'), format='%.0f'),
+        'w3': Value(Expression('weight[3]'), format='%.0f'),
+        'w4': Value(Expression('weight[4]'), format='%.0f'),
+        'w5': Value(Expression('weight[5]'), format='%.0f'),
+        'w6': Value(Expression('weight[6]'), format='%.0f'),
+        'w7': Value(Expression('weight[7]'), format='%.0f'),
+        'w8': Value(Expression('weight[8]'), format='%.0f'),
+        'r0': Value(Expression('ratio[0]'), error=0, format='%.2f'),
+        'r1': Value(Expression('ratio[1]'), error=0, format='%.2f'),
+        'r2': Value(Expression('ratio[2]'), error=0, format='%.2f'),
+        'r3': Value(Expression('ratio[3]'), error=0, format='%.2f'),
+        'r4': Value(Expression('ratio[4]'), error=0, format='%.2f'),
+        'r5': Value(Expression('ratio[5]'), error=0, format='%.2f'),
+        'r6': Value(Expression('ratio[6]'), error=0, format='%.2f'),
+        'r7': Value(Expression('ratio[7]'), error=0, format='%.2f'),
+        'r8': Value(Expression('ratio[8]'), error=0, format='%.2f'),
+        'study': Column(
+            ['Aldana 2009', 'Brandt 2011', 'Chen 2012', 'Dubois 2014', 'Eriksen 2015',
+                'Fofana 2017', 'Garcia 2018', 'Haddad 2020', 'Ito 2022'],
+            origin='study',
+        ),
+        'row': Column([9, 8, 7, 6, 5, 4, 3, 2, 1], origin='row'),
+        'ratio': Column(
+            [0.71, 0.92, 0.63, 0.84, 1.12, 0.77, 0.58, 0.81, 0.88],
+            error_plus=[0.42645, 0.36379, 0.48223, 0.20211, 0.57034, 0.24312, 0.54938, 0.13751, 0.23334],
+            error_minus=[-0.26643, -0.2607, -0.27315, -0.16291, -0.3779, -0.18478, -0.28214, -0.11755,
+                -0.18444],
+            origin='ratio',
+        ),
+        'se': Column([0.24, 0.17, 0.29, 0.11, 0.21, 0.14, 0.34, 0.08, 0.12], origin='se'),
+        'diamond_y': Column([0, 0.28, 0, -0.28]),
+        'weight': Column(Expression('100/se**2/sum(1/se**2)')),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'width': '15cm',
+        'height': '10cm',
+        'StyleSheet': {
+            'Line': {'width': '0.6pt', 'color': '#1f2937'},
+            'Font': {'font': 'Arial', 'size': '9pt', 'color': '#1f2937'},
+            'axis-function': {'autoRange': 'next-tick'},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'Background': {'color': 'white', 'hide': False}},
+            items={
+                'title': Widget(
+                    'label',
+                    {
+                        'label': 'Nine trials, one answer',
+                        'xPos': [0.03],
+                        'yPos': [0.965],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '11pt', 'color': '#1f2937', 'bold': True},
+                    },
+                ),
+                'subtitle': Widget(
+                    'label',
+                    {
+                        'label': 'Forest plot of a meta-analysis (invented trials). Squares grow with the weight of a trial',
+                        'xPos': [0.03],
+                        'yPos': [0.9149999999999999],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '8.5pt', 'color': '#6b7280'},
+                    },
+                ),
+                'graph1': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '3.6cm',
+                        'rightMargin': '4.6cm',
+                        'topMargin': '2.3cm',
+                        'bottomMargin': '1.4cm',
+                        'Background': {'hide': True},
+                        'Border': {'hide': True},
+                    },
+                    items={
+                        'worse': Widget(
+                            'label',
+                            {
+                                'label': 'favours control →',
+                                'xPos': [1.07],
+                                'yPos': [9.95],
+                                'positioning': 'axes',
+                                'margin': '0pt',
+                                'Text': {'size': '7.5pt', 'color': '#6b7280'},
+                            },
+                        ),
+                        'better': Widget(
+                            'label',
+                            {
+                                'label': '← favours treatment',
+                                'xPos': [0.93],
+                                'yPos': [9.95],
+                                'positioning': 'axes',
+                                'alignHorz': 'right',
+                                'margin': '0pt',
+                                'Text': {'size': '7.5pt', 'color': '#6b7280'},
+                            },
+                        ),
+                        'all_value': Widget(
+                            'label',
+                            {
+                                'label': '%{{ pooled }}% (%{{ pooled_low }}%–%{{ pooled_high }}%)',
+                                'xPos': [1.42],
+                                'yPos': [0.0849056603773585],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#e11d48', 'bold': True},
+                            },
+                        ),
+                        'all': Widget(
+                            'label',
+                            {
+                                'label': 'All trials',
+                                'xPos': [-0.33],
+                                'yPos': [0.0849056603773585],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#e11d48', 'bold': True},
+                            },
+                        ),
+                        'h3': Widget(
+                            'label',
+                            {
+                                'label': 'Weight',
+                                'xPos': [1.42],
+                                'yPos': [1.03],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937', 'bold': True},
+                            },
+                        ),
+                        'h2': Widget(
+                            'label',
+                            {
+                                'label': 'Ratio',
+                                'xPos': [1.12],
+                                'yPos': [1.03],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937', 'bold': True},
+                            },
+                        ),
+                        'h1': Widget(
+                            'label',
+                            {
+                                'label': 'Trial',
+                                'xPos': [-0.33],
+                                'yPos': [1.03],
+                                'positioning': 'relative',
+                                'alignHorz': 'left',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937', 'bold': True},
+                            },
+                        ),
+                        'weight8': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w8 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.1792452830188679],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value8': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r8 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.1792452830188679],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study8': Widget(
+                            'label',
+                            {
+                                'label': 'Ito 2022',
+                                'xPos': [-0.33],
+                                'yPos': [0.1792452830188679],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'weight7': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w7 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.27358490566037735],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value7': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r7 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.27358490566037735],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study7': Widget(
+                            'label',
+                            {
+                                'label': 'Haddad 2020',
+                                'xPos': [-0.33],
+                                'yPos': [0.27358490566037735],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'weight6': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w6 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.3679245283018868],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value6': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r6 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.3679245283018868],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study6': Widget(
+                            'label',
+                            {
+                                'label': 'Garcia 2018',
+                                'xPos': [-0.33],
+                                'yPos': [0.3679245283018868],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'weight5': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w5 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.4622641509433963],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value5': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r5 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.4622641509433963],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study5': Widget(
+                            'label',
+                            {
+                                'label': 'Fofana 2017',
+                                'xPos': [-0.33],
+                                'yPos': [0.4622641509433963],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'weight4': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w4 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.5566037735849058],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value4': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r4 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.5566037735849058],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study4': Widget(
+                            'label',
+                            {
+                                'label': 'Eriksen 2015',
+                                'xPos': [-0.33],
+                                'yPos': [0.5566037735849058],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'weight3': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w3 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.6509433962264152],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value3': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r3 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.6509433962264152],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study3': Widget(
+                            'label',
+                            {
+                                'label': 'Dubois 2014',
+                                'xPos': [-0.33],
+                                'yPos': [0.6509433962264152],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'weight2': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w2 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.7452830188679246],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value2': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r2 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.7452830188679246],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study2': Widget(
+                            'label',
+                            {
+                                'label': 'Chen 2012',
+                                'xPos': [-0.33],
+                                'yPos': [0.7452830188679246],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'weight1': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w1 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.839622641509434],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value1': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r1 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.839622641509434],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study1': Widget(
+                            'label',
+                            {
+                                'label': 'Brandt 2011',
+                                'xPos': [-0.33],
+                                'yPos': [0.839622641509434],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'weight0': Widget(
+                            'label',
+                            {
+                                'label': '%{{ w0 }}% %',
+                                'xPos': [1.42],
+                                'yPos': [0.9339622641509434],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'value0': Widget(
+                            'label',
+                            {
+                                'label': '%{{ r0 }}%',
+                                'xPos': [1.12],
+                                'yPos': [0.9339622641509434],
+                                'positioning': 'relative',
+                                'alignHorz': 'centre',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'study0': Widget(
+                            'label',
+                            {
+                                'label': 'Aldana 2009',
+                                'xPos': [-0.33],
+                                'yPos': [0.9339622641509434],
+                                'positioning': 'relative',
+                                'alignVert': 'centre',
+                                'margin': '0pt',
+                                'Text': {'size': '9pt', 'color': '#1f2937'},
+                            },
+                        ),
+                        'pooled': Widget(
+                            'polygon',
+                            {
+                                'xPos': '[pooled_low, pooled, pooled_high, pooled]',
+                                'yPos': 'diamond_y',
+                                'positioning': 'axes',
+                                'Line': {'hide': True},
+                                'Fill': {'color': '#e11d48', 'hide': False},
+                            },
+                        ),
+                        'trials': Widget(
+                            'xy',
+                            {
+                                'marker': 'square',
+                                'markerSize': '2.6pt',
+                                'xData': 'ratio',
+                                'yData': 'row',
+                                'scalePoints': 'sqrt(weight/8)',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#4f46e5'},
+                                'ErrorBarLine': {'color': '#4f46e5', 'width': '1.2pt'},
+                            },
+                        ),
+                        'none': Widget(
+                            'function',
+                            {
+                                'function': '1',
+                                'variable': 'y',
+                                'Line': {'color': '#1f2937', 'width': '0.8pt'},
+                            },
+                        ),
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'Hazard ratio with 95 % confidence interval',
+                                'min': 0.28,
+                                'max': 2.4,
+                                'log': True,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'horizontal',
+                                'TickLabels': {'color': '#1f2937', 'format': '%g'},
+                                'MajorTicks': {
+                                    'length': '3.5pt',
+                                    'manualTicks': [0.3, 0.5, 1.0, 2.0],
+                                },
+                                'MinorTicks': {'hide': True, 'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': True,
+                                },
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'hide': True,
+                                'label': '',
+                                'min': -0.9,
+                                'max': 9.7,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'vertical',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt'},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': True,
+                                },
+                            },
+                        ),
+                        'shade': Widget(
+                            'rect',
+                            {
+                                'xPos': '[pooled]',
+                                'yPos': [4.4],
+                                'width': '[pooled_high - pooled_low]',
+                                'height': [10.6],
+                                'positioning': 'axes',
+                                'sizeMode': 'axes',
+                                'Fill': {
+                                    'color': '#4f46e5',
+                                    'hide': False,
+                                    'transparency': 90,
+                                },
+                                'Border': {'hide': True},
+                                'clip': True,
+                            },
+                        ),
+                        'pooled_color': Widget(
+                            'binding',
+                            {
+                                'values': "'#e11d48'",
+                                'targets': ('../pooled/Fill/color', '../all/Text/color', '../all_value/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                    },
+                ),
+            },
+        ),
+    },
+)

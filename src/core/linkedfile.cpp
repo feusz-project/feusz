@@ -2,14 +2,104 @@
 #include "core/linkedfile.h"
 
 #include "core/error.h"
+#include "core/importplugins.h"
 #include "core/pyrepr.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QStringDecoder>
 
+#include <algorithm>
+
 namespace feusz {
+
+namespace {
+
+struct ImportCommand {
+    QStringList fixed;
+    QVariantMap defaults; // but those all have
+    QMap<QString, QString> renamed = {};
+};
+
+// Veusz' ImportParams* and Feusz' own
+const QMap<QString, ImportCommand>& importCommands() {
+    const auto s = [](const char* text) { return QString::fromLatin1(text); };
+    const QVariant none, no = false, zero = qlonglong(0), empty = QString();
+    const QString filename = s("filename");
+    const auto matrix = [&](QVariantMap more) {
+        more.insert({{s("datastr"), none},
+                     {s("transpose"), no},
+                     {s("mode"), s("text")},
+                     {s("csvdelimiter"), s(",")},
+                     {s("csvtextdelimiter"), s("\"")},
+                     {s("csvlocale"), s("en_US")}});
+        return more;
+    };
+    static const QMap<QString, ImportCommand> commands{
+        {s("ImportFile"),
+         {{filename, s("descriptor")},
+          {{s("descriptor"), empty},
+           {s("useblocks"), no},
+           {s("datastr"), none},
+           {s("ignoretext"), no},
+           {s("blockfolders"), no}}}},
+        {s("ImportFileCSV"),
+         {{filename},
+          {{s("readrows"), no},
+           {s("delimiter"), s(",")},
+           {s("skipwhitespace"), no},
+           {s("textdelimiter"), s("\"")},
+           {s("headerignore"), zero},
+           {s("rowsignore"), zero},
+           {s("blanksaredata"), no},
+           {s("numericlocale"), s("en_US")},
+           {s("dateformat"), s("YYYY-MM-DD|T|hh:mm:ss")},
+           {s("headermode"), s("multi")},
+           {s("splitcolumn"), empty}},
+          {{s("prefix"), s("dsprefix")}, {s("suffix"), s("dssuffix")}}}},
+        {LinkedFile::excelCommand(),
+         {{filename},
+          {{s("sheet"), empty},
+           {s("readrows"), no},
+           {s("headerignore"), zero},
+           {s("rowsignore"), zero},
+           {s("blanksaredata"), no},
+           {s("headermode"), s("multi")},
+           {s("splitcolumn"), empty}}}},
+        {s("ImportFile2D"),
+         {{filename, s("datasetnames")},
+          matrix({{s("datasetnames"), none},
+                  {s("xrange"), none},
+                  {s("yrange"), none},
+                  {s("invertrows"), no},
+                  {s("invertcols"), no},
+                  {s("gridatedge"), no}})}},
+        {s("ImportFileND"),
+         {{filename, s("dataset")}, matrix({{s("dataset"), none}, {s("shape"), none}})}},
+        {s("ImportFileFITS"),
+         {{filename, s("items")},
+          {{s("items"), none},
+           {s("namemap"), none},
+           {s("slices"), none},
+           {s("twodranges"), none},
+           {s("twod_as_oned"), none},
+           {s("wcsmodes"), none}}}},
+        {s("ImportFileHDF5"),
+         {{filename, s("items")},
+          {{s("items"), none},
+           {s("namemap"), none},
+           {s("slices"), none},
+           {s("twodranges"), none},
+           {s("twod_as_oned"), none},
+           {s("convert_datetime"), none},
+           {s("groupfolders"), no}}}},
+        {s("ImportFilePlugin"), {{s("plugin"), filename}, {{s("plugin"), none}}}}};
+    return commands;
+}
+
+} // namespace
 
 bool pyTruth(const QVariant& v) {
     if (!v.isValid() || v.isNull())
@@ -39,6 +129,83 @@ LinkedFile::LinkedFile(QString command, QStringList fixed, QVariantMap defaults,
                        QMap<QString, QString> renamed)
     : m_command(std::move(command)), m_fixed(std::move(fixed)), m_defaults(std::move(defaults)),
       m_params(std::move(params)), m_renamed(std::move(renamed)) {}
+
+std::shared_ptr<const LinkedFile> LinkedFile::of(const QString& command,
+                                                 const QVariantMap& params) {
+    const auto it = importCommands().constFind(command);
+    if (it == importCommands().constEnd())
+        throw Error(QStringLiteral("'%1' is not a command that imports files").arg(command));
+    QVariantMap defaults = it->defaults;
+    defaults.insert({{QStringLiteral("filename"), QVariant()},
+                     {QStringLiteral("linked"), false},
+                     {QStringLiteral("encoding"), QStringLiteral("utf_8")},
+                     {QStringLiteral("prefix"), QString()},
+                     {QStringLiteral("suffix"), QString()},
+                     {QStringLiteral("tags"), QVariant()},
+                     {QStringLiteral("renames"), QVariant()}});
+    if (command == QLatin1String("ImportFilePlugin")) {
+        const auto& plugins = importPlugins();
+        const QString plugin = params.value(QStringLiteral("plugin")).toString();
+        const auto info = std::find_if(plugins.begin(), plugins.end(),
+                                       [&](const ImportPluginInfo& p) { return p.name == plugin; });
+        for (const auto& [name, value] : params.asKeyValueRange()) {
+            if (defaults.contains(name))
+                continue;
+            QVariant def;
+            // (one that is false or 0 is saved if the plugin's default is not)
+            if (!pyTruth(value) && info != plugins.end())
+                for (const ImportPluginField& field : info->fields)
+                    if (field.name == name)
+                        def = field.defaultValue;
+            defaults[name] = def;
+        }
+    }
+    return std::make_shared<LinkedFile>(command, it->fixed, defaults, params, it->renamed);
+}
+
+std::shared_ptr<const LinkedFile> LinkedFile::withContents(FileContents contents) const {
+    auto out = std::make_shared<LinkedFile>(*this);
+    out->m_contents = std::move(contents);
+    return out;
+}
+
+static LinkedFile::FileContents contentsOf(const QString& filename, bool digest) {
+    LinkedFile::FileContents out;
+    QFile f(filename);
+    // (a device or a pipe has no contents to compare)
+    if (!QFileInfo(filename).isFile() || !f.open(QIODevice::ReadOnly))
+        return out;
+    out.size = f.size();
+    if (digest) {
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        if (hash.addData(&f))
+            out.sha256 = QString::fromLatin1(hash.result().toHex());
+    }
+    return out;
+}
+
+std::shared_ptr<const LinkedFile> LinkedFile::withFileAsItIs() const {
+    return withContents(contentsOf(filename(), true));
+}
+
+LinkedFile::FileState LinkedFile::fileState(bool digest) const {
+    const bool all = digest && !m_contents.sha256.isEmpty();
+    const FileContents now = contentsOf(filename(), all);
+    if (now.size < 0)
+        return FileState::Missing;
+    const bool same = (m_contents.size < 0 || now.size == m_contents.size) &&
+                      (!all || now.sha256 == m_contents.sha256);
+    return same ? FileState::Same : FileState::Changed;
+}
+
+QVariantMap LinkedFile::options() const {
+    QVariantMap out;
+    for (const auto& [par, value] : m_params.asKeyValueRange())
+        if (par != QLatin1String("filename") && par != QLatin1String("linked") &&
+            par != QLatin1String("renames") && (m_fixed.contains(par) || writes(par)))
+            out[par] = value;
+    return out;
+}
 
 std::shared_ptr<const LinkedFile> LinkedFile::keepingValues(const QString& plugin,
                                                             const QString& filename,

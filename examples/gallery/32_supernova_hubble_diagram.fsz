@@ -1,336 +1,733 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T01:23:27.948Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(0)
-ImportFileCSV('32_supernova_hubble_diagram_models.csv', linked=True)
-ImportFileCSV('32_supernova_hubble_diagram.csv', linked=True)
-AddOperation('ground', 'Filter', {'datasets': ['z', 'mu'], 'expr': '(z >= 0.1) & (z < 0.75)', 'invert': False, 'names': {}, 'replaceblanks': False}, update='auto')
-AddOperation('nearby', 'Filter', {'datasets': ['z', 'mu'], 'expr': 'z < 0.1', 'invert': False, 'names': {}, 'replaceblanks': False}, update='auto')
-AddOperation('space', 'Filter', {'datasets': ['z', 'mu'], 'expr': 'z >= 0.75', 'invert': False, 'names': {}, 'replaceblanks': False}, update='auto')
-Set('width', '14cm')
-Set('height', '11cm')
-Set('StyleSheet/Line/width', '0.6pt')
-Set('StyleSheet/Line/color', '#1f2937')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '9pt')
-Set('StyleSheet/Font/color', '#1f2937')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('Background/color', 'white')
-Set('Background/hide', False)
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', 'Distant supernovae are fainter than a universe of matter allows')
-Set('xPos', [0.03])
-Set('yPos', [0.965])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '11pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='subtitle', autoadd=False)
-To('subtitle')
-Set('label', 'Hubble diagram of 314 simulated type Ia supernovae')
-Set('xPos', [0.03])
-Set('yPos', [0.9195454545454546])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('grid', name='grid1', autoadd=False)
-To('grid1')
-Set('rows', 2)
-Set('columns', 1)
-Set('scaleRows', [2.0, 1.15])
-Set('leftMargin', '1.7cm')
-Set('rightMargin', '0.5cm')
-Set('topMargin', '1.6cm')
-Set('bottomMargin', '1.3cm')
-Set('internalMargin', '0.25cm')
-Add('graph', name='diagram', autoadd=False)
-To('diagram')
-Set('leftMargin', '0cm')
-Set('rightMargin', '0cm')
-Set('topMargin', '0cm')
-Set('bottomMargin', '0cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('key', name='key1', autoadd=False)
-To('key1')
-Set('Text/size', '8pt')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Set('horzPosn', 'left')
-Set('vertPosn', 'top')
-To('..')
-Add('xy', name='m_matter_only', autoadd=False)
-To('m_matter_only')
-Set('marker', 'none')
-Set('xData', 'model/z')
-Set('yData', 'model/matter_only')
-Set('key', '100 % matter')
-Set('PlotLine/color', '#6b7280')
-Set('PlotLine/width', '1.5pt')
-Set('PlotLine/style', 'dash-dot')
-To('..')
-Add('xy', name='m_open', autoadd=False)
-To('m_open')
-Set('marker', 'none')
-Set('xData', 'model/z')
-Set('yData', 'model/open')
-Set('key', '30 % matter only')
-Set('PlotLine/color', '#0ea5e9')
-Set('PlotLine/width', '1.5pt')
-Set('PlotLine/style', 'dashed')
-To('..')
-Add('xy', name='m_dark_energy', autoadd=False)
-To('m_dark_energy')
-Set('marker', 'none')
-Set('xData', 'model/z')
-Set('yData', 'model/dark_energy')
-Set('key', '30 % matter, 70 % dark energy')
-Set('PlotLine/color', '#e11d48')
-Set('PlotLine/width', '1.5pt')
-Set('PlotLine/style', 'solid')
-To('..')
-Add('xy', name='sn_space', autoadd=False)
-To('sn_space')
-Set('markerSize', '2.1pt')
-Set('xData', 'space.z')
-Set('yData', 'space.mu')
-Set('key', 'Space telescope')
-Set('errorStyle', 'bar')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', 'white')
-Set('MarkerLine/width', '0.3pt')
-Set('MarkerFill/color', '#f59e0b')
-Set('ErrorBarLine/color', '#f59e0b')
-Set('ErrorBarLine/width', '0.5pt')
-Set('ErrorBarLine/transparency', 55)
-To('..')
-Add('xy', name='sn_ground', autoadd=False)
-To('sn_ground')
-Set('markerSize', '2.1pt')
-Set('xData', 'ground.z')
-Set('yData', 'ground.mu')
-Set('key', 'Ground-based')
-Set('errorStyle', 'bar')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', 'white')
-Set('MarkerLine/width', '0.3pt')
-Set('MarkerFill/color', '#4f46e5')
-Set('ErrorBarLine/color', '#4f46e5')
-Set('ErrorBarLine/width', '0.5pt')
-Set('ErrorBarLine/transparency', 55)
-To('..')
-Add('xy', name='sn_nearby', autoadd=False)
-To('sn_nearby')
-Set('markerSize', '2.1pt')
-Set('xData', 'nearby.z')
-Set('yData', 'nearby.mu')
-Set('key', 'Nearby')
-Set('errorStyle', 'bar')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', 'white')
-Set('MarkerLine/width', '0.3pt')
-Set('MarkerFill/color', '#0d9488')
-Set('ErrorBarLine/color', '#0d9488')
-Set('ErrorBarLine/width', '0.5pt')
-Set('ErrorBarLine/transparency', 55)
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', '')
-Set('min', 0.01)
-Set('max', 2.0)
-Set('log', True)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('TickLabels/hide', True)
-Set('TickLabels/format', '%g')
-Set('MajorTicks/length', '3.5pt')
-Set('MajorTicks/manualTicks', [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0])
-Set('MinorTicks/hide', True)
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Distance modulus (mag)')
-Set('min', 32.5)
-Set('max', 47.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-To('..')
-To('..')
-Add('graph', name='difference', autoadd=False)
-To('difference')
-Set('leftMargin', '0cm')
-Set('rightMargin', '0cm')
-Set('topMargin', '0cm')
-Set('bottomMargin', '0cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('xy', name='m_matter_only', autoadd=False)
-To('m_matter_only')
-Set('marker', 'none')
-Set('xData', 'model/z')
-Set('yData', 'model.matter_only - model.open')
-Set('PlotLine/color', '#6b7280')
-Set('PlotLine/width', '1.5pt')
-Set('PlotLine/style', 'dash-dot')
-To('..')
-Add('xy', name='m_open', autoadd=False)
-To('m_open')
-Set('marker', 'none')
-Set('xData', 'model/z')
-Set('yData', 'model.open - model.open')
-Set('PlotLine/color', '#0ea5e9')
-Set('PlotLine/width', '1.5pt')
-Set('PlotLine/style', 'dashed')
-To('..')
-Add('xy', name='m_dark_energy', autoadd=False)
-To('m_dark_energy')
-Set('marker', 'none')
-Set('xData', 'model/z')
-Set('yData', 'model.dark_energy - model.open')
-Set('PlotLine/color', '#e11d48')
-Set('PlotLine/width', '1.5pt')
-Set('PlotLine/style', 'solid')
-To('..')
-Add('xy', name='sn_space', autoadd=False)
-To('sn_space')
-Set('markerSize', '2.1pt')
-Set('xData', 'space.z')
-Set('yData', 'space.mu - interp(space.z, model.z, model.open)')
-Set('errorStyle', 'bar')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', 'white')
-Set('MarkerLine/width', '0.3pt')
-Set('MarkerFill/color', '#f59e0b')
-Set('ErrorBarLine/color', '#f59e0b')
-Set('ErrorBarLine/width', '0.5pt')
-Set('ErrorBarLine/transparency', 55)
-To('..')
-Add('xy', name='sn_ground', autoadd=False)
-To('sn_ground')
-Set('markerSize', '2.1pt')
-Set('xData', 'ground.z')
-Set('yData', 'ground.mu - interp(ground.z, model.z, model.open)')
-Set('errorStyle', 'bar')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', 'white')
-Set('MarkerLine/width', '0.3pt')
-Set('MarkerFill/color', '#4f46e5')
-Set('ErrorBarLine/color', '#4f46e5')
-Set('ErrorBarLine/width', '0.5pt')
-Set('ErrorBarLine/transparency', 55)
-To('..')
-Add('xy', name='sn_nearby', autoadd=False)
-To('sn_nearby')
-Set('markerSize', '2.1pt')
-Set('xData', 'nearby.z')
-Set('yData', 'nearby.mu - interp(nearby.z, model.z, model.open)')
-Set('errorStyle', 'bar')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', 'white')
-Set('MarkerLine/width', '0.3pt')
-Set('MarkerFill/color', '#0d9488')
-Set('ErrorBarLine/color', '#0d9488')
-Set('ErrorBarLine/width', '0.5pt')
-Set('ErrorBarLine/transparency', 55)
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Redshift')
-Set('min', 0.01)
-Set('max', 2.0)
-Set('log', True)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('TickLabels/format', '%g')
-Set('MajorTicks/length', '3.5pt')
-Set('MajorTicks/manualTicks', [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0])
-Set('MinorTicks/hide', True)
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Δ from empty model')
-Set('min', -1.15)
-Set('max', 0.85)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MajorTicks/number', 4)
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-To('..')
-To('..')
-To('..')
-Add('binding', name='matter_only_color', autoadd=False)
-To('matter_only_color')
-Set('values', '#6b7280')
-Set('targets', ('../grid1/diagram/m_matter_only/PlotLine/color', '../grid1/difference/m_matter_only/PlotLine/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='open_color', autoadd=False)
-To('open_color')
-Set('values', '#0ea5e9')
-Set('targets', ('../grid1/diagram/m_open/PlotLine/color', '../grid1/difference/m_open/PlotLine/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='dark_energy_color', autoadd=False)
-To('dark_energy_color')
-Set('values', '#e11d48')
-Set('targets', ('../grid1/diagram/m_dark_energy/PlotLine/color', '../grid1/difference/m_dark_energy/PlotLine/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='nearby_color', autoadd=False)
-To('nearby_color')
-Set('values', '#0d9488')
-Set('targets', ('../grid1/diagram/sn_nearby/MarkerFill/color', '../grid1/diagram/sn_nearby/ErrorBarLine/color', '../grid1/difference/sn_nearby/MarkerFill/color', '../grid1/difference/sn_nearby/ErrorBarLine/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='ground_color', autoadd=False)
-To('ground_color')
-Set('values', '#4f46e5')
-Set('targets', ('../grid1/diagram/sn_ground/MarkerFill/color', '../grid1/diagram/sn_ground/ErrorBarLine/color', '../grid1/difference/sn_ground/MarkerFill/color', '../grid1/difference/sn_ground/ErrorBarLine/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='space_color', autoadd=False)
-To('space_color')
-Set('values', '#f59e0b')
-Set('targets', ('../grid1/diagram/sn_space/MarkerFill/color', '../grid1/diagram/sn_space/ErrorBarLine/color', '../grid1/difference/sn_space/MarkerFill/color', '../grid1/difference/sn_space/ErrorBarLine/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'compat': 0,
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '32_supernova_hubble_diagram.csv',
+        size=9350,
+        sha256='bda8433088882878f14e3b1c26a4d23698cda3d5656012cbeae7d18e47903470',
+    ),
+    items={
+        'model': Folder(
+            source=File(
+                'csv',
+                '32_supernova_hubble_diagram_models.csv',
+                size=5299,
+                sha256='08ee0585ff164d4613bc9f2cbb233b980e20e89fa196e05f47fe290f89255ad7',
+            ),
+            items={
+                'z': Column(
+                    [0.01, 0.0103388, 0.0106892, 0.0110514, 0.0114258, 0.011813, 0.0122133,
+                        0.0126271, 0.0130549, 0.0134973, 0.0139546, 0.0144275, 0.0149164, 0.0154218,
+                        0.0159443, 0.0164846, 0.0170432, 0.0176207, 0.0182177, 0.018835, 0.0194732,
+                        0.0201331, 0.0208152, 0.0215206, 0.0222498, 0.0230037, 0.0237831, 0.024589,
+                        0.0254222, 0.0262836, 0.0271742, 0.028095, 0.0290469, 0.0300312, 0.0310488,
+                        0.0321008, 0.0331885, 0.0343131, 0.0354758, 0.0366778, 0.0379206, 0.0392055,
+                        0.040534, 0.0419074, 0.0433274, 0.0447956, 0.0463134, 0.0478827, 0.0495052,
+                        0.0511826, 0.0529169, 0.0547099, 0.0565637, 0.0584804, 0.0604619, 0.0625106,
+                        0.0646287, 0.0668186, 0.0690827, 0.0714235, 0.0738437, 0.0763458, 0.0789327,
+                        0.0816073, 0.0843725, 0.0872314, 0.0901871, 0.093243, 0.0964025, 0.099669,
+                        0.103046, 0.106538, 0.110148, 0.11388, 0.117739, 0.121728, 0.125853,
+                        0.130117, 0.134526, 0.139085, 0.143797, 0.14867, 0.153707, 0.158916, 0.1643,
+                        0.169868, 0.175623, 0.181574, 0.187727, 0.194088, 0.200664, 0.207463,
+                        0.214493, 0.221761, 0.229275, 0.237044, 0.245076, 0.25338, 0.261966,
+                        0.270842, 0.28002, 0.289508, 0.299318, 0.30946, 0.319946, 0.330787,
+                        0.341995, 0.353583, 0.365564, 0.377951, 0.390758, 0.403998, 0.417687,
+                        0.43184, 0.446473, 0.461601, 0.477242, 0.493413, 0.510132, 0.527417,
+                        0.545289, 0.563765, 0.582868, 0.602618, 0.623037, 0.644148, 0.665975,
+                        0.688541, 0.711871, 0.735993, 0.760931, 0.786715, 0.813372, 0.840932,
+                        0.869426, 0.898886, 0.929344, 0.960834, 0.993391, 1.02705, 1.06185, 1.09783,
+                        1.13503, 1.17349, 1.21325, 1.25436, 1.29687, 1.34081, 1.38624, 1.43321,
+                        1.48178, 1.53199, 1.5839, 1.63757, 1.69305, 1.75042, 1.80973, 1.87105,
+                        1.93445, 2],
+                    origin='model/z',
+                ),
+                'dark_energy': Column(
+                    [33.1753, 33.2482, 33.3212, 33.3941, 33.4671, 33.5401, 33.6131, 33.6862,
+                        33.7592, 33.8323, 33.9055, 33.9786, 34.0518, 34.1249, 34.1982, 34.2714,
+                        34.3447, 34.418, 34.4913, 34.5647, 34.6381, 34.7115, 34.785, 34.8585,
+                        34.9321, 35.0057, 35.0793, 35.153, 35.2267, 35.3004, 35.3742, 35.4481,
+                        35.522, 35.5959, 35.6699, 35.744, 35.8181, 35.8922, 35.9664, 36.0407,
+                        36.1151, 36.1895, 36.2639, 36.3385, 36.4131, 36.4877, 36.5625, 36.6373,
+                        36.7122, 36.7872, 36.8623, 36.9374, 37.0126, 37.088, 37.1634, 37.2389,
+                        37.3145, 37.3902, 37.466, 37.5419, 37.618, 37.6941, 37.7703, 37.8467,
+                        37.9232, 37.9998, 38.0765, 38.1534, 38.2304, 38.3075, 38.3848, 38.4622,
+                        38.5398, 38.6175, 38.6953, 38.7733, 38.8515, 38.9298, 39.0083, 39.087,
+                        39.1658, 39.2448, 39.324, 39.4034, 39.4829, 39.5627, 39.6426, 39.7227,
+                        39.8031, 39.8836, 39.9643, 40.0453, 40.1264, 40.2078, 40.2893, 40.3711,
+                        40.4531, 40.5353, 40.6178, 40.7004, 40.7833, 40.8664, 40.9498, 41.0333,
+                        41.1171, 41.2011, 41.2854, 41.3698, 41.4545, 41.5395, 41.6246, 41.71,
+                        41.7955, 41.8813, 41.9674, 42.0536, 42.14, 42.2267, 42.3135, 42.4005,
+                        42.4877, 42.5751, 42.6627, 42.7505, 42.8384, 42.9265, 43.0147, 43.1031,
+                        43.1916, 43.2802, 43.369, 43.4579, 43.5468, 43.6359, 43.7251, 43.8143,
+                        43.9036, 43.993, 44.0824, 44.1719, 44.2614, 44.3509, 44.4405, 44.53,
+                        44.6196, 44.7091, 44.7986, 44.8881, 44.9775, 45.0669, 45.1563, 45.2456,
+                        45.3348, 45.424, 45.5131, 45.6021, 45.691, 45.7798, 45.8686, 45.9572],
+                    origin='model/dark_energy',
+                ),
+                'open': Column(
+                    [33.1678, 33.2405, 33.3132, 33.3858, 33.4586, 33.5313, 33.604, 33.6767,
+                        33.7495, 33.8222, 33.895, 33.9678, 34.0406, 34.1134, 34.1863, 34.2591,
+                        34.332, 34.4049, 34.4778, 34.5507, 34.6236, 34.6966, 34.7696, 34.8426,
+                        34.9156, 34.9887, 35.0617, 35.1348, 35.2079, 35.2811, 35.3542, 35.4274,
+                        35.5006, 35.5739, 35.6472, 35.7205, 35.7938, 35.8672, 35.9406, 36.014,
+                        36.0875, 36.161, 36.2346, 36.3082, 36.3818, 36.4555, 36.5292, 36.6029,
+                        36.6768, 36.7506, 36.8245, 36.8985, 36.9725, 37.0465, 37.1206, 37.1948,
+                        37.269, 37.3433, 37.4177, 37.4921, 37.5666, 37.6411, 37.7157, 37.7904,
+                        37.8652, 37.94, 38.0149, 38.0899, 38.165, 38.2402, 38.3155, 38.3908,
+                        38.4663, 38.5418, 38.6174, 38.6932, 38.769, 38.845, 38.9211, 38.9973,
+                        39.0735, 39.15, 39.2265, 39.3032, 39.38, 39.4569, 39.534, 39.6112, 39.6886,
+                        39.7661, 39.8437, 39.9215, 39.9995, 40.0776, 40.1559, 40.2344, 40.3131,
+                        40.3919, 40.4709, 40.5501, 40.6295, 40.7091, 40.7889, 40.8688, 40.949,
+                        41.0294, 41.1101, 41.1909, 41.272, 41.3533, 41.4348, 41.5166, 41.5986,
+                        41.6808, 41.7633, 41.8461, 41.9291, 42.0124, 42.0959, 42.1797, 42.2638,
+                        42.3481, 42.4328, 42.5177, 42.6028, 42.6883, 42.7741, 42.8601, 42.9465,
+                        43.0331, 43.12, 43.2073, 43.2948, 43.3826, 43.4707, 43.5592, 43.6479,
+                        43.7369, 43.8262, 43.9159, 44.0058, 44.096, 44.1865, 44.2774, 44.3685,
+                        44.4599, 44.5516, 44.6435, 44.7358, 44.8283, 44.9211, 45.0142, 45.1076,
+                        45.2012, 45.295, 45.3891, 45.4835, 45.5781, 45.6729, 45.768],
+                    origin='model/open',
+                ),
+                'matter_only': Column(
+                    [33.164, 33.2365, 33.3091, 33.3816, 33.4542, 33.5268, 33.5993, 33.6719,
+                        33.7445, 33.8171, 33.8897, 33.9623, 34.0349, 34.1076, 34.1802, 34.2529,
+                        34.3255, 34.3982, 34.4709, 34.5435, 34.6162, 34.689, 34.7617, 34.8344,
+                        34.9072, 34.9799, 35.0527, 35.1255, 35.1983, 35.2711, 35.3439, 35.4167,
+                        35.4896, 35.5625, 35.6354, 35.7083, 35.7812, 35.8542, 35.9271, 36.0001,
+                        36.0731, 36.1461, 36.2192, 36.2922, 36.3653, 36.4384, 36.5116, 36.5847,
+                        36.6579, 36.7312, 36.8044, 36.8777, 36.951, 37.0243, 37.0977, 37.171,
+                        37.2445, 37.3179, 37.3914, 37.4649, 37.5385, 37.6121, 37.6857, 37.7594,
+                        37.8331, 37.9069, 37.9807, 38.0546, 38.1284, 38.2024, 38.2764, 38.3504,
+                        38.4245, 38.4986, 38.5728, 38.647, 38.7213, 38.7957, 38.8701, 38.9446,
+                        39.0191, 39.0937, 39.1683, 39.243, 39.3178, 39.3927, 39.4676, 39.5426,
+                        39.6176, 39.6928, 39.768, 39.8433, 39.9186, 39.9941, 40.0696, 40.1452,
+                        40.2209, 40.2966, 40.3725, 40.4484, 40.5244, 40.6006, 40.6768, 40.7531,
+                        40.8295, 40.906, 40.9825, 41.0592, 41.136, 41.2129, 41.2898, 41.3669,
+                        41.4441, 41.5214, 41.5987, 41.6762, 41.7538, 41.8315, 41.9093, 41.9872,
+                        42.0652, 42.1433, 42.2215, 42.2998, 42.3782, 42.4567, 42.5354, 42.6141,
+                        42.6929, 42.7718, 42.8509, 42.93, 43.0092, 43.0885, 43.168, 43.2475,
+                        43.3271, 43.4068, 43.4866, 43.5665, 43.6464, 43.7265, 43.8066, 43.8868,
+                        43.9671, 44.0475, 44.1279, 44.2085, 44.289, 44.3697, 44.4504, 44.5312,
+                        44.612, 44.6929, 44.7739, 44.8549, 44.9359, 45.017, 45.0981, 45.1793],
+                    origin='model/matter_only',
+                ),
+            },
+        ),
+        'z': Column(
+            [0.012633, 0.0135, 0.014187, 0.014259, 0.015307, 0.015334, 0.015519, 0.015636,
+                0.015934, 0.016356, 0.016856, 0.017633, 0.018186, 0.018578, 0.019067, 0.019657,
+                0.019799, 0.02022, 0.020286, 0.020591, 0.0206, 0.020831, 0.021718, 0.023734,
+                0.024222, 0.024659, 0.024701, 0.024932, 0.025013, 0.025027, 0.025941, 0.029464,
+                0.029802, 0.03099, 0.031184, 0.031598, 0.033773, 0.033933, 0.034129, 0.037266,
+                0.037936, 0.037991, 0.03916, 0.041375, 0.044155, 0.0459, 0.046449, 0.048102,
+                0.048435, 0.048618, 0.050919, 0.051631, 0.052929, 0.053714, 0.056046, 0.057234,
+                0.05761, 0.060646, 0.062548, 0.062868, 0.063967, 0.064116, 0.06429, 0.066399,
+                0.068325, 0.06884, 0.069464, 0.070285, 0.071158, 0.072228, 0.074693, 0.077096,
+                0.07761, 0.079666, 0.083191, 0.085092, 0.089014, 0.089078, 0.08931, 0.090916,
+                0.093571, 0.095166, 0.09811, 0.1008, 0.10497, 0.10628, 0.10751, 0.10851, 0.10858,
+                0.11372, 0.11383, 0.11597, 0.11621, 0.11764, 0.11843, 0.11891, 0.13712, 0.14498,
+                0.15444, 0.16169, 0.1653, 0.17308, 0.18076, 0.18779, 0.18821, 0.19428, 0.19497,
+                0.20055, 0.20295, 0.20381, 0.21198, 0.21305, 0.21763, 0.21827, 0.22174, 0.23129,
+                0.23321, 0.23805, 0.2387, 0.23886, 0.24019, 0.24366, 0.24679, 0.24849, 0.25758,
+                0.26553, 0.26574, 0.27073, 0.27763, 0.28321, 0.28561, 0.28627, 0.28925, 0.29593,
+                0.29609, 0.31578, 0.32252, 0.32674, 0.333, 0.3355, 0.33781, 0.33826, 0.3399,
+                0.34361, 0.3442, 0.34719, 0.3496, 0.3578, 0.36032, 0.36633, 0.36755, 0.37209,
+                0.3729, 0.37366, 0.37508, 0.37557, 0.38079, 0.38322, 0.38372, 0.39032, 0.39062,
+                0.39099, 0.40393, 0.40408, 0.40506, 0.40969, 0.41059, 0.41582, 0.42477, 0.43616,
+                0.43652, 0.43654, 0.43737, 0.43958, 0.44101, 0.44663, 0.44664, 0.44917, 0.45107,
+                0.45815, 0.45882, 0.46141, 0.46613, 0.46942, 0.47537, 0.47542, 0.47585, 0.47611,
+                0.4768, 0.4799, 0.48272, 0.48306, 0.48832, 0.49269, 0.49272, 0.49365, 0.49373,
+                0.49405, 0.49544, 0.50009, 0.5042, 0.50769, 0.51181, 0.51279, 0.52013, 0.52672,
+                0.53051, 0.53128, 0.53306, 0.53741, 0.54703, 0.54801, 0.55043, 0.55645, 0.56165,
+                0.56204, 0.56462, 0.56574, 0.56646, 0.56771, 0.56824, 0.56839, 0.5684, 0.5686,
+                0.56867, 0.57592, 0.57849, 0.58031, 0.58817, 0.59272, 0.59466, 0.59921, 0.60323,
+                0.60454, 0.61667, 0.61888, 0.62074, 0.6208, 0.63572, 0.63748, 0.63834, 0.64187,
+                0.64874, 0.65014, 0.66146, 0.66551, 0.66763, 0.66921, 0.6741, 0.6744, 0.68948,
+                0.69311, 0.6965, 0.70038, 0.70651, 0.70946, 0.71094, 0.7134, 0.7135, 0.71456,
+                0.71684, 0.71785, 0.7193, 0.71935, 0.72071, 0.72479, 0.72582, 0.73133, 0.73623,
+                0.73662, 0.73753, 0.74369, 0.745, 0.74572, 0.74863, 0.75229, 0.75585, 0.75634,
+                0.75771, 0.763, 0.77371, 0.77537, 0.79205, 0.79986, 0.82234, 0.8255, 0.86838,
+                0.89128, 0.90639, 0.90827, 0.99409, 0.99696, 1.0452, 1.0593, 1.0847, 1.1154, 1.1438,
+                1.1589, 1.1682, 1.1911, 1.2729, 1.292, 1.297, 1.3218, 1.3605, 1.3721, 1.3998,
+                1.4155, 1.4464, 1.4809, 1.4926, 1.5478, 1.5632, 1.5942],
+            origin='z',
+        ),
+        'mu': Column(
+            [33.719, 33.797, 33.804, 33.991, 34.192, 33.857, 34.259, 34.366, 34.245, 34.322,
+                34.681, 34.556, 34.375, 34.532, 34.576, 34.636, 34.376, 34.809, 34.655, 34.784,
+                34.748, 34.888, 34.843, 34.982, 35.197, 35.352, 35.113, 35.381, 35.222, 35.127,
+                35.438, 35.458, 35.719, 35.593, 35.734, 35.557, 35.731, 36.038, 35.9, 36.08, 36.051,
+                36.178, 36.008, 36.152, 36.432, 36.453, 36.456, 36.636, 36.645, 36.642, 36.975,
+                36.947, 37.005, 36.892, 36.912, 36.844, 37.001, 36.93, 37.148, 37.337, 37.481,
+                37.439, 37.197, 37.431, 37.354, 37.583, 37.467, 37.598, 37.95, 37.708, 37.941,
+                37.737, 37.68, 37.995, 38.142, 37.866, 38.057, 37.811, 38.027, 38.194, 38.152,
+                38.119, 38.059, 38.387, 38.549, 38.531, 38.517, 38.347, 38.735, 38.607, 38.594,
+                38.746, 38.404, 38.684, 38.691, 38.766, 39.28, 39.262, 39.108, 39.404, 39.527,
+                39.629, 39.541, 39.557, 39.894, 39.942, 39.892, 39.699, 40.201, 39.659, 40.055,
+                40.365, 40.136, 40.201, 40.036, 40.505, 40.165, 40.412, 40.405, 40.213, 40.525,
+                40.237, 40.379, 40.483, 40.51, 40.717, 40.791, 40.657, 40.679, 40.731, 40.776,
+                40.979, 40.826, 40.972, 40.91, 40.979, 41.263, 40.992, 41.219, 41.471, 41.113,
+                41.248, 41.015, 41.225, 41.046, 41.278, 41.268, 41.423, 41.621, 41.498, 41.571,
+                41.491, 41.466, 41.403, 41.263, 41.535, 41.799, 41.641, 41.51, 41.858, 41.544,
+                41.545, 41.514, 41.535, 41.675, 42.037, 41.717, 41.643, 41.742, 41.874, 41.596,
+                41.932, 42.038, 41.976, 42.043, 41.723, 41.708, 42.192, 42.148, 41.821, 42.074,
+                42.056, 42.171, 42.126, 42.043, 42.165, 42.162, 42.126, 41.847, 41.682, 42.031,
+                41.875, 42.235, 42.333, 42.259, 42.173, 42.241, 42.453, 42.096, 42.39, 42.396,
+                42.35, 42.563, 42.214, 42.537, 42.222, 42.304, 42.241, 42.494, 42.31, 42.505,
+                42.326, 42.712, 42.836, 42.599, 42.858, 42.666, 42.896, 42.608, 42.357, 42.816,
+                42.575, 42.452, 42.475, 42.363, 42.607, 42.43, 42.906, 42.817, 42.383, 42.435,
+                42.654, 42.405, 42.743, 42.805, 42.671, 42.74, 42.923, 43.142, 43.186, 42.909,
+                43.091, 42.817, 43.032, 42.809, 43.145, 42.802, 42.861, 43.045, 43.137, 42.856,
+                43.02, 43.156, 43.185, 43.041, 43.202, 43.134, 43.478, 43.305, 42.955, 42.872,
+                43.234, 43.43, 43.253, 43.363, 43.145, 43.025, 43.42, 43.3, 43.408, 43.022, 43.338,
+                43.199, 43.442, 43.227, 43.235, 43.256, 43.578, 43.362, 43.258, 43.235, 43.196,
+                43.767, 43.172, 43.432, 43.692, 43.941, 43.762, 44.004, 43.987, 44.302, 44.102,
+                44.59, 44.297, 44.634, 44.19, 44.668, 44.27, 44.208, 44.672, 44.574, 44.884, 44.601,
+                45.207, 44.937, 44.7, 45.048, 45.245, 44.932, 45.272, 45.655, 45.501, 45.309, 45.22],
+            error=[0.10804, 0.15759, 0.10374, 0.15729, 0.12105, 0.1447, 0.10127, 0.12793, 0.14178,
+                0.13884, 0.14956, 0.11044, 0.12535, 0.13812, 0.10306, 0.15152, 0.12636, 0.11618,
+                0.11477, 0.1405, 0.10431, 0.11613, 0.11976, 0.11717, 0.14553, 0.13727, 0.15597,
+                0.1438, 0.11942, 0.12121, 0.10921, 0.11662, 0.13836, 0.14603, 0.11994, 0.12287,
+                0.15054, 0.15988, 0.10747, 0.10688, 0.14821, 0.1324, 0.12824, 0.14091, 0.14871,
+                0.1074, 0.16096, 0.16085, 0.12839, 0.13158, 0.1199, 0.13886, 0.11601, 0.13584,
+                0.15818, 0.13438, 0.15366, 0.115, 0.15739, 0.11179, 0.11725, 0.1477, 0.12262,
+                0.11178, 0.10999, 0.15242, 0.10605, 0.1083, 0.16171, 0.15198, 0.12745, 0.11694,
+                0.15746, 0.15284, 0.14593, 0.13778, 0.13775, 0.16491, 0.13759, 0.11141, 0.11104,
+                0.14239, 0.15083, 0.14475, 0.15192, 0.12509, 0.12979, 0.12352, 0.12996, 0.12396,
+                0.15802, 0.11699, 0.12061, 0.15108, 0.13217, 0.1288, 0.16807, 0.16378, 0.12395,
+                0.12064, 0.14111, 0.14656, 0.13346, 0.14863, 0.15387, 0.16248, 0.12818, 0.15274,
+                0.11769, 0.11816, 0.11816, 0.1219, 0.16214, 0.13753, 0.14509, 0.14324, 0.12875,
+                0.11941, 0.12762, 0.16822, 0.13713, 0.14229, 0.13314, 0.16187, 0.16017, 0.14162,
+                0.14898, 0.1427, 0.15383, 0.15544, 0.15464, 0.17413, 0.17726, 0.1238, 0.14351,
+                0.12453, 0.14506, 0.17106, 0.16408, 0.15753, 0.12882, 0.17236, 0.16054, 0.14221,
+                0.17121, 0.12665, 0.13572, 0.17239, 0.12798, 0.13357, 0.15583, 0.16865, 0.16146,
+                0.12837, 0.14274, 0.16866, 0.14756, 0.13848, 0.127, 0.14308, 0.18319, 0.13034,
+                0.16146, 0.18287, 0.17039, 0.14554, 0.16766, 0.13627, 0.15967, 0.14632, 0.1831,
+                0.18252, 0.17633, 0.1533, 0.17869, 0.19006, 0.15343, 0.16295, 0.14132, 0.13857,
+                0.17533, 0.13592, 0.16871, 0.13968, 0.17342, 0.17849, 0.18976, 0.15672, 0.15675,
+                0.15757, 0.17614, 0.18108, 0.14113, 0.15397, 0.1378, 0.14865, 0.17859, 0.19079,
+                0.1935, 0.1391, 0.15941, 0.18788, 0.16611, 0.15687, 0.18335, 0.18873, 0.14589,
+                0.16822, 0.14615, 0.14843, 0.17013, 0.15353, 0.18683, 0.16088, 0.15019, 0.1771,
+                0.15524, 0.14359, 0.1996, 0.1508, 0.14766, 0.16862, 0.14003, 0.18716, 0.14432,
+                0.14269, 0.19846, 0.17163, 0.1969, 0.19532, 0.18567, 0.14372, 0.18085, 0.14622,
+                0.14381, 0.19399, 0.16186, 0.18829, 0.17629, 0.19167, 0.18307, 0.2033, 0.1739,
+                0.1967, 0.19561, 0.18179, 0.17711, 0.17266, 0.18595, 0.15896, 0.17462, 0.18734,
+                0.1672, 0.16203, 0.15584, 0.19793, 0.20231, 0.19998, 0.19234, 0.1863, 0.15365,
+                0.20309, 0.17876, 0.19155, 0.15771, 0.19548, 0.15962, 0.2087, 0.19417, 0.1834,
+                0.19082, 0.16585, 0.18209, 0.15737, 0.16918, 0.16979, 0.16282, 0.17791, 0.15683,
+                0.15496, 0.17412, 0.21376, 0.19907, 0.18165, 0.16953, 0.16508, 0.18578, 0.20159,
+                0.21301, 0.19133, 0.2207, 0.21847, 0.22414, 0.19407, 0.20395, 0.1877, 0.21514,
+                0.18366, 0.20995, 0.19319, 0.21777, 0.20131, 0.19088, 0.21783, 0.22093, 0.22851,
+                0.20546, 0.22898, 0.21923, 0.20855, 0.22909, 0.24836, 0.2276, 0.2544],
+            origin='mu',
+        ),
+        'survey': Column(
+            ['nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby', 'nearby',
+                'nearby', 'nearby', 'nearby', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground',
+                'ground', 'ground', 'ground', 'space', 'space', 'space', 'space', 'space', 'space',
+                'space', 'space', 'space', 'space', 'space', 'space', 'space', 'space', 'space',
+                'space', 'space', 'space', 'space', 'space', 'space', 'space', 'space', 'space',
+                'space', 'space', 'space', 'space', 'space', 'space', 'space', 'space', 'space',
+                'space', 'space', 'space', 'space', 'space', 'space'],
+            origin='survey',
+        ),
+        'ground': Folder(
+            source=Operation(
+                'Filter',
+                {
+                    'datasets': ['z', 'mu'],
+                    'expr': '(z >= 0.1) & (z < 0.75)',
+                    'invert': False,
+                    'names': {},
+                    'replaceblanks': False,
+                },
+                update='auto',
+            ),
+        ),
+        'nearby': Folder(
+            source=Operation(
+                'Filter',
+                {
+                    'datasets': ['z', 'mu'],
+                    'expr': 'z < 0.1',
+                    'invert': False,
+                    'names': {},
+                    'replaceblanks': False,
+                },
+                update='auto',
+            ),
+        ),
+        'space': Folder(
+            source=Operation(
+                'Filter',
+                {
+                    'datasets': ['z', 'mu'],
+                    'expr': 'z >= 0.75',
+                    'invert': False,
+                    'names': {},
+                    'replaceblanks': False,
+                },
+                update='auto',
+            ),
+        ),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'width': '14cm',
+        'height': '11cm',
+        'StyleSheet': {
+            'Line': {'width': '0.6pt', 'color': '#1f2937'},
+            'Font': {'font': 'Arial', 'size': '9pt', 'color': '#1f2937'},
+            'axis-function': {'autoRange': 'next-tick'},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'Background': {'color': 'white', 'hide': False}},
+            items={
+                'title': Widget(
+                    'label',
+                    {
+                        'label': 'Distant supernovae are fainter than a universe of matter allows',
+                        'xPos': [0.03],
+                        'yPos': [0.965],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '11pt', 'color': '#1f2937', 'bold': True},
+                    },
+                ),
+                'subtitle': Widget(
+                    'label',
+                    {
+                        'label': 'Hubble diagram of 314 simulated type Ia supernovae',
+                        'xPos': [0.03],
+                        'yPos': [0.9195454545454546],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '8.5pt', 'color': '#6b7280'},
+                    },
+                ),
+                'grid1': Widget(
+                    'grid',
+                    {
+                        'rows': 2,
+                        'columns': 1,
+                        'scaleRows': [2.0, 1.15],
+                        'leftMargin': '1.7cm',
+                        'rightMargin': '0.5cm',
+                        'topMargin': '1.6cm',
+                        'bottomMargin': '1.3cm',
+                        'internalMargin': '0.25cm',
+                    },
+                    items={
+                        'diagram': Widget(
+                            'graph',
+                            {
+                                'leftMargin': '0cm',
+                                'rightMargin': '0cm',
+                                'topMargin': '0cm',
+                                'bottomMargin': '0cm',
+                                'Background': {'hide': True},
+                                'Border': {'hide': True},
+                            },
+                            items={
+                                'key1': Widget(
+                                    'key',
+                                    {
+                                        'Text': {'size': '8pt'},
+                                        'Background': {'hide': True},
+                                        'Border': {'hide': True},
+                                        'horzPosn': 'left',
+                                        'vertPosn': 'top',
+                                    },
+                                ),
+                                'm_matter_only': Widget(
+                                    'xy',
+                                    {
+                                        'marker': 'none',
+                                        'xData': 'model/z',
+                                        'yData': 'model/matter_only',
+                                        'key': '100 % matter',
+                                        'PlotLine': {
+                                            'color': '#6b7280',
+                                            'width': '1.5pt',
+                                            'style': 'dash-dot',
+                                        },
+                                    },
+                                ),
+                                'm_open': Widget(
+                                    'xy',
+                                    {
+                                        'marker': 'none',
+                                        'xData': 'model/z',
+                                        'yData': 'model/open',
+                                        'key': '30 % matter only',
+                                        'PlotLine': {
+                                            'color': '#0ea5e9',
+                                            'width': '1.5pt',
+                                            'style': 'dashed',
+                                        },
+                                    },
+                                ),
+                                'm_dark_energy': Widget(
+                                    'xy',
+                                    {
+                                        'marker': 'none',
+                                        'xData': 'model/z',
+                                        'yData': 'model/dark_energy',
+                                        'key': '30 % matter, 70 % dark energy',
+                                        'PlotLine': {
+                                            'color': '#e11d48',
+                                            'width': '1.5pt',
+                                            'style': 'solid',
+                                        },
+                                    },
+                                ),
+                                'sn_space': Widget(
+                                    'xy',
+                                    {
+                                        'markerSize': '2.1pt',
+                                        'xData': 'space.z',
+                                        'yData': 'space.mu',
+                                        'key': 'Space telescope',
+                                        'errorStyle': 'bar',
+                                        'PlotLine': {'hide': True},
+                                        'MarkerLine': {'color': 'white', 'width': '0.3pt'},
+                                        'MarkerFill': {'color': '#f59e0b'},
+                                        'ErrorBarLine': {
+                                            'color': '#f59e0b',
+                                            'width': '0.5pt',
+                                            'transparency': 55,
+                                        },
+                                    },
+                                ),
+                                'sn_ground': Widget(
+                                    'xy',
+                                    {
+                                        'markerSize': '2.1pt',
+                                        'xData': 'ground.z',
+                                        'yData': 'ground.mu',
+                                        'key': 'Ground-based',
+                                        'errorStyle': 'bar',
+                                        'PlotLine': {'hide': True},
+                                        'MarkerLine': {'color': 'white', 'width': '0.3pt'},
+                                        'MarkerFill': {'color': '#4f46e5'},
+                                        'ErrorBarLine': {
+                                            'color': '#4f46e5',
+                                            'width': '0.5pt',
+                                            'transparency': 55,
+                                        },
+                                    },
+                                ),
+                                'sn_nearby': Widget(
+                                    'xy',
+                                    {
+                                        'markerSize': '2.1pt',
+                                        'xData': 'nearby.z',
+                                        'yData': 'nearby.mu',
+                                        'key': 'Nearby',
+                                        'errorStyle': 'bar',
+                                        'PlotLine': {'hide': True},
+                                        'MarkerLine': {'color': 'white', 'width': '0.3pt'},
+                                        'MarkerFill': {'color': '#0d9488'},
+                                        'ErrorBarLine': {
+                                            'color': '#0d9488',
+                                            'width': '0.5pt',
+                                            'transparency': 55,
+                                        },
+                                    },
+                                ),
+                                'x': Widget(
+                                    'axis',
+                                    {
+                                        'label': '',
+                                        'min': 0.01,
+                                        'max': 2.0,
+                                        'log': True,
+                                        'autoMirror': False,
+                                        'outerticks': True,
+                                        'direction': 'horizontal',
+                                        'TickLabels': {
+                                            'color': '#1f2937',
+                                            'hide': True,
+                                            'format': '%g',
+                                        },
+                                        'MajorTicks': {
+                                            'length': '3.5pt',
+                                            'manualTicks': [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0],
+                                        },
+                                        'MinorTicks': {'hide': True, 'length': '2pt'},
+                                        'GridLines': {
+                                            'color': '#e5e7eb',
+                                            'width': '0.5pt',
+                                            'style': 'solid',
+                                            'hide': True,
+                                        },
+                                    },
+                                ),
+                                'y': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Distance modulus (mag)',
+                                        'min': 32.5,
+                                        'max': 47.0,
+                                        'autoMirror': False,
+                                        'outerticks': True,
+                                        'direction': 'vertical',
+                                        'TickLabels': {'color': '#1f2937'},
+                                        'MajorTicks': {'length': '3.5pt'},
+                                        'MinorTicks': {'length': '2pt'},
+                                        'GridLines': {
+                                            'color': '#e5e7eb',
+                                            'width': '0.5pt',
+                                            'style': 'solid',
+                                            'hide': False,
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                        'difference': Widget(
+                            'graph',
+                            {
+                                'leftMargin': '0cm',
+                                'rightMargin': '0cm',
+                                'topMargin': '0cm',
+                                'bottomMargin': '0cm',
+                                'Background': {'hide': True},
+                                'Border': {'hide': True},
+                            },
+                            items={
+                                'm_matter_only': Widget(
+                                    'xy',
+                                    {
+                                        'marker': 'none',
+                                        'xData': 'model/z',
+                                        'yData': 'model.matter_only - model.open',
+                                        'PlotLine': {
+                                            'color': '#6b7280',
+                                            'width': '1.5pt',
+                                            'style': 'dash-dot',
+                                        },
+                                    },
+                                ),
+                                'm_open': Widget(
+                                    'xy',
+                                    {
+                                        'marker': 'none',
+                                        'xData': 'model/z',
+                                        'yData': 'model.open - model.open',
+                                        'PlotLine': {
+                                            'color': '#0ea5e9',
+                                            'width': '1.5pt',
+                                            'style': 'dashed',
+                                        },
+                                    },
+                                ),
+                                'm_dark_energy': Widget(
+                                    'xy',
+                                    {
+                                        'marker': 'none',
+                                        'xData': 'model/z',
+                                        'yData': 'model.dark_energy - model.open',
+                                        'PlotLine': {
+                                            'color': '#e11d48',
+                                            'width': '1.5pt',
+                                            'style': 'solid',
+                                        },
+                                    },
+                                ),
+                                'sn_space': Widget(
+                                    'xy',
+                                    {
+                                        'markerSize': '2.1pt',
+                                        'xData': 'space.z',
+                                        'yData': 'space.mu - interp(space.z, model.z, model.open)',
+                                        'errorStyle': 'bar',
+                                        'PlotLine': {'hide': True},
+                                        'MarkerLine': {'color': 'white', 'width': '0.3pt'},
+                                        'MarkerFill': {'color': '#f59e0b'},
+                                        'ErrorBarLine': {
+                                            'color': '#f59e0b',
+                                            'width': '0.5pt',
+                                            'transparency': 55,
+                                        },
+                                    },
+                                ),
+                                'sn_ground': Widget(
+                                    'xy',
+                                    {
+                                        'markerSize': '2.1pt',
+                                        'xData': 'ground.z',
+                                        'yData': 'ground.mu - interp(ground.z, model.z, model.open)',
+                                        'errorStyle': 'bar',
+                                        'PlotLine': {'hide': True},
+                                        'MarkerLine': {'color': 'white', 'width': '0.3pt'},
+                                        'MarkerFill': {'color': '#4f46e5'},
+                                        'ErrorBarLine': {
+                                            'color': '#4f46e5',
+                                            'width': '0.5pt',
+                                            'transparency': 55,
+                                        },
+                                    },
+                                ),
+                                'sn_nearby': Widget(
+                                    'xy',
+                                    {
+                                        'markerSize': '2.1pt',
+                                        'xData': 'nearby.z',
+                                        'yData': 'nearby.mu - interp(nearby.z, model.z, model.open)',
+                                        'errorStyle': 'bar',
+                                        'PlotLine': {'hide': True},
+                                        'MarkerLine': {'color': 'white', 'width': '0.3pt'},
+                                        'MarkerFill': {'color': '#0d9488'},
+                                        'ErrorBarLine': {
+                                            'color': '#0d9488',
+                                            'width': '0.5pt',
+                                            'transparency': 55,
+                                        },
+                                    },
+                                ),
+                                'x': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Redshift',
+                                        'min': 0.01,
+                                        'max': 2.0,
+                                        'log': True,
+                                        'autoMirror': False,
+                                        'outerticks': True,
+                                        'direction': 'horizontal',
+                                        'TickLabels': {'color': '#1f2937', 'format': '%g'},
+                                        'MajorTicks': {
+                                            'length': '3.5pt',
+                                            'manualTicks': [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0],
+                                        },
+                                        'MinorTicks': {'hide': True, 'length': '2pt'},
+                                        'GridLines': {
+                                            'color': '#e5e7eb',
+                                            'width': '0.5pt',
+                                            'style': 'solid',
+                                            'hide': True,
+                                        },
+                                    },
+                                ),
+                                'y': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Δ from empty model',
+                                        'min': -1.15,
+                                        'max': 0.85,
+                                        'autoMirror': False,
+                                        'outerticks': True,
+                                        'direction': 'vertical',
+                                        'TickLabels': {'color': '#1f2937'},
+                                        'MajorTicks': {'length': '3.5pt', 'number': 4},
+                                        'MinorTicks': {'length': '2pt'},
+                                        'GridLines': {
+                                            'color': '#e5e7eb',
+                                            'width': '0.5pt',
+                                            'style': 'solid',
+                                            'hide': False,
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                    },
+                ),
+                'matter_only_color': Widget(
+                    'binding',
+                    {
+                        'values': '#6b7280',
+                        'targets': ('../grid1/diagram/m_matter_only/PlotLine/color', '../grid1/difference/m_matter_only/PlotLine/color'),
+                        'onShort': 'cycle',
+                    },
+                ),
+                'open_color': Widget(
+                    'binding',
+                    {
+                        'values': '#0ea5e9',
+                        'targets': ('../grid1/diagram/m_open/PlotLine/color', '../grid1/difference/m_open/PlotLine/color'),
+                        'onShort': 'cycle',
+                    },
+                ),
+                'dark_energy_color': Widget(
+                    'binding',
+                    {
+                        'values': '#e11d48',
+                        'targets': ('../grid1/diagram/m_dark_energy/PlotLine/color', '../grid1/difference/m_dark_energy/PlotLine/color'),
+                        'onShort': 'cycle',
+                    },
+                ),
+                'nearby_color': Widget(
+                    'binding',
+                    {
+                        'values': '#0d9488',
+                        'targets': ('../grid1/diagram/sn_nearby/MarkerFill/color', '../grid1/diagram/sn_nearby/ErrorBarLine/color', '../grid1/difference/sn_nearby/MarkerFill/color', '../grid1/difference/sn_nearby/ErrorBarLine/color'),
+                        'onShort': 'cycle',
+                    },
+                ),
+                'ground_color': Widget(
+                    'binding',
+                    {
+                        'values': '#4f46e5',
+                        'targets': ('../grid1/diagram/sn_ground/MarkerFill/color', '../grid1/diagram/sn_ground/ErrorBarLine/color', '../grid1/difference/sn_ground/MarkerFill/color', '../grid1/difference/sn_ground/ErrorBarLine/color'),
+                        'onShort': 'cycle',
+                    },
+                ),
+                'space_color': Widget(
+                    'binding',
+                    {
+                        'values': '#f59e0b',
+                        'targets': ('../grid1/diagram/sn_space/MarkerFill/color', '../grid1/diagram/sn_space/ErrorBarLine/color', '../grid1/difference/sn_space/MarkerFill/color', '../grid1/difference/sn_space/ErrorBarLine/color'),
+                        'onShort': 'cycle',
+                    },
+                ),
+            },
+        ),
+    },
+)

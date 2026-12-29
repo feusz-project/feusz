@@ -1,278 +1,509 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T01:22:28.526Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(0)
-ImportFileCSV('50_morphometrics_raincloud.csv', linked=True)
-Set('width', '14cm')
-Set('height', '11cm')
-Set('StyleSheet/Line/width', '0.6pt')
-Set('StyleSheet/Line/color', '#1f2937')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '9pt')
-Set('StyleSheet/Font/color', '#1f2937')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('Background/color', 'white')
-Set('Background/hide', False)
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', 'Bill length in three populations of a bird')
-Set('xPos', [0.03])
-Set('yPos', [0.965])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '11pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='subtitle', autoadd=False)
-To('subtitle')
-Set('label', 'Simulated birds: every measurement, its box plot and its distribution')
-Set('xPos', [0.03])
-Set('yPos', [0.9195454545454546])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('graph', name='graph1', autoadd=False)
-To('graph1')
-Set('leftMargin', '2.2cm')
-Set('rightMargin', '0.6cm')
-Set('topMargin', '1.8cm')
-Set('bottomMargin', '1.3cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('label', name='alpine_n', autoadd=False)
-To('alpine_n')
-Set('label', '\\italic{n} = 68')
-Set('xPos', [-0.02])
-Set('yPos', [0.1285714285714286])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('margin', '0pt')
-Set('Text/size', '8pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('label', name='alpine_name', autoadd=False)
-To('alpine_name')
-Set('label', 'Alpine')
-Set('xPos', [-0.02])
-Set('yPos', [0.17142857142857146])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('margin', '0pt')
-Set('Text/size', '10pt')
-Set('Text/color', '#7c3aed')
-Set('Text/bold', True)
-To('..')
-Add('boxplot', name='alpine_box', autoadd=False)
-To('alpine_box')
-Set('values', ('alpine',))
-Set('posn', '1.04')
-Set('direction', 'horizontal')
-Set('fillfraction', 0.13)
-Set('outliersmarker', 'none')
-Set('meanmarker', 'none')
-Set('Fill/color', 'white')
-Set('Border/color', '#7c3aed')
-Set('Border/width', '1.3pt')
-Set('Whisker/color', '#7c3aed')
-Set('Whisker/width', '1.3pt')
-To('..')
-Add('xy', name='alpine_rain', autoadd=False)
-To('alpine_rain')
-Set('markerSize', '1.5pt')
-Set('xData', 'alpine')
-Set('yData', '0.8 + 0.09*alpine_jitter')
-Set('PlotLine/hide', True)
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#7c3aed')
-Set('MarkerFill/transparency', 40)
-To('..')
-Add('xy', name='alpine_cloud', autoadd=False)
-To('alpine_cloud')
-Set('marker', 'none')
-Set('xData', 'length')
-Set('yData', '1.17 + 3.6*alpine_density')
-Set('PlotLine/color', '#7c3aed')
-Set('PlotLine/width', '1.2pt')
-Set('FillBelow/toData', '1.17 + 0*length')
-Set('FillBelow/color', '#7c3aed')
-Set('FillBelow/hide', False)
-Set('FillBelow/transparency', 55)
-To('..')
-Add('label', name='coastal_n', autoadd=False)
-To('coastal_n')
-Set('label', '\\italic{n} = 123')
-Set('xPos', [-0.02])
-Set('yPos', [0.41428571428571426])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('margin', '0pt')
-Set('Text/size', '8pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('label', name='coastal_name', autoadd=False)
-To('coastal_name')
-Set('label', 'Coastal')
-Set('xPos', [-0.02])
-Set('yPos', [0.45714285714285713])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('margin', '0pt')
-Set('Text/size', '10pt')
-Set('Text/color', '#0d9488')
-Set('Text/bold', True)
-To('..')
-Add('boxplot', name='coastal_box', autoadd=False)
-To('coastal_box')
-Set('values', ('coastal',))
-Set('posn', '2.04')
-Set('direction', 'horizontal')
-Set('fillfraction', 0.13)
-Set('outliersmarker', 'none')
-Set('meanmarker', 'none')
-Set('Fill/color', 'white')
-Set('Border/color', '#0d9488')
-Set('Border/width', '1.3pt')
-Set('Whisker/color', '#0d9488')
-Set('Whisker/width', '1.3pt')
-To('..')
-Add('xy', name='coastal_rain', autoadd=False)
-To('coastal_rain')
-Set('markerSize', '1.5pt')
-Set('xData', 'coastal')
-Set('yData', '1.8 + 0.09*coastal_jitter')
-Set('PlotLine/hide', True)
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#0d9488')
-Set('MarkerFill/transparency', 40)
-To('..')
-Add('xy', name='coastal_cloud', autoadd=False)
-To('coastal_cloud')
-Set('marker', 'none')
-Set('xData', 'length')
-Set('yData', '2.17 + 3.6*coastal_density')
-Set('PlotLine/color', '#0d9488')
-Set('PlotLine/width', '1.2pt')
-Set('FillBelow/toData', '2.17 + 0*length')
-Set('FillBelow/color', '#0d9488')
-Set('FillBelow/hide', False)
-Set('FillBelow/transparency', 55)
-To('..')
-Add('label', name='lowland_n', autoadd=False)
-To('lowland_n')
-Set('label', '\\italic{n} = 151')
-Set('xPos', [-0.02])
-Set('yPos', [0.7])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('margin', '0pt')
-Set('Text/size', '8pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('label', name='lowland_name', autoadd=False)
-To('lowland_name')
-Set('label', 'Lowland')
-Set('xPos', [-0.02])
-Set('yPos', [0.7428571428571428])
-Set('positioning', 'relative')
-Set('alignHorz', 'right')
-Set('margin', '0pt')
-Set('Text/size', '10pt')
-Set('Text/color', '#f59e0b')
-Set('Text/bold', True)
-To('..')
-Add('boxplot', name='lowland_box', autoadd=False)
-To('lowland_box')
-Set('values', ('lowland',))
-Set('posn', '3.04')
-Set('direction', 'horizontal')
-Set('fillfraction', 0.13)
-Set('outliersmarker', 'none')
-Set('meanmarker', 'none')
-Set('Fill/color', 'white')
-Set('Border/color', '#f59e0b')
-Set('Border/width', '1.3pt')
-Set('Whisker/color', '#f59e0b')
-Set('Whisker/width', '1.3pt')
-To('..')
-Add('xy', name='lowland_rain', autoadd=False)
-To('lowland_rain')
-Set('markerSize', '1.5pt')
-Set('xData', 'lowland')
-Set('yData', '2.8 + 0.09*lowland_jitter')
-Set('PlotLine/hide', True)
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#f59e0b')
-Set('MarkerFill/transparency', 40)
-To('..')
-Add('xy', name='lowland_cloud', autoadd=False)
-To('lowland_cloud')
-Set('marker', 'none')
-Set('xData', 'length')
-Set('yData', '3.17 + 3.6*lowland_density')
-Set('PlotLine/color', '#f59e0b')
-Set('PlotLine/width', '1.2pt')
-Set('FillBelow/toData', '3.17 + 0*length')
-Set('FillBelow/color', '#f59e0b')
-Set('FillBelow/hide', False)
-Set('FillBelow/transparency', 55)
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Bill length (mm)')
-Set('min', 28.0)
-Set('max', 64.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('hide', True)
-Set('label', '')
-Set('min', 0.45)
-Set('max', 3.95)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('binding', name='lowland_color', autoadd=False)
-To('lowland_color')
-Set('values', '#f59e0b')
-Set('targets', ('../lowland_cloud/PlotLine/color', '../lowland_cloud/FillBelow/color', '../lowland_box/Border/color', '../lowland_box/Whisker/color', '../lowland_rain/MarkerFill/color', '../lowland_name/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='coastal_color', autoadd=False)
-To('coastal_color')
-Set('values', '#0d9488')
-Set('targets', ('../coastal_cloud/PlotLine/color', '../coastal_cloud/FillBelow/color', '../coastal_box/Border/color', '../coastal_box/Whisker/color', '../coastal_rain/MarkerFill/color', '../coastal_name/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='alpine_color', autoadd=False)
-To('alpine_color')
-Set('values', '#7c3aed')
-Set('targets', ('../alpine_cloud/PlotLine/color', '../alpine_cloud/FillBelow/color', '../alpine_box/Border/color', '../alpine_box/Whisker/color', '../alpine_rain/MarkerFill/color', '../alpine_name/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'compat': 0,
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '50_morphometrics_raincloud.csv',
+        size=10608,
+        sha256='b030ba45de4c6b21174a189179af210439b03ea69e26d6db5ea824b1a83ce275',
+    ),
+    items={
+        'lowland': Column(
+            [36.553, 39.331, 38.534, 38.455, 39.541, 40.431, 39.193, 39.164, 35.743, 40.203,
+                37.854, 41.274, 42.114, 34.455, 42.157, 36.929, 36.002, 38.096, 39.478, 41.323,
+                46.038, 34.895, 37.747, 39.678, 37.316, 34.23, 38.108, 38.63, 39.721, 37.681, 42.21,
+                39.269, 40.765, 36.023, 32.066, 40.729, 39.641, 40.519, 39.1, 37.915, 38.087,
+                41.374, 36.78, 37.998, 38.657, 39.596, 44.464, 37.371, 45.3, 39.156, 38.795, 37.606,
+                41.131, 43.12, 36.437, 38.488, 38.104, 37.336, 36.179, 39.896, 40.727, 39.556,
+                37.458, 39.386, 41.333, 39.984, 41.383, 38.328, 40.941, 40.549, 37.324, 38.48,
+                37.062, 39.201, 38.421, 38.99, 38.761, 37.319, 40.116, 35.907, 38.801, 32.827,
+                36.148, 40.59, 38.131, 39.481, 36.291, 34.809, 35.94, 38.701, 37.656, 43.257,
+                43.603, 40.95, 36.586, 39.053, 37.53, 37.326, 37.871, 38.766, 38.002, 38.569,
+                33.943, 37.291, 40.435, 40.104, 35.322, 39.341, 38.803, 35.431, 39.002, 39.85,
+                38.561, 43.153, 37.136, 39.26, 39.869, 39.879, 37.437, 39.973, 39.464, 44.684,
+                42.087, 38.619, 42.203, 36.238, 39.356, 42.86, 33.865, 41.432, 40.028, 37.07,
+                40.885, 35.584, 41.078, 38.642, 41.258, 35.671, 40.207, 40.821, 36.101, 42.866,
+                35.767, 44.229, 43.907, 36.58, 43.022, 39.592, 39.648, 39.635, 34.195],
+            origin='lowland',
+        ),
+        'length': Column(
+            [28, 28.25, 28.5, 28.75, 29, 29.25, 29.5, 29.75, 30, 30.25, 30.5, 30.75, 31, 31.25,
+                31.5, 31.75, 32, 32.25, 32.5, 32.75, 33, 33.25, 33.5, 33.75, 34, 34.25, 34.5, 34.75,
+                35, 35.25, 35.5, 35.75, 36, 36.25, 36.5, 36.75, 37, 37.25, 37.5, 37.75, 38, 38.25,
+                38.5, 38.75, 39, 39.25, 39.5, 39.75, 40, 40.25, 40.5, 40.75, 41, 41.25, 41.5, 41.75,
+                42, 42.25, 42.5, 42.75, 43, 43.25, 43.5, 43.75, 44, 44.25, 44.5, 44.75, 45, 45.25,
+                45.5, 45.75, 46, 46.25, 46.5, 46.75, 47, 47.25, 47.5, 47.75, 48, 48.25, 48.5, 48.75,
+                49, 49.25, 49.5, 49.75, 50, 50.25, 50.5, 50.75, 51, 51.25, 51.5, 51.75, 52, 52.25,
+                52.5, 52.75, 53, 53.25, 53.5, 53.75, 54, 54.25, 54.5, 54.75, 55, 55.25, 55.5, 55.75,
+                56, 56.25, 56.5, 56.75, 57, 57.25, 57.5, 57.75, 58, 58.25, 58.5, 58.75, 59, 59.25,
+                59.5, 59.75, 60, 60.25, 60.5, 60.75, 61, 61.25, 61.5, 61.75, 62, 62.25, 62.5, 62.75,
+                63, 63.25, 63.5, 63.75, 64],
+            origin='length',
+        ),
+        'lowland_density': Column(
+            [1.4593e-06, 3.5977e-06, 8.3948e-06, 1.8545e-05, 3.8801e-05, 7.693e-05, 0.00014462,
+                0.000258, 0.00043722, 0.00070479, 0.0010826, 0.0015883, 0.0022326, 0.0030185,
+                0.0039448, 0.0050121, 0.0062317, 0.0076305, 0.0092529, 0.011155, 0.013396, 0.01603,
+                0.019098, 0.02264, 0.026693, 0.0313, 0.036501, 0.04232, 0.048745, 0.055716,
+                0.063129, 0.070865, 0.078818, 0.086918, 0.095145, 0.1035, 0.11198, 0.12055, 0.12906,
+                0.13731, 0.14499, 0.1517, 0.15703, 0.16055, 0.16189, 0.16084, 0.15734, 0.15153,
+                0.14373, 0.13438, 0.12398, 0.11302, 0.10197, 0.091228, 0.081106, 0.071852, 0.063622,
+                0.056471, 0.05036, 0.045165, 0.04071, 0.036807, 0.033285, 0.030022, 0.02694,
+                0.024007, 0.021218, 0.018582, 0.016111, 0.013815, 0.011698, 0.0097611, 0.0080039,
+                0.0064281, 0.0050374, 0.0038366, 0.0028286, 0.0020112, 0.0013745, 0.00090011,
+                0.00056342, 0.00033638, 0.00019122, 0.00010335, 5.3044e-05, 2.5831e-05, 1.1926e-05,
+                5.2171e-06, 2.1613e-06, 8.4761e-07, 3.1457e-07, 1.1045e-07, 3.6685e-08, 1.1523e-08,
+                3.4223e-09, 9.6102e-10, 2.5512e-10, 6.4022e-11, 1.5186e-11, 3.4047e-12, 7.2145e-13,
+                1.4448e-13, 2.7344e-14, 4.8906e-15, 8.2661e-16, 1.3203e-16, 1.9927e-17, 2.8422e-18,
+                3.8305e-19, 4.8783e-20, 5.8706e-21, 6.6756e-22, 7.1729e-23, 7.2827e-24, 6.9868e-25,
+                6.3336e-26, 5.4252e-27, 4.391e-28, 3.3582e-29, 2.4267e-30, 1.657e-31, 1.0691e-32,
+                6.5175e-34, 3.7543e-35, 2.0435e-36, 1.0509e-37, 5.1071e-39, 2.3451e-40, 1.0175e-41,
+                4.1711e-43, 1.6158e-44, 5.914e-46, 2.0453e-47, 6.6838e-49, 2.0638e-50, 6.0213e-52,
+                1.66e-53, 4.324e-55, 1.0643e-56, 2.4751e-58, 5.439e-60, 1.1293e-61, 2.2157e-63,
+                4.1075e-65, 7.1949e-67],
+            origin='lowland_density',
+        ),
+        'lowland_jitter': Column(
+            [0.0073179, 0.27877, 0.33461, 0.73532, -0.99829, 0.95162, -0.91781, 0.82901, 0.56863,
+                -0.70119, 0.81307, -0.35706, -0.78355, -0.65719, -0.9345, 0.0061249, -0.70188,
+                -0.16581, -0.18258, -0.68194, -0.69281, 0.16099, -0.90278, 0.14279, 0.4925, 0.3553,
+                -0.22305, -0.93917, -0.77033, -0.60984, -0.40489, -0.83266, -0.58879, -0.19947,
+                0.080399, 0.89508, -0.45274, -0.7721, 0.0553, 0.3339, -0.081614, 0.039041, 0.81886,
+                -0.21434, 0.68408, -0.50915, 0.53004, -0.30117, 0.13725, 0.36781, -0.078388,
+                -0.93465, 0.66042, -0.94791, 0.1538, -0.35358, -0.10096, 0.2275, -0.4467, -0.66345,
+                -0.49981, 0.12853, -0.91168, 0.066801, -0.65887, -0.80215, -0.67108, 0.91799, 0.419,
+                -0.82195, 0.21322, 0.98442, 0.54672, 0.39929, -0.097828, 0.55074, -0.83965,
+                -0.81543, 0.24232, 0.027323, -0.43563, -0.17756, 0.7263, 0.0082928, 0.46403,
+                -0.78267, -0.51698, 0.66864, 0.16288, -0.90143, 0.1588, 0.76276, -0.70149,
+                0.0022602, -0.54837, -0.29364, -0.12238, -0.88476, 0.37743, 0.82332, 0.9243,
+                0.93337, -0.014685, 0.54861, 0.68855, 0.33072, -0.84728, -0.60959, -0.57295,
+                0.23039, 0.46173, -0.1261, 0.51046, 0.85128, 0.1882, 0.61826, -0.16491, 0.84103,
+                0.13391, -0.58711, 0.97864, -0.088769, -0.87666, 0.16495, -0.82293, 0.93076,
+                0.35571, 0.26035, 0.55088, 0.93229, 0.62222, 0.80654, 0.27287, -0.40753, 0.48069,
+                -0.71418, 0.97397, -0.4725, -0.31207, -0.066265, -0.097195, 0.85786, -0.25437,
+                0.21209, -0.21915, 0.97292, 0.64248, -0.32088, 0.70487, -0.20113, 0.38262],
+            origin='lowland_jitter',
+        ),
+        'coastal': Column(
+            [54.649, 56.27, 57.579, 54.181, 54.477, 57.018, 55.665, 57.3, 54.779, 54.434, 56.869,
+                57.364, 54.058, 55.33, 56.78, 54.159, 53.072, 54.369, 55.757, 57.116, 51.276,
+                50.087, 47.137, 47.35, 55.905, 44.556, 46.038, 50.385, 48.794, 50.781, 42.416,
+                44.395, 47.644, 43.719, 53.544, 46.071, 44.919, 47.09, 48.994, 52.822, 48.886,
+                46.584, 49.334, 49.815, 47.263, 52.902, 46.678, 43.829, 49.953, 50.079, 42.21,
+                48.242, 43.34, 46.291, 46.834, 45.5, 48.258, 47.338, 46.029, 46.679, 49.189, 46.094,
+                47.777, 48.811, 50.324, 41.53, 49.454, 42.707, 49.772, 50.564, 50.587, 48.219,
+                44.252, 47.902, 45.443, 51.418, 49.604, 50.473, 47.607, 43.947, 48.594, 48.687,
+                53.352, 49.612, 49.446, 44.038, 46.614, 43.379, 55.342, 55.705, 50.415, 51.174,
+                48.706, 48.416, 43.726, 49.488, 46.451, 51.968, 48.636, 48.68, 50.017, 48.609,
+                46.785, 47.114, 44.295, 48.239, 46.056, 48.112, 47.015, 49.025, 48.927, 48.188,
+                49.097, 44.859, 50.143, 42.755, 49.326, 50.014, 51.202, 48.871, 50.177, 44.198,
+                49.131],
+            origin='coastal',
+        ),
+        'coastal_density': Column(
+            [2.7113e-39, 5.6666e-38, 1.1191e-36, 2.0883e-35, 3.6821e-34, 6.1345e-33, 9.6573e-32,
+                1.4365e-30, 2.0191e-29, 2.6817e-28, 3.3653e-27, 3.9907e-26, 4.4715e-25, 4.7344e-24,
+                4.7366e-23, 4.4779e-22, 4.0002e-21, 3.3768e-20, 2.6937e-19, 2.0305e-18, 1.4464e-17,
+                9.7371e-17, 6.1946e-16, 3.7244e-15, 2.1163e-14, 1.1366e-13, 5.7694e-13, 2.7683e-12,
+                1.2557e-11, 5.3846e-11, 2.1831e-10, 8.3701e-10, 3.0349e-09, 1.0409e-08, 3.3778e-08,
+                1.0373e-07, 3.0155e-07, 8.3012e-07, 2.1649e-06, 5.3516e-06, 1.2546e-05, 2.7914e-05,
+                5.8987e-05, 0.0001185, 0.00022656, 0.00041274, 0.0007174, 0.0011916, 0.0018946,
+                0.0028892, 0.0042343, 0.0059782, 0.0081512, 0.010763, 0.0138, 0.017233, 0.021011,
+                0.025068, 0.029313, 0.033619, 0.037825, 0.04174, 0.045173, 0.047978, 0.05011,
+                0.051664, 0.052882, 0.054113, 0.055736, 0.058068, 0.061281, 0.065363, 0.070142,
+                0.075353, 0.080731, 0.086091, 0.091366, 0.096584, 0.10181, 0.10703, 0.11214,
+                0.11683, 0.1207, 0.12328, 0.12415, 0.12299, 0.11969, 0.11428, 0.10699, 0.098206,
+                0.088395, 0.078111, 0.067932, 0.058409, 0.050024, 0.043137, 0.037962, 0.034551,
+                0.032806, 0.032501, 0.033327, 0.034927, 0.03694, 0.039033, 0.04093, 0.04243,
+                0.043419, 0.043866, 0.043813, 0.043348, 0.042568, 0.041553, 0.040338, 0.038897,
+                0.037158, 0.03502, 0.032399, 0.029265, 0.025673, 0.02177, 0.017769, 0.013913,
+                0.010422, 0.0074528, 0.0050787, 0.0032938, 0.0020309, 0.0011896, 0.00066155,
+                0.00034908, 0.00017472, 8.2916e-05, 3.7301e-05, 1.5902e-05, 6.4238e-06, 2.4582e-06,
+                8.91e-07, 3.0584e-07, 9.9409e-08, 3.0592e-08, 8.9121e-09, 2.4576e-09, 6.4143e-10,
+                1.5843e-10, 3.7032e-11],
+            origin='coastal_density',
+        ),
+        'coastal_jitter': Column(
+            [-0.48063, -0.35131, 0.28459, -0.2692, 0.59024, -0.56198, -0.69136, 0.88899, 0.41935,
+                0.43687, 0.032727, -0.21249, -0.53556, -0.96618, -0.60811, 0.22664, 0.62115,
+                0.19708, -0.90319, 0.84508, -0.45619, 0.96122, 0.20558, 0.92332, -0.3688, 0.56823,
+                -0.23096, -0.61801, -0.43555, 0.91519, 0.16826, -0.90347, -0.19752, 0.39645,
+                0.42458, 0.35843, 0.067327, 0.18496, -0.5578, 0.60181, -0.71981, -0.17845, 0.18215,
+                -0.90273, 0.44799, 0.091935, -0.53124, -0.1429, 0.72221, 0.12482, -0.22286,
+                -0.00076138, -0.81011, 0.65158, -0.69813, 0.72605, -0.61072, 0.72177, -0.63049,
+                0.7878, 0.90983, -0.59351, -0.70663, -0.23515, 0.51259, 0.80519, -0.83929, 0.71816,
+                -0.38826, -0.99814, 0.61472, 0.42251, -0.28411, -0.78141, -0.90474, 0.75837,
+                -0.8959, 0.47905, 0.81465, 0.59352, -0.49347, 0.46363, -0.69402, -0.37821, -0.5593,
+                0.84924, -0.25573, -0.39256, -0.4485, -0.30135, -0.36132, -0.34377, 0.68158,
+                0.024909, 0.79775, -0.77406, 0.87419, -0.84392, -0.50149, -0.37153, -0.73074,
+                0.18078, -0.08925, -0.38453, 0.22582, -0.65913, 0.52333, 0.093577, 0.38329, 0.36678,
+                -0.57845, -0.34473, -0.21631, 0.024359, -0.53154, 0.37755, -0.74829, -0.81795,
+                -0.45459, -0.25105, -0.87511, 0.2933, 0.76194],
+            origin='coastal_jitter',
+        ),
+        'alpine': Column(
+            [48.939, 52.069, 51.797, 45.31, 48.488, 46.074, 53.062, 54.622, 51.912, 45.759,
+                49.458, 45.402, 54.978, 49.078, 51.05, 49.16, 55.028, 47.121, 55.612, 52.097,
+                48.944, 48.205, 54.691, 50.184, 52.189, 50.319, 54.569, 51.068, 52.244, 52.223,
+                56.469, 52.404, 45.492, 58.355, 53.593, 49.52, 49.423, 55.059, 51.259, 50.731,
+                42.553, 51.926, 50.406, 57.44, 50.829, 49.101, 52.117, 53.53, 52.682, 51.85, 53.663,
+                46.932, 47.139, 53.23, 53.223, 50.963, 44.196, 47.435, 40.218, 59.465, 52.976,
+                54.048, 51.477, 47.457, 53.424, 48.464, 50.714, 46.106],
+            origin='alpine',
+        ),
+        'alpine_density': Column(
+            [2.2184e-32, 3.4431e-31, 5.0492e-30, 6.9965e-29, 9.1604e-28, 1.1333e-26, 1.3247e-25,
+                1.4632e-24, 1.5271e-23, 1.5059e-22, 1.4032e-21, 1.2354e-20, 1.0278e-19, 8.0789e-19,
+                6.0006e-18, 4.2112e-17, 2.7926e-16, 1.7498e-15, 1.036e-14, 5.7954e-14, 3.0634e-13,
+                1.53e-12, 7.2207e-12, 3.2199e-11, 1.3567e-10, 5.4013e-10, 2.0319e-09, 7.2224e-09,
+                2.4257e-08, 7.698e-08, 2.3083e-07, 6.5404e-07, 1.751e-06, 4.4294e-06, 1.0588e-05,
+                2.3913e-05, 5.1032e-05, 0.00010291, 0.00019609, 0.00035309, 0.00060082, 0.00096622,
+                0.0014688, 0.002111, 0.0028699, 0.0036934, 0.0045049, 0.0052187, 0.0057614,
+                0.0060943, 0.0062279, 0.0062207, 0.0061636, 0.0061518, 0.0062582, 0.006516,
+                0.0069205, 0.0074462, 0.008076, 0.0088266, 0.009764, 0.010999, 0.012668, 0.014898,
+                0.017767, 0.021278, 0.025332, 0.029735, 0.034226, 0.038522, 0.042379, 0.045643,
+                0.048278, 0.050366, 0.052079, 0.053641, 0.055286, 0.057221, 0.059599, 0.062488,
+                0.065855, 0.069561, 0.073394, 0.077128, 0.080598, 0.08377, 0.086753, 0.089775,
+                0.093092, 0.096896, 0.10123, 0.10595, 0.11073, 0.11513, 0.11867, 0.12092, 0.12157,
+                0.12051, 0.11779, 0.11365, 0.10843, 0.10251, 0.096242, 0.089888, 0.083589, 0.077371,
+                0.071179, 0.06493, 0.058575, 0.052147, 0.045776, 0.039672, 0.03407, 0.029178,
+                0.025124, 0.021937, 0.01955, 0.017829, 0.016606, 0.015711, 0.014993, 0.01433,
+                0.013632, 0.012833, 0.011897, 0.010808, 0.0095769, 0.0082387, 0.0068512, 0.0054857,
+                0.0042143, 0.003097, 0.0021717, 0.0014501, 0.00092049, 0.00055473, 0.00031706,
+                0.00017172, 8.808e-05, 4.2762e-05, 1.9643e-05, 8.535e-06, 3.5069e-06, 1.3624e-06,
+                5.0036e-07],
+            origin='alpine_density',
+        ),
+        'alpine_jitter': Column(
+            [0.73609, 0.93912, -0.86914, 0.48463, 0.39705, 0.53699, 0.61686, 0.48698, -0.74185,
+                0.27455, 0.8814, 0.31878, 0.14505, -0.58226, 0.94339, -0.12818, 0.26279, 0.47175,
+                -0.37712, 0.54803, 0.12587, 0.85151, -0.59338, -0.74457, 0.96814, -0.73602,
+                -0.38245, 0.79792, -0.82384, 0.47679, 0.65444, 0.98514, 0.6726, -0.28662, -0.4324,
+                -0.84697, 0.18441, 0.12621, 0.67179, -0.42025, -0.62901, -0.94687, -0.32747,
+                -0.66419, -0.16014, -0.38795, 0.22725, 0.45031, -0.10114, 0.36126, 0.80296,
+                -0.73426, 0.02257, 0.062294, -0.74966, -0.32975, -0.67029, -0.45157, -0.70257,
+                0.11639, 0.78374, 0.11573, 0.7063, 0.43193, 0.18344, 0.17298, 0.26654, 0.47589],
+            origin='alpine_jitter',
+        ),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'width': '14cm',
+        'height': '11cm',
+        'StyleSheet': {
+            'Line': {'width': '0.6pt', 'color': '#1f2937'},
+            'Font': {'font': 'Arial', 'size': '9pt', 'color': '#1f2937'},
+            'axis-function': {'autoRange': 'next-tick'},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'Background': {'color': 'white', 'hide': False}},
+            items={
+                'title': Widget(
+                    'label',
+                    {
+                        'label': 'Bill length in three populations of a bird',
+                        'xPos': [0.03],
+                        'yPos': [0.965],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '11pt', 'color': '#1f2937', 'bold': True},
+                    },
+                ),
+                'subtitle': Widget(
+                    'label',
+                    {
+                        'label': 'Simulated birds: every measurement, its box plot and its distribution',
+                        'xPos': [0.03],
+                        'yPos': [0.9195454545454546],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '8.5pt', 'color': '#6b7280'},
+                    },
+                ),
+                'graph1': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '2.2cm',
+                        'rightMargin': '0.6cm',
+                        'topMargin': '1.8cm',
+                        'bottomMargin': '1.3cm',
+                        'Background': {'hide': True},
+                        'Border': {'hide': True},
+                    },
+                    items={
+                        'alpine_n': Widget(
+                            'label',
+                            {
+                                'label': '\\italic{n} = 68',
+                                'xPos': [-0.02],
+                                'yPos': [0.1285714285714286],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'margin': '0pt',
+                                'Text': {'size': '8pt', 'color': '#6b7280'},
+                            },
+                        ),
+                        'alpine_name': Widget(
+                            'label',
+                            {
+                                'label': 'Alpine',
+                                'xPos': [-0.02],
+                                'yPos': [0.17142857142857146],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'margin': '0pt',
+                                'Text': {'size': '10pt', 'color': '#7c3aed', 'bold': True},
+                            },
+                        ),
+                        'alpine_box': Widget(
+                            'boxplot',
+                            {
+                                'values': ('alpine',),
+                                'posn': '1.04',
+                                'direction': 'horizontal',
+                                'fillfraction': 0.13,
+                                'outliersmarker': 'none',
+                                'meanmarker': 'none',
+                                'Fill': {'color': 'white'},
+                                'Border': {'color': '#7c3aed', 'width': '1.3pt'},
+                                'Whisker': {'color': '#7c3aed', 'width': '1.3pt'},
+                            },
+                        ),
+                        'alpine_rain': Widget(
+                            'xy',
+                            {
+                                'markerSize': '1.5pt',
+                                'xData': 'alpine',
+                                'yData': '0.8 + 0.09*alpine_jitter',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#7c3aed', 'transparency': 40},
+                            },
+                        ),
+                        'alpine_cloud': Widget(
+                            'xy',
+                            {
+                                'marker': 'none',
+                                'xData': 'length',
+                                'yData': '1.17 + 3.6*alpine_density',
+                                'PlotLine': {'color': '#7c3aed', 'width': '1.2pt'},
+                                'FillBelow': {
+                                    'toData': '1.17 + 0*length',
+                                    'color': '#7c3aed',
+                                    'hide': False,
+                                    'transparency': 55,
+                                },
+                            },
+                        ),
+                        'coastal_n': Widget(
+                            'label',
+                            {
+                                'label': '\\italic{n} = 123',
+                                'xPos': [-0.02],
+                                'yPos': [0.41428571428571426],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'margin': '0pt',
+                                'Text': {'size': '8pt', 'color': '#6b7280'},
+                            },
+                        ),
+                        'coastal_name': Widget(
+                            'label',
+                            {
+                                'label': 'Coastal',
+                                'xPos': [-0.02],
+                                'yPos': [0.45714285714285713],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'margin': '0pt',
+                                'Text': {'size': '10pt', 'color': '#0d9488', 'bold': True},
+                            },
+                        ),
+                        'coastal_box': Widget(
+                            'boxplot',
+                            {
+                                'values': ('coastal',),
+                                'posn': '2.04',
+                                'direction': 'horizontal',
+                                'fillfraction': 0.13,
+                                'outliersmarker': 'none',
+                                'meanmarker': 'none',
+                                'Fill': {'color': 'white'},
+                                'Border': {'color': '#0d9488', 'width': '1.3pt'},
+                                'Whisker': {'color': '#0d9488', 'width': '1.3pt'},
+                            },
+                        ),
+                        'coastal_rain': Widget(
+                            'xy',
+                            {
+                                'markerSize': '1.5pt',
+                                'xData': 'coastal',
+                                'yData': '1.8 + 0.09*coastal_jitter',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#0d9488', 'transparency': 40},
+                            },
+                        ),
+                        'coastal_cloud': Widget(
+                            'xy',
+                            {
+                                'marker': 'none',
+                                'xData': 'length',
+                                'yData': '2.17 + 3.6*coastal_density',
+                                'PlotLine': {'color': '#0d9488', 'width': '1.2pt'},
+                                'FillBelow': {
+                                    'toData': '2.17 + 0*length',
+                                    'color': '#0d9488',
+                                    'hide': False,
+                                    'transparency': 55,
+                                },
+                            },
+                        ),
+                        'lowland_n': Widget(
+                            'label',
+                            {
+                                'label': '\\italic{n} = 151',
+                                'xPos': [-0.02],
+                                'yPos': [0.7],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'margin': '0pt',
+                                'Text': {'size': '8pt', 'color': '#6b7280'},
+                            },
+                        ),
+                        'lowland_name': Widget(
+                            'label',
+                            {
+                                'label': 'Lowland',
+                                'xPos': [-0.02],
+                                'yPos': [0.7428571428571428],
+                                'positioning': 'relative',
+                                'alignHorz': 'right',
+                                'margin': '0pt',
+                                'Text': {'size': '10pt', 'color': '#f59e0b', 'bold': True},
+                            },
+                        ),
+                        'lowland_box': Widget(
+                            'boxplot',
+                            {
+                                'values': ('lowland',),
+                                'posn': '3.04',
+                                'direction': 'horizontal',
+                                'fillfraction': 0.13,
+                                'outliersmarker': 'none',
+                                'meanmarker': 'none',
+                                'Fill': {'color': 'white'},
+                                'Border': {'color': '#f59e0b', 'width': '1.3pt'},
+                                'Whisker': {'color': '#f59e0b', 'width': '1.3pt'},
+                            },
+                        ),
+                        'lowland_rain': Widget(
+                            'xy',
+                            {
+                                'markerSize': '1.5pt',
+                                'xData': 'lowland',
+                                'yData': '2.8 + 0.09*lowland_jitter',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#f59e0b', 'transparency': 40},
+                            },
+                        ),
+                        'lowland_cloud': Widget(
+                            'xy',
+                            {
+                                'marker': 'none',
+                                'xData': 'length',
+                                'yData': '3.17 + 3.6*lowland_density',
+                                'PlotLine': {'color': '#f59e0b', 'width': '1.2pt'},
+                                'FillBelow': {
+                                    'toData': '3.17 + 0*length',
+                                    'color': '#f59e0b',
+                                    'hide': False,
+                                    'transparency': 55,
+                                },
+                            },
+                        ),
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'Bill length (mm)',
+                                'min': 28.0,
+                                'max': 64.0,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'horizontal',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt'},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': False,
+                                },
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'hide': True,
+                                'label': '',
+                                'min': 0.45,
+                                'max': 3.95,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'vertical',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt'},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': True,
+                                },
+                            },
+                        ),
+                        'lowland_color': Widget(
+                            'binding',
+                            {
+                                'values': '#f59e0b',
+                                'targets': ('../lowland_cloud/PlotLine/color', '../lowland_cloud/FillBelow/color', '../lowland_box/Border/color', '../lowland_box/Whisker/color', '../lowland_rain/MarkerFill/color', '../lowland_name/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'coastal_color': Widget(
+                            'binding',
+                            {
+                                'values': '#0d9488',
+                                'targets': ('../coastal_cloud/PlotLine/color', '../coastal_cloud/FillBelow/color', '../coastal_box/Border/color', '../coastal_box/Whisker/color', '../coastal_rain/MarkerFill/color', '../coastal_name/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'alpine_color': Widget(
+                            'binding',
+                            {
+                                'values': '#7c3aed',
+                                'targets': ('../alpine_cloud/PlotLine/color', '../alpine_cloud/FillBelow/color', '../alpine_box/Border/color', '../alpine_box/Whisker/color', '../alpine_rain/MarkerFill/color', '../alpine_name/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                    },
+                ),
+            },
+        ),
+    },
+)

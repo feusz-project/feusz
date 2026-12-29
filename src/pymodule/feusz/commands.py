@@ -276,7 +276,7 @@ class Commands:
                    blockfolders=False):
         """Import a text file in Veusz' standard format; the descriptor,
         such as 'x y,+-', names the columns ('': the file does). `linked`:
-        read again by ReloadData and when the document is opened.
+        read again by ReloadData.
         `renames` is {name in the file: name}. `blockfolders` (Feusz): each
         block's datasets in a folder."""
 

@@ -58,6 +58,12 @@ class TestOle : public QObject {
         return ink;
     }
 
+    // the new plot with a label on its first axis
+    static QString withLabel(QString document, const QString& label) {
+        return document.replace(QStringLiteral("'x': Widget('axis'"),
+                                QStringLiteral("'x': Widget('axis', {'label': '%1'}").arg(label));
+    }
+
 private slots:
     // A presentation (the editing Feusz' EMF) is kept with the document
     // and drawn instead; one that is no EMF, or with no document, is not
@@ -115,7 +121,7 @@ private slots:
 
     void newPlot() {
         OlePlot plot;
-        QVERIFY(plot.document().contains(QLatin1String("Add('graph'")));
+        QVERIFY(plot.document().contains(QLatin1String("Widget(\n                    'graph'")));
         QVERIFY(plot.error().isEmpty());
         QVERIFY(inkPixels(plot) > 200); // (the graph's axes)
         QVERIFY(plot.sizeHint().width() > 100);
@@ -157,7 +163,7 @@ private slots:
         OlePlot drawn;
         drawn.setDocument(QStringLiteral("Add('page', name='page1')\nSet('width', '3cm')\n"));
         const QString changed =
-            plot.document() + QStringLiteral("Set('/page1/graph1/x/label', 'Time')\n");
+            withLabel(plot.document(), QStringLiteral("Time"));
         QVERIFY(feusz.link->send({EditMessage::Save, changed, drawn.enhancedMetafile(), 0, {}}));
         QTRY_COMPARE(feusz.messages.size(), size_t(2));
         QCOMPARE(feusz.messages[1].type, EditMessage::Saved);
@@ -254,7 +260,7 @@ private slots:
         QVERIFY(feusz.link->send({EditMessage::Hello, arguments[3], {}, editLinkVersion, {}}));
         QTRY_COMPARE(feusz.messages.size(), size_t(1));
         const QString changed =
-            plot.document() + QStringLiteral("Set('/page1/graph1/x/label', 'Late')\n");
+            withLabel(plot.document(), QStringLiteral("Late"));
         QVERIFY(feusz.link->send({EditMessage::Save, changed, {}, 0, {}}));
         // (as it arrives, the event loop not running)
         const QDeadlineTimer deadline(5000);

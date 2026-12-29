@@ -1,253 +1,370 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T01:24:40.399Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(0)
-SetVariable('best', 'max(power)', format='%.1f')
-SetVariable('best_j', 'passivated[argmax(power)]', format='%.1f')
-SetVariable('best_v', 'voltage[argmax(power)]', format='%.2f')
-SetVariable('fill_factor', '100*best/(1.13*24.6)', format='%.0f')
-ImportFileCSV('39_solar_cell_eqe.csv', linked=True)
-ImportFileCSV('39_solar_cell.csv', linked=True)
-SetDataExpression('power', 'voltage*passivated', linked=True)
-AddCustom('colormap', 'visible', [(109, 40, 217, 255), (67, 56, 202, 255), (2, 132, 199, 255), (16, 185, 129, 255), (163, 230, 53, 255), (250, 204, 21, 255), (249, 115, 22, 255), (220, 38, 38, 255), (153, 27, 27, 255), (127, 29, 29, 255)])
-Set('width', '15cm')
-Set('height', '10cm')
-Set('StyleSheet/Line/width', '0.6pt')
-Set('StyleSheet/Line/color', '#1f2937')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '9pt')
-Set('StyleSheet/Font/color', '#1f2937')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('Background/color', 'white')
-Set('Background/hide', False)
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', 'A perovskite solar cell with a passivated surface')
-Set('xPos', [0.03])
-Set('yPos', [0.965])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '11pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='subtitle', autoadd=False)
-To('subtitle')
-Set('label', 'Simulated cell under one sun (100 mW cm^{−2})')
-Set('xPos', [0.03])
-Set('yPos', [0.9149999999999999])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('graph', name='jv', autoadd=False)
-To('jv')
-Set('leftMargin', '1.5cm')
-Set('rightMargin', '8cm')
-Set('topMargin', '1.8cm')
-Set('bottomMargin', '1.3cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('label', name='without', autoadd=False)
-To('without')
-Set('label', 'Untreated surface')
-Set('xPos', [0.08])
-Set('yPos', [19.6])
-Set('positioning', 'axes')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('label', name='result', autoadd=False)
-To('result')
-Set('label', '\\bold{%{{ best }}% %} efficiency\\\\fill factor %{{ fill_factor }}% %')
-Set('xPos', [0.4])
-Set('yPos', [7.0])
-Set('positioning', 'axes')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '9.5pt')
-Set('Text/color', '#4f46e5')
-To('..')
-Add('xy', name='best_point', autoadd=False)
-To('best_point')
-Set('markerSize', '3.4pt')
-Set('xData', '[best_v]')
-Set('yData', '[best_j]')
-Set('MarkerLine/color', '#4f46e5')
-Set('MarkerLine/width', '1.4pt')
-Set('MarkerFill/color', 'white')
-To('..')
-Add('xy', name='passivated', autoadd=False)
-To('passivated')
-Set('marker', 'none')
-Set('xData', 'voltage')
-Set('yData', 'passivated')
-Set('PlotLine/color', '#4f46e5')
-Set('PlotLine/width', '2.4pt')
-To('..')
-Add('xy', name='untreated', autoadd=False)
-To('untreated')
-Set('marker', 'none')
-Set('xData', 'voltage')
-Set('yData', 'untreated')
-Set('PlotLine/color', '#94a3b8')
-Set('PlotLine/width', '1.8pt')
-To('..')
-Add('xy', name='power', autoadd=False)
-To('power')
-Set('marker', 'none')
-Set('xData', 'voltage')
-Set('yData', 'power')
-Set('yAxis', 'ypower')
-Set('PlotLine/color', '#f59e0b')
-Set('PlotLine/width', '1.4pt')
-Set('PlotLine/style', 'dashed')
-To('..')
-Add('rect', name='best_box', autoadd=False)
-To('best_box')
-Set('xPos', '[best_v/2]')
-Set('yPos', '[best_j/2]')
-Set('width', '[best_v]')
-Set('height', '[best_j]')
-Set('positioning', 'axes')
-Set('sizeMode', 'axes')
-Set('Fill/color', '#4f46e5')
-Set('Fill/hide', False)
-Set('Fill/transparency', 82)
-Set('Fill/gradient', 'diagonal up')
-Set('Fill/gradientColor', '#a5b4fc')
-Set('Border/hide', True)
-Set('rounding', 0)
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Voltage (V)')
-Set('min', 0.0)
-Set('max', 1.2)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Current density (mA cm^{−2})')
-Set('min', 0.0)
-Set('max', 27.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-To('..')
-Add('axis', name='ypower', autoadd=False)
-To('ypower')
-Set('label', 'Power (mW cm^{−2})')
-Set('min', 0.0)
-Set('max', 27.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('otherPosition', 1.0)
-Set('Line/color', '#f59e0b')
-Set('Label/color', '#f59e0b')
-Set('TickLabels/color', '#f59e0b')
-Set('MajorTicks/color', '#f59e0b')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/color', '#f59e0b')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('binding', name='power_color', autoadd=False)
-To('power_color')
-Set('values', "'#f59e0b'")
-Set('targets', ('../power/PlotLine/color', '../ypower/Line/color', '../ypower/Label/color', '../ypower/TickLabels/color', '../ypower/MajorTicks/color', '../ypower/MinorTicks/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='passivated_color', autoadd=False)
-To('passivated_color')
-Set('values', "'#4f46e5'")
-Set('targets', ('../passivated/PlotLine/color', '../best_point/MarkerLine/color', '../best_box/Fill/color', '../result/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-Add('graph', name='spectrum', autoadd=False)
-To('spectrum')
-Set('leftMargin', '9.9cm')
-Set('rightMargin', '0.5cm')
-Set('topMargin', '1.8cm')
-Set('bottomMargin', '1.3cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('xy', name='eqe', autoadd=False)
-To('eqe')
-Set('marker', 'none')
-Set('xData', 'wavelength')
-Set('yData', 'eqe')
-Set('Color/points', 'wavelength')
-Set('Color/min', 380.0)
-Set('Color/max', 780.0)
-Set('PlotLine/color', '#1f2937')
-Set('PlotLine/width', '1.6pt')
-Set('PlotLine/colorMap', 'visible')
-Set('FillBelow/color', '#7c3aed')
-Set('FillBelow/hide', False)
-Set('FillBelow/transparency', 75)
-Set('FillBelow/gradient', 'horizontal')
-Set('FillBelow/gradientColor', '#e11d48')
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Wavelength (nm)')
-Set('min', 320.0)
-Set('max', 860.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MajorTicks/number', 4)
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Quantum efficiency (%)')
-Set('min', 0.0)
-Set('max', 100.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-To('..')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'compat': 0,
+    'colormaps': {
+        'visible': [(109, 40, 217, 255), (67, 56, 202, 255), (2, 132, 199, 255), (16, 185, 129, 255),
+            (163, 230, 53, 255), (250, 204, 21, 255), (249, 115, 22, 255), (220, 38, 38, 255),
+            (153, 27, 27, 255), (127, 29, 29, 255)],
+    },
+}
+
+data = Folder(
+    sources=[
+        File(
+            'csv',
+            '39_solar_cell_eqe.csv',
+            size=617,
+            sha256='1206f98c89c88f502e0e5cb3d4e2a4e3a345faf99dcb3f7177cf3ee690bcae28',
+        ),
+        File(
+            'csv',
+            '39_solar_cell.csv',
+            size=965,
+            sha256='b9c0962e32531607de4ad015a90717eb2a33c36cd0b84e2e13c7370303d1ddb5',
+        ),
+    ],
+    items={
+        'best': Value(Expression('max(power)'), format='%.1f'),
+        'best_j': Value(Expression('passivated[argmax(power)]'), format='%.1f'),
+        'best_v': Value(Expression('voltage[argmax(power)]'), format='%.2f'),
+        'fill_factor': Value(Expression('100*best/(1.13*24.6)'), format='%.0f'),
+        'wavelength': Column(
+            [320, 330, 340, 350, 360, 370, 380, 390, 400, 410, 420, 430, 440, 450, 460, 470, 480,
+                490, 500, 510, 520, 530, 540, 550, 560, 570, 580, 590, 600, 610, 620, 630, 640, 650,
+                660, 670, 680, 690, 700, 710, 720, 730, 740, 750, 760, 770, 780, 790, 800, 810, 820,
+                830, 840, 850, 860],
+            origin='wavelength',
+        ),
+        'eqe': Column(
+            [8.2764, 15.422, 26.39, 41.481, 56.821, 69.2, 77.086, 82.193, 83.722, 84.572, 85.987,
+                85.385, 86.501, 86.308, 87.346, 87.216, 88.995, 89.47, 90.078, 91.914, 92.493,
+                93.099, 93.61, 94.55, 95.084, 95.835, 96.15, 95.765, 95.77, 95.576, 94.933, 94.695,
+                94.239, 93.774, 93.172, 91.548, 91.117, 89.863, 89.867, 88.293, 87.704, 86.41,
+                85.437, 83.871, 79.018, 68.192, 47.304, 25.427, 10.049, 4.3366, 1.1746, 0.81192,
+                -0.34556, 0.19762, -0.29501],
+            origin='eqe',
+        ),
+        'voltage': Column(
+            [0, 0.025, 0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2, 0.225, 0.25, 0.275, 0.3, 0.325,
+                0.35, 0.375, 0.4, 0.425, 0.45, 0.475, 0.5, 0.525, 0.55, 0.575, 0.6, 0.625, 0.65,
+                0.675, 0.7, 0.725, 0.75, 0.775, 0.8, 0.825, 0.85, 0.875, 0.9, 0.925, 0.95, 0.975, 1,
+                1.025, 1.05, 1.075, 1.1, 1.125, 1.15, 1.175, 1.2],
+            origin=(1, 'voltage'),
+        ),
+        'passivated': Column(
+            [24.56, 24.497, 24.475, 24.346, 24.53, 24.469, 24.368, 24.396, 24.343, 24.274,
+                24.323, 24.23, 24.202, 24.151, 24.186, 24.13, 24.135, 24.049, 24.058, 23.98, 24.039,
+                23.978, 23.958, 23.934, 23.835, 23.897, 23.933, 23.72, 23.687, 23.67, 23.758,
+                23.692, 23.706, 23.65, 23.575, 23.511, 23.381, 23.253, 22.836, 22.301, 21.325,
+                19.684, 16.821, 12.808, 7.4847, 0.93378, -6.8617, -15.432, -24.977],
+            origin=(1, 'passivated'),
+        ),
+        'untreated': Column(
+            [21.959, 21.905, 21.733, 21.762, 21.765, 21.659, 21.656, 21.675, 21.52, 21.443,
+                21.369, 21.39, 21.298, 21.25, 21.204, 21.192, 21.056, 20.983, 20.888, 21.019,
+                20.912, 20.932, 20.802, 20.709, 20.709, 20.614, 20.475, 20.394, 20.395, 20.143,
+                19.883, 19.463, 18.878, 18.143, 16.959, 15.417, 13.533, 11.175, 8.5313, 5.5426,
+                2.116, -1.3488, -5.2429, -9.17, -13.339, -17.557, -21.904, -26.383, -30.934],
+            origin=(1, 'untreated'),
+        ),
+        'power': Column(Expression('voltage*passivated')),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'width': '15cm',
+        'height': '10cm',
+        'StyleSheet': {
+            'Line': {'width': '0.6pt', 'color': '#1f2937'},
+            'Font': {'font': 'Arial', 'size': '9pt', 'color': '#1f2937'},
+            'axis-function': {'autoRange': 'next-tick'},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'Background': {'color': 'white', 'hide': False}},
+            items={
+                'title': Widget(
+                    'label',
+                    {
+                        'label': 'A perovskite solar cell with a passivated surface',
+                        'xPos': [0.03],
+                        'yPos': [0.965],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '11pt', 'color': '#1f2937', 'bold': True},
+                    },
+                ),
+                'subtitle': Widget(
+                    'label',
+                    {
+                        'label': 'Simulated cell under one sun (100 mW cm^{−2})',
+                        'xPos': [0.03],
+                        'yPos': [0.9149999999999999],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '8.5pt', 'color': '#6b7280'},
+                    },
+                ),
+                'jv': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '1.5cm',
+                        'rightMargin': '8cm',
+                        'topMargin': '1.8cm',
+                        'bottomMargin': '1.3cm',
+                        'Background': {'hide': True},
+                        'Border': {'hide': True},
+                    },
+                    items={
+                        'without': Widget(
+                            'label',
+                            {
+                                'label': 'Untreated surface',
+                                'xPos': [0.08],
+                                'yPos': [19.6],
+                                'positioning': 'axes',
+                                'margin': '0pt',
+                                'Text': {'size': '8.5pt', 'color': '#6b7280'},
+                            },
+                        ),
+                        'result': Widget(
+                            'label',
+                            {
+                                'label': '\\bold{%{{ best }}% %} efficiency\\\\fill factor %{{ fill_factor }}% %',
+                                'xPos': [0.4],
+                                'yPos': [7.0],
+                                'positioning': 'axes',
+                                'alignVert': 'top',
+                                'margin': '0pt',
+                                'Text': {'size': '9.5pt', 'color': '#4f46e5'},
+                            },
+                        ),
+                        'best_point': Widget(
+                            'xy',
+                            {
+                                'markerSize': '3.4pt',
+                                'xData': '[best_v]',
+                                'yData': '[best_j]',
+                                'MarkerLine': {'color': '#4f46e5', 'width': '1.4pt'},
+                                'MarkerFill': {'color': 'white'},
+                            },
+                        ),
+                        'passivated': Widget(
+                            'xy',
+                            {
+                                'marker': 'none',
+                                'xData': 'voltage',
+                                'yData': 'passivated',
+                                'PlotLine': {'color': '#4f46e5', 'width': '2.4pt'},
+                            },
+                        ),
+                        'untreated': Widget(
+                            'xy',
+                            {
+                                'marker': 'none',
+                                'xData': 'voltage',
+                                'yData': 'untreated',
+                                'PlotLine': {'color': '#94a3b8', 'width': '1.8pt'},
+                            },
+                        ),
+                        'power': Widget(
+                            'xy',
+                            {
+                                'marker': 'none',
+                                'xData': 'voltage',
+                                'yData': 'power',
+                                'yAxis': 'ypower',
+                                'PlotLine': {
+                                    'color': '#f59e0b',
+                                    'width': '1.4pt',
+                                    'style': 'dashed',
+                                },
+                            },
+                        ),
+                        'best_box': Widget(
+                            'rect',
+                            {
+                                'xPos': '[best_v/2]',
+                                'yPos': '[best_j/2]',
+                                'width': '[best_v]',
+                                'height': '[best_j]',
+                                'positioning': 'axes',
+                                'sizeMode': 'axes',
+                                'Fill': {
+                                    'color': '#4f46e5',
+                                    'hide': False,
+                                    'transparency': 82,
+                                    'gradient': 'diagonal up',
+                                    'gradientColor': '#a5b4fc',
+                                },
+                                'Border': {'hide': True},
+                                'rounding': 0,
+                            },
+                        ),
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'Voltage (V)',
+                                'min': 0.0,
+                                'max': 1.2,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'horizontal',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt'},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': True,
+                                },
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'label': 'Current density (mA cm^{−2})',
+                                'min': 0.0,
+                                'max': 27.0,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'vertical',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt'},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': False,
+                                },
+                            },
+                        ),
+                        'ypower': Widget(
+                            'axis',
+                            {
+                                'label': 'Power (mW cm^{−2})',
+                                'min': 0.0,
+                                'max': 27.0,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'vertical',
+                                'otherPosition': 1.0,
+                                'Line': {'color': '#f59e0b'},
+                                'Label': {'color': '#f59e0b'},
+                                'TickLabels': {'color': '#f59e0b'},
+                                'MajorTicks': {'color': '#f59e0b', 'length': '3.5pt'},
+                                'MinorTicks': {'color': '#f59e0b', 'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': True,
+                                },
+                            },
+                        ),
+                        'power_color': Widget(
+                            'binding',
+                            {
+                                'values': "'#f59e0b'",
+                                'targets': ('../power/PlotLine/color', '../ypower/Line/color', '../ypower/Label/color', '../ypower/TickLabels/color', '../ypower/MajorTicks/color', '../ypower/MinorTicks/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'passivated_color': Widget(
+                            'binding',
+                            {
+                                'values': "'#4f46e5'",
+                                'targets': ('../passivated/PlotLine/color', '../best_point/MarkerLine/color', '../best_box/Fill/color', '../result/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                    },
+                ),
+                'spectrum': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '9.9cm',
+                        'rightMargin': '0.5cm',
+                        'topMargin': '1.8cm',
+                        'bottomMargin': '1.3cm',
+                        'Background': {'hide': True},
+                        'Border': {'hide': True},
+                    },
+                    items={
+                        'eqe': Widget(
+                            'xy',
+                            {
+                                'marker': 'none',
+                                'xData': 'wavelength',
+                                'yData': 'eqe',
+                                'Color': {'points': 'wavelength', 'min': 380.0, 'max': 780.0},
+                                'PlotLine': {
+                                    'color': '#1f2937',
+                                    'width': '1.6pt',
+                                    'colorMap': 'visible',
+                                },
+                                'FillBelow': {
+                                    'color': '#7c3aed',
+                                    'hide': False,
+                                    'transparency': 75,
+                                    'gradient': 'horizontal',
+                                    'gradientColor': '#e11d48',
+                                },
+                            },
+                        ),
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'Wavelength (nm)',
+                                'min': 320.0,
+                                'max': 860.0,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'horizontal',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt', 'number': 4},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': True,
+                                },
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'label': 'Quantum efficiency (%)',
+                                'min': 0.0,
+                                'max': 100.0,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'vertical',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt'},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': False,
+                                },
+                            },
+                        ),
+                    },
+                ),
+            },
+        ),
+    },
+)

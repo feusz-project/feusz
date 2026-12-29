@@ -92,7 +92,13 @@ Small differences in fonts and layout are possible.
 ### Major
 
 - **New file types.** Feusz saves `.fsz` (text) and `.fszh5` (HDF5). It opens
-  these and `.vsz` and `.vszh5`.
+  these and `.vsz` and `.vszh5`. A `.fsz` file is not a list of commands: it has
+  the data and the figure as nested dicts in Python's syntax, which is read
+  but never run. [What is in it](reference.md#the-saved-document).
+- **Imported data are saved with their values.** Veusz reads linked files again
+  whenever it opens a document. Feusz shows the values saved, tells you which
+  files changed or are missing, and reads them when you choose
+  **Data → Reload**. For `--export`, add `--reload`.
 - **Veusz files are not overwritten by Save.** For a document opened from
   `.vsz` or `.vszh5`, **File → Save** suggests a new `.fsz` or `.fszh5` file.
 - **There is no way back to Veusz.** Feusz does not save `.vsz` or `.vszh5`,
@@ -114,10 +120,8 @@ Small differences in fonts and layout are possible.
 - A document that fails to load does not replace the one you have open.
 - Style sheets (`.vst`) can still be exported for Veusz. What only Feusz has is
   in them as `#feusz:` comments, which Veusz skips and Feusz reads.
-- HDF5 documents keep the layout of Veusz: datasets under `/Veusz/Data`, the
-  script and tags under `/Veusz/Document`. Linked imports still need their
-  source files. Arrays with more than two dimensions are stored directly in
-  `.fszh5` too.
+- HDF5 documents (`.fszh5`) have the text of a `.fsz` file in `/manifest` and
+  the arrays under `/data`, with `units` and `long_name` for other programs.
 
 ## Numbers and drawings that change
 

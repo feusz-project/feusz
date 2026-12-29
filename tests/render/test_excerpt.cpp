@@ -290,9 +290,9 @@ private slots:
         auto excerpt = excerptDocument(doc, {widget(doc, QStringLiteral("/page1"))});
         QVERIFY(excerpt);
         const QString text = documentSaveText(*excerpt);
-        QVERIFY(!text.contains(QLatin1String("ImportFile")));
+        QVERIFY(!text.contains(QLatin1String("File(")));
         QVERIFY(!text.contains(QLatin1String("bar_labels.dat")));
-        QVERIFY(text.contains(QLatin1String("ImportString")));
+        QVERIFY(text.contains(QLatin1String("Column(")));
     }
 
     // A picture from a file is embedded

@@ -4,6 +4,9 @@
 // system asks to open.
 #include "batch.h"
 #include "core/document.h"
+#include "core/pyrepr.h"
+#include "core/vszreader.h"
+#include "core/vszwriter.h"
 #include "core/preferences.h"
 #include "fileopen.h"
 #include "mainwindow.h"
@@ -176,6 +179,54 @@ private slots:
         // no document
         QVERIFY(exportDocument(dir.filePath(QStringLiteral("none.vsz")), png, {}, false)
                     .startsWith(QStringLiteral("Could not open")));
+    }
+
+    // (data_structure.md §5.7) the values saved in the document are drawn, or
+    // with --reload those in the files now
+    void reload() {
+        QTemporaryDir dir;
+        const auto write = [&](const char* values) {
+            QFile f(dir.filePath(QStringLiteral("d.csv")));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(values);
+        };
+        write("x,y\n1,1\n2,2\n");
+        const QString file = dir.filePath(QStringLiteral("a.fsz"));
+        {
+            feusz::Document doc;
+            const auto r = feusz::loadCommandScript(
+                doc, QStringLiteral("AddImportPath(%1)\nImportFileCSV('d.csv', linked=True)\n"
+                                    "Add('page', name='p')\nTo('p')\nAdd('graph', name='g')\nTo('g')\n"
+                                    "Add('xy', xData='x', yData='y')\n")
+                         .arg(feusz::pyRepr(dir.path())));
+            QVERIFY2(r.ok, qPrintable(r.error));
+            feusz::saveDocumentFile(doc, file);
+        }
+        const auto drawn = [&](bool again) {
+            BatchExport how;
+            how.reload = again;
+            const QString png = dir.filePath(QStringLiteral("a.png"));
+            QFile::remove(png);
+            const QString error = exportDocument(file, png, how, false);
+            if (!error.isEmpty())
+                qWarning("%s", qPrintable(error));
+            return QImage(png).convertToFormat(QImage::Format_ARGB32);
+        };
+        const QImage saved = drawn(false);
+        QVERIFY(!saved.isNull());
+        write("x,y\n1,5\n2,2\n");
+        QCOMPARE(drawn(false), saved);
+        const QImage now = drawn(true);
+        QVERIFY(!now.isNull() && now != saved);
+        // what cannot be read again ends it
+        BatchExport how;
+        how.reload = true;
+        const QString png = dir.filePath(QStringLiteral("b.png"));
+        write("x,z\n1,5\n2,2\n");
+        QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("read the data")));
+        QVERIFY(QFile::remove(dir.filePath(QStringLiteral("d.csv"))));
+        QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("read the data")));
+        QVERIFY(!QFile::exists(png));
     }
 
     // plan §6: a Python program runs only in unsafe mode (or from a

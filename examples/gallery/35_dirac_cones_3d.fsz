@@ -1,132 +1,157 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-28T23:15:13.808Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(0)
-SetVariable('hopping', '2.8', format='%.1f')
-SetFunction('structure', 'sqrt(abs(3 + 2*cos(sqrt(3)*x) + 4*cos(sqrt(3)/2*x)*cos(1.5*y)))', over=['x', 'y'])
-AddCustom('colormap', 'cones', [(34, 211, 238, 255), (59, 130, 246, 255), (49, 46, 129, 255), (30, 27, 75, 255), (126, 34, 206, 255), (236, 72, 153, 255), (253, 186, 116, 255)])
-Set('width', '13cm')
-Set('height', '12.5cm')
-Set('StyleSheet/Line/width', '0.6pt')
-Set('StyleSheet/Line/color', '#cbd5e1')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '9pt')
-Set('StyleSheet/Font/color', '#cbd5e1')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('Background/color', '#0b1020')
-Set('Background/hide', False)
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', 'Energy surfaces of graphene')
-Set('xPos', [0.03])
-Set('yPos', [0.965])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '11pt')
-Set('Text/color', '#cbd5e1')
-Set('Text/bold', True)
-To('..')
-Add('label', name='subtitle', autoadd=False)
-To('subtitle')
-Set('label', 'Both bands are functions in the document: \\italic{E} = ± \\italic{t} |\\italic{f}(\\italic{k})|, \\italic{t} = %{{ hopping }}% eV')
-Set('xPos', [0.03])
-Set('yPos', [0.9249999999999999])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#94a3b8')
-To('..')
-Add('scene3d', name='scene3d1', autoadd=False)
-To('scene3d1')
-Set('xRotation', -110.1)
-Set('yRotation', -58.1)
-Set('zRotation', 16.9)
-Set('distance', 6.0)
-Set('rendermode', 'painters')
-Set('leftMargin', '0.943cm')
-Set('rightMargin', '0.375cm')
-Set('topMargin', '1.318cm')
-Set('bottomMargin', '0.284cm')
-Set('Lighting1/intensity', 85.0)
-Set('Lighting1/x', 2.0)
-Set('Lighting1/y', 3.0)
-Set('Lighting1/z', -3.0)
-Add('graph3d', name='graph3d1', autoadd=False)
-To('graph3d1')
-Add('axis3d', name='x', autoadd=False)
-To('x')
-Set('label', '\\italic{k}_{x} (1/\\italic{a})')
-Set('min', -3.2)
-Set('max', 3.2)
-Set('autoMirror', False)
-Set('direction', 'x')
-Set('Line/color', '#475a86')
-Set('Label/size', '9pt')
-Set('TickLabels/size', '7.5pt')
-Set('TickLabels/color', '#cbd5e1')
-Set('MajorTicks/color', '#475a86')
-Set('MinorTicks/hide', True)
-Set('GridLines/color', '#1c2747')
-Set('GridLines/hide', False)
-To('..')
-Add('axis3d', name='y', autoadd=False)
-To('y')
-Set('label', '\\italic{k}_{y} (1/\\italic{a})')
-Set('min', -3.2)
-Set('max', 3.2)
-Set('autoMirror', False)
-Set('direction', 'y')
-Set('Line/color', '#475a86')
-Set('Label/size', '9pt')
-Set('TickLabels/size', '7.5pt')
-Set('TickLabels/color', '#cbd5e1')
-Set('MajorTicks/color', '#475a86')
-Set('MinorTicks/hide', True)
-Set('GridLines/color', '#1c2747')
-Set('GridLines/hide', False)
-To('..')
-Add('axis3d', name='z', autoadd=False)
-To('z')
-Set('label', 'Energy (eV)')
-Set('min', -9.0)
-Set('max', 9.0)
-Set('autoMirror', False)
-Set('direction', 'z')
-Set('Line/color', '#475a86')
-Set('Label/size', '9pt')
-Set('TickLabels/size', '7.5pt')
-Set('TickLabels/color', '#cbd5e1')
-Set('MajorTicks/color', '#475a86')
-Set('MinorTicks/hide', True)
-Set('GridLines/color', '#1c2747')
-Set('GridLines/hide', False)
-To('..')
-Add('function3d', name='upper', autoadd=False)
-To('upper')
-Set('mode', 'z=fn(x,y)')
-Set('fnz', 'hopping*structure(x, y)')
-Set('fncolor', '(hopping*structure(x, y) + 8.4)/16.8')
-Set('surfacesteps', 128)
-Set('Line/hide', True)
-Set('GridLine/hide', True)
-Set('Surface/reflectivity', 25.0)
-Set('Surface/colorMap', 'cones')
-To('..')
-Add('function3d', name='lower', autoadd=False)
-To('lower')
-Set('mode', 'z=fn(x,y)')
-Set('fnz', '-hopping*structure(x, y)')
-Set('fncolor', '(-hopping*structure(x, y) + 8.4)/16.8')
-Set('surfacesteps', 128)
-Set('Line/hide', True)
-Set('GridLine/hide', True)
-Set('Surface/reflectivity', 25.0)
-Set('Surface/colorMap', 'cones')
-To('..')
-To('..')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'compat': 0,
+    'colormaps': {
+        'cones': [(34, 211, 238, 255), (59, 130, 246, 255), (49, 46, 129, 255), (30, 27, 75, 255),
+            (126, 34, 206, 255), (236, 72, 153, 255), (253, 186, 116, 255)],
+    },
+}
+
+data = {
+    'hopping': Value(2.8, format='%.1f'),
+    'structure': Function(
+        'sqrt(abs(3 + 2*cos(sqrt(3)*x) + 4*cos(sqrt(3)/2*x)*cos(1.5*y)))',
+        over=['x', 'y'],
+    ),
+}
+
+figure = Widget(
+    'document',
+    {
+        'width': '13cm',
+        'height': '12.5cm',
+        'StyleSheet': {
+            'Line': {'width': '0.6pt', 'color': '#cbd5e1'},
+            'Font': {'font': 'Arial', 'size': '9pt', 'color': '#cbd5e1'},
+            'axis-function': {'autoRange': 'next-tick'},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'Background': {'color': '#0b1020', 'hide': False}},
+            items={
+                'title': Widget(
+                    'label',
+                    {
+                        'label': 'Energy surfaces of graphene',
+                        'xPos': [0.03],
+                        'yPos': [0.965],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '11pt', 'color': '#cbd5e1', 'bold': True},
+                    },
+                ),
+                'subtitle': Widget(
+                    'label',
+                    {
+                        'label': 'Both bands are functions in the document: \\italic{E} = ± \\italic{t} |\\italic{f}(\\italic{k})|, \\italic{t} = %{{ hopping }}% eV',
+                        'xPos': [0.03],
+                        'yPos': [0.9249999999999999],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '8.5pt', 'color': '#94a3b8'},
+                    },
+                ),
+                'scene3d1': Widget(
+                    'scene3d',
+                    {
+                        'xRotation': -110.1,
+                        'yRotation': -58.1,
+                        'zRotation': 16.9,
+                        'distance': 6.0,
+                        'rendermode': 'painters',
+                        'leftMargin': '0.943cm',
+                        'rightMargin': '0.375cm',
+                        'topMargin': '1.318cm',
+                        'bottomMargin': '0.284cm',
+                        'Lighting1': {'intensity': 85.0, 'x': 2.0, 'y': 3.0, 'z': -3.0},
+                    },
+                    items={
+                        'graph3d1': Widget(
+                            'graph3d',
+                            items={
+                                'x': Widget(
+                                    'axis3d',
+                                    {
+                                        'label': '\\italic{k}_{x} (1/\\italic{a})',
+                                        'min': -3.2,
+                                        'max': 3.2,
+                                        'autoMirror': False,
+                                        'direction': 'x',
+                                        'Line': {'color': '#475a86'},
+                                        'Label': {'size': '9pt'},
+                                        'TickLabels': {'size': '7.5pt', 'color': '#cbd5e1'},
+                                        'MajorTicks': {'color': '#475a86'},
+                                        'MinorTicks': {'hide': True},
+                                        'GridLines': {'color': '#1c2747', 'hide': False},
+                                    },
+                                ),
+                                'y': Widget(
+                                    'axis3d',
+                                    {
+                                        'label': '\\italic{k}_{y} (1/\\italic{a})',
+                                        'min': -3.2,
+                                        'max': 3.2,
+                                        'autoMirror': False,
+                                        'direction': 'y',
+                                        'Line': {'color': '#475a86'},
+                                        'Label': {'size': '9pt'},
+                                        'TickLabels': {'size': '7.5pt', 'color': '#cbd5e1'},
+                                        'MajorTicks': {'color': '#475a86'},
+                                        'MinorTicks': {'hide': True},
+                                        'GridLines': {'color': '#1c2747', 'hide': False},
+                                    },
+                                ),
+                                'z': Widget(
+                                    'axis3d',
+                                    {
+                                        'label': 'Energy (eV)',
+                                        'min': -9.0,
+                                        'max': 9.0,
+                                        'autoMirror': False,
+                                        'direction': 'z',
+                                        'Line': {'color': '#475a86'},
+                                        'Label': {'size': '9pt'},
+                                        'TickLabels': {'size': '7.5pt', 'color': '#cbd5e1'},
+                                        'MajorTicks': {'color': '#475a86'},
+                                        'MinorTicks': {'hide': True},
+                                        'GridLines': {'color': '#1c2747', 'hide': False},
+                                    },
+                                ),
+                                'upper': Widget(
+                                    'function3d',
+                                    {
+                                        'mode': 'z=fn(x,y)',
+                                        'fnz': 'hopping*structure(x, y)',
+                                        'fncolor': '(hopping*structure(x, y) + 8.4)/16.8',
+                                        'surfacesteps': 128,
+                                        'Line': {'hide': True},
+                                        'GridLine': {'hide': True},
+                                        'Surface': {'reflectivity': 25.0, 'colorMap': 'cones'},
+                                    },
+                                ),
+                                'lower': Widget(
+                                    'function3d',
+                                    {
+                                        'mode': 'z=fn(x,y)',
+                                        'fnz': '-hopping*structure(x, y)',
+                                        'fncolor': '(-hopping*structure(x, y) + 8.4)/16.8',
+                                        'surfacesteps': 128,
+                                        'Line': {'hide': True},
+                                        'GridLine': {'hide': True},
+                                        'Surface': {'reflectivity': 25.0, 'colorMap': 'cones'},
+                                    },
+                                ),
+                            },
+                        ),
+                    },
+                ),
+            },
+        ),
+    },
+)

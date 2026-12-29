@@ -2818,3 +2818,29 @@ The style stays; I approved it as the base from here on.
   length or say that they belong to different rows. They draw the points that all have.
 - Imported columns come into the tree in the order of the file.
 - Tests: `rows` and `rowsOfFiles` in `test_tree`, `reloadDialog` in the window.
+
+## 2026-12-30: documents as nested dicts, read and not run
+
+- Stage 3 of `data_structure.md`. `core/pyliteral` reads assignments of literals and calls in
+  Python's syntax into nodes with their lines. Long lists of numbers become one array.
+  `core/fszreader` checks all of a text before it changes the document; `core/fszwriter`
+  writes it. `.fszh5` has the same text at `/manifest`, and arrays at `/data/<path>/values`.
+- Opening a document reads no other file. Values are in it with the options, size and SHA-256
+  of their file; `LoadResult::sources` has the files that are missing or of another size.
+  The status bar shows them. `--export` prints them, and `--reload` reads the files first.
+- `Document.data` and `Document.figure` of the package are views as dicts (`feusz/data.py`),
+  with `Value`, `Column`, `Grid`, `Array`, `Function`, `Expression`, `Reference`, `Widget`.
+- Differences from the design: results of automatic operations that Feusz has itself are not
+  saved, as they are always calculated again; those of manual ones, fits and plugins are. A
+  folder is taken by its place, so `origin` can name the source of a folder around it
+  (`('/run1', 0, 'x')`) after a thing was moved. `.copy()` of a folder gives plain values;
+  `data['b'] = data['a']` copies with formulas.
+- `documentCommandText()` still writes a document as commands: for `.vst` style sheets, the
+  clipboard and tests. Files of 0.2.0 ("# Feusz saved document") still open, as commands.
+- The 56 examples were converted. Pictures before and after are the same, bit for bit.
+- 300,000 numbers in ten columns, release build: `.fsz` 7.4 MB, saved in 0.21 s, opened in
+  0.13 to 0.24 s with 32 MB more memory at its peak; `.fszh5` 2.4 MB, 0.02 s, 0.04 s, 19 MB.
+- Fixed on the way: a warning if an import plugin has changed since the values were read is
+  now given on reload; eight data files of the gallery had other line ends here than in git.
+- Tests: `test_fsz` (round trips of all kinds, 24 faults with their lines, files that
+  changed), `reload` in `test_batch`, `test_data_as_dicts` and `test_figure_as_dicts`.

@@ -9,6 +9,7 @@
 #include "core/operations.h"
 #include "core/parts.h"
 #include "core/pyrepr.h"
+#include "core/fszreader.h"
 #include "core/vszreader.h"
 
 #include <QSet>
@@ -81,7 +82,36 @@ void setCustoms(Document& doc, CustomKind kind, CustomList list) {
 
 } // namespace
 
+// Those of a document as text (.fsz)
+static DefinitionFile definitionsOfDocument(const QString& text) {
+    Document all;
+    const LoadResult r = loadDocumentText(all, text);
+    if (!r.ok)
+        throw Error(r.error);
+    DefinitionFile out;
+    out.contents = std::make_unique<Document>();
+    for (int kind = 0; kind < kCustomKinds; ++kind)
+        if (const CustomList& list = all.customs(CustomKind(kind)); !list.empty())
+            setCustoms(*out.contents, CustomKind(kind), list);
+    OperationPartsSet::New parts;
+    for (const auto& [name, part] : all.parts()) {
+        if (std::holds_alternative<Analysis>(part) || !madeBy(all, name).isEmpty())
+            continue;
+        Part own = part;
+        if (auto* v = std::get_if<Variable>(&own))
+            v->link = nullptr;
+        parts[name] = std::move(own);
+    }
+    if (!parts.empty())
+        out.contents->applyOperation(std::make_unique<OperationPartsSet>(std::move(parts)));
+    toParts(*out.contents);
+    out.contents->clearHistory();
+    return out;
+}
+
 DefinitionFile readDefinitions(const QString& commands) {
+    if (isDocumentText(commands))
+        return definitionsOfDocument(commands);
     DefinitionFile out;
     out.contents = std::make_unique<Document>();
     static const QStringList wanted = {

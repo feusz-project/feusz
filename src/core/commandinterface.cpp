@@ -1198,6 +1198,13 @@ QVariant noneIfEmpty(const QVariantMap& m) { return m.isEmpty() ? QVariant() : Q
 
 } // namespace
 
+// The link of what an import command read with `params` (its "filename" as
+// found), with what tells whether the file changes
+static std::shared_ptr<const LinkedFile> linkOf(const QString& command, const QVariantMap& params) {
+    const auto link = LinkedFile::of(command, params);
+    return pyTruth(params.value(QStringLiteral("linked"))) ? link->withFileAsItIs() : link;
+}
+
 QStringList CommandInterface::ImportFile(const QString& filename, const QString& descriptor,
                                          bool useblocks, bool linked, const QString& prefix,
                                          const QString& suffix, bool ignoretext,
@@ -1215,15 +1222,6 @@ QStringList CommandInterface::ImportFile(const QString& filename, const QString&
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
-        // Veusz ImportParamsSimple
-        const QVariantMap defaults{
-            {QStringLiteral("descriptor"), QString()}, {QStringLiteral("useblocks"), false},
-            {QStringLiteral("datastr"), QVariant()},   {QStringLiteral("ignoretext"), false},
-            {QStringLiteral("filename"), QVariant()},  {QStringLiteral("linked"), false},
-            {QStringLiteral("encoding"), QStringLiteral("utf_8")},
-            {QStringLiteral("prefix"), QString()},     {QStringLiteral("suffix"), QString()},
-            {QStringLiteral("tags"), QVariant()},      {QStringLiteral("renames"), QVariant()},
-            {QStringLiteral("blockfolders"), false}};
         const QVariantMap params{
             {QStringLiteral("blockfolders"), blockfolders},
             {QStringLiteral("descriptor"), descriptor}, {QStringLiteral("useblocks"), useblocks},
@@ -1231,10 +1229,7 @@ QStringList CommandInterface::ImportFile(const QString& filename, const QString&
             {QStringLiteral("linked"), linked},         {QStringLiteral("encoding"), encoding},
             {QStringLiteral("prefix"), prefix},         {QStringLiteral("suffix"), suffix},
             {QStringLiteral("renames"), noneIfEmpty(renames)}};
-        link = std::make_shared<LinkedFile>(QStringLiteral("ImportFile"),
-                                            QStringList{QStringLiteral("filename"),
-                                                        QStringLiteral("descriptor")},
-                                            defaults, params);
+        link = linkOf(QStringLiteral("ImportFile"), params);
     }
     return m_doc
         .applyOperation(OperationDatasetsSet(renamed(std::move(r.datasets), renames),
@@ -1251,27 +1246,6 @@ QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvIm
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
-        // Veusz ImportParamsCSV
-        const QVariantMap defaults{
-            {QStringLiteral("readrows"), false},
-            {QStringLiteral("delimiter"), QStringLiteral(",")},
-            {QStringLiteral("skipwhitespace"), false},
-            {QStringLiteral("textdelimiter"), QStringLiteral("\"")},
-            {QStringLiteral("headerignore"), qlonglong(0)},
-            {QStringLiteral("rowsignore"), qlonglong(0)},
-            {QStringLiteral("blanksaredata"), false},
-            {QStringLiteral("numericlocale"), QStringLiteral("en_US")},
-            {QStringLiteral("dateformat"), QStringLiteral("YYYY-MM-DD|T|hh:mm:ss")},
-            {QStringLiteral("headermode"), QStringLiteral("multi")},
-            {QStringLiteral("filename"), QVariant()},
-            {QStringLiteral("linked"), false},
-            {QStringLiteral("encoding"), QStringLiteral("utf_8")},
-            {QStringLiteral("prefix"), QString()},
-            {QStringLiteral("suffix"), QString()},
-            {QStringLiteral("tags"), QVariant()},
-            {QStringLiteral("renames"), QVariant()},
-            // (Feusz, dataset hierarchy H5)
-            {QStringLiteral("splitcolumn"), QString()}};
         const CsvOptions& c = a.csv;
         const QVariantMap params{
             {QStringLiteral("readrows"), c.readRows},
@@ -1291,11 +1265,7 @@ QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvIm
             {QStringLiteral("suffix"), c.suffix},
             {QStringLiteral("renames"), noneIfEmpty(a.renames)},
             {QStringLiteral("splitcolumn"), c.splitColumn}};
-        link = std::make_shared<LinkedFile>(
-            QStringLiteral("ImportFileCSV"), QStringList{QStringLiteral("filename")}, defaults,
-            params,
-            QMap<QString, QString>{{QStringLiteral("prefix"), QStringLiteral("dsprefix")},
-                                   {QStringLiteral("suffix"), QStringLiteral("dssuffix")}});
+        link = linkOf(QStringLiteral("ImportFileCSV"), params);
     }
     return m_doc
         .applyOperation(OperationDatasetsSet(renamed(std::move(read), a.renames),
@@ -1311,18 +1281,6 @@ QStringList CommandInterface::ImportFileXLSX(const QString& filename, const Xlsx
     XlsxFile file(realname);
     QStringList order;
     auto read = readRows(file.read(a.sheet), t, &order);
-    const QVariantMap defaults{{QStringLiteral("filename"), QVariant()},
-                               {QStringLiteral("sheet"), QString()},
-                               {QStringLiteral("readrows"), false},
-                               {QStringLiteral("headerignore"), qlonglong(0)},
-                               {QStringLiteral("rowsignore"), qlonglong(0)},
-                               {QStringLiteral("blanksaredata"), false},
-                               {QStringLiteral("headermode"), QStringLiteral("multi")},
-                               {QStringLiteral("prefix"), QString()},
-                               {QStringLiteral("suffix"), QString()},
-                               {QStringLiteral("renames"), QVariant()},
-                               {QStringLiteral("linked"), false},
-                               {QStringLiteral("splitcolumn"), QString()}};
     const QVariantMap params{{QStringLiteral("filename"), realname},
                              {QStringLiteral("sheet"), a.sheet},
                              {QStringLiteral("readrows"), t.readRows},
@@ -1335,9 +1293,7 @@ QStringList CommandInterface::ImportFileXLSX(const QString& filename, const Xlsx
                              {QStringLiteral("renames"), noneIfEmpty(a.renames)},
                              {QStringLiteral("linked"), a.linked},
                              {QStringLiteral("splitcolumn"), t.splitColumn}};
-    auto link = std::make_shared<LinkedFile>(LinkedFile::excelCommand(),
-                                             QStringList{QStringLiteral("filename")}, defaults,
-                                             params);
+    auto link = linkOf(QStringLiteral("ImportFileXLSX"), params);
     return m_doc
         .applyOperation(OperationDatasetsSet(renamed(std::move(read), a.renames),
                                              QStringLiteral("import Excel data"), m_importTags,
@@ -1380,20 +1336,7 @@ DataSource fileSource(const QString& text, const CommandInterface::FileMatrixImp
 
 // parameters common to ImportParams2D and ImportParamsND, with defaults
 void matrixParams(const CommandInterface::FileMatrixImport& a, const QString& realname,
-                  QVariantMap& defaults, QVariantMap& params) {
-    defaults.insert({{QStringLiteral("datastr"), QVariant()},
-                     {QStringLiteral("transpose"), false},
-                     {QStringLiteral("mode"), QStringLiteral("text")},
-                     {QStringLiteral("csvdelimiter"), QStringLiteral(",")},
-                     {QStringLiteral("csvtextdelimiter"), QStringLiteral("\"")},
-                     {QStringLiteral("csvlocale"), QStringLiteral("en_US")},
-                     {QStringLiteral("filename"), QVariant()},
-                     {QStringLiteral("linked"), false},
-                     {QStringLiteral("encoding"), QStringLiteral("utf_8")},
-                     {QStringLiteral("prefix"), QString()},
-                     {QStringLiteral("suffix"), QString()},
-                     {QStringLiteral("tags"), QVariant()},
-                     {QStringLiteral("renames"), QVariant()}});
+                  QVariantMap& params) {
     params.insert({{QStringLiteral("transpose"), a.transpose},
                    {QStringLiteral("mode"), a.mode},
                    {QStringLiteral("csvdelimiter"), a.csvdelimiter},
@@ -1424,12 +1367,6 @@ QStringList CommandInterface::ImportFile2D(const QString& filename, const QVaria
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
-        QVariantMap defaults{{QStringLiteral("datasetnames"), QVariant()},
-                             {QStringLiteral("xrange"), QVariant()},
-                             {QStringLiteral("yrange"), QVariant()},
-                             {QStringLiteral("invertrows"), false},
-                             {QStringLiteral("invertcols"), false},
-                             {QStringLiteral("gridatedge"), false}};
         QVariantList nameList;
         for (const QString& n : names)
             nameList << n;
@@ -1441,11 +1378,8 @@ QStringList CommandInterface::ImportFile2D(const QString& filename, const QVaria
                            {QStringLiteral("gridatedge"), a.gridatedge},
                            {QStringLiteral("encoding"), a.encoding},
                            {QStringLiteral("renames"), noneIfEmpty(a.renames)}};
-        matrixParams(a, realname, defaults, params);
-        link = std::make_shared<LinkedFile>(
-            QStringLiteral("ImportFile2D"),
-            QStringList{QStringLiteral("filename"), QStringLiteral("datasetnames")}, defaults,
-            params);
+        matrixParams(a, realname, params);
+        link = linkOf(QStringLiteral("ImportFile2D"), params);
     }
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
@@ -1472,15 +1406,11 @@ QStringList CommandInterface::ImportFileND(const QString& filename, const QStrin
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
-        QVariantMap defaults{{QStringLiteral("dataset"), QVariant()},
-                             {QStringLiteral("shape"), QVariant()}};
         QVariantMap params{{QStringLiteral("dataset"), dataset},
                            {QStringLiteral("shape"), a.shape},
                            {QStringLiteral("encoding"), a.encoding}};
-        matrixParams(a, realname, defaults, params);
-        link = std::make_shared<LinkedFile>(
-            QStringLiteral("ImportFileND"),
-            QStringList{QStringLiteral("filename"), QStringLiteral("dataset")}, defaults, params);
+        matrixParams(a, realname, params);
+        link = linkOf(QStringLiteral("ImportFileND"), params);
     }
     OperationDatasetsSet::Datasets sets(read.begin(), read.end());
     return m_doc
@@ -1523,7 +1453,8 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
         given[QStringLiteral("renames")] = noneIfEmpty(a.renames);
         const auto link = LinkedFile::keepingValues(plugin, realname, given,
                                                     {{QStringLiteral("version"), r.version},
-                                                     {QStringLiteral("sha256"), r.sha256}});
+                                                     {QStringLiteral("sha256"), r.sha256}})
+                              ->withFileAsItIs();
         // (Feusz) the single values become variables
         OperationPartsSet::New variables;
         for (const auto& [name, value] : r.values) {
@@ -1591,16 +1522,6 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
-        // Veusz LinkedFilePlugin: ImportParamsBase's parameters, then the
-        // plugin's fields as given
-        QVariantMap defaults{{QStringLiteral("plugin"), QVariant()},
-                             {QStringLiteral("filename"), QVariant()},
-                             {QStringLiteral("linked"), false},
-                             {QStringLiteral("encoding"), QStringLiteral("utf_8")},
-                             {QStringLiteral("prefix"), QString()},
-                             {QStringLiteral("suffix"), QString()},
-                             {QStringLiteral("tags"), QVariant()},
-                             {QStringLiteral("renames"), QVariant()}};
         QVariantMap params{{QStringLiteral("plugin"), plugin},
                            {QStringLiteral("filename"), realname},
                            {QStringLiteral("linked"), a.linked},
@@ -1608,22 +1529,8 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
                            {QStringLiteral("prefix"), a.prefix},
                            {QStringLiteral("suffix"), a.suffix},
                            {QStringLiteral("renames"), noneIfEmpty(a.renames)}};
-        const auto& plugins = importPlugins();
-        const auto info = std::find_if(plugins.begin(), plugins.end(),
-                                       [&](const ImportPluginInfo& p) { return p.name == plugin; });
-        for (auto it = a.fields.constBegin(); it != a.fields.constEnd(); ++it) {
-            QVariant def;
-            // (one that is false or 0 is saved if the plugin's default is not)
-            if (!pyTruth(it.value()) && info != plugins.end())
-                for (const ImportPluginField& field : info->fields)
-                    if (field.name == it.key())
-                        def = field.defaultValue;
-            defaults.insert(it.key(), def);
-            params.insert(it.key(), it.value());
-        }
-        link = std::make_shared<LinkedFile>(
-            QStringLiteral("ImportFilePlugin"),
-            QStringList{QStringLiteral("plugin"), QStringLiteral("filename")}, defaults, params);
+        params.insert(a.fields); // (the plugin's, as given)
+        link = linkOf(QStringLiteral("ImportFilePlugin"), params);
     }
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
@@ -1655,20 +1562,6 @@ QStringList CommandInterface::ImportFileFITS(const QString& filename, const Fits
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
-        // Veusz LinkedFileFITS and ImportParamsFITS
-        QVariantMap defaults{{QStringLiteral("items"), QVariant()},
-                             {QStringLiteral("namemap"), QVariant()},
-                             {QStringLiteral("slices"), QVariant()},
-                             {QStringLiteral("twodranges"), QVariant()},
-                             {QStringLiteral("twod_as_oned"), QVariant()},
-                             {QStringLiteral("wcsmodes"), QVariant()},
-                             {QStringLiteral("filename"), QVariant()},
-                             {QStringLiteral("linked"), false},
-                             {QStringLiteral("encoding"), QStringLiteral("utf_8")},
-                             {QStringLiteral("prefix"), QString()},
-                             {QStringLiteral("suffix"), QString()},
-                             {QStringLiteral("tags"), QVariant()},
-                             {QStringLiteral("renames"), QVariant()}};
         QVariantMap params{{QStringLiteral("items"), a.items},
                            {QStringLiteral("namemap"), a.namemap},
                            {QStringLiteral("slices"), a.slices},
@@ -1680,9 +1573,7 @@ QStringList CommandInterface::ImportFileFITS(const QString& filename, const Fits
                            {QStringLiteral("prefix"), a.prefix},
                            {QStringLiteral("suffix"), a.suffix},
                            {QStringLiteral("renames"), noneIfEmpty(a.renames)}};
-        link = std::make_shared<LinkedFile>(
-            QStringLiteral("ImportFileFITS"),
-            QStringList{QStringLiteral("filename"), QStringLiteral("items")}, defaults, params);
+        link = linkOf(QStringLiteral("ImportFileFITS"), params);
     }
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(
@@ -1757,21 +1648,6 @@ QStringList CommandInterface::ImportFileHDF5(const QString& filename, const Hdf5
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
-        // Veusz LinkedFileHDF5 and ImportParamsHDF5
-        QVariantMap defaults{{QStringLiteral("items"), QVariant()},
-                             {QStringLiteral("namemap"), QVariant()},
-                             {QStringLiteral("slices"), QVariant()},
-                             {QStringLiteral("twodranges"), QVariant()},
-                             {QStringLiteral("twod_as_oned"), QVariant()},
-                             {QStringLiteral("convert_datetime"), QVariant()},
-                             {QStringLiteral("filename"), QVariant()},
-                             {QStringLiteral("linked"), false},
-                             {QStringLiteral("encoding"), QStringLiteral("utf_8")},
-                             {QStringLiteral("prefix"), QString()},
-                             {QStringLiteral("suffix"), QString()},
-                             {QStringLiteral("tags"), QVariant()},
-                             {QStringLiteral("renames"), QVariant()},
-                             {QStringLiteral("groupfolders"), false}};
         QVariantMap params{{QStringLiteral("groupfolders"), a.groupFolders},
                            {QStringLiteral("items"), a.items},
                            {QStringLiteral("namemap"), a.namemap},
@@ -1784,9 +1660,7 @@ QStringList CommandInterface::ImportFileHDF5(const QString& filename, const Hdf5
                            {QStringLiteral("prefix"), a.prefix},
                            {QStringLiteral("suffix"), a.suffix},
                            {QStringLiteral("renames"), noneIfEmpty(a.renames)}};
-        link = std::make_shared<LinkedFile>(
-            QStringLiteral("ImportFileHDF5"),
-            QStringList{QStringLiteral("filename"), QStringLiteral("items")}, defaults, params);
+        link = linkOf(QStringLiteral("ImportFileHDF5"), params);
     }
     return m_doc
         .applyOperation(std::make_unique<OperationDatasetsSet>(

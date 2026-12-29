@@ -1,189 +1,238 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T01:05:20.123Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(1)
-SetVariable('R0', '2.4')
-SetVariable('a0', '0.85')
-ImportFileCSV('23_tokamak_plasma_3d.csv', linked=True)
-AddCustom('color', 'ink', '#1E293B')
-AddCustom('color', 'muted', '#64748B')
-AddCustom('color', 'grid', '#E2E8F0')
-AddCustom('color', 'surface', '#F8FAFC')
-AddCustom('color', 'cobalt', '#2563EB')
-AddCustom('color', 'coral', '#E11D48')
-AddCustom('color', 'teal', '#0D9488')
-AddCustom('color', 'amber', '#D97706')
-AddCustom('color', 'violet', '#7C3AED')
-AddCustom('color', 'orange', '#EA580C')
-AddCustom('color', 'emerald', '#059669')
-AddCustom('color', 'indigo', '#4F46E5')
-AddCustom('color', 'sky', '#0284C7')
-AddCustom('color', 'pink', '#DB2777')
-AddCustom('color', 'slate', '#475569')
-AddCustom('color', 'cobalt_soft', '#DBEAFE')
-AddCustom('color', 'coral_soft', '#FFE4E6')
-AddCustom('color', 'teal_soft', '#CCFBF1')
-AddCustom('color', 'amber_soft', '#FEF3C7')
-AddCustom('color', 'violet_soft', '#EDE9FE')
-AddCustom('color', 'emerald_soft', '#D1FAE5')
-AddCustom('color', 'sky_soft', '#E0F2FE')
-Set('colorTheme', 'default-latest')
-Set('StyleSheet/Line/width', '0.8pt')
-Set('StyleSheet/Line/color', 'ink')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '10pt')
-Set('StyleSheet/Font/color', 'ink')
-Set('StyleSheet/axis/outerticks', True)
-Set('StyleSheet/axis/Line/color', 'ink')
-Set('StyleSheet/axis/Line/width', '0.8pt')
-Set('StyleSheet/axis/Label/size', '10.5pt')
-Set('StyleSheet/axis/Label/color', 'ink')
-Set('StyleSheet/axis/TickLabels/size', '9pt')
-Set('StyleSheet/axis/TickLabels/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/width', '0.7pt')
-Set('StyleSheet/axis/MajorTicks/length', '4.5pt')
-Set('StyleSheet/axis/MinorTicks/color', 'muted')
-Set('StyleSheet/axis/MinorTicks/width', '0.5pt')
-Set('StyleSheet/axis/MinorTicks/length', '2.5pt')
-Set('StyleSheet/axis/GridLines/color', 'grid')
-Set('StyleSheet/axis/GridLines/width', '0.5pt')
-Set('StyleSheet/axis/GridLines/style', 'solid')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Set('StyleSheet/graph/Border/color', 'ink')
-Set('StyleSheet/graph/Border/width', '0.8pt')
-Set('StyleSheet/key/Text/size', '8.5pt')
-Set('StyleSheet/key/Background/color', '#FFFFFF')
-Set('StyleSheet/key/Background/transparency', 8)
-Set('StyleSheet/key/Border/color', '#CBD5E1')
-Set('StyleSheet/key/Border/width', '0.6pt')
-Set('StyleSheet/label/Text/color', 'ink')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('width', '15.8cm')
-Set('height', '13.6cm')
-Set('Background/hide', False)
-Add('scene3d', name='scene1', autoadd=False)
-To('scene1')
-Set('xRotation', -126.3)
-Set('yRotation', 39.7)
-Set('zRotation', -134.6)
-Set('distance', 5.0)
-Set('rendermode', 'painters')
-Set('leftMargin', '0.5cm')
-Set('rightMargin', '0.5cm')
-Set('topMargin', '1.55cm')
-Set('bottomMargin', '1.55cm')
-Set('Lighting1/enable', True)
-Set('Lighting1/color', '#FFFFFF')
-Set('Lighting1/intensity', 95.0)
-Set('Lighting1/x', -2.0)
-Set('Lighting1/y', -2.0)
-Set('Lighting1/z', 2.5)
-Set('Lighting2/enable', True)
-Set('Lighting2/color', '#BAE6FD')
-Set('Lighting2/intensity', 38.0)
-Set('Lighting2/x', 2.5)
-Set('Lighting2/y', 0.5)
-Set('Lighting2/z', 1.0)
-Add('graph3d', name='graph1', autoadd=False)
-To('graph1')
-Set('xSize', 1.2)
-Set('ySize', 0.72)
-Set('zSize', 1.2)
-Set('Border/color', '#CBD5E1')
-Set('Border/width', 0.7)
-Set('Back/color', '#F8FAFC')
-Add('axis3d', name='x', autoadd=False)
-To('x')
-Set('label', '\\italic{X} (m)')
-Set('min', -3.5)
-Set('max', 3.5)
-Set('direction', 'x')
-Set('Line/color', 'ink')
-Set('Label/size', '9.5pt')
-Set('TickLabels/size', '8.5pt')
-Set('GridLines/color', '#E2E8F0')
-To('..')
-Add('axis3d', name='y', autoadd=False)
-To('y')
-Set('label', '\\italic{Z} (m)')
-Set('min', -1.4)
-Set('max', 1.4)
-Set('direction', 'y')
-Set('Line/color', 'ink')
-Set('Label/size', '9.5pt')
-Set('TickLabels/size', '8.5pt')
-Set('GridLines/color', '#E2E8F0')
-To('..')
-Add('axis3d', name='z', autoadd=False)
-To('z')
-Set('label', '\\italic{Y} (m)')
-Set('min', -3.5)
-Set('max', 3.5)
-Set('direction', 'z')
-Set('Line/color', 'ink')
-Set('Label/size', '9.5pt')
-Set('TickLabels/size', '8.5pt')
-Set('GridLines/color', '#E2E8F0')
-To('..')
-Add('function3d', name='torus_surf', autoadd=False)
-To('torus_surf')
-Set('mode', 'x,y,z=fns(u,v)')
-Set('fnx', '(R0 + a0*cos(2*pi*v)) * cos(2*pi*u)')
-Set('fny', 'a0*sin(2*pi*v)')
-Set('fnz', '(R0 + a0*cos(2*pi*v)) * sin(2*pi*u)')
-Set('fncolor', '0.5*(1.0 - cos(2*pi*v))')
-Set('surfacesteps', 36)
-Set('GridLine/color', '#334155')
-Set('GridLine/width', 0.35)
-Set('GridLine/transparency', 70.0)
-Set('Surface/transparency', 42.0)
-Set('Surface/reflectivity', 40.0)
-Set('Surface/colorMap', 'cool-warm')
-To('..')
-Add('function3d', name='field_line', autoadd=False)
-To('field_line')
-Set('mode', 'x,y,z=fns(t)')
-Set('fnx', '(R0 + (a0+0.03)*cos(2*pi*t)) * cos(6*pi*t)')
-Set('fny', '(a0+0.03)*sin(2*pi*t)')
-Set('fnz', '(R0 + (a0+0.03)*cos(2*pi*t)) * sin(6*pi*t)')
-Set('fncolor', '0.5*(1.0 - cos(2*pi*t))')
-Set('linesteps', 360)
-Set('Line/width', 2.8)
-Set('Line/colorMap', 'plasma')
-To('..')
-Add('point3d', name='punctures', autoadd=False)
-To('punctures')
-Set('marker', 'circle')
-Set('markerSize', 9.0)
-Set('xData', 'x_m')
-Set('yData', 'y_m')
-Set('zData', 'z_m')
-Set('PlotLine/hide', True)
-Set('MarkerFill/color', 'ink')
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', 0.9)
-To('..')
-To('..')
-To('..')
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', '\\bold{Tokamak Toroidal Magnetic Flux Surface & Helical Field Line (q = 3)}')
-Set('xPos', [0.5])
-Set('yPos', [0.97])
-Set('alignHorz', 'centre')
-Set('alignVert', 'top')
-Set('Text/size', '11.2pt')
-To('..')
-Add('label', name='sub', autoadd=False)
-To('sub')
-Set('label', 'Parametric torus (R_{0} = 2.4 m, a = 0.85 m); surface colored by inboard high-field (red) to outboard low-field (blue) |B| ∝ 1/R')
-Set('xPos', [0.5])
-Set('yPos', [0.035])
-Set('alignHorz', 'centre')
-Set('alignVert', 'bottom')
-Set('Text/size', '8.2pt')
-Set('Text/color', 'slate')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'colors': {
+        'ink': '#1E293B',
+        'muted': '#64748B',
+        'grid': '#E2E8F0',
+        'surface': '#F8FAFC',
+        'cobalt': '#2563EB',
+        'coral': '#E11D48',
+        'teal': '#0D9488',
+        'amber': '#D97706',
+        'violet': '#7C3AED',
+        'orange': '#EA580C',
+        'emerald': '#059669',
+        'indigo': '#4F46E5',
+        'sky': '#0284C7',
+        'pink': '#DB2777',
+        'slate': '#475569',
+        'cobalt_soft': '#DBEAFE',
+        'coral_soft': '#FFE4E6',
+        'teal_soft': '#CCFBF1',
+        'amber_soft': '#FEF3C7',
+        'violet_soft': '#EDE9FE',
+        'emerald_soft': '#D1FAE5',
+        'sky_soft': '#E0F2FE',
+    },
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '23_tokamak_plasma_3d.csv',
+        size=269,
+        sha256='83fcade33d25dda9b9cadab68e8df4b85859067b8e64c8cc24f11afebd0f9c61',
+    ),
+    items={
+        'R0': Value(2.4),
+        'a0': Value(0.85),
+        'x_m': Column(
+            [3.25, 3.1361, 2.825, 2.4, 1.975, 1.6639, 1.55, 1.6639, 1.975, 2.4, 2.825, 3.1361],
+            origin='x_m',
+        ),
+        'y_m': Column(
+            [0, 0.425, 0.7361, 0.85, 0.7361, 0.425, 0, -0.425, -0.7361, -0.85, -0.7361, -0.425],
+            origin='y_m',
+        ),
+        'z_m': Column([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], origin='z_m'),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'colorTheme': 'default-latest',
+        'StyleSheet': {
+            'Line': {'width': '0.8pt', 'color': 'ink'},
+            'Font': {'font': 'Arial', 'size': '10pt', 'color': 'ink'},
+            'axis': {
+                'outerticks': True,
+                'Line': {'color': 'ink', 'width': '0.8pt'},
+                'Label': {'size': '10.5pt', 'color': 'ink'},
+                'TickLabels': {'size': '9pt', 'color': 'ink'},
+                'MajorTicks': {'color': 'ink', 'width': '0.7pt', 'length': '4.5pt'},
+                'MinorTicks': {'color': 'muted', 'width': '0.5pt', 'length': '2.5pt'},
+                'GridLines': {'color': 'grid', 'width': '0.5pt', 'style': 'solid'},
+            },
+            'axis-function': {'autoRange': 'next-tick'},
+            'graph': {'Border': {'color': 'ink', 'width': '0.8pt'}},
+            'key': {
+                'Text': {'size': '8.5pt'},
+                'Background': {'color': '#FFFFFF', 'transparency': 8},
+                'Border': {'color': '#CBD5E1', 'width': '0.6pt'},
+            },
+            'label': {'Text': {'color': 'ink'}},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'width': '15.8cm', 'height': '13.6cm', 'Background': {'hide': False}},
+            items={
+                'scene1': Widget(
+                    'scene3d',
+                    {
+                        'xRotation': -126.3,
+                        'yRotation': 39.7,
+                        'zRotation': -134.6,
+                        'distance': 5.0,
+                        'rendermode': 'painters',
+                        'leftMargin': '0.5cm',
+                        'rightMargin': '0.5cm',
+                        'topMargin': '1.55cm',
+                        'bottomMargin': '1.55cm',
+                        'Lighting1': {
+                            'enable': True,
+                            'color': '#FFFFFF',
+                            'intensity': 95.0,
+                            'x': -2.0,
+                            'y': -2.0,
+                            'z': 2.5,
+                        },
+                        'Lighting2': {
+                            'enable': True,
+                            'color': '#BAE6FD',
+                            'intensity': 38.0,
+                            'x': 2.5,
+                            'y': 0.5,
+                            'z': 1.0,
+                        },
+                    },
+                    items={
+                        'graph1': Widget(
+                            'graph3d',
+                            {
+                                'xSize': 1.2,
+                                'ySize': 0.72,
+                                'zSize': 1.2,
+                                'Border': {'color': '#CBD5E1', 'width': 0.7},
+                                'Back': {'color': '#F8FAFC'},
+                            },
+                            items={
+                                'x': Widget(
+                                    'axis3d',
+                                    {
+                                        'label': '\\italic{X} (m)',
+                                        'min': -3.5,
+                                        'max': 3.5,
+                                        'direction': 'x',
+                                        'Line': {'color': 'ink'},
+                                        'Label': {'size': '9.5pt'},
+                                        'TickLabels': {'size': '8.5pt'},
+                                        'GridLines': {'color': '#E2E8F0'},
+                                    },
+                                ),
+                                'y': Widget(
+                                    'axis3d',
+                                    {
+                                        'label': '\\italic{Z} (m)',
+                                        'min': -1.4,
+                                        'max': 1.4,
+                                        'direction': 'y',
+                                        'Line': {'color': 'ink'},
+                                        'Label': {'size': '9.5pt'},
+                                        'TickLabels': {'size': '8.5pt'},
+                                        'GridLines': {'color': '#E2E8F0'},
+                                    },
+                                ),
+                                'z': Widget(
+                                    'axis3d',
+                                    {
+                                        'label': '\\italic{Y} (m)',
+                                        'min': -3.5,
+                                        'max': 3.5,
+                                        'direction': 'z',
+                                        'Line': {'color': 'ink'},
+                                        'Label': {'size': '9.5pt'},
+                                        'TickLabels': {'size': '8.5pt'},
+                                        'GridLines': {'color': '#E2E8F0'},
+                                    },
+                                ),
+                                'torus_surf': Widget(
+                                    'function3d',
+                                    {
+                                        'mode': 'x,y,z=fns(u,v)',
+                                        'fnx': '(R0 + a0*cos(2*pi*v)) * cos(2*pi*u)',
+                                        'fny': 'a0*sin(2*pi*v)',
+                                        'fnz': '(R0 + a0*cos(2*pi*v)) * sin(2*pi*u)',
+                                        'fncolor': '0.5*(1.0 - cos(2*pi*v))',
+                                        'surfacesteps': 36,
+                                        'GridLine': {
+                                            'color': '#334155',
+                                            'width': 0.35,
+                                            'transparency': 70.0,
+                                        },
+                                        'Surface': {
+                                            'transparency': 42.0,
+                                            'reflectivity': 40.0,
+                                            'colorMap': 'cool-warm',
+                                        },
+                                    },
+                                ),
+                                'field_line': Widget(
+                                    'function3d',
+                                    {
+                                        'mode': 'x,y,z=fns(t)',
+                                        'fnx': '(R0 + (a0+0.03)*cos(2*pi*t)) * cos(6*pi*t)',
+                                        'fny': '(a0+0.03)*sin(2*pi*t)',
+                                        'fnz': '(R0 + (a0+0.03)*cos(2*pi*t)) * sin(6*pi*t)',
+                                        'fncolor': '0.5*(1.0 - cos(2*pi*t))',
+                                        'linesteps': 360,
+                                        'Line': {'width': 2.8, 'colorMap': 'plasma'},
+                                    },
+                                ),
+                                'punctures': Widget(
+                                    'point3d',
+                                    {
+                                        'marker': 'circle',
+                                        'markerSize': 9.0,
+                                        'xData': 'x_m',
+                                        'yData': 'y_m',
+                                        'zData': 'z_m',
+                                        'PlotLine': {'hide': True},
+                                        'MarkerFill': {'color': 'ink'},
+                                        'MarkerLine': {'color': '#FFFFFF', 'width': 0.9},
+                                    },
+                                ),
+                            },
+                        ),
+                    },
+                ),
+                'title': Widget(
+                    'label',
+                    {
+                        'label': '\\bold{Tokamak Toroidal Magnetic Flux Surface & Helical Field Line (q = 3)}',
+                        'xPos': [0.5],
+                        'yPos': [0.97],
+                        'alignHorz': 'centre',
+                        'alignVert': 'top',
+                        'Text': {'size': '11.2pt'},
+                    },
+                ),
+                'sub': Widget(
+                    'label',
+                    {
+                        'label': 'Parametric torus (R_{0} = 2.4 m, a = 0.85 m); surface colored by inboard high-field (red) to outboard low-field (blue) |B| ∝ 1/R',
+                        'xPos': [0.5],
+                        'yPos': [0.035],
+                        'alignHorz': 'centre',
+                        'alignVert': 'bottom',
+                        'Text': {'size': '8.2pt', 'color': 'slate'},
+                    },
+                ),
+            },
+        ),
+    },
+)

@@ -1703,7 +1703,14 @@ bool MainWindow::openFile(const QString& filename, bool interactive) {
     selectPath(pages.empty() ? QStringLiteral("/") : pages.front()->path());
     updateActions();
     // Veusz openFile()
-    statusBar()->showMessage(tr("Opened %1").arg(QFileInfo(filename).fileName()), 4000);
+    // (Feusz, data_structure.md §5.7) the values are those saved: files that
+    // changed since are not read before Reload
+    const QString opened = QFileInfo(filename).fileName();
+    if (r.sources.isEmpty())
+        statusBar()->showMessage(tr("Opened %1").arg(opened), 4000);
+    else
+        statusBar()->showMessage(tr("Opened %1 with the data saved in it: %2")
+                                     .arg(opened, r.sources.join(QStringLiteral(", "))));
     if (!interactive || r.warnings.isEmpty())
         return true;
     QMessageBox box(QMessageBox::Information, tr("Open document"),

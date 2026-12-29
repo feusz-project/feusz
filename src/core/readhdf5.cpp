@@ -736,6 +736,29 @@ ImportedDatasets importHdf5(const QString& filename, const Hdf5ImportParams& par
     return Hdf5Import(params).run(filename);
 }
 
+std::optional<QString> readFszh5Text(const QString& filename, StoredArrays* arrays) {
+    const auto file = std::make_shared<const Id>(openFile(filename));
+    const auto read = [file](const QByteArray& path) -> std::optional<ImportArray> {
+        const Id ds(H5Oopen(file->get(), path.constData(), H5P_DEFAULT), H5Oclose);
+        if (!ds || H5Iget_type(ds.get()) != H5I_DATASET)
+            return std::nullopt;
+        return readValues(Source{ds.get(), false});
+    };
+    if (H5Lexists(file->get(), "manifest", H5P_DEFAULT) <= 0)
+        return std::nullopt;
+    const auto text = read("/manifest");
+    if (!text || !text->texts || text->texts->size() != 1)
+        throw Error(QStringLiteral("The text of the document in '%1' cannot be read").arg(filename));
+    if (arrays)
+        *arrays = [read](const QString& path) {
+            auto a = path.startsWith(QLatin1String("/data/")) ? read(path.toUtf8()) : std::nullopt;
+            if (!a)
+                throw Error(QStringLiteral("the file has no array '%1'").arg(path));
+            return std::move(*a);
+        };
+    return text->texts->front();
+}
+
 Vszh5Document readVszh5Document(const QString& filename) {
     const Id file = openFile(filename);
     const QString notVeusz =
@@ -903,6 +926,10 @@ ImportTreeNode hdf5Tree(const QString&) {
 }
 
 ImportedDatasets importHdf5(const QString&, const Hdf5ImportParams&) {
+    throw Error(QStringLiteral("Feusz was built without HDF5 support"));
+}
+
+std::optional<QString> readFszh5Text(const QString&, StoredArrays*) {
     throw Error(QStringLiteral("Feusz was built without HDF5 support"));
 }
 

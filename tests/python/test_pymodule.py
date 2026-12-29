@@ -2,6 +2,7 @@
 """`import feusz` from an ordinary Python (plan D4 ②, Phase B): a document
 built with Veusz' commands, with an expression, saved, loaded and drawn."""
 
+import datetime
 import importlib.util
 import inspect
 import os
@@ -127,6 +128,130 @@ class TestModule(unittest.TestCase):
             doc.SetData("x", [1], nothing=1)
         with self.assertRaises(RuntimeError):
             doc.NoCommand()
+
+    def test_data_as_dicts(self):
+        from feusz import Array, Column, Expression, Function, Grid, Value
+        doc = feusz.Document()
+        doc.data["R"] = 8.314
+        doc.data["run1"] = {
+            "sample": "A",
+            "T": Value(298.15, error=0.5, unit="K", format="%.1f"),
+            "TC": Expression("T - 273.15"),
+            "time": Column([0, 1, 2], quantity="Time", unit="s", rows="points"),
+            "abs": Column([1, 0.5, None], error=[0.1, 0.1, 0.2], rows="points"),
+            "rate": Column(Expression("time*2")),
+            "when": [datetime.datetime(2026, 12, 30, 10), None],
+            "day": datetime.date(2026, 12, 30),
+            "words": ["a", "b"],
+            "map": Grid([[1, 2], [3, 4]], xrange=(0, 1), unit="V"),
+            "cube": Array([[[1, 2]], [[3, 4]]]),
+            "decay": Function("A*exp(-k*t)", over=["t"], params={"A": 1, "k": Expression("R")},
+                              domain={"t": [0, "R"]}),
+            "empty": {},
+        }
+        run = doc.data["run1"]
+        self.assertEqual(list(doc.data), ["R", "run1"])
+        self.assertEqual(list(run)[:4], ["sample", "T", "TC", "time"])
+        self.assertEqual(len(run), 13)
+        self.assertEqual([run[n].kind for n in ("T", "time", "words", "map", "cube", "decay",
+                                                "empty")],
+                         ["value", "column", "column", "grid", "array", "function", "folder"])
+        t = run["T"]
+        self.assertEqual((t.value, t.error, t.unit, t.text), (298.15, 0.5, "K", "298.1 ± 0.5"))
+        self.assertAlmostEqual(run["TC"].value, 25)
+        self.assertEqual((run["TC"].expression, t.expression), ("T - 273.15", None))
+        self.assertEqual((run["time"].quantity, run["time"].rows), ("Time", "points"))
+        self.assertEqual(run["abs"].error, [0.1, 0.1, 0.2])
+        self.assertTrue(math.isnan(run["abs"].values[2]))
+        self.assertEqual(run["rate"].values, [0, 2, 4])
+        self.assertEqual(run["when"].values, [datetime.datetime(2026, 12, 30, 10), None])
+        self.assertEqual(run["words"].values, ["a", "b"])
+        self.assertEqual(run["map"].unit, "V")
+        self.assertIn("run1/map", doc.data)
+        self.assertNotIn("run2", doc.data)
+        self.assertNotIn(3, doc.data)
+        # a value alone, the rest as it was; and all of it replaced
+        t.value = 300
+        self.assertEqual((t.value, t.error, t.unit), (300, 0.5, "K"))
+        self.assertAlmostEqual(run["TC"].value, 26.85)
+        run["time"].values = [5, 6, 7]
+        run["time"].unit = "min"
+        self.assertEqual((run["time"].quantity, run["time"].unit), ("Time", "min"))
+        self.assertEqual(run["rate"].values, [10, 12, 14])
+        run["T"] = 1
+        self.assertEqual((t.unit, t.error), ("", None))
+        self.assertEqual(list(run)[1], "T")
+        run["T"] = [1, 2]  # (of another kind)
+        self.assertEqual(run["T"].kind, "column")
+        run["T"] = 20
+        # a copy, whose formulas use what is in it
+        doc.data["run2"] = run
+        doc.data["run2/T"].value = 273.15
+        self.assertAlmostEqual(doc.data["run2/TC"].value, 0)
+        self.assertAlmostEqual(run["TC"].value, 20 - 273.15)
+        with self.assertRaises(ValueError):
+            doc.data["run2/in"] = doc.data["run2"]
+        doc.data["run2"] = doc.data["run2"]
+        # in another document: the values
+        other = feusz.Document()
+        other.data["x"] = run
+        self.assertEqual(list(other.data["x"]), list(run))
+        self.assertEqual(other.data["x/rate"].values, [10, 12, 14])
+        self.assertEqual(other.data["x/map"].describe().xrange, [0, 1])
+        self.assertEqual(run.copy()["words"].values, ["a", "b"])
+        # deleted, and what is not there
+        del doc.data["run2"]
+        self.assertEqual(list(doc.data), ["R", "run1"])
+        self.assertEqual(doc.data.get("run2", 3), 3)
+        with self.assertRaises(KeyError):
+            del doc.data["run2"]
+        with self.assertRaises(KeyError):
+            run["nothing"]
+        for wrong in (lambda: Column("abc"), lambda: Column([1, "a"]), lambda: Column(3),
+                      lambda: Column(Expression("x"), error=[1]), lambda: Expression(3)):
+            self.assertRaises(TypeError, wrong)
+        # (nothing is changed by what cannot be put there)
+        with self.assertRaises(TypeError):
+            doc.data["run1"] = {"a": 1, "b": feusz.Widget("page")}
+        self.assertEqual(len(run), 13)
+        self.assertIn("empty", repr(run))
+        self.assertEqual(repr(Value(3, unit="s")), "Value(value=3, unit='s', type='number')")
+        # an operation, with its results
+        doc.AddOperation("run1/s", "Statistics", {"data": "time"})
+        self.assertEqual(run["s"].kind, "operation")
+        self.assertEqual(run["s"]["mean"].value, 6)
+
+    def test_figure_as_dicts(self):
+        from feusz import Expression, Reference, Widget
+        doc = self.make()
+        doc.figure["page1/graph1/xy1"]["MarkerFill/color"] = "red"
+        graph = doc.figure["page1"]["graph1"]
+        xy = graph["xy1"]
+        self.assertEqual(doc.Get("/page1/graph1/xy1/MarkerFill/color"), "red")
+        self.assertEqual((graph.type, xy.type), ("graph", "xy"))
+        self.assertEqual(list(doc.figure), ["page1"])
+        self.assertIn("xy1", list(graph))
+        self.assertIn("MarkerFill", list(xy.settings))
+        self.assertEqual(xy["MarkerFill"]["color"], "red")
+        xy["MarkerFill"] = {"color": "blue", "style": "solid"}
+        self.assertEqual(xy["MarkerFill/color"], "blue")
+        del xy["MarkerFill/color"]
+        self.assertEqual(xy["MarkerFill/color"], "auto")
+        xy["markerSize"] = Reference("/page1/graph1/xy1/PlotLine/width")
+        graph["x/max"] = Expression("max(x)*2")
+        doc.figure["page2"] = Widget("page", {"width": "8cm"}, {
+            "g": Widget("graph", items={"x": Widget("axis", {"label": "Time"})})})
+        self.assertEqual(doc.figure["page2/g/x/label"], "Time")
+        self.assertEqual(doc.page_count, 2)
+        with self.assertRaises(KeyError):
+            doc.figure["page3"] = Widget("page", {"nothing": 1})
+        self.assertEqual(doc.page_count, 2)
+        with self.assertRaises(KeyError):
+            graph["nothing"]
+        with self.assertRaises(KeyError):
+            graph["nothing"] = 3
+        del doc.figure["page2"]
+        self.assertNotIn("page2", doc.figure)
 
     # a PNG file with its document in it, as the export dialog writes
     def test_document_in_png(self):
@@ -619,7 +744,7 @@ class TestModule(unittest.TestCase):
     def test_save_mode(self):
         doc = self.make()
         with tempfile.TemporaryDirectory() as tmp:
-            for name, mode, magic in (("a.fszh5", "fsz", b"# F"), ("b.fsz", None, b"# F")):
+            for name, mode, magic in (("a.fszh5", "fsz", b"# A"), ("b.fsz", None, b"# A")):
                 path = os.path.join(tmp, name)
                 doc.Save(path, mode=mode)
                 with open(path, "rb") as f:
@@ -913,7 +1038,7 @@ class TestEmbed(unittest.TestCase):
                 path = os.path.join(tmp, "a.fsz")
                 g.Save(path)
                 with open(path, encoding="utf-8") as f:
-                    self.assertIn("SetCompatLevel(%d)\n" % level, f.read())
+                    self.assertEqual("'compat': 0," in f.read(), level == 0)
         with self.assertRaisesRegex(RuntimeError, "level 9 is not supported"):
             Embedded(hidden=True, compatlevel=9)
 

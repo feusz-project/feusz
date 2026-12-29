@@ -1321,7 +1321,7 @@ private slots:
 
         // saved, opened, copied for drawing
         const QString saved = documentSaveText(doc);
-        QVERIFY(saved.contains(QStringLiteral("SetToExpression('max', 'limit*1.5 + max(y)')")));
+        QVERIFY(saved.contains(QStringLiteral("'max': Expression('limit*1.5 + max(y)')")));
         Document again;
         again.setTrusted(true);
         QCOMPARE(load(again, saved), QString());
@@ -1563,7 +1563,7 @@ private slots:
                      QStringLiteral("a = 3.0 \u00b1 0.5"));
         };
         const QString saved = documentSaveText(doc);
-        QVERIFY2(saved.contains(QLatin1String("SetVariable('fit/a', '3', error='0.5')")),
+        QVERIFY2(saved.contains(QLatin1String("'a': Value(3, error=0.5)")),
                  qPrintable(saved));
         {
             Document again;

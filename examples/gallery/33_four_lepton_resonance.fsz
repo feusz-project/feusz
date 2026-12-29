@@ -1,209 +1,329 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-28T23:24:28.823Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(0)
-ImportFileCSV('33_four_lepton_resonance.csv', linked=True)
-SetDataExpression('excess', '(data - fake - rare - zz)/sqrt(fake + rare + zz)', linked=True)
-Set('width', '13cm')
-Set('height', '12cm')
-Set('StyleSheet/Line/width', '0.6pt')
-Set('StyleSheet/Line/color', '#1f2937')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '9pt')
-Set('StyleSheet/Font/color', '#1f2937')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('Background/color', 'white')
-Set('Background/hide', False)
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', 'A new resonance above the known background')
-Set('xPos', [0.03])
-Set('yPos', [0.965])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '11pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='subtitle', autoadd=False)
-To('subtitle')
-Set('label', 'Simulated four-lepton events, 2 GeV bins')
-Set('xPos', [0.03])
-Set('yPos', [0.9233333333333333])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('grid', name='grid1', autoadd=False)
-To('grid1')
-Set('rows', 2)
-Set('columns', 1)
-Set('scaleRows', [3.0, 1.0])
-Set('leftMargin', '1.6cm')
-Set('rightMargin', '0.5cm')
-Set('topMargin', '1.6cm')
-Set('bottomMargin', '1.3cm')
-Set('internalMargin', '0.2cm')
-Add('graph', name='spectrum', autoadd=False)
-To('spectrum')
-Set('leftMargin', '0cm')
-Set('rightMargin', '0cm')
-Set('topMargin', '0cm')
-Set('bottomMargin', '0cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('line', name='arrow', autoadd=False)
-To('arrow')
-Set('arrowright', 'arrow')
-Set('arrowSize', '3pt')
-Set('mode', 'point-to-point')
-Set('xPos', [125.0])
-Set('yPos', [54.0])
-Set('xPos2', [125.0])
-Set('yPos2', [46.0])
-Set('positioning', 'axes')
-Set('Line/color', '#e11d48')
-Set('Line/width', '1.2pt')
-Set('Fill/color', '#e11d48')
-To('..')
-Add('key', name='key1', autoadd=False)
-To('key1')
-Set('Text/size', '8.5pt')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Set('horzPosn', 'right')
-Set('vertPosn', 'top')
-To('..')
-Add('label', name='z', autoadd=False)
-To('z')
-Set('label', '\\italic{Z}')
-Set('xPos', [91.2])
-Set('yPos', [56.0])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '8pt')
-Set('Text/color', 'white')
-To('..')
-Add('xy', name='observed', autoadd=False)
-To('observed')
-Set('markerSize', '2.2pt')
-Set('xData', 'mass')
-Set('yData', 'data')
-Set('key', 'Observed')
-Set('PlotLine/hide', True)
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#1f2937')
-Set('ErrorBarLine/color', '#1f2937')
-Set('ErrorBarLine/width', '0.8pt')
-To('..')
-Add('bar', name='expected', autoadd=False)
-To('expected')
-Set('lengths', ('fake', 'rare', 'zz', 'signal'))
-Set('posn', 'mass')
-Set('mode', 'stacked')
-Set('keyOrder', 'reversed')
-Set('keys', ('Misidentified leptons', 'Rare processes', '\\italic{ZZ}, \\italic{Z} + γ*', 'Signal, \\italic{m} = 125 GeV'))
-Set('barfill', 1.0)
-Set('errorstyle', 'none')
-Set('BarFill/fills', [('solid', '#fcd34d', False), ('solid', '#5eead4', False), ('solid', '#818cf8', False), ('solid', '#e11d48', False)])
-Set('BarLine/lines', [('solid', '0.3pt', '#fcd34d', False), ('solid', '0.3pt', '#5eead4', False), ('solid', '0.3pt', '#818cf8', False), ('solid', '0.3pt', '#e11d48', False)])
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', '')
-Set('min', 70.0)
-Set('max', 170.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('TickLabels/hide', True)
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Events / 2 GeV')
-Set('min', 0.0)
-Set('max', 60.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-To('..')
-To('..')
-Add('graph', name='excess', autoadd=False)
-To('excess')
-Set('leftMargin', '0cm')
-Set('rightMargin', '0cm')
-Set('topMargin', '0cm')
-Set('bottomMargin', '0cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('function', name='zero', autoadd=False)
-To('zero')
-Set('function', '0')
-Set('Line/color', '#1f2937')
-Set('Line/width', '0.6pt')
-To('..')
-Add('bar', name='pull', autoadd=False)
-To('pull')
-Set('lengths', ('excess',))
-Set('posn', 'mass')
-Set('barfill', 0.8)
-Set('errorstyle', 'none')
-Set('BarFill/fills', [('solid', '#94a3b8', False)])
-Set('BarLine/lines', [('solid', '0.5pt', 'black', True)])
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Invariant mass of four leptons (GeV)')
-Set('min', 70.0)
-Set('max', 170.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Excess (σ)')
-Set('min', -4.0)
-Set('max', 8.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MajorTicks/number', 4)
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-To('..')
-To('..')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'compat': 0,
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '33_four_lepton_resonance.csv',
+        size=2246,
+        sha256='180684730873721c341ac1fa4e44c00ca42ceec99f54dfddc6366f783d7bf004',
+    ),
+    items={
+        'mass': Column(
+            [71, 73, 75, 77, 79, 81, 83, 85, 87, 89, 91, 93, 95, 97, 99, 101, 103, 105, 107, 109,
+                111, 113, 115, 117, 119, 121, 123, 125, 127, 129, 131, 133, 135, 137, 139, 141, 143,
+                145, 147, 149, 151, 153, 155, 157, 159, 161, 163, 165, 167, 169],
+            origin='mass',
+        ),
+        'zz': Column(
+            [10.769, 11.965, 13.617, 15.985, 19.542, 25.218, 35.022, 53.828, 95.019, 193.79,
+                326.69, 223.92, 108.54, 59.581, 37.833, 26.774, 20.492, 16.614, 14.063, 12.3,
+                11.036, 10.099, 9.3888, 8.8387, 8.4058, 8.061, 7.7838, 7.5597, 7.3784, 7.2321,
+                7.1152, 7.0236, 6.9542, 6.9048, 6.8739, 6.8604, 6.8639, 6.8839, 6.9206, 6.9742,
+                7.0451, 7.1339, 7.2413, 7.3678, 7.5141, 7.6807, 7.8678, 8.0755, 8.3034, 8.551],
+            origin='zz',
+        ),
+        'rare': Column(
+            [2.4918, 2.5088, 2.5284, 2.5506, 2.5759, 2.6044, 2.6363, 2.6718, 2.711, 2.7542,
+                2.8014, 2.8526, 2.9077, 2.9667, 3.0295, 3.0957, 3.165, 3.2371, 3.3113, 3.3872,
+                3.4641, 3.5413, 3.6179, 3.6933, 3.7664, 3.8364, 3.9025, 3.9639, 4.0196, 4.0689,
+                4.1111, 4.1457, 4.1721, 4.1899, 4.1989, 4.1989, 4.1899, 4.1721, 4.1457, 4.1111,
+                4.0689, 4.0196, 3.9639, 3.9025, 3.8364, 3.7664, 3.6933, 3.6179, 3.5413, 3.4641],
+            origin='rare',
+        ),
+        'fake': Column(
+            [16.784, 15.985, 15.227, 14.508, 13.826, 13.179, 12.564, 11.982, 11.429, 10.904,
+                10.407, 9.9349, 9.487, 9.0622, 8.6591, 8.2766, 7.9138, 7.5696, 7.243, 6.9332,
+                6.6393, 6.3604, 6.0958, 5.8448, 5.6067, 5.3807, 5.1664, 4.963, 4.7701, 4.587,
+                4.4134, 4.2486, 4.0923, 3.944, 3.8034, 3.6699, 3.5432, 3.4231, 3.3091, 3.201,
+                3.0984, 3.0011, 2.9087, 2.8211, 2.738, 2.6591, 2.5843, 2.5134, 2.446, 2.3821],
+            origin='fake',
+        ),
+        'signal': Column(
+            [1.3172e-130, 4.4566e-121, 6.5983e-112, 4.2751e-103, 1.2121e-94, 1.5039e-86,
+                8.165e-79, 1.9399e-71, 2.0169e-64, 9.1764e-58, 1.827e-51, 1.5918e-45, 6.0688e-40,
+                1.0125e-34, 7.3924e-30, 2.3618e-25, 3.3021e-21, 2.0202e-17, 5.4088e-14, 6.3368e-11,
+                3.2488e-08, 7.2889e-06, 0.0007156, 0.030744, 0.57801, 4.7553, 17.12, 26.972, 18.595,
+                5.61, 0.74064, 0.042789, 0.0010818, 1.1968e-05, 5.7939e-08, 1.2275e-10, 1.138e-13,
+                4.6166e-17, 8.1959e-21, 6.3672e-25, 2.1646e-29, 3.2203e-34, 2.0965e-39, 5.9725e-45,
+                7.4457e-51, 4.0619e-57, 9.697e-64, 1.013e-70, 4.6311e-78, 9.2647e-86],
+            origin='signal',
+        ),
+        'data': Column(
+            [35, 34, 30, 47, 30, 49, 44, 88, 107, 205, 326, 249, 119, 79, 54, 39, 26, 30, 33, 24,
+                26, 22, 22, 20, 26, 20, 35, 28, 33, 25, 14, 14, 19, 19, 10, 13, 17, 19, 12, 17, 11,
+                17, 17, 7, 15, 16, 15, 17, 15, 7],
+            error=[5.9161, 5.831, 5.4772, 6.8557, 5.4772, 7, 6.6332, 9.3808, 10.344, 14.318, 18.055,
+                15.78, 10.909, 8.8882, 7.3485, 6.245, 5.099, 5.4772, 5.7446, 4.899, 5.099, 4.6904,
+                4.6904, 4.4721, 5.099, 4.4721, 5.9161, 5.2915, 5.7446, 5, 3.7417, 3.7417, 4.3589,
+                4.3589, 3.1623, 3.6056, 4.1231, 4.3589, 3.4641, 4.1231, 3.3166, 4.1231, 4.1231,
+                2.6458, 3.873, 4, 3.873, 4.1231, 3.873, 2.6458],
+            origin='data',
+        ),
+        'excess': Column(Expression('(data - fake - rare - zz)/sqrt(fake + rare + zz)')),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'width': '13cm',
+        'height': '12cm',
+        'StyleSheet': {
+            'Line': {'width': '0.6pt', 'color': '#1f2937'},
+            'Font': {'font': 'Arial', 'size': '9pt', 'color': '#1f2937'},
+            'axis-function': {'autoRange': 'next-tick'},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'Background': {'color': 'white', 'hide': False}},
+            items={
+                'title': Widget(
+                    'label',
+                    {
+                        'label': 'A new resonance above the known background',
+                        'xPos': [0.03],
+                        'yPos': [0.965],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '11pt', 'color': '#1f2937', 'bold': True},
+                    },
+                ),
+                'subtitle': Widget(
+                    'label',
+                    {
+                        'label': 'Simulated four-lepton events, 2 GeV bins',
+                        'xPos': [0.03],
+                        'yPos': [0.9233333333333333],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '8.5pt', 'color': '#6b7280'},
+                    },
+                ),
+                'grid1': Widget(
+                    'grid',
+                    {
+                        'rows': 2,
+                        'columns': 1,
+                        'scaleRows': [3.0, 1.0],
+                        'leftMargin': '1.6cm',
+                        'rightMargin': '0.5cm',
+                        'topMargin': '1.6cm',
+                        'bottomMargin': '1.3cm',
+                        'internalMargin': '0.2cm',
+                    },
+                    items={
+                        'spectrum': Widget(
+                            'graph',
+                            {
+                                'leftMargin': '0cm',
+                                'rightMargin': '0cm',
+                                'topMargin': '0cm',
+                                'bottomMargin': '0cm',
+                                'Background': {'hide': True},
+                                'Border': {'hide': True},
+                            },
+                            items={
+                                'arrow': Widget(
+                                    'line',
+                                    {
+                                        'arrowright': 'arrow',
+                                        'arrowSize': '3pt',
+                                        'mode': 'point-to-point',
+                                        'xPos': [125.0],
+                                        'yPos': [54.0],
+                                        'xPos2': [125.0],
+                                        'yPos2': [46.0],
+                                        'positioning': 'axes',
+                                        'Line': {'color': '#e11d48', 'width': '1.2pt'},
+                                        'Fill': {'color': '#e11d48'},
+                                    },
+                                ),
+                                'key1': Widget(
+                                    'key',
+                                    {
+                                        'Text': {'size': '8.5pt'},
+                                        'Background': {'hide': True},
+                                        'Border': {'hide': True},
+                                        'horzPosn': 'right',
+                                        'vertPosn': 'top',
+                                    },
+                                ),
+                                'z': Widget(
+                                    'label',
+                                    {
+                                        'label': '\\italic{Z}',
+                                        'xPos': [91.2],
+                                        'yPos': [56.0],
+                                        'positioning': 'axes',
+                                        'alignHorz': 'centre',
+                                        'margin': '0pt',
+                                        'Text': {'size': '8pt', 'color': 'white'},
+                                    },
+                                ),
+                                'observed': Widget(
+                                    'xy',
+                                    {
+                                        'markerSize': '2.2pt',
+                                        'xData': 'mass',
+                                        'yData': 'data',
+                                        'key': 'Observed',
+                                        'PlotLine': {'hide': True},
+                                        'MarkerLine': {'hide': True},
+                                        'MarkerFill': {'color': '#1f2937'},
+                                        'ErrorBarLine': {'color': '#1f2937', 'width': '0.8pt'},
+                                    },
+                                ),
+                                'expected': Widget(
+                                    'bar',
+                                    {
+                                        'lengths': ('fake', 'rare', 'zz', 'signal'),
+                                        'posn': 'mass',
+                                        'mode': 'stacked',
+                                        'keyOrder': 'reversed',
+                                        'keys': ('Misidentified leptons', 'Rare processes', '\\italic{ZZ}, \\italic{Z} + γ*', 'Signal, \\italic{m} = 125 GeV'),
+                                        'barfill': 1.0,
+                                        'errorstyle': 'none',
+                                        'BarFill': {
+                                            'fills': [('solid', '#fcd34d', False),
+                                                ('solid', '#5eead4', False),
+                                                ('solid', '#818cf8', False),
+                                                ('solid', '#e11d48', False)],
+                                        },
+                                        'BarLine': {
+                                            'lines': [('solid', '0.3pt', '#fcd34d', False),
+                                                ('solid', '0.3pt', '#5eead4', False),
+                                                ('solid', '0.3pt', '#818cf8', False),
+                                                ('solid', '0.3pt', '#e11d48', False)],
+                                        },
+                                    },
+                                ),
+                                'x': Widget(
+                                    'axis',
+                                    {
+                                        'label': '',
+                                        'min': 70.0,
+                                        'max': 170.0,
+                                        'autoMirror': False,
+                                        'outerticks': True,
+                                        'direction': 'horizontal',
+                                        'TickLabels': {'color': '#1f2937', 'hide': True},
+                                        'MajorTicks': {'length': '3.5pt'},
+                                        'MinorTicks': {'length': '2pt'},
+                                        'GridLines': {
+                                            'color': '#e5e7eb',
+                                            'width': '0.5pt',
+                                            'style': 'solid',
+                                            'hide': True,
+                                        },
+                                    },
+                                ),
+                                'y': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Events / 2 GeV',
+                                        'min': 0.0,
+                                        'max': 60.0,
+                                        'autoMirror': False,
+                                        'outerticks': True,
+                                        'direction': 'vertical',
+                                        'TickLabels': {'color': '#1f2937'},
+                                        'MajorTicks': {'length': '3.5pt'},
+                                        'MinorTicks': {'length': '2pt'},
+                                        'GridLines': {
+                                            'color': '#e5e7eb',
+                                            'width': '0.5pt',
+                                            'style': 'solid',
+                                            'hide': False,
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                        'excess': Widget(
+                            'graph',
+                            {
+                                'leftMargin': '0cm',
+                                'rightMargin': '0cm',
+                                'topMargin': '0cm',
+                                'bottomMargin': '0cm',
+                                'Background': {'hide': True},
+                                'Border': {'hide': True},
+                            },
+                            items={
+                                'zero': Widget(
+                                    'function',
+                                    {
+                                        'function': '0',
+                                        'Line': {'color': '#1f2937', 'width': '0.6pt'},
+                                    },
+                                ),
+                                'pull': Widget(
+                                    'bar',
+                                    {
+                                        'lengths': ('excess',),
+                                        'posn': 'mass',
+                                        'barfill': 0.8,
+                                        'errorstyle': 'none',
+                                        'BarFill': {'fills': [('solid', '#94a3b8', False)]},
+                                        'BarLine': {
+                                            'lines': [('solid', '0.5pt', 'black', True)],
+                                        },
+                                    },
+                                ),
+                                'x': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Invariant mass of four leptons (GeV)',
+                                        'min': 70.0,
+                                        'max': 170.0,
+                                        'autoMirror': False,
+                                        'outerticks': True,
+                                        'direction': 'horizontal',
+                                        'TickLabels': {'color': '#1f2937'},
+                                        'MajorTicks': {'length': '3.5pt'},
+                                        'MinorTicks': {'length': '2pt'},
+                                        'GridLines': {
+                                            'color': '#e5e7eb',
+                                            'width': '0.5pt',
+                                            'style': 'solid',
+                                            'hide': True,
+                                        },
+                                    },
+                                ),
+                                'y': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Excess (σ)',
+                                        'min': -4.0,
+                                        'max': 8.0,
+                                        'autoMirror': False,
+                                        'outerticks': True,
+                                        'direction': 'vertical',
+                                        'TickLabels': {'color': '#1f2937'},
+                                        'MajorTicks': {'length': '3.5pt', 'number': 4},
+                                        'MinorTicks': {'length': '2pt'},
+                                        'GridLines': {
+                                            'color': '#e5e7eb',
+                                            'width': '0.5pt',
+                                            'style': 'solid',
+                                            'hide': False,
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                    },
+                ),
+            },
+        ),
+    },
+)

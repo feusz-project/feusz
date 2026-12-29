@@ -10,6 +10,8 @@ add_library(feusz_core STATIC
     binding.h binding.cpp
     commandinterface.h commandinterface.cpp
     vszreader.h vszreader.cpp
+    pyliteral.h pyliteral.cpp
+    fszformat.h fszreader.h fszreader.cpp fszwriter.h fszwriter.cpp
     vszwriter.h vszwriter.cpp
     pngembed.h pngembed.cpp
     svgembed.h svgembed.cpp

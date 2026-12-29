@@ -501,11 +501,17 @@ private slots:
             const QString path = tmp.filePath(QStringLiteral("図") + ext);
             saveDocumentFile(original, path);
             QVERIFY(isHdf5File(path));
-            const auto h5 = readVszh5Document(path);
-            QVERIFY(h5.datasets.contains(QStringLiteral("x")));
-            QVERIFY(h5.datasets.contains(QStringLiteral("2d")));
-            QVERIFY(h5.datasets.contains(QStringLiteral("date")));
-            QVERIFY(h5.datasets.contains(QStringLiteral("text")));
+            StoredArrays arrays;
+            const auto text = readFszh5Text(path, &arrays);
+            QVERIFY(text && text->contains(QLatin1String("Stored('/data/2d/values')")));
+            QCOMPARE(arrays(QStringLiteral("/data/x/values")).values.size(), size_t(16));
+            QCOMPARE(arrays(QStringLiteral("/data/2d/values")).ndim(), size_t(2));
+            QVERIFY(arrays(QStringLiteral("/data/text/values")).texts);
+            QVERIFY_THROWS_EXCEPTION(Error, arrays(QStringLiteral("/data/no/values")));
+            QVERIFY_THROWS_EXCEPTION(Error, arrays(QStringLiteral("/manifest")));
+            // (it is no file of Veusz, which has no such text)
+            QVERIFY_THROWS_EXCEPTION(Error, readVszh5Document(path));
+            QVERIFY(!readFszh5Text(QStringLiteral(FEUSZ_SELFTEST_DIR "/hdf5_doc.vszh5")));
             Document back;
             const auto result = loadDocumentFile(back, path);
             QVERIFY2(result.ok, qPrintable(result.error));
@@ -527,10 +533,9 @@ private slots:
         ci.ImportFile(source.fileName(), QStringLiteral("x y"), false, true);
         const QString path = tmp.filePath(QStringLiteral("linked.fszh5"));
         saveDocumentFile(doc, path);
-        const auto h5 = readVszh5Document(path);
-        QVERIFY(h5.datasets.empty());
-        QCOMPARE(h5.script.count(QLatin1String("ImportFile(")), 1);
-        QVERIFY(!h5.script.contains(tmp.path()));
+        const QString text = readFszh5Text(path).value_or(QString());
+        QCOMPARE(text.count(QLatin1String("'source.dat'")), 1);
+        QVERIFY(!text.contains(tmp.path()));
 
         // A failed replacement must leave the last complete document readable.
         ci.SetDataText(QStringLiteral("invalid"), QVariantList{QString(QChar::Null)});
@@ -560,11 +565,11 @@ private slots:
         for (const auto& ext : {QStringLiteral(".FSZH5")}) {
             const QString path = tmp.filePath(QStringLiteral("arrays") + ext);
             saveDocumentFile(original, path);
-            const auto h5 = readVszh5Document(path);
-            QVERIFY(h5.datasets.contains(QStringLiteral("a/`b")));
-            QVERIFY(h5.script.contains(QStringLiteral("SetDataExpression")));
-            QVERIFY(h5.script.contains(QStringLiteral("SetDataRange")));
-            QCOMPARE(h5.tags.at(QStringLiteral("α")).size(), 2);
+            const QString text = readFszh5Text(path).value_or(QString());
+            QVERIFY(text.contains(QStringLiteral("Stored('/data/a/`b/error_plus')")));
+            QVERIFY(text.contains(QStringLiteral("Expression('x*2')")));
+            QVERIFY(text.contains(QStringLiteral("Range(")));
+            QCOMPARE(text.count(QStringLiteral("tags=['α']")), 2);
             Document back;
             const auto loaded = loadDocumentFile(back, path);
             QVERIFY2(loaded.ok, qPrintable(loaded.error));
@@ -754,8 +759,7 @@ private slots:
         for (const auto& ext : {QStringLiteral(".fszh5")}) {
             const QString path = tmp.filePath(QStringLiteral("nd") + ext);
             saveDocumentFile(doc, path);
-            const auto h5 = readVszh5Document(path);
-            QVERIFY(h5.datasets.contains(QStringLiteral("n")));
+            QVERIFY(readFszh5Text(path)->contains(QLatin1String("'n': Array(")));
             Document back;
             const auto loaded = loadDocumentFile(back, path);
             QVERIFY2(loaded.ok, qPrintable(loaded.error));

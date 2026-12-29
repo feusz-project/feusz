@@ -17,7 +17,7 @@ target_compile_definitions(feusz_pymodule PRIVATE FEUSZ_VERSION="${PROJECT_VERSI
 feusz_set_warnings(feusz_pymodule)
 
 # the package beside it; in a development build, where Qt's DLLs are
-set(FEUSZ_PACKAGE_FILES feusz/__init__.py feusz/commands.py feusz/embed.py feusz/plugin.py)
+set(FEUSZ_PACKAGE_FILES feusz/__init__.py feusz/commands.py feusz/data.py feusz/embed.py feusz/plugin.py)
 foreach(f ${FEUSZ_PACKAGE_FILES})
     configure_file(${f} "${CMAKE_BINARY_DIR}/python/${f}" COPYONLY)
 endforeach()

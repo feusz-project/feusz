@@ -190,7 +190,7 @@ QString widgetSaveText(const Widget& widget, bool saveAll) {
 static QString documentHeader(const Document& doc) {
     QString text;
     // Veusz Document._writeFileHeader(); the version comment is informative.
-    text += QStringLiteral("# Feusz saved document (version %1, Veusz %2 compatible)\n")
+    text += QStringLiteral("# Feusz commands (version %1, Veusz %2 compatible)\n")
                 .arg(QCoreApplication::applicationVersion().isEmpty()
                          ? QStringLiteral("dev")
                          : QCoreApplication::applicationVersion(),
@@ -235,15 +235,8 @@ QString operationsSaveText(const Document& doc) {
 
 } // namespace
 
-QString documentSaveText(const Document& doc, const QString& saveDir, LinkedData linked) {
+QString documentCommandText(const Document& doc, const QString& saveDir, LinkedData linked) {
     return documentHeader(doc) + dataSaveText(doc, saveDir, linked) + widgetSaveText(*doc.root());
-}
-
-// Tags form HDF5 path components. For a tag that cannot be a component,
-// keep the affected datasets and TagDatasets call together in the script.
-static bool scriptTag(const QString& tag) {
-    return tag.isEmpty() || tag == QLatin1String(".") || tag.contains(QLatin1Char('/')) ||
-           tag.contains(QChar::Null);
 }
 
 // The imports whose values are saved, with the names of these
@@ -268,8 +261,7 @@ static QString keptImports(const Document& doc, const QString& saveDir) {
     return text;
 }
 
-static QString dataScript(const Document& doc, const QString& saveDir, LinkedData linked,
-                          Vszh5Document* h5) {
+QString dataSaveText(const Document& doc, const QString& saveDir, LinkedData linked) {
     // Veusz Document.saveToFile(): linked files, then datasets sorted by
     // name, dataset tags, then custom definitions.
     QString text = partsSaveText(doc);
@@ -290,13 +282,9 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
                     text += values->saveText(name);
             } else if (derived) {
                 text += derived->saveTextIn(doc, name);
-            }
-            else if (h5 && !dynamic_cast<const DatasetRange*>(entry.dataset.get()) &&
-                     name != QLatin1String(".") &&
-                     std::none_of(entry.tags.begin(), entry.tags.end(), scriptTag))
-                h5->datasets[name] = entry.dataset;
-            else
+            } else {
                 text += entry.dataset->saveText(name);
+            }
         }
 
     // (Feusz) imports by the user's plugins, after the values they gave
@@ -322,10 +310,7 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
     std::map<QString, QVariantList> bytag;
     for (const auto& [name, entry] : doc.datasets())
         for (const QString& t : entry.tags)
-            if (h5 && !scriptTag(t))
-                h5->tags[t] << name;
-            else
-                bytag[t] << name;
+            bytag[t] << name;
     for (const auto& [tag, names] : bytag)
         text += QStringLiteral("TagDatasets(%1, %2)\n").arg(pyReprString(tag), pyRepr(names));
 
@@ -353,10 +338,6 @@ static QString dataScript(const Document& doc, const QString& saveDir, LinkedDat
     return text;
 }
 
-QString dataSaveText(const Document& doc, const QString& saveDir, LinkedData linked) {
-    return dataScript(doc, saveDir, linked, nullptr);
-}
-
 bool isVeuszFileName(const QString& filename) {
     const QString ext = QFileInfo(filename).suffix().toLower();
     return ext == QLatin1String("vsz") || ext == QLatin1String("vszh5");
@@ -377,12 +358,10 @@ void saveDocumentFile(const Document& doc, const QString& filename, SaveFormat f
         throw failed();
     if (format == SaveFormat::Hdf5 ||
         (format == SaveFormat::ByName && ext == QLatin1String("fszh5"))) {
-        Vszh5Document h5;
-        h5.veuszVersion = doc.spec().veuszVersion();
-        h5.script = documentHeader(doc);
-        h5.script += dataScript(doc, info.absolutePath(), LinkedData::Linked, &h5);
-        h5.script += widgetSaveText(*doc.root());
-        writeVszh5Document(h5, file);
+        std::vector<StoredArray> arrays;
+        const QString text =
+            documentSaveText(doc, info.absolutePath(), LinkedData::Linked, &arrays);
+        writeFszh5(text, arrays, file);
     } else {
         const QByteArray bytes = documentSaveText(doc, info.absolutePath()).toUtf8();
         if (file.write(bytes) != bytes.size())

@@ -90,15 +90,6 @@ void numbers(hid_t parent, const char* name, const Column& data) {
     array(parent, name, H5T_NATIVE_DOUBLE, {data.size()}, data.data());
 }
 
-void axis(hid_t parent, const QByteArray& prefix, const Dataset2D::Axis& a) {
-    if (a.range)
-        numbers(parent, (prefix + "range").constData(), {a.range->first, a.range->second});
-    if (a.edge)
-        numbers(parent, (prefix + "edge").constData(), *a.edge);
-    if (a.cent)
-        numbers(parent, (prefix + "cent").constData(), *a.cent);
-}
-
 void checkTexts(const QString& name, const QStringList& texts) {
     for (const QString& t : texts)
         if (t.contains(QChar::Null))
@@ -107,73 +98,61 @@ void checkTexts(const QString& name, const QStringList& texts) {
                             .arg(name));
 }
 
-void writeData(hid_t parent, QString name, const Dataset& dataset) {
-    name.replace(QLatin1String("`"), QLatin1String("`BT"));
-    name.replace(QLatin1String("/"), QLatin1String("`SL"));
-    const QByteArray escaped = key(name);
-    if (const auto* nd = dynamic_cast<const DatasetND*>(&dataset)) {
-        const std::vector<hsize_t> dims(nd->shape().begin(), nd->shape().end());
-        const Id ds = array(parent, escaped.constData(), H5T_NATIVE_DOUBLE, dims, nd->data().data());
-        attribute(ds.get(), "vsz_datatype", "nd");
-        return;
+// The groups of `file` made as they are needed, by their paths ("a/b")
+class Groups {
+public:
+    explicit Groups(hid_t file) : m_file(file) {}
+    hid_t get(const QString& path) {
+        if (path.isEmpty())
+            return m_file;
+        if (const auto it = m_groups.find(path); it != m_groups.end())
+            return it->second.get();
+        const hid_t parent = get(datapath::folderOf(path));
+        return m_groups.emplace(path, group(parent, key(datapath::leafOf(path)).constData()))
+            .first->second.get();
     }
-    const Id g = group(parent, escaped.constData());
-    const hid_t id = g.get();
-    if (const auto* one = dynamic_cast<const Dataset1D*>(&dataset)) {
-        attribute(id, "vsz_datatype", "1d");
-        numbers(id, "data", one->data());
-        if (one->serr())
-            numbers(id, "serr", *one->serr());
-        if (one->nerr())
-            numbers(id, "nerr", *one->nerr());
-        if (one->perr())
-            numbers(id, "perr", *one->perr());
-    } else if (const auto* two = dynamic_cast<const Dataset2D*>(&dataset)) {
-        attribute(id, "vsz_datatype", "2d");
-        axis(id, "x", two->xAxis());
-        axis(id, "y", two->yAxis());
-        const hsize_t cols = hsize_t(two->columnCount());
-        const Id ds = array(id, "data", H5T_NATIVE_DOUBLE, {hsize_t(two->rowCount()), cols}, nullptr);
-        if (!cols)
-            return;
+
+private:
+    hid_t m_file;
+    std::map<QString, Id> m_groups;
+};
+
+void writeStored(Groups& groups, const StoredArray& a) {
+    const QString path = a.path.mid(1);
+    const hid_t parent = groups.get(datapath::folderOf(path));
+    const QByteArray name = key(datapath::leafOf(path));
+    if (a.texts) {
+        checkTexts(path, *a.texts);
+        strings(parent, name.constData(), *a.texts);
+    } else if (a.rows) {
+        const hsize_t cols = a.rows->empty() ? 0 : a.rows->front().size();
+        const Id ds =
+            array(parent, name.constData(), H5T_NATIVE_DOUBLE, {hsize_t(a.rows->size()), cols}, nullptr);
         // Stream rows without allocating a second copy of the image.
         Id space(H5Dget_space(ds.get()), H5Sclose);
         Id row(H5Screate_simple(1, &cols, nullptr), H5Sclose);
         hsize_t start[] = {0, 0};
         const hsize_t count[] = {1, cols};
-        for (const Column& values : two->rows()) {
+        for (const Column& values : *a.rows) {
+            if (!cols)
+                break;
             check(H5Sselect_hyperslab(space.get(), H5S_SELECT_SET, start, nullptr, count, nullptr) >= 0);
             check(H5Dwrite(ds.get(), H5T_NATIVE_DOUBLE, row.get(), space.get(), H5P_DEFAULT,
                            values.data()) >= 0);
             ++start[0];
         }
-    } else if (const auto* date = dynamic_cast<const DatasetDateTime*>(&dataset)) {
-        attribute(id, "vsz_datatype", "date");
-        numbers(id, "data", date->data());
-    } else if (const auto* text = dynamic_cast<const DatasetText*>(&dataset)) {
-        attribute(id, "vsz_datatype", "text");
-        checkTexts(name, text->data());
-        strings(id, "data", text->data());
     } else {
-        throw Error(QStringLiteral("Cannot store dataset '%1' in HDF5").arg(name));
+        std::vector<hsize_t> shape(a.shape.begin(), a.shape.end());
+        if (shape.empty())
+            shape = {hsize_t(a.numbers->size())};
+        array(parent, name.constData(), H5T_NATIVE_DOUBLE, shape, a.numbers->data());
     }
-}
-
-void writeContents(hid_t file, const Vszh5Document& doc) {
-    const Id root = group(file, "Veusz");
-    const int version = 1;
-    attribute(root.get(), "vsz_format", H5T_NATIVE_INT, &version);
-    attribute(root.get(), "vsz_version", doc.veuszVersion.toUtf8());
-    attribute(root.get(), "vsz_saved_at",
-              QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toUtf8());
-    const Id data = group(root.get(), "Data");
-    for (const auto& [name, dataset] : doc.datasets)
-        writeData(data.get(), name, *dataset);
-    const Id document = group(root.get(), "Document");
-    strings(document.get(), "document", {doc.script});
-    const Id tags = group(document.get(), "Tags");
-    for (const auto& [tag, names] : doc.tags)
-        strings(tags.get(), key(tag).constData(), names);
+    // (what other programs show; the text has them)
+    Id ds(H5Dopen2(parent, name.constData(), H5P_DEFAULT), H5Dclose);
+    check(bool(ds));
+    for (const auto& [attr, text] : {std::pair{"long_name", &a.quantity}, std::pair{"units", &a.unit}})
+        if (!text->isEmpty() && !text->contains(QChar::Null))
+            attribute(ds.get(), attr, text->toUtf8());
 }
 
 // (Feusz, dataset hierarchy H5) one dataset of a plain file, as
@@ -255,17 +234,7 @@ void staged(QIODevice& output, const std::function<void(hid_t)>& contents) {
 void writeDatasetsHdf5(const std::map<QString, std::shared_ptr<const Dataset>>& datasets,
                        QIODevice& output) {
     staged(output, [&](hid_t file) {
-        // the groups made, by folder
-        std::map<QString, Id> groups;
-        std::function<hid_t(const QString&)> groupOf = [&](const QString& folder) -> hid_t {
-            if (folder.isEmpty())
-                return file;
-            if (auto it = groups.find(folder); it != groups.end())
-                return it->second.get();
-            const hid_t parent = groupOf(datapath::folderOf(folder));
-            return groups.emplace(folder, group(parent, key(datapath::leafOf(folder)).constData()))
-                .first->second.get();
-        };
+        Groups groups(file);
         for (const auto& [name, dataset] : datasets) {
             for (QString f = datapath::folderOf(name); !f.isEmpty(); f = datapath::folderOf(f))
                 if (datasets.count(f))
@@ -274,13 +243,18 @@ void writeDatasetsHdf5(const std::map<QString, std::shared_ptr<const Dataset>>& 
                                     .arg(f));
             if (const auto* text = dynamic_cast<const DatasetText*>(dataset.get()))
                 checkTexts(name, text->data());
-            writePlain(groupOf(datapath::folderOf(name)), datapath::leafOf(name), *dataset);
+            writePlain(groups.get(datapath::folderOf(name)), datapath::leafOf(name), *dataset);
         }
     });
 }
 
-void writeVszh5Document(const Vszh5Document& doc, QIODevice& output) {
-    staged(output, [&](hid_t file) { writeContents(file, doc); });
+void writeFszh5(const QString& text, const std::vector<StoredArray>& arrays, QIODevice& output) {
+    staged(output, [&](hid_t file) {
+        strings(file, "manifest", {text});
+        Groups groups(file);
+        for (const StoredArray& a : arrays)
+            writeStored(groups, a);
+    });
 }
 
 } // namespace feusz
@@ -289,7 +263,7 @@ namespace feusz {
 void writeDatasetsHdf5(const std::map<QString, std::shared_ptr<const Dataset>>&, QIODevice&) {
     throw Error(QStringLiteral("Feusz was built without HDF5 support"));
 }
-void writeVszh5Document(const Vszh5Document&, QIODevice&) {
+void writeFszh5(const QString&, const std::vector<StoredArray>&, QIODevice&) {
     throw Error(QStringLiteral("Feusz was built without HDF5 support"));
 }
 } // namespace feusz

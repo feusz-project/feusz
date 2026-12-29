@@ -6,6 +6,8 @@
 #pragma once
 
 #include "core/arrayimport.h"
+#include "core/fszreader.h"
+#include "core/fszwriter.h"
 #include "core/importplugins.h"
 #include "core/importtree.h"
 
@@ -54,7 +56,12 @@ struct Vszh5Document {
 // or Feusz was built without HDF5.
 Vszh5Document readVszh5Document(const QString& filename);
 
-void writeVszh5Document(const Vszh5Document& doc, QIODevice& output);
+// (Feusz, data_structure.md §5.7) A .fszh5 file: the text of the document as
+// "/manifest", and the arrays that it has as Stored('/data/...'). The text;
+// nullopt if there is none, as in a file of Veusz. With `arrays` these can be
+// read from the file, which stays open for it. Throws feusz::Error.
+std::optional<QString> readFszh5Text(const QString& filename, StoredArrays* arrays = nullptr);
+void writeFszh5(const QString& text, const std::vector<StoredArray>& arrays, QIODevice& output);
 
 // (Feusz, dataset hierarchy H5) `datasets` (by their names) as a plain
 // HDF5 file, as ImportFileHDF5 reads it back: folders as groups ("a/x" is

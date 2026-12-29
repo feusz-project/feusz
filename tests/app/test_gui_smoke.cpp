@@ -355,7 +355,7 @@ private slots:
         QVERIFY(save);
         save->trigger();
         QVERIFY(!w.document()->isModified());
-        QVERIFY(feusz::readVszh5Document(w.fileName()).datasets.contains(QStringLiteral("extra")));
+        QVERIFY(feusz::readFszh5Text(w.fileName())->contains(QStringLiteral("'extra': Column(")));
     }
 
     void saveAsProtectsExistingFiles() {
@@ -500,7 +500,7 @@ private slots:
             QCOMPARE(received.size(), size_t(2));
             QCOMPARE(received[1].type, feusz::ole::EditMessage::Save);
             // (the document as saved: the plot's widgets)
-            QVERIFY(received[1].text.contains(QStringLiteral("Add('xy', name='xy1'")));
+            QVERIFY(received[1].text.contains(QStringLiteral("'xy1': Widget(")));
             drawn = received[1].presentation;
         }
         const auto* page = feusz::render::pages(*w.document()).front();
@@ -5886,8 +5886,8 @@ private slots:
             if (!f.open(QIODevice::ReadOnly))
                 return QByteArray();
             const QByteArray all = f.readAll();
-            return all.mid(all.indexOf("\nAdd('page'"))
-                .replace("\nTo('page1')\nSet('Background/hide', False)\n", "\nTo('page1')\n");
+            return all.mid(all.indexOf("'page1': Widget("))
+                .replace("            {'Background': {'hide': False}},\n", "");
         };
         if (shots.isEmpty()) {
             QCOMPARE(widgets(mine), widgets(examples.filePath(QStringLiteral("decay.fsz"))));
@@ -10535,7 +10535,7 @@ private slots:
         {
             QFile f(mine);
             QVERIFY(f.open(QIODevice::Append));
-            f.write("SetDataExpression('m', 'b.mean()')\n");
+            f.write("# changed\n");
         }
         QVERIFY(w.openFile(mine, false));
         QVERIFY(!w.document()->isTrusted());
@@ -14624,8 +14624,8 @@ private slots:
         QFile f(saved);
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QString text = QString::fromUtf8(f.readAll());
-        QVERIFY2(text.contains(QStringLiteral("['/hdu2', '/wcstest42'], linked=True, "
-                                              "wcsmodes={'/wcstest42': 'pixel'})")),
+        QVERIFY2(text.contains(QStringLiteral("'items': ['/hdu2', '/wcstest42']")) &&
+                     text.contains(QStringLiteral("'wcsmodes': {'/wcstest42': 'pixel'}")),
                  qPrintable(text));
     }
 

@@ -13,6 +13,7 @@
 #include "core/importplugins.h"
 #include "core/operations.h"
 #include "core/pyrepr.h"
+#include "core/fszreader.h"
 #include "core/readhdf5.h"
 #include "core/reload.h"
 #include "core/vszwriter.h"
@@ -1491,21 +1492,6 @@ bool tagsModelledDatasets(const Document& doc, const ScriptStatement& st) {
     return false;
 }
 
-void clearDocument(Document& doc) {
-    while (!doc.root()->children().empty())
-        doc.applyOperation(std::make_unique<OperationWidgetDelete>(
-            doc.root()->children().back()->path()));
-    while (!doc.datasets().empty())
-        doc.replaceDatasetEntry(doc.datasets().begin()->first, std::nullopt);
-    while (!doc.parts().empty())
-        doc.replacePart(doc.parts().begin()->first, std::nullopt);
-    for (auto kind : {Document::CustomKind::Import, Document::CustomKind::Definition,
-                      Document::CustomKind::Color, Document::CustomKind::Colormap,
-                      Document::CustomKind::Palette})
-        doc.replaceCustoms(kind, {});
-    doc.setPreservedStatements({});
-    doc.resetSettings();
-}
 
 } // namespace
 
@@ -2148,11 +2134,30 @@ void ScriptRunner::abort() {
 }
 
 bool isFeuszText(const QString& text) {
-    return text.startsWith(QLatin1String("# Feusz saved document"));
+    return text.startsWith(QLatin1String("# Feusz commands"));
+}
+
+void clearDocument(Document& doc) {
+    while (!doc.root()->children().empty())
+        doc.applyOperation(std::make_unique<OperationWidgetDelete>(
+            doc.root()->children().back()->path()));
+    while (!doc.datasets().empty())
+        doc.replaceDatasetEntry(doc.datasets().begin()->first, std::nullopt);
+    while (!doc.parts().empty())
+        doc.replacePart(doc.parts().begin()->first, std::nullopt);
+    for (auto kind : {Document::CustomKind::Import, Document::CustomKind::Definition,
+                      Document::CustomKind::Color, Document::CustomKind::Colormap,
+                      Document::CustomKind::Palette})
+        doc.replaceCustoms(kind, {});
+    doc.setPreservedStatements({});
+    doc.replaceDataTree({});
+    doc.resetSettings();
 }
 
 LoadResult loadCommandScript(Document& doc, const QString& text, const QString& directory,
                              bool trusted) {
+    if (isDocumentText(text))
+        return loadDocumentText(doc, text, directory, trusted);
     LoadResult r;
     std::vector<ScriptStatement> stmts;
     try {
@@ -2290,6 +2295,8 @@ QString documentCommands(const QString& filename, QString* invalid) {
     if (invalid)
         invalid->clear();
     if (isHdf5File(filename)) {
+        if (const std::optional<QString> text = readFszh5Text(filename))
+            return *text;
         const Vszh5Document h5 = readVszh5Document(filename);
         if (invalid)
             *invalid = h5.invalidText.join(QStringLiteral("; "));
@@ -2314,8 +2321,24 @@ QString documentCommands(const QString& filename, QString* invalid) {
 
 LoadResult loadDocumentFile(Document& doc, const QString& filename,
                             const LoadOptions& options) {
-    if (isHdf5File(filename))
+    if (isHdf5File(filename)) {
+        try {
+            StoredArrays arrays;
+            if (const std::optional<QString> text = readFszh5Text(filename, &arrays)) {
+                const QFileInfo info(filename);
+                LoadedFileName name(doc, info.absoluteFilePath());
+                LoadResult r =
+                    loadDocumentText(doc, *text, info.absolutePath(), options.trusted, arrays);
+                name.finish(r);
+                return r;
+            }
+        } catch (const Error& e) {
+            LoadResult r;
+            r.error = e.message();
+            return r;
+        }
         return loadVszh5File(doc, filename, options);
+    }
     QString text, invalid;
     try {
         text = documentCommands(filename, &invalid);

@@ -29,6 +29,9 @@ struct BatchExport {
     bool strict = false;
     bool document = false; // in the PNG or SVG file (ExportOptions::document)
     int quality = 85; // JPEG
+    // (Feusz, not an option of Export()) the files the data are from read
+    // again first; the values in the document are drawn otherwise
+    bool reload = false;
     QString backcolor = QStringLiteral("#ffffff00");
 };
 

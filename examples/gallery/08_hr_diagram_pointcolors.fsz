@@ -1,328 +1,510 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T02:14:52.473Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(1)
-ImportFileCSV('08_hr_diagram_pointcolors.csv', linked=True)
-AddCustom('color', 'ink', '#1E293B')
-AddCustom('color', 'muted', '#64748B')
-AddCustom('color', 'grid', '#E2E8F0')
-AddCustom('color', 'surface', '#F8FAFC')
-AddCustom('color', 'cobalt', '#2563EB')
-AddCustom('color', 'coral', '#E11D48')
-AddCustom('color', 'teal', '#0D9488')
-AddCustom('color', 'amber', '#D97706')
-AddCustom('color', 'violet', '#7C3AED')
-AddCustom('color', 'orange', '#EA580C')
-AddCustom('color', 'emerald', '#059669')
-AddCustom('color', 'indigo', '#4F46E5')
-AddCustom('color', 'sky', '#0284C7')
-AddCustom('color', 'pink', '#DB2777')
-AddCustom('color', 'slate', '#475569')
-AddCustom('color', 'cobalt_soft', '#DBEAFE')
-AddCustom('color', 'coral_soft', '#FFE4E6')
-AddCustom('color', 'teal_soft', '#CCFBF1')
-AddCustom('color', 'amber_soft', '#FEF3C7')
-AddCustom('color', 'violet_soft', '#EDE9FE')
-AddCustom('color', 'emerald_soft', '#D1FAE5')
-AddCustom('color', 'sky_soft', '#E0F2FE')
-AddCustom('colormap', 'stellar_bb', ((120, 175, 255, 255), (175, 212, 255, 255), (244, 248, 255, 255), (255, 240, 195, 255), (255, 200, 110, 255), (249, 130, 68, 255), (225, 68, 60, 255)))
-Set('colorTheme', 'default-latest')
-Set('StyleSheet/Line/width', '0.8pt')
-Set('StyleSheet/Line/color', '#94A3B8')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '10pt')
-Set('StyleSheet/Font/color', '#E2E8F0')
-Set('StyleSheet/axis/outerticks', True)
-Set('StyleSheet/axis/Line/color', '#94A3B8')
-Set('StyleSheet/axis/Line/width', '0.8pt')
-Set('StyleSheet/axis/Label/size', '10.5pt')
-Set('StyleSheet/axis/Label/color', '#F1F5F9')
-Set('StyleSheet/axis/TickLabels/size', '9pt')
-Set('StyleSheet/axis/TickLabels/color', '#CBD5E1')
-Set('StyleSheet/axis/MajorTicks/color', '#94A3B8')
-Set('StyleSheet/axis/MajorTicks/width', '0.7pt')
-Set('StyleSheet/axis/MajorTicks/length', '4.5pt')
-Set('StyleSheet/axis/MinorTicks/color', '#475569')
-Set('StyleSheet/axis/MinorTicks/width', '0.5pt')
-Set('StyleSheet/axis/MinorTicks/length', '2.5pt')
-Set('StyleSheet/axis/GridLines/color', '#1E293B')
-Set('StyleSheet/axis/GridLines/width', '0.5pt')
-Set('StyleSheet/axis/GridLines/style', 'solid')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Set('StyleSheet/graph/Border/color', '#475569')
-Set('StyleSheet/graph/Border/width', '0.8pt')
-Set('StyleSheet/key/Text/size', '8.5pt')
-Set('StyleSheet/key/Background/color', '#FFFFFF')
-Set('StyleSheet/key/Background/transparency', 8)
-Set('StyleSheet/key/Border/color', '#CBD5E1')
-Set('StyleSheet/key/Border/width', '0.6pt')
-Set('StyleSheet/label/Text/color', '#F1F5F9')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('width', '16.6cm')
-Set('height', '13.6cm')
-Set('Background/color', '#0B1120')
-Set('Background/hide', False)
-Add('graph', name='graph1', autoadd=False)
-To('graph1')
-Set('leftMargin', '1.8cm')
-Set('rightMargin', '3.0cm')
-Set('topMargin', '1.5cm')
-Set('bottomMargin', '1.6cm')
-Set('Background/color', '#0F172A')
-Set('Background/hide', False)
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Color Index  \\italic{B} − \\italic{V}  (mag)')
-Set('min', -0.4)
-Set('max', 2.0)
-Set('outerticks', False)
-Set('TickLabels/format', '%.1f')
-Set('MajorTicks/step', 0.4)
-Set('GridLines/hide', False)
-To('..')
-Add('axis', name='x_spec', autoadd=False)
-To('x_spec')
-Set('label', '')
-Set('min', -0.4)
-Set('max', 2.0)
-Set('autoMirror', False)
-Set('outerticks', False)
-Set('otherPosition', 1.0)
-Set('TickLabels/hide', True)
-Set('MajorTicks/manualTicks', [-0.25, -0.05, 0.25, 0.58, 0.85, 1.35, 1.75])
-Set('MinorTicks/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Absolute Magnitude  \\italic{M}_{V}')
-Set('min', 15.5)
-Set('max', -7.5)
-Set('outerticks', False)
-Set('direction', 'vertical')
-Set('MajorTicks/step', 3.0)
-Set('GridLines/hide', False)
-To('..')
-Add('xy', name='stars', autoadd=False)
-To('stars')
-Set('markerSize', '2.6pt')
-Set('xData', 'bv_index')
-Set('yData', 'abs_mag_V')
-Set('markers', 'marker_shape')
-Set('scalePoints', 'size_scale')
-Set('Color/points', 'bv_index')
-Set('Color/min', -0.3)
-Set('Color/max', 1.85)
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '0.4pt')
-Set('MarkerLine/transparency', 68)
-Set('MarkerFill/transparency', 12)
-Set('MarkerFill/colorMap', 'stellar_bb')
-To('..')
-Add('xy', name='sun_pt', autoadd=False)
-To('sun_pt')
-Set('marker', 'circle')
-Set('markerSize', '5.5pt')
-Set('xData', [0.65])
-Set('yData', [4.83])
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '1.2pt')
-Set('MarkerFill/color', '#FDE047')
-To('..')
-Add('colorbar', name='cbar', autoadd=False)
-To('cbar')
-Set('widgetName', 'stars')
-Set('label', '\\italic{B} − \\italic{V}  (Hot Blue → Cool Red)')
-Set('min', -0.3)
-Set('max', 1.85)
-Set('autoRange', 'exact')
-Set('reflect', False)
-Set('direction', 'vertical')
-Set('otherPosition', 1.0)
-Set('Line/color', '#64748B')
-Set('Label/color', '#E2E8F0')
-Set('Label/offset', '4pt')
-Set('TickLabels/color', '#CBD5E1')
-Set('MajorTicks/color', '#94A3B8')
-Set('horzPosn', 'manual')
-Set('vertPosn', 'manual')
-Set('width', '0.42cm')
-Set('fullLength', True)
-Set('horzManual', 1.03)
-Set('vertManual', 0.0)
-To('..')
-Add('label', name='l_sg', autoadd=False)
-To('l_sg')
-Set('label', '\\bold{Supergiants} (★)')
-Set('xPos', [0.8])
-Set('yPos', [-6.6])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '9pt')
-Set('Text/color', '#FDE68A')
-To('..')
-Add('label', name='l_rg', autoadd=False)
-To('l_rg')
-Set('label', '\\bold{Red Giants}')
-Set('xPos', [1.55])
-Set('yPos', [-1.8])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '9pt')
-Set('Text/color', '#FCA5A5')
-To('..')
-Add('label', name='l_ms', autoadd=False)
-To('l_ms')
-Set('label', '\\bold{Main Sequence}')
-Set('xPos', [1.22])
-Set('yPos', [9.5])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('angle', 30.0)
-Set('Text/size', '9.2pt')
-Set('Text/color', '#93C5FD')
-To('..')
-Add('label', name='l_wd', autoadd=False)
-To('l_wd')
-Set('label', '\\bold{White Dwarfs} (◆)')
-Set('xPos', [0.25])
-Set('yPos', [14.3])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '9pt')
-Set('Text/color', '#BAE6FD')
-To('..')
-Add('label', name='l_sun', autoadd=False)
-To('l_sun')
-Set('label', '\\bold{Sun} (G2V)')
-Set('xPos', [0.55])
-Set('yPos', [4.75])
-Set('positioning', 'axes')
-Set('alignHorz', 'right')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#FDE047')
-To('..')
-Add('label', name='sp_O', autoadd=False)
-To('sp_O')
-Set('Color/value', -0.249)
-Set('Color/min', -0.3)
-Set('Color/max', 1.85)
-Set('label', 'O')
-Set('xPos', [-0.249])
-Set('yPos', [-7.87])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '8.5pt')
-Set('Text/color', 'auto:stellar_bb')
-Set('Text/bold', True)
-To('..')
-Add('label', name='sp_B', autoadd=False)
-To('sp_B')
-Set('Color/value', -0.05)
-Set('Color/min', -0.3)
-Set('Color/max', 1.85)
-Set('label', 'B')
-Set('xPos', [-0.05])
-Set('yPos', [-7.87])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '8.5pt')
-Set('Text/color', 'auto:stellar_bb')
-Set('Text/bold', True)
-To('..')
-Add('label', name='sp_A', autoadd=False)
-To('sp_A')
-Set('Color/value', 0.25)
-Set('Color/min', -0.3)
-Set('Color/max', 1.85)
-Set('label', 'A')
-Set('xPos', [0.25])
-Set('yPos', [-7.87])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '8.5pt')
-Set('Text/color', 'auto:stellar_bb')
-Set('Text/bold', True)
-To('..')
-Add('label', name='sp_F', autoadd=False)
-To('sp_F')
-Set('Color/value', 0.58)
-Set('Color/min', -0.3)
-Set('Color/max', 1.85)
-Set('label', 'F')
-Set('xPos', [0.58])
-Set('yPos', [-7.87])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '8.5pt')
-Set('Text/color', 'auto:stellar_bb')
-Set('Text/bold', True)
-To('..')
-Add('label', name='sp_G', autoadd=False)
-To('sp_G')
-Set('Color/value', 0.85)
-Set('Color/min', -0.3)
-Set('Color/max', 1.85)
-Set('label', 'G')
-Set('xPos', [0.85])
-Set('yPos', [-7.87])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '8.5pt')
-Set('Text/color', 'auto:stellar_bb')
-Set('Text/bold', True)
-To('..')
-Add('label', name='sp_K', autoadd=False)
-To('sp_K')
-Set('Color/value', 1.35)
-Set('Color/min', -0.3)
-Set('Color/max', 1.85)
-Set('label', 'K')
-Set('xPos', [1.35])
-Set('yPos', [-7.87])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '8.5pt')
-Set('Text/color', 'auto:stellar_bb')
-Set('Text/bold', True)
-To('..')
-Add('label', name='sp_M', autoadd=False)
-To('sp_M')
-Set('Color/value', 1.75)
-Set('Color/min', -0.3)
-Set('Color/max', 1.85)
-Set('label', 'M')
-Set('xPos', [1.75])
-Set('yPos', [-7.87])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('Text/size', '8.5pt')
-Set('Text/color', 'auto:stellar_bb')
-Set('Text/bold', True)
-To('..')
-Add('binding', name='sun_color', autoadd=False)
-To('sun_color')
-Set('values', "'#FDE047'")
-Set('targets', ('../sun_pt/MarkerFill/color', '../l_sun/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='class_color_index', autoadd=False)
-To('class_color_index')
-Set('values', '-0.249, -0.05, 0.25, 0.58, 0.85, 1.35, 1.75')
-Set('targets', ('../sp_O/Color/value', '../sp_B/Color/value', '../sp_A/Color/value', '../sp_F/Color/value', '../sp_G/Color/value', '../sp_K/Color/value', '../sp_M/Color/value'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', '\\bold{Hertzsprung–Russell Diagram of Solar-Neighborhood Stars}')
-Set('xPos', [0.47])
-Set('yPos', [0.975])
-Set('alignHorz', 'centre')
-Set('alignVert', 'top')
-Set('Text/size', '11.5pt')
-Set('Text/color', '#F8FAFC')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'colors': {
+        'ink': '#1E293B',
+        'muted': '#64748B',
+        'grid': '#E2E8F0',
+        'surface': '#F8FAFC',
+        'cobalt': '#2563EB',
+        'coral': '#E11D48',
+        'teal': '#0D9488',
+        'amber': '#D97706',
+        'violet': '#7C3AED',
+        'orange': '#EA580C',
+        'emerald': '#059669',
+        'indigo': '#4F46E5',
+        'sky': '#0284C7',
+        'pink': '#DB2777',
+        'slate': '#475569',
+        'cobalt_soft': '#DBEAFE',
+        'coral_soft': '#FFE4E6',
+        'teal_soft': '#CCFBF1',
+        'amber_soft': '#FEF3C7',
+        'violet_soft': '#EDE9FE',
+        'emerald_soft': '#D1FAE5',
+        'sky_soft': '#E0F2FE',
+    },
+    'colormaps': {
+        'stellar_bb': ((120, 175, 255, 255), (175, 212, 255, 255), (244, 248, 255, 255), (255, 240, 195, 255), (255, 200, 110, 255), (249, 130, 68, 255), (225, 68, 60, 255)),
+    },
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '08_hr_diagram_pointcolors.csv',
+        size=7655,
+        sha256='f95b01065dd7ad93310ec1c7918c3d25bcc10deab69d12df77d6294ebe0aefc7',
+    ),
+    items={
+        'bv_index': Column(
+            [-0.239, -0.05, 0.115, 0.142, 0.085, 0.041, -0.104, -0.037, -0.244, -0.002, -0.168,
+                0.096, -0.263, 0.146, 0.018, 0.085, 0.025, -0.25, -0.231, -0.207, 0.138, 0.103,
+                -0.233, -0.269, -0.141, -0.105, -0.167, -0.231, 0.212, 0.443, 0.698, 0.65, 0.428,
+                0.455, 0.65, 0.225, 0.309, 0.243, 0.325, 0.554, 0.341, 0.832, 0.559, 0.792, 0.71,
+                0.648, 0.713, 0.577, 0.402, 0.46, 0.701, 0.183, 0.688, 0.764, 0.813, 0.764, 0.39,
+                0.224, 0.826, 0.709, 0.619, 0.607, 0.517, 0.501, 0.702, 0.825, 0.25, 0.453, 0.296,
+                0.705, 0.351, 0.219, 0.499, 0.54, 0.745, 0.566, 0.741, 0.309, 0.836, 0.452, 0.57,
+                0.262, 0.556, 0.271, 0.453, 0.392, 0.736, 0.8, 0.738, 0.272, 0.175, 0.808, 0.426,
+                0.775, 0.155, 0.779, 0.727, 0.765, 0.723, 0.296, 0.17, 0.616, 0.323, 0.437, 0.29,
+                0.844, 0.44, 0.837, 0.498, 0.397, 0.561, 0.789, 0.696, 1.298, 1.303, 1.146, 1.38,
+                1.532, 1.476, 1.418, 0.877, 0.926, 1.287, 1.264, 0.91, 1.315, 1.742, 0.947, 1.52,
+                1.477, 1.255, 0.975, 1.436, 1.179, 1.525, 1.161, 1.625, 1.175, 1.018, 1.516, 1.556,
+                1.482, 1.282, 1.333, 1.281, 1.71, 1.621, 1.255, 1.694, 1.478, 1.235, 1.572, 1.548,
+                1.512, 1.45, 1.241, 1.626, 1.078, 1.748, 1.142, 0.877, 1.223, 1.663, 1.178, 1.142,
+                1.106, 1.24, 1.497, 1.344, 1.19, 1.392, 0.909, 1.618, 1.39, 1.554, 1.355, 1.367,
+                1.506, 1.318, 1.501, 1.263, 1.536, 1.75, 1.526, 1.196, 1.73, 1.292, 1.335, 0.964,
+                1.163, 1.14, 1.136, 1.171, 1.072, 0.875, 1.66, 1.369, 1.78, 1.393, 1.036, 0.99,
+                1.432, 0.789, 0.913, 0.915, 1.135, 1.079, 1.28, 1.47, 0.766, 0.822, 1.42, 1.222,
+                0.883, 1.052, 1.278, 0.72, 1.511, 1.113, 1.207, 0.953, 1.222, 1.233, 1.156, 1.118,
+                1.153, 0.893, 1.123, 1.343, 1.224, 1.269, 1.015, 0.872, 1.23, 1.016, 0.787, 1.488,
+                1.424, 0.912, 1.363, 1.046, 1.123, 1.184, 1.149, 1.315, 1.085, 1.468, -0.121, 0.076,
+                -0.212, 0.132, 0.408, 1.569, 1.15, 0.323, -0.192, 1.757, 0.825, 0.928, 0.247,
+                -0.104, 1.324, 0.658, 1.759, 1.566, -0.208, 1.746, 0.785, 1.483, -0.169, 0.673,
+                0.191, 0.707, 0.015, 0.655, 0.306, 0.596, -0.216, -0.163, -0.005, 0.354, 0.177,
+                0.188, 0.441, -0.15, 0.374, -0.125, 0.675, 0.677, 0.097, -0.163, 0.373, 0.228,
+                0.664, 0.438, 0.405, 0.678, 0.084, 0.756, 0.209],
+            origin='bv_index',
+        ),
+        'abs_mag_V': Column(
+            [-4.114, -1.812, -0.239, -0.169, -0.479, -0.92, -3.955, -2.079, -5.2, -1.158, -3.227,
+                -0.567, -5.943, -0.285, -1.83, -0.741, -0.333, -6.17, -4.642, -4.045, 0.496, -0.751,
+                -5.017, -5.211, -3.572, -2.626, -3.525, -3.825, 0.211, 1.184, 2.999, 2.897, 1.918,
+                1.335, 1.756, -0.046, 0.745, -0.308, 0.938, 3.504, 0.61, 4.414, 2.422, 4.141, 3.592,
+                1.79, 2.982, 2.963, 1.852, 1.312, 3.214, -0.637, 2.989, 3.967, 4.21, 3.582, 1.596,
+                -0.25, 4.536, 3.78, 2.875, 2.42, 1.928, 1.452, 3.404, 4.002, 1.323, 2.438, 0.75,
+                3.615, 0.595, 0.006, 1.858, 2.881, 2.816, 2.771, 4.207, 1.42, 4.251, 1.649, 2.264,
+                0.482, 1.985, 0.978, 2.179, 1.769, 3.901, 4.379, 4.091, 0.421, -0.81, 3.933, 1.741,
+                4.143, -1.358, 3.921, 3.417, 2.649, 2.997, 0.488, 0.518, 2.895, 0.941, 2.297, 0.186,
+                3.506, 1.651, 4.327, 1.657, 1.374, 3.451, 3.308, 4.014, 7.639, 7.523, 5.874, 7.522,
+                9.092, 8.951, 7.055, 5.018, 4.297, 6.323, 6.815, 5.116, 7.38, 9.456, 4.746, 9.28,
+                8.115, 7.114, 5.009, 8.3, 7.022, 9.198, 6.961, 9.414, 5.603, 5.602, 8.172, 8.741,
+                9.438, 6.905, 7.42, 6.692, 10.525, 10.162, 6.684, 9.266, 8.458, 6.772, 9.799, 9.134,
+                9.101, 7.809, 7.272, 10.141, 5.781, 11.009, 5.916, 5.103, 6.37, 9.843, 6.808, 6.67,
+                5.807, 6.699, 9.417, 7.951, 5.89, 8.202, 4.202, 8.289, 7.869, 8.58, 7.096, 7.411,
+                8.203, 8.975, 8.773, 6.367, 8.298, 10.014, 8.203, 6.763, 9.853, 7.084, 7.75, 2.337,
+                1.05, 0.551, 1.073, 0.248, 1.714, 1.28, -1.229, 0.952, -0.261, 0.187, 1.127, 2.073,
+                1.091, 2.297, 0.187, 1.944, 1.838, 2.773, -0.012, -0.94, 2, 0.811, -0.275, 1.253,
+                1.165, 1.855, 0.26, 1.477, 0.211, 0.926, 1.451, 0.722, 0.521, 0.69, 1.093, 0.14,
+                0.665, 1.046, 0.567, -0.201, 0.951, 0.85, 1.221, 1.252, 0.17, 0.974, 1.285, -1.064,
+                0.038, 1.068, -0.51, 0.833, 1.047, 0.373, -0.453, -0.169, 2.333, -4.621, -4.016,
+                -5.764, -3.57, -5.936, -4.962, -5.412, -3.626, -6.089, -3.974, -6.1, -5.429, -5.436,
+                -4.252, -5.7, -4.639, -4.411, -4.761, -5.133, -3.641, -4.959, -5.104, -5.539, -4.25,
+                14.088, 10.641, 13.527, 10.198, 13.37, 11.061, 13.166, 10.146, 10.146, 9.983,
+                12.673, 11.247, 11.258, 11.701, 10.623, 12.342, 10.421, 13.423, 13.531, 10.373,
+                10.352, 12.272, 10.634, 13.374, 12.268, 11.936, 11.761, 10.621, 12.86, 12.523],
+            origin='abs_mag_V',
+        ),
+        'size_scale': Column(
+            [1.782, 1.677, 1.587, 1.572, 1.603, 1.628, 1.707, 1.67, 1.784, 1.651, 1.742, 1.597,
+                1.795, 1.57, 1.64, 1.603, 1.636, 1.788, 1.777, 1.764, 1.574, 1.593, 1.778, 1.798,
+                1.727, 1.707, 1.742, 1.777, 1.533, 1.406, 1.266, 1.292, 1.415, 1.4, 1.293, 1.526,
+                1.48, 1.516, 1.471, 1.345, 1.462, 1.193, 1.342, 1.214, 1.26, 1.293, 1.258, 1.333,
+                1.429, 1.397, 1.265, 1.549, 1.272, 1.23, 1.203, 1.23, 1.436, 1.527, 1.196, 1.26,
+                1.31, 1.316, 1.366, 1.375, 1.264, 1.196, 1.513, 1.401, 1.487, 1.262, 1.457, 1.529,
+                1.376, 1.353, 1.24, 1.339, 1.243, 1.48, 1.19, 1.401, 1.336, 1.506, 1.344, 1.501,
+                1.401, 1.434, 1.245, 1.21, 1.244, 1.5, 1.554, 1.205, 1.416, 1.224, 1.565, 1.221,
+                1.25, 1.229, 1.252, 1.487, 1.557, 1.311, 1.472, 1.41, 1.491, 1.186, 1.408, 1.19,
+                1.376, 1.432, 1.341, 1.216, 1.267, 0.936, 0.933, 1.02, 0.891, 0.807, 0.838, 0.87,
+                1.168, 1.141, 0.942, 0.955, 1.15, 0.927, 0.692, 1.129, 0.814, 0.838, 0.96, 1.114,
+                0.86, 1.002, 0.811, 1.012, 0.756, 1.004, 1.09, 0.816, 0.794, 0.835, 0.945, 0.917,
+                0.946, 0.71, 0.758, 0.96, 0.719, 0.837, 0.971, 0.785, 0.799, 0.819, 0.853, 0.967,
+                0.756, 1.057, 0.689, 1.022, 1.167, 0.978, 0.736, 1.002, 1.022, 1.042, 0.968, 0.827,
+                0.911, 0.995, 0.884, 1.15, 0.76, 0.886, 0.795, 0.905, 0.898, 0.822, 0.925, 0.825,
+                0.955, 0.805, 0.688, 0.81, 0.992, 0.698, 0.939, 0.916, 1.261, 1.475, 1.558, 1.471,
+                1.609, 1.364, 1.437, 1.855, 1.491, 1.694, 1.619, 1.462, 1.304, 1.468, 1.267, 1.619,
+                1.326, 1.344, 1.2, 1.652, 1.807, 1.317, 1.515, 1.696, 1.441, 1.456, 1.341, 1.607,
+                1.404, 1.615, 1.496, 1.408, 1.53, 1.563, 1.535, 1.468, 1.627, 1.539, 1.476, 1.555,
+                1.684, 1.492, 1.508, 1.447, 1.441, 1.622, 1.488, 1.436, 1.827, 1.644, 1.472, 1.735,
+                1.511, 1.475, 1.588, 1.725, 1.678, 1.261, 2.514, 1.958, 2.027, 1.926, 2.046, 2.143,
+                2.549, 2.402, 2.113, 1.933, 2.615, 2.289, 2.325, 2.086, 1.964, 2.463, 2.23, 2.616,
+                2.548, 1.927, 2.611, 2.275, 2.519, 1.941, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65,
+                0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65,
+                0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65],
+            origin='size_scale',
+        ),
+        'marker_shape': Column(
+            ['circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'circle',
+                'circle', 'circle', 'circle', 'circle', 'circle', 'circle', 'star', 'star', 'star',
+                'star', 'star', 'star', 'star', 'star', 'star', 'star', 'star', 'star', 'star',
+                'star', 'star', 'star', 'star', 'star', 'star', 'star', 'star', 'star', 'star',
+                'star', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond',
+                'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond',
+                'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond',
+                'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond',
+                'diamond', 'diamond'],
+            origin='marker_shape',
+        ),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'colorTheme': 'default-latest',
+        'StyleSheet': {
+            'Line': {'width': '0.8pt', 'color': '#94A3B8'},
+            'Font': {'font': 'Arial', 'size': '10pt', 'color': '#E2E8F0'},
+            'axis': {
+                'outerticks': True,
+                'Line': {'color': '#94A3B8', 'width': '0.8pt'},
+                'Label': {'size': '10.5pt', 'color': '#F1F5F9'},
+                'TickLabels': {'size': '9pt', 'color': '#CBD5E1'},
+                'MajorTicks': {'color': '#94A3B8', 'width': '0.7pt', 'length': '4.5pt'},
+                'MinorTicks': {'color': '#475569', 'width': '0.5pt', 'length': '2.5pt'},
+                'GridLines': {'color': '#1E293B', 'width': '0.5pt', 'style': 'solid'},
+            },
+            'axis-function': {'autoRange': 'next-tick'},
+            'graph': {'Border': {'color': '#475569', 'width': '0.8pt'}},
+            'key': {
+                'Text': {'size': '8.5pt'},
+                'Background': {'color': '#FFFFFF', 'transparency': 8},
+                'Border': {'color': '#CBD5E1', 'width': '0.6pt'},
+            },
+            'label': {'Text': {'color': '#F1F5F9'}},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {
+                'width': '16.6cm',
+                'height': '13.6cm',
+                'Background': {'color': '#0B1120', 'hide': False},
+            },
+            items={
+                'graph1': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '1.8cm',
+                        'rightMargin': '3.0cm',
+                        'topMargin': '1.5cm',
+                        'bottomMargin': '1.6cm',
+                        'Background': {'color': '#0F172A', 'hide': False},
+                    },
+                    items={
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'Color Index  \\italic{B} − \\italic{V}  (mag)',
+                                'min': -0.4,
+                                'max': 2.0,
+                                'outerticks': False,
+                                'TickLabels': {'format': '%.1f'},
+                                'MajorTicks': {'step': 0.4},
+                                'GridLines': {'hide': False},
+                            },
+                        ),
+                        'x_spec': Widget(
+                            'axis',
+                            {
+                                'label': '',
+                                'min': -0.4,
+                                'max': 2.0,
+                                'autoMirror': False,
+                                'outerticks': False,
+                                'otherPosition': 1.0,
+                                'TickLabels': {'hide': True},
+                                'MajorTicks': {
+                                    'manualTicks': [-0.25, -0.05, 0.25, 0.58, 0.85, 1.35, 1.75],
+                                },
+                                'MinorTicks': {'hide': True},
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'label': 'Absolute Magnitude  \\italic{M}_{V}',
+                                'min': 15.5,
+                                'max': -7.5,
+                                'outerticks': False,
+                                'direction': 'vertical',
+                                'MajorTicks': {'step': 3.0},
+                                'GridLines': {'hide': False},
+                            },
+                        ),
+                        'stars': Widget(
+                            'xy',
+                            {
+                                'markerSize': '2.6pt',
+                                'xData': 'bv_index',
+                                'yData': 'abs_mag_V',
+                                'markers': 'marker_shape',
+                                'scalePoints': 'size_scale',
+                                'Color': {'points': 'bv_index', 'min': -0.3, 'max': 1.85},
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {
+                                    'color': '#FFFFFF',
+                                    'width': '0.4pt',
+                                    'transparency': 68,
+                                },
+                                'MarkerFill': {'transparency': 12, 'colorMap': 'stellar_bb'},
+                            },
+                        ),
+                        'sun_pt': Widget(
+                            'xy',
+                            {
+                                'marker': 'circle',
+                                'markerSize': '5.5pt',
+                                'xData': [0.65],
+                                'yData': [4.83],
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '1.2pt'},
+                                'MarkerFill': {'color': '#FDE047'},
+                            },
+                        ),
+                        'cbar': Widget(
+                            'colorbar',
+                            {
+                                'widgetName': 'stars',
+                                'label': '\\italic{B} − \\italic{V}  (Hot Blue → Cool Red)',
+                                'min': -0.3,
+                                'max': 1.85,
+                                'autoRange': 'exact',
+                                'reflect': False,
+                                'direction': 'vertical',
+                                'otherPosition': 1.0,
+                                'Line': {'color': '#64748B'},
+                                'Label': {'color': '#E2E8F0', 'offset': '4pt'},
+                                'TickLabels': {'color': '#CBD5E1'},
+                                'MajorTicks': {'color': '#94A3B8'},
+                                'horzPosn': 'manual',
+                                'vertPosn': 'manual',
+                                'width': '0.42cm',
+                                'fullLength': True,
+                                'horzManual': 1.03,
+                                'vertManual': 0.0,
+                            },
+                        ),
+                        'l_sg': Widget(
+                            'label',
+                            {
+                                'label': '\\bold{Supergiants} (★)',
+                                'xPos': [0.8],
+                                'yPos': [-6.6],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {'size': '9pt', 'color': '#FDE68A'},
+                            },
+                        ),
+                        'l_rg': Widget(
+                            'label',
+                            {
+                                'label': '\\bold{Red Giants}',
+                                'xPos': [1.55],
+                                'yPos': [-1.8],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {'size': '9pt', 'color': '#FCA5A5'},
+                            },
+                        ),
+                        'l_ms': Widget(
+                            'label',
+                            {
+                                'label': '\\bold{Main Sequence}',
+                                'xPos': [1.22],
+                                'yPos': [9.5],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'angle': 30.0,
+                                'Text': {'size': '9.2pt', 'color': '#93C5FD'},
+                            },
+                        ),
+                        'l_wd': Widget(
+                            'label',
+                            {
+                                'label': '\\bold{White Dwarfs} (◆)',
+                                'xPos': [0.25],
+                                'yPos': [14.3],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {'size': '9pt', 'color': '#BAE6FD'},
+                            },
+                        ),
+                        'l_sun': Widget(
+                            'label',
+                            {
+                                'label': '\\bold{Sun} (G2V)',
+                                'xPos': [0.55],
+                                'yPos': [4.75],
+                                'positioning': 'axes',
+                                'alignHorz': 'right',
+                                'Text': {'size': '8.5pt', 'color': '#FDE047'},
+                            },
+                        ),
+                        'sp_O': Widget(
+                            'label',
+                            {
+                                'label': 'O',
+                                'xPos': [-0.249],
+                                'yPos': [-7.87],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {
+                                    'size': '8.5pt',
+                                    'color': 'auto:stellar_bb',
+                                    'bold': True,
+                                },
+                                'Color': {'value': -0.249, 'min': -0.3, 'max': 1.85},
+                            },
+                        ),
+                        'sp_B': Widget(
+                            'label',
+                            {
+                                'label': 'B',
+                                'xPos': [-0.05],
+                                'yPos': [-7.87],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {
+                                    'size': '8.5pt',
+                                    'color': 'auto:stellar_bb',
+                                    'bold': True,
+                                },
+                                'Color': {'value': -0.05, 'min': -0.3, 'max': 1.85},
+                            },
+                        ),
+                        'sp_A': Widget(
+                            'label',
+                            {
+                                'label': 'A',
+                                'xPos': [0.25],
+                                'yPos': [-7.87],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {
+                                    'size': '8.5pt',
+                                    'color': 'auto:stellar_bb',
+                                    'bold': True,
+                                },
+                                'Color': {'value': 0.25, 'min': -0.3, 'max': 1.85},
+                            },
+                        ),
+                        'sp_F': Widget(
+                            'label',
+                            {
+                                'label': 'F',
+                                'xPos': [0.58],
+                                'yPos': [-7.87],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {
+                                    'size': '8.5pt',
+                                    'color': 'auto:stellar_bb',
+                                    'bold': True,
+                                },
+                                'Color': {'value': 0.58, 'min': -0.3, 'max': 1.85},
+                            },
+                        ),
+                        'sp_G': Widget(
+                            'label',
+                            {
+                                'label': 'G',
+                                'xPos': [0.85],
+                                'yPos': [-7.87],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {
+                                    'size': '8.5pt',
+                                    'color': 'auto:stellar_bb',
+                                    'bold': True,
+                                },
+                                'Color': {'value': 0.85, 'min': -0.3, 'max': 1.85},
+                            },
+                        ),
+                        'sp_K': Widget(
+                            'label',
+                            {
+                                'label': 'K',
+                                'xPos': [1.35],
+                                'yPos': [-7.87],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {
+                                    'size': '8.5pt',
+                                    'color': 'auto:stellar_bb',
+                                    'bold': True,
+                                },
+                                'Color': {'value': 1.35, 'min': -0.3, 'max': 1.85},
+                            },
+                        ),
+                        'sp_M': Widget(
+                            'label',
+                            {
+                                'label': 'M',
+                                'xPos': [1.75],
+                                'yPos': [-7.87],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'Text': {
+                                    'size': '8.5pt',
+                                    'color': 'auto:stellar_bb',
+                                    'bold': True,
+                                },
+                                'Color': {'value': 1.75, 'min': -0.3, 'max': 1.85},
+                            },
+                        ),
+                        'sun_color': Widget(
+                            'binding',
+                            {
+                                'values': "'#FDE047'",
+                                'targets': ('../sun_pt/MarkerFill/color', '../l_sun/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'class_color_index': Widget(
+                            'binding',
+                            {
+                                'values': '-0.249, -0.05, 0.25, 0.58, 0.85, 1.35, 1.75',
+                                'targets': ('../sp_O/Color/value', '../sp_B/Color/value', '../sp_A/Color/value', '../sp_F/Color/value', '../sp_G/Color/value', '../sp_K/Color/value', '../sp_M/Color/value'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                    },
+                ),
+                'title': Widget(
+                    'label',
+                    {
+                        'label': '\\bold{Hertzsprung–Russell Diagram of Solar-Neighborhood Stars}',
+                        'xPos': [0.47],
+                        'yPos': [0.975],
+                        'alignHorz': 'centre',
+                        'alignVert': 'top',
+                        'Text': {'size': '11.5pt', 'color': '#F8FAFC'},
+                    },
+                ),
+            },
+        ),
+    },
+)

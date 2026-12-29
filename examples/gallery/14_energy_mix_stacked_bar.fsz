@@ -1,207 +1,291 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T00:58:21.637Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(1)
-ImportFileCSV('14_energy_mix_stacked_bar.csv', linked=True)
-AddCustom('color', 'ink', '#1E293B')
-AddCustom('color', 'muted', '#64748B')
-AddCustom('color', 'grid', '#E2E8F0')
-AddCustom('color', 'surface', '#F8FAFC')
-AddCustom('color', 'cobalt', '#2563EB')
-AddCustom('color', 'coral', '#E11D48')
-AddCustom('color', 'teal', '#0D9488')
-AddCustom('color', 'amber', '#D97706')
-AddCustom('color', 'violet', '#7C3AED')
-AddCustom('color', 'orange', '#EA580C')
-AddCustom('color', 'emerald', '#059669')
-AddCustom('color', 'indigo', '#4F46E5')
-AddCustom('color', 'sky', '#0284C7')
-AddCustom('color', 'pink', '#DB2777')
-AddCustom('color', 'slate', '#475569')
-AddCustom('color', 'cobalt_soft', '#DBEAFE')
-AddCustom('color', 'coral_soft', '#FFE4E6')
-AddCustom('color', 'teal_soft', '#CCFBF1')
-AddCustom('color', 'amber_soft', '#FEF3C7')
-AddCustom('color', 'violet_soft', '#EDE9FE')
-AddCustom('color', 'emerald_soft', '#D1FAE5')
-AddCustom('color', 'sky_soft', '#E0F2FE')
-Set('colorTheme', 'default-latest')
-Set('StyleSheet/Line/width', '0.8pt')
-Set('StyleSheet/Line/color', 'ink')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '10pt')
-Set('StyleSheet/Font/color', 'ink')
-Set('StyleSheet/axis/outerticks', True)
-Set('StyleSheet/axis/Line/color', 'ink')
-Set('StyleSheet/axis/Line/width', '0.8pt')
-Set('StyleSheet/axis/Label/size', '10.5pt')
-Set('StyleSheet/axis/Label/color', 'ink')
-Set('StyleSheet/axis/TickLabels/size', '9pt')
-Set('StyleSheet/axis/TickLabels/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/width', '0.7pt')
-Set('StyleSheet/axis/MajorTicks/length', '4.5pt')
-Set('StyleSheet/axis/MinorTicks/color', 'muted')
-Set('StyleSheet/axis/MinorTicks/width', '0.5pt')
-Set('StyleSheet/axis/MinorTicks/length', '2.5pt')
-Set('StyleSheet/axis/GridLines/color', 'grid')
-Set('StyleSheet/axis/GridLines/width', '0.5pt')
-Set('StyleSheet/axis/GridLines/style', 'solid')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Set('StyleSheet/graph/Border/color', 'ink')
-Set('StyleSheet/graph/Border/width', '0.8pt')
-Set('StyleSheet/key/Text/size', '8.5pt')
-Set('StyleSheet/key/Background/color', '#FFFFFF')
-Set('StyleSheet/key/Background/transparency', 8)
-Set('StyleSheet/key/Border/color', '#CBD5E1')
-Set('StyleSheet/key/Border/width', '0.6pt')
-Set('StyleSheet/label/Text/color', 'ink')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('width', '18.8cm')
-Set('height', '12.0cm')
-Set('Background/hide', False)
-Add('grid', name='grid1', autoadd=False)
-To('grid1')
-Set('rows', 1)
-Set('columns', 2)
-Set('scaleCols', [1.0, 1.18])
-Set('leftMargin', '1.6cm')
-Set('rightMargin', '0.6cm')
-Set('topMargin', '2.9cm')
-Set('bottomMargin', '1.6cm')
-Set('internalMargin', '0.35cm')
-Add('graph', name='mix', autoadd=False)
-To('mix')
-Set('leftMargin', '0cm')
-Set('rightMargin', '0cm')
-Set('topMargin', '0cm')
-Set('bottomMargin', '0cm')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Country')
-Set('min', 0.4)
-Set('max', 6.6)
-Set('mode', 'labels')
-Set('MajorTicks/manualTicks', [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
-Set('MinorTicks/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Electricity Share (%)')
-Set('min', 0.0)
-Set('max', 100.0)
-Set('direction', 'vertical')
-Set('MajorTicks/step', 20.0)
-Set('GridLines/hide', False)
-To('..')
-Add('bar', name='bar_mix', autoadd=False)
-To('bar_mix')
-Set('lengths', ('wind_solar', 'hydro', 'nuclear', 'gas', 'coal'))
-Set('posn', 'pos')
-Set('mode', 'stacked-relative')
-Set('keyOrder', 'reversed')
-Set('keys', ('Wind & Solar', 'Hydro', 'Nuclear', 'Natural Gas', 'Coal'))
-Set('labels', 'country')
-Set('barfill', 0.68)
-Set('BarFill/fills', [('solid', 'emerald', False), ('solid', 'sky', False), ('solid', 'violet', False), ('solid', 'amber', False), ('solid', 'slate', False)])
-Set('BarLine/lines', [('solid', '0.6pt', '#FFFFFF', False), ('solid', '0.6pt', '#FFFFFF', False), ('solid', '0.6pt', '#FFFFFF', False), ('solid', '0.6pt', '#FFFFFF', False), ('solid', '0.6pt', '#FFFFFF', False)])
-To('..')
-Add('key', name='key_top', autoadd=False)
-To('key_top')
-Set('Text/size', '8.0pt')
-Set('horzPosn', 'centre')
-Set('vertPosn', 'outside-top')
-Set('keyLength', '0.45cm')
-Set('columns', 3)
-Set('columnGap', 0.8)
-Set('symbolGap', 0.45)
-To('..')
-Add('label', name='pa', autoadd=False)
-To('pa')
-Set('label', '\\bold{(a)}  Generation Mix (100% Stacked)')
-Set('xPos', [0.0])
-Set('yPos', [1.22])
-Set('Text/size', '9.5pt')
-To('..')
-To('..')
-Add('graph', name='co2', autoadd=False)
-To('co2')
-Set('leftMargin', '1.75cm')
-Set('rightMargin', '0cm')
-Set('topMargin', '0cm')
-Set('bottomMargin', '0cm')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Country')
-Set('min', 0.4)
-Set('max', 6.6)
-Set('mode', 'labels')
-Set('TickLabels/size', '8.2pt')
-Set('MajorTicks/manualTicks', [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
-Set('MinorTicks/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Grid Carbon Intensity (gCO_{2} kWh^{-1})')
-Set('min', 0.0)
-Set('max', 550.0)
-Set('direction', 'vertical')
-Set('MajorTicks/step', 100.0)
-Set('GridLines/hide', False)
-To('..')
-Add('function', name='target_line', autoadd=False)
-To('target_line')
-Set('function', '100')
-Set('Line/color', 'emerald')
-Set('Line/width', '1.1pt')
-Set('Line/style', 'dashed')
-To('..')
-Add('label', name='target_lbl', autoadd=False)
-To('target_lbl')
-Set('label', '2035 Net-Zero target')
-Set('xPos', [0.55])
-Set('yPos', [118.0])
-Set('positioning', 'axes')
-Set('Text/size', '7.8pt')
-Set('Text/color', 'emerald')
-Set('Text/bold', True)
-To('..')
-Add('bar', name='bar_co2', autoadd=False)
-To('bar_co2')
-Set('lengths', ('co2_g_kWh',))
-Set('posn', 'pos')
-Set('mode', 'grouped')
-Set('labels', 'country')
-Set('barfill', 0.62)
-Set('errorstyle', 'barends')
-Set('BarFill/fills', [('solid', 'coral', False)])
-Set('BarLine/lines', [('solid', '0.7pt', '#9F1239', False)])
-Set('ErrorBarLine/color', 'ink')
-Set('ErrorBarLine/width', '0.9pt')
-To('..')
-Add('label', name='pb', autoadd=False)
-To('pb')
-Set('label', '\\bold{(b)}  Carbon Intensity (± seasonal range)')
-Set('xPos', [0.0])
-Set('yPos', [1.05])
-Set('Text/size', '9.5pt')
-To('..')
-Add('binding', name='target_color', autoadd=False)
-To('target_color')
-Set('values', 'emerald')
-Set('targets', ('../target_line/Line/color', '../target_lbl/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-To('..')
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', '\\bold{National Electricity Generation Mix & Grid Carbon Intensity}')
-Set('xPos', [0.52])
-Set('yPos', [0.975])
-Set('alignHorz', 'centre')
-Set('alignVert', 'top')
-Set('Text/size', '11.5pt')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'colors': {
+        'ink': '#1E293B',
+        'muted': '#64748B',
+        'grid': '#E2E8F0',
+        'surface': '#F8FAFC',
+        'cobalt': '#2563EB',
+        'coral': '#E11D48',
+        'teal': '#0D9488',
+        'amber': '#D97706',
+        'violet': '#7C3AED',
+        'orange': '#EA580C',
+        'emerald': '#059669',
+        'indigo': '#4F46E5',
+        'sky': '#0284C7',
+        'pink': '#DB2777',
+        'slate': '#475569',
+        'cobalt_soft': '#DBEAFE',
+        'coral_soft': '#FFE4E6',
+        'teal_soft': '#CCFBF1',
+        'amber_soft': '#FEF3C7',
+        'violet_soft': '#EDE9FE',
+        'emerald_soft': '#D1FAE5',
+        'sky_soft': '#E0F2FE',
+    },
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '14_energy_mix_stacked_bar.csv',
+        size=281,
+        sha256='75814c8da538dfdcfd785b851867758e685414104637483537f5be8c7ac9119b',
+    ),
+    items={
+        'pos': Column([1, 2, 3, 4, 5, 6], origin='pos'),
+        'country': Column(
+            ['Norway', 'France', 'UK', 'Germany', 'USA', 'Japan'],
+            origin='country',
+        ),
+        'wind_solar': Column([1.2, 12.7, 39.6, 46.3, 16.5, 12.3], origin='wind_solar'),
+        'hydro': Column([96.8, 12.2, 2.3, 4.8, 5.7, 8.2], origin='hydro'),
+        'nuclear': Column([0, 67.4, 15.8, 0, 18.6, 9.2], origin='nuclear'),
+        'gas': Column([1.9, 6.9, 40.8, 18.5, 43.1, 36.2], origin='gas'),
+        'coal': Column([0.1, 0.8, 1.5, 30.4, 16.1, 34.1], origin='coal'),
+        'co2_g_kWh': Column(
+            [19, 56, 162, 344, 369, 442],
+            error=[3, 6, 12, 18, 15, 20],
+            origin='co2_g_kWh',
+        ),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'colorTheme': 'default-latest',
+        'StyleSheet': {
+            'Line': {'width': '0.8pt', 'color': 'ink'},
+            'Font': {'font': 'Arial', 'size': '10pt', 'color': 'ink'},
+            'axis': {
+                'outerticks': True,
+                'Line': {'color': 'ink', 'width': '0.8pt'},
+                'Label': {'size': '10.5pt', 'color': 'ink'},
+                'TickLabels': {'size': '9pt', 'color': 'ink'},
+                'MajorTicks': {'color': 'ink', 'width': '0.7pt', 'length': '4.5pt'},
+                'MinorTicks': {'color': 'muted', 'width': '0.5pt', 'length': '2.5pt'},
+                'GridLines': {'color': 'grid', 'width': '0.5pt', 'style': 'solid'},
+            },
+            'axis-function': {'autoRange': 'next-tick'},
+            'graph': {'Border': {'color': 'ink', 'width': '0.8pt'}},
+            'key': {
+                'Text': {'size': '8.5pt'},
+                'Background': {'color': '#FFFFFF', 'transparency': 8},
+                'Border': {'color': '#CBD5E1', 'width': '0.6pt'},
+            },
+            'label': {'Text': {'color': 'ink'}},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'width': '18.8cm', 'height': '12.0cm', 'Background': {'hide': False}},
+            items={
+                'grid1': Widget(
+                    'grid',
+                    {
+                        'rows': 1,
+                        'columns': 2,
+                        'scaleCols': [1.0, 1.18],
+                        'leftMargin': '1.6cm',
+                        'rightMargin': '0.6cm',
+                        'topMargin': '2.9cm',
+                        'bottomMargin': '1.6cm',
+                        'internalMargin': '0.35cm',
+                    },
+                    items={
+                        'mix': Widget(
+                            'graph',
+                            {
+                                'leftMargin': '0cm',
+                                'rightMargin': '0cm',
+                                'topMargin': '0cm',
+                                'bottomMargin': '0cm',
+                            },
+                            items={
+                                'x': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Country',
+                                        'min': 0.4,
+                                        'max': 6.6,
+                                        'mode': 'labels',
+                                        'MajorTicks': {
+                                            'manualTicks': [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+                                        },
+                                        'MinorTicks': {'hide': True},
+                                    },
+                                ),
+                                'y': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Electricity Share (%)',
+                                        'min': 0.0,
+                                        'max': 100.0,
+                                        'direction': 'vertical',
+                                        'MajorTicks': {'step': 20.0},
+                                        'GridLines': {'hide': False},
+                                    },
+                                ),
+                                'bar_mix': Widget(
+                                    'bar',
+                                    {
+                                        'lengths': ('wind_solar', 'hydro', 'nuclear', 'gas', 'coal'),
+                                        'posn': 'pos',
+                                        'mode': 'stacked-relative',
+                                        'keyOrder': 'reversed',
+                                        'keys': ('Wind & Solar', 'Hydro', 'Nuclear', 'Natural Gas', 'Coal'),
+                                        'labels': 'country',
+                                        'barfill': 0.68,
+                                        'BarFill': {
+                                            'fills': [('solid', 'emerald', False),
+                                                ('solid', 'sky', False), ('solid', 'violet', False),
+                                                ('solid', 'amber', False), ('solid', 'slate', False)],
+                                        },
+                                        'BarLine': {
+                                            'lines': [('solid', '0.6pt', '#FFFFFF', False),
+                                                ('solid', '0.6pt', '#FFFFFF', False),
+                                                ('solid', '0.6pt', '#FFFFFF', False),
+                                                ('solid', '0.6pt', '#FFFFFF', False),
+                                                ('solid', '0.6pt', '#FFFFFF', False)],
+                                        },
+                                    },
+                                ),
+                                'key_top': Widget(
+                                    'key',
+                                    {
+                                        'Text': {'size': '8.0pt'},
+                                        'horzPosn': 'centre',
+                                        'vertPosn': 'outside-top',
+                                        'keyLength': '0.45cm',
+                                        'columns': 3,
+                                        'columnGap': 0.8,
+                                        'symbolGap': 0.45,
+                                    },
+                                ),
+                                'pa': Widget(
+                                    'label',
+                                    {
+                                        'label': '\\bold{(a)}  Generation Mix (100% Stacked)',
+                                        'xPos': [0.0],
+                                        'yPos': [1.22],
+                                        'Text': {'size': '9.5pt'},
+                                    },
+                                ),
+                            },
+                        ),
+                        'co2': Widget(
+                            'graph',
+                            {
+                                'leftMargin': '1.75cm',
+                                'rightMargin': '0cm',
+                                'topMargin': '0cm',
+                                'bottomMargin': '0cm',
+                            },
+                            items={
+                                'x': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Country',
+                                        'min': 0.4,
+                                        'max': 6.6,
+                                        'mode': 'labels',
+                                        'TickLabels': {'size': '8.2pt'},
+                                        'MajorTicks': {
+                                            'manualTicks': [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+                                        },
+                                        'MinorTicks': {'hide': True},
+                                    },
+                                ),
+                                'y': Widget(
+                                    'axis',
+                                    {
+                                        'label': 'Grid Carbon Intensity (gCO_{2} kWh^{-1})',
+                                        'min': 0.0,
+                                        'max': 550.0,
+                                        'direction': 'vertical',
+                                        'MajorTicks': {'step': 100.0},
+                                        'GridLines': {'hide': False},
+                                    },
+                                ),
+                                'target_line': Widget(
+                                    'function',
+                                    {
+                                        'function': '100',
+                                        'Line': {
+                                            'color': 'emerald',
+                                            'width': '1.1pt',
+                                            'style': 'dashed',
+                                        },
+                                    },
+                                ),
+                                'target_lbl': Widget(
+                                    'label',
+                                    {
+                                        'label': '2035 Net-Zero target',
+                                        'xPos': [0.55],
+                                        'yPos': [118.0],
+                                        'positioning': 'axes',
+                                        'Text': {
+                                            'size': '7.8pt',
+                                            'color': 'emerald',
+                                            'bold': True,
+                                        },
+                                    },
+                                ),
+                                'bar_co2': Widget(
+                                    'bar',
+                                    {
+                                        'lengths': ('co2_g_kWh',),
+                                        'posn': 'pos',
+                                        'mode': 'grouped',
+                                        'labels': 'country',
+                                        'barfill': 0.62,
+                                        'errorstyle': 'barends',
+                                        'BarFill': {'fills': [('solid', 'coral', False)]},
+                                        'BarLine': {
+                                            'lines': [('solid', '0.7pt', '#9F1239', False)],
+                                        },
+                                        'ErrorBarLine': {'color': 'ink', 'width': '0.9pt'},
+                                    },
+                                ),
+                                'pb': Widget(
+                                    'label',
+                                    {
+                                        'label': '\\bold{(b)}  Carbon Intensity (± seasonal range)',
+                                        'xPos': [0.0],
+                                        'yPos': [1.05],
+                                        'Text': {'size': '9.5pt'},
+                                    },
+                                ),
+                                'target_color': Widget(
+                                    'binding',
+                                    {
+                                        'values': 'emerald',
+                                        'targets': ('../target_line/Line/color', '../target_lbl/Text/color'),
+                                        'onShort': 'cycle',
+                                    },
+                                ),
+                            },
+                        ),
+                    },
+                ),
+                'title': Widget(
+                    'label',
+                    {
+                        'label': '\\bold{National Electricity Generation Mix & Grid Carbon Intensity}',
+                        'xPos': [0.52],
+                        'yPos': [0.975],
+                        'alignHorz': 'centre',
+                        'alignVert': 'top',
+                        'Text': {'size': '11.5pt'},
+                    },
+                ),
+            },
+        ),
+    },
+)

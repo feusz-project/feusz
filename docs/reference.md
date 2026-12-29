@@ -158,6 +158,56 @@ Each row must have the same number of channels, all between 0 and 1.
 Feusz uses the filename as the palette name and interpolates between
 samples. Sampling does not preserve a colour map's original function.
 
+## The saved document
+
+A `.fsz` file is text that you can read, compare and edit:
+
+```python
+document = {
+    'format': 1,
+}
+
+data = {
+    'R': Value(8.314, unit='J mol^{-1} K^{-1}'),
+    'run1': Folder(
+        source=File('csv', 'run1.csv', size=1532, sha256='…'),
+        items={
+            'T': Value(298.15, error=0.5, unit='K'),
+            'time': Column([0, 1, 2], quantity='Time', unit='s', origin='Time'),
+            'rate': Column(Expression('1 / (time + 1)')),
+        },
+    ),
+}
+
+figure = Widget('document', items={
+    'page1': Widget('page', items={
+        'graph1': Widget('graph', items={
+            'xy1': Widget('xy', {'dataScope': 'run1', 'xData': 'time', 'yData': 'rate'}),
+        }),
+    }),
+})
+```
+
+- It has the syntax of Python, but Feusz only reads it. It has no loops,
+  calculations or imports: anything else is an error with its line, and the
+  document that was open stays as it is. To make documents with a program, use the
+  [Python package](python.md).
+- `document` has the format, named colours, colour maps and imports; `data` the
+  folders with what is in them, in their order; `figure` the widgets, with
+  those settings that differ from their defaults.
+- `source` says where the data in a folder come from: a `File` with its
+  options, or an `Operation`. `origin` is the name in the file. The values are
+  there too, so the document opens without the file. When the file has
+  changed or is missing, the status bar says so. **Data > Reload** reads it.
+- The same document gives the same text, so that versions can be compared.
+- A key that is there twice is an error. Settings that Feusz does not know are
+  left out, with a message.
+- A `.fszh5` file has the same text in `/manifest`. Long arrays are in the HDF5
+  file under `/data`, and `Stored('/data/run1/time/values')` stands for them. Use
+  it for large data: it is smaller and opens faster.
+
+Until version 1.0 the format may change without older files being converted.
+
 ## Checking scientific output
 
 - Batch exports warn when the renderer skips a plot. Use
@@ -165,6 +215,9 @@ samples. Sampling does not preserve a colour map's original function.
   to fail that export. In Python, use `doc.Export("figure.svg", strict=True)`.
   This catches unresolved XY series and other reported skips. It cannot
   detect a valid expression that selects the wrong observations.
+- `--export` draws the values saved in the document, and says which of its data
+  files have changed since. `--reload` reads the files first, and fails if one
+  cannot be read or no longer has what was read from it.
 - Problems with the data drawn are reported as warnings, but the export
   still succeeds. Examples are values that a log colour scale cannot show,
   or log colour limits that are not positive. Batch exports print them,

@@ -340,6 +340,19 @@ QString exportDocument(const QString& document, const QString& output, const Bat
     }
     for (const QString& w : r.warnings)
         warn(QStringLiteral("%1: %2").arg(document, w));
+    if (how.reload) {
+        const ReloadResult read = reloadLinkedDatasets(*doc);
+        for (const QString& w : read.warnings)
+            warn(QStringLiteral("%1: %2").arg(document, w));
+        if (!read.problems.isEmpty() || read.needsConsent())
+            return QStringLiteral("Could not read the data of %1 again: %2")
+                .arg(document, (read.problems + read.missing + read.changed)
+                                   .join(QStringLiteral("; ")));
+    } else {
+        for (const QString& w : r.sources)
+            warn(QStringLiteral("%1: %2. The values saved in the document are used (--reload "
+                                "reads the file)").arg(document, w));
+    }
 
     QStringList warnings;
     const QString error =

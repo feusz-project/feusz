@@ -1,221 +1,288 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T01:32:59.517Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(0)
-ImportFileCSV('43_ternary_solvents.csv', linked=True)
-ImportFileCSV('43_ternary_solvents_mixtures.csv', linked=True)
-ImportString('`tie/ethanol1`(numeric)','''
-5.964359475232959e+00
-6.295054168976607e+00
-''')
-ImportString('`tie/ethanol2`(numeric)','''
-1.0263822344481405e+01
-1.070484022372348e+01
-''')
-ImportString('`tie/ethanol3`(numeric)','''
-1.434357960857685e+01
-1.4780575348054848e+01
-''')
-ImportString('`tie/ethanol4`(numeric)','''
-1.8286903750274014e+01
-1.8653483667434287e+01
-''')
-ImportString('`tie/ethanol5`(numeric)','''
-2.2131787055050747e+01
-2.2382238208344212e+01
-''')
-ImportString('`tie/water1`(numeric)','''
-8.889544769694636e+01
-7.197944941966927e+00
-''')
-ImportString('`tie/water2`(numeric)','''
-8.462019041834796e+01
-1.3045154217304136e+01
-''')
-ImportString('`tie/water3`(numeric)','''
-7.879455182535072e+01
-2.061700935788387e+01
-''')
-ImportString('`tie/water4`(numeric)','''
-7.166003385181648e+01
-2.9583559535735414e+01
-''')
-ImportString('`tie/water5`(numeric)','''
-6.3361674301038136e+01
-3.9754111392698334e+01
-''')
-AddCustom('colormap', 'amber', [(30, 58, 138, 255), (8, 145, 178, 255), (52, 211, 153, 255), (253, 224, 71, 255), (249, 115, 22, 255)])
-Set('width', '13.5cm')
-Set('height', '13cm')
-Set('StyleSheet/Line/width', '0.6pt')
-Set('StyleSheet/Line/color', '#1f2937')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '9pt')
-Set('StyleSheet/Font/color', '#1f2937')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('Background/color', 'white')
-Set('Background/hide', False)
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', 'Where three solvents mix')
-Set('xPos', [0.03])
-Set('yPos', [0.965])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '11pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='subtitle', autoadd=False)
-To('subtitle')
-Set('label', 'Water, ethanol and ethyl acetate (illustrative data). Lines join the two liquids in balance')
-Set('xPos', [0.03])
-Set('yPos', [0.9265384615384615])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('ternary', name='ternary1', autoadd=False)
-To('ternary1')
-Set('leftMargin', '1.5cm')
-Set('rightMargin', '1.9cm')
-Set('topMargin', '2cm')
-Set('bottomMargin', '1.3cm')
-Set('Background/hide', True)
-Set('Border/color', '#1f2937')
-Set('mode', 'percentage')
-Set('coords', 'bottom-right')
-Set('labelbottom', 'Water (%)')
-Set('labelleft', 'Ethyl acetate (%)')
-Set('labelright', 'Ethanol (%)')
-Set('MajorTicks/length', '4pt')
-Set('MajorTicks/number', 5)
-Set('MinorTicks/hide', True)
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-Add('colorbar', name='colorbar1', autoadd=False)
-To('colorbar1')
-Set('widgetName', 'mixtures')
-Set('label', 'Refractive index')
-Set('autoMirror', False)
-Set('direction', 'vertical')
-Set('otherPosition', 1.0)
-Set('Line/hide', True)
-Set('TickLabels/format', '%.2f')
-Set('MajorTicks/color', 'white')
-Set('MajorTicks/length', '3pt')
-Set('MajorTicks/number', 4)
-Set('MinorTicks/hide', True)
-Set('horzPosn', 'manual')
-Set('vertPosn', 'top')
-Set('width', '0.3cm')
-Set('height', '4cm')
-Set('horzManual', 0.86)
-Set('Border/hide', True)
-To('..')
-Add('nonorthpoint', name='mixtures', autoadd=False)
-To('mixtures')
-Set('markerSize', '3.2pt')
-Set('data1', 'water')
-Set('data2', 'ethanol')
-Set('Color/points', 'index')
-Set('Color/min', 1.33)
-Set('Color/max', 1.38)
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', 'white')
-Set('MarkerLine/width', '0.6pt')
-Set('MarkerFill/colorMap', 'amber')
-To('..')
-Add('nonorthpoint', name='tie5', autoadd=False)
-To('tie5')
-Set('markerSize', '2pt')
-Set('data1', 'tie/water5')
-Set('data2', 'tie/ethanol5')
-Set('PlotLine/color', '#4f46e5')
-Set('PlotLine/width', '0.7pt')
-Set('PlotLine/style', 'dashed')
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#4f46e5')
-To('..')
-Add('nonorthpoint', name='tie4', autoadd=False)
-To('tie4')
-Set('markerSize', '2pt')
-Set('data1', 'tie/water4')
-Set('data2', 'tie/ethanol4')
-Set('PlotLine/color', '#4f46e5')
-Set('PlotLine/width', '0.7pt')
-Set('PlotLine/style', 'dashed')
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#4f46e5')
-To('..')
-Add('nonorthpoint', name='tie3', autoadd=False)
-To('tie3')
-Set('markerSize', '2pt')
-Set('data1', 'tie/water3')
-Set('data2', 'tie/ethanol3')
-Set('PlotLine/color', '#4f46e5')
-Set('PlotLine/width', '0.7pt')
-Set('PlotLine/style', 'dashed')
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#4f46e5')
-To('..')
-Add('nonorthpoint', name='tie2', autoadd=False)
-To('tie2')
-Set('markerSize', '2pt')
-Set('data1', 'tie/water2')
-Set('data2', 'tie/ethanol2')
-Set('PlotLine/color', '#4f46e5')
-Set('PlotLine/width', '0.7pt')
-Set('PlotLine/style', 'dashed')
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#4f46e5')
-To('..')
-Add('nonorthpoint', name='tie1', autoadd=False)
-To('tie1')
-Set('markerSize', '2pt')
-Set('data1', 'tie/water1')
-Set('data2', 'tie/ethanol1')
-Set('PlotLine/color', '#4f46e5')
-Set('PlotLine/width', '0.7pt')
-Set('PlotLine/style', 'dashed')
-Set('MarkerLine/hide', True)
-Set('MarkerFill/color', '#4f46e5')
-To('..')
-Add('nonorthpoint', name='dome', autoadd=False)
-To('dome')
-Set('marker', 'none')
-Set('data1', 'dome/water')
-Set('data2', 'dome/ethanol')
-Set('PlotLine/color', '#4f46e5')
-Set('PlotLine/width', '1.6pt')
-Set('Fill1/color', '#4f46e5')
-Set('Fill1/hide', False)
-Set('Fill1/transparency', 86)
-Set('Fill1/filltype', 'polygon')
-To('..')
-To('..')
-Add('label', name='two', autoadd=False)
-To('two')
-Set('label', 'two liquids')
-Set('xPos', [0.5795])
-Set('yPos', [0.149])
-Set('positioning', 'relative')
-Set('alignHorz', 'centre')
-Set('margin', '0pt')
-Set('Text/size', '9.5pt')
-Set('Text/color', '#4f46e5')
-Set('Text/bold', True)
-To('..')
-Add('binding', name='two_phase_color', autoadd=False)
-To('two_phase_color')
-Set('values', "'#4f46e5'")
-Set('targets', ('../ternary1/dome/PlotLine/color', '../ternary1/dome/Fill1/color', '../two/Text/color', '../ternary1/tie1/PlotLine/color', '../ternary1/tie2/PlotLine/color', '../ternary1/tie3/PlotLine/color', '../ternary1/tie4/PlotLine/color', '../ternary1/tie5/PlotLine/color', '../ternary1/tie1/MarkerFill/color', '../ternary1/tie2/MarkerFill/color', '../ternary1/tie3/MarkerFill/color', '../ternary1/tie4/MarkerFill/color', '../ternary1/tie5/MarkerFill/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'compat': 0,
+    'colormaps': {
+        'amber': [(30, 58, 138, 255), (8, 145, 178, 255), (52, 211, 153, 255), (253, 224, 71, 255),
+            (249, 115, 22, 255)],
+    },
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '43_ternary_solvents_mixtures.csv',
+        size=1207,
+        sha256='31e110b788442a3a191028276bd816b026344c2ab354582a31da31ebf1b3f52c',
+    ),
+    items={
+        'dome': Folder(
+            source=File(
+                'csv',
+                '43_ternary_solvents.csv',
+                size=187,
+                sha256='3f81aa0ac16372d05d05240b191ef8744be748497812d391e1eb28307c585181',
+            ),
+            items={
+                'water': Column(
+                    [91, 88.895, 84.62, 78.795, 71.66, 63.362, 54, 51, 39.754, 29.584, 20.617,
+                        13.045, 7.1979, 4],
+                    origin='dome/water',
+                ),
+                'ethanol': Column(
+                    [1, 5.9644, 10.264, 14.344, 18.287, 22.132, 25.9, 26, 22.382, 18.653, 14.781,
+                        10.705, 6.2951, 0.8],
+                    origin='dome/ethanol',
+                ),
+            },
+        ),
+        'water': Column(
+            [20.6119, 9.81328, 59.6206, 8.73987, 10.6348, 14.8131, 10.1382, 65.2994, 17.6297,
+                54.623, 3.88666, 42.4984, 4.70523, 18.1964, 31.4318, 32.65, 32.1294, 51.2132,
+                25.986, 17.6618, 29.2513, 45.5493, 59.0026, 11.5138, 15.9235, 31.1054, 14.6392,
+                51.4791, 28.4265, 37.2594, 44.1691, 7.88277, 19.095, 21.8843, 40.8904, 31.7067,
+                25.4548, 20.494, 11.485, 20.4079, 8.45825, 66.5211, 21.5375, 7.67248, 16.3907,
+                2.67551, 8.77552, 29.0168, 4.94111, 84.7332],
+            origin='water',
+        ),
+        'ethanol': Column(
+            [27.7779, 88.1163, 32.3473, 20.9994, 62.5866, 31.7509, 36.4707, 25.1321, 76.0531,
+                33.6206, 21.7485, 47.2502, 92.2831, 58.2665, 50.5658, 46.1707, 55.7797, 38.354,
+                56.6497, 51.4192, 60.8929, 35.8007, 29.4866, 66.8443, 53.5131, 33.2579, 71.2558,
+                31.9427, 47.9678, 60.4421, 52.5204, 37.1329, 28.3929, 66.2005, 28.5369, 32.0401,
+                63.4311, 28.4887, 73.7806, 51.9487, 40.9883, 24.0184, 61.3626, 38.2614, 22.6151,
+                75.1866, 47.0322, 38.778, 55.676, 10.5233],
+            origin='ethanol',
+        ),
+        'index': Column(
+            [1.36293, 1.36293, 1.3502, 1.36728, 1.36423, 1.36466, 1.36589, 1.34796, 1.36184,
+                1.35185, 1.36891, 1.35585, 1.36368, 1.36246, 1.35902, 1.35873, 1.35876, 1.35307,
+                1.36041, 1.36289, 1.35945, 1.35478, 1.35027, 1.36377, 1.36329, 1.35937, 1.36277,
+                1.35281, 1.35993, 1.35735, 1.35543, 1.36656, 1.36341, 1.3612, 1.35621, 1.35919,
+                1.36038, 1.36294, 1.36339, 1.3621, 1.36614, 1.34748, 1.36145, 1.36655, 1.36456,
+                1.36535, 1.36567, 1.35993, 1.36618, 1.33997],
+            origin='index',
+        ),
+        'tie': {
+            'ethanol1': Column([5.964359475232959, 6.295054168976607]),
+            'ethanol2': Column([10.263822344481405, 10.70484022372348]),
+            'ethanol3': Column([14.34357960857685, 14.780575348054848]),
+            'ethanol4': Column([18.286903750274014, 18.653483667434287]),
+            'ethanol5': Column([22.131787055050747, 22.382238208344212]),
+            'water1': Column([88.89544769694636, 7.197944941966927]),
+            'water2': Column([84.62019041834796, 13.045154217304136]),
+            'water3': Column([78.79455182535072, 20.61700935788387]),
+            'water4': Column([71.66003385181648, 29.583559535735414]),
+            'water5': Column([63.361674301038136, 39.754111392698334]),
+        },
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'width': '13.5cm',
+        'height': '13cm',
+        'StyleSheet': {
+            'Line': {'width': '0.6pt', 'color': '#1f2937'},
+            'Font': {'font': 'Arial', 'size': '9pt', 'color': '#1f2937'},
+            'axis-function': {'autoRange': 'next-tick'},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'Background': {'color': 'white', 'hide': False}},
+            items={
+                'title': Widget(
+                    'label',
+                    {
+                        'label': 'Where three solvents mix',
+                        'xPos': [0.03],
+                        'yPos': [0.965],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '11pt', 'color': '#1f2937', 'bold': True},
+                    },
+                ),
+                'subtitle': Widget(
+                    'label',
+                    {
+                        'label': 'Water, ethanol and ethyl acetate (illustrative data). Lines join the two liquids in balance',
+                        'xPos': [0.03],
+                        'yPos': [0.9265384615384615],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '8.5pt', 'color': '#6b7280'},
+                    },
+                ),
+                'ternary1': Widget(
+                    'ternary',
+                    {
+                        'leftMargin': '1.5cm',
+                        'rightMargin': '1.9cm',
+                        'topMargin': '2cm',
+                        'bottomMargin': '1.3cm',
+                        'Background': {'hide': True},
+                        'Border': {'color': '#1f2937'},
+                        'mode': 'percentage',
+                        'coords': 'bottom-right',
+                        'labelbottom': 'Water (%)',
+                        'labelleft': 'Ethyl acetate (%)',
+                        'labelright': 'Ethanol (%)',
+                        'MajorTicks': {'length': '4pt', 'number': 5},
+                        'MinorTicks': {'hide': True},
+                        'GridLines': {'color': '#e5e7eb', 'style': 'solid', 'hide': False},
+                    },
+                    items={
+                        'colorbar1': Widget(
+                            'colorbar',
+                            {
+                                'widgetName': 'mixtures',
+                                'label': 'Refractive index',
+                                'autoMirror': False,
+                                'direction': 'vertical',
+                                'otherPosition': 1.0,
+                                'Line': {'hide': True},
+                                'TickLabels': {'format': '%.2f'},
+                                'MajorTicks': {'color': 'white', 'length': '3pt', 'number': 4},
+                                'MinorTicks': {'hide': True},
+                                'horzPosn': 'manual',
+                                'vertPosn': 'top',
+                                'width': '0.3cm',
+                                'height': '4cm',
+                                'horzManual': 0.86,
+                                'Border': {'hide': True},
+                            },
+                        ),
+                        'mixtures': Widget(
+                            'nonorthpoint',
+                            {
+                                'markerSize': '3.2pt',
+                                'data1': 'water',
+                                'data2': 'ethanol',
+                                'Color': {'points': 'index', 'min': 1.33, 'max': 1.38},
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': 'white', 'width': '0.6pt'},
+                                'MarkerFill': {'colorMap': 'amber'},
+                            },
+                        ),
+                        'tie5': Widget(
+                            'nonorthpoint',
+                            {
+                                'markerSize': '2pt',
+                                'data1': 'tie/water5',
+                                'data2': 'tie/ethanol5',
+                                'PlotLine': {
+                                    'color': '#4f46e5',
+                                    'width': '0.7pt',
+                                    'style': 'dashed',
+                                },
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#4f46e5'},
+                            },
+                        ),
+                        'tie4': Widget(
+                            'nonorthpoint',
+                            {
+                                'markerSize': '2pt',
+                                'data1': 'tie/water4',
+                                'data2': 'tie/ethanol4',
+                                'PlotLine': {
+                                    'color': '#4f46e5',
+                                    'width': '0.7pt',
+                                    'style': 'dashed',
+                                },
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#4f46e5'},
+                            },
+                        ),
+                        'tie3': Widget(
+                            'nonorthpoint',
+                            {
+                                'markerSize': '2pt',
+                                'data1': 'tie/water3',
+                                'data2': 'tie/ethanol3',
+                                'PlotLine': {
+                                    'color': '#4f46e5',
+                                    'width': '0.7pt',
+                                    'style': 'dashed',
+                                },
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#4f46e5'},
+                            },
+                        ),
+                        'tie2': Widget(
+                            'nonorthpoint',
+                            {
+                                'markerSize': '2pt',
+                                'data1': 'tie/water2',
+                                'data2': 'tie/ethanol2',
+                                'PlotLine': {
+                                    'color': '#4f46e5',
+                                    'width': '0.7pt',
+                                    'style': 'dashed',
+                                },
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#4f46e5'},
+                            },
+                        ),
+                        'tie1': Widget(
+                            'nonorthpoint',
+                            {
+                                'markerSize': '2pt',
+                                'data1': 'tie/water1',
+                                'data2': 'tie/ethanol1',
+                                'PlotLine': {
+                                    'color': '#4f46e5',
+                                    'width': '0.7pt',
+                                    'style': 'dashed',
+                                },
+                                'MarkerLine': {'hide': True},
+                                'MarkerFill': {'color': '#4f46e5'},
+                            },
+                        ),
+                        'dome': Widget(
+                            'nonorthpoint',
+                            {
+                                'marker': 'none',
+                                'data1': 'dome/water',
+                                'data2': 'dome/ethanol',
+                                'PlotLine': {'color': '#4f46e5', 'width': '1.6pt'},
+                                'Fill1': {
+                                    'color': '#4f46e5',
+                                    'hide': False,
+                                    'transparency': 86,
+                                    'filltype': 'polygon',
+                                },
+                            },
+                        ),
+                    },
+                ),
+                'two': Widget(
+                    'label',
+                    {
+                        'label': 'two liquids',
+                        'xPos': [0.5795],
+                        'yPos': [0.149],
+                        'positioning': 'relative',
+                        'alignHorz': 'centre',
+                        'margin': '0pt',
+                        'Text': {'size': '9.5pt', 'color': '#4f46e5', 'bold': True},
+                    },
+                ),
+                'two_phase_color': Widget(
+                    'binding',
+                    {
+                        'values': "'#4f46e5'",
+                        'targets': ('../ternary1/dome/PlotLine/color', '../ternary1/dome/Fill1/color', '../two/Text/color', '../ternary1/tie1/PlotLine/color', '../ternary1/tie2/PlotLine/color', '../ternary1/tie3/PlotLine/color', '../ternary1/tie4/PlotLine/color', '../ternary1/tie5/PlotLine/color', '../ternary1/tie1/MarkerFill/color', '../ternary1/tie2/MarkerFill/color', '../ternary1/tie3/MarkerFill/color', '../ternary1/tie4/MarkerFill/color', '../ternary1/tie5/MarkerFill/color'),
+                        'onShort': 'cycle',
+                    },
+                ),
+            },
+        ),
+    },
+)

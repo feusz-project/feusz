@@ -81,6 +81,9 @@ int main(int argc, char** argv) {
         QStringLiteral("An option when exporting, such as dpi=300 or page=[0,1] (Veusz' "
                        "Export command)."),
         QStringLiteral("value"));
+    const QCommandLineOption reload(
+        QStringLiteral("reload"),
+        QStringLiteral("When exporting, read the files the data are linked to again first."));
     // (not "plugin", which Qt takes for its own: QGuiApplication)
     const QCommandLineOption ownPlugin(
         QStringLiteral("use-plugin"),
@@ -107,8 +110,8 @@ int main(int argc, char** argv) {
     QCommandLineOption oleKey(QStringLiteral("ole-key"), QString(), QStringLiteral("key"));
     for (QCommandLineOption* hidden : {&listen, &quiet, &embedRemote, &oleEdit, &oleKey})
         hidden->setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOptions({unsafe, exportTo, exportOption, ownPlugin, noPlugins, plugin, translation, listen, quiet,
-                       embedRemote, oleEdit, oleKey});
+    parser.addOptions({unsafe, exportTo, exportOption, reload, ownPlugin, noPlugins, plugin,
+                       translation, listen, quiet, embedRemote, oleEdit, oleKey});
     parser.process(app);
 
     if (parser.isSet(listen) || parser.isSet(quiet) || parser.isSet(embedRemote)) {
@@ -146,11 +149,12 @@ int main(int argc, char** argv) {
         for (const QString& p : problems)
             tell(p);
         QString error;
-        const auto how = feusz::app::parseExportOptions(parser.values(exportOption), error);
+        auto how = feusz::app::parseExportOptions(parser.values(exportOption), error);
         if (!how) {
             tell(error);
             return 2;
         }
+        how->reload = parser.isSet(reload);
         for (qsizetype i = 0; i < docs.size(); ++i) {
             error = feusz::app::exportDocument(docs[i], exports[i], *how, parser.isSet(unsafe));
             if (!error.isEmpty()) {

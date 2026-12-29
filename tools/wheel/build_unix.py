@@ -56,7 +56,7 @@ def check(wheel):
     """What must be in it, and what must not."""
     names = zipfile.ZipFile(wheel).namelist()
     for part in ("libQt6Core_feusz", "libQt6Gui_feusz", "libQt6Svg_feusz", "qoffscreen",
-                 "qtiff", "qwebp", "feusz/commands.py"):
+                 "qtiff", "qwebp", "feusz/commands.py", "feusz/data.py"):
         if not any(part in n for n in names):
             sys.exit(f"{wheel}: no {part}")
     if not MACOS and not any("libexpat_feusz" in n for n in names):

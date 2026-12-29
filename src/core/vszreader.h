@@ -91,6 +91,9 @@ struct LoadResult {
     QStringList warnings;     // e.g. commands preserved but not applied
     int preservedCount = 0;   // statements kept verbatim (data commands)
     QString details;          // e.g. a Python traceback
+    // (Feusz) files that data were read from and that are gone or changed since;
+    // the values in the document are used
+    QStringList sources;
     // links whose saved values were not all in the script, with the names
     // of those missing (in .fszh5 they are read after it)
     std::vector<std::pair<std::shared_ptr<const LinkedFile>, QStringList>> savedLinks;
@@ -184,10 +187,15 @@ void runCommandsOnDocument(Document& doc, const QString& text, const QString& de
 // about text that is not UTF-8, or nothing.
 QString runCommandFile(Document& doc, const QString& filename, const QString& descr);
 
-// Whether `text` was saved by Feusz
+// Leave `doc` without widgets, data and definitions, its settings as those of a
+// new document
+void clearDocument(Document& doc);
+
+// Whether `text` is commands that Feusz wrote (documentCommandText())
 bool isFeuszText(const QString& text);
 
-// Replace the contents of `doc` with the commands of a script. On
+// Replace the contents of `doc` with the commands of a script, or with a
+// document as text (.fsz, core/fszreader.h). On
 // failure the document is left empty. The undo history is cleared and
 // the document is marked unmodified. Files to import are looked up in
 // `directory` (the document's directory) first. The document is `trusted`
@@ -195,12 +203,12 @@ bool isFeuszText(const QString& text);
 LoadResult loadCommandScript(Document& doc, const QString& text, const QString& directory = {},
                              bool trusted = false);
 
-// The commands of a document's file, whatever its kind (.fszh5: without its
-// data; an exported PNG or SVG: the document within), not run. `invalid`: what of it
+// The text of a document's file, whatever its kind: commands, or a document as
+// text (.fszh5: without its arrays; an exported PNG or SVG: the document within), not run. `invalid`: what of it
 // is not UTF-8, or empty. Throws feusz::Error.
 QString documentCommands(const QString& filename, QString* invalid = nullptr);
 
-// Read a file (UTF-8) and load it with loadCommandScript(); a Python
+// Read a file (UTF-8) of commands or of text (.fsz) and load it; a Python
 // program is run with `options.runPython`, if given. A document Veusz
 // saved as HDF5 (.vszh5) has its script run, then its datasets set.
 LoadResult loadDocumentFile(Document& doc, const QString& filename,

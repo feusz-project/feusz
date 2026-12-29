@@ -1,237 +1,295 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-29T02:12:43.361Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(1)
-SetVariable('mu', '0.28')
-SetVariable('phi_L1', '-1.95105')
-SetVariable('phi_L2', '-1.77985')
-SetVariable('phi_L3', '-1.63648')
-SetVariable('phi_inner', '-2.40105')
-SetVariable('phi_outer', '-1.49648')
-SetFunction('roche', '-(1 - mu)/sqrt((x + mu)**2 + y**2) - mu/sqrt((x - 1 + mu)**2 + y**2) - 0.5*(x**2 + y**2)', over=['x', 'y'])
-ImportFileCSV('06_roche_potential_implicit.csv', linked=True, splitcolumn='kind')
-AddCustom('color', 'ink', '#1E293B')
-AddCustom('color', 'muted', '#64748B')
-AddCustom('color', 'grid', '#E2E8F0')
-AddCustom('color', 'surface', '#F8FAFC')
-AddCustom('color', 'cobalt', '#2563EB')
-AddCustom('color', 'coral', '#E11D48')
-AddCustom('color', 'teal', '#0D9488')
-AddCustom('color', 'amber', '#D97706')
-AddCustom('color', 'violet', '#7C3AED')
-AddCustom('color', 'orange', '#EA580C')
-AddCustom('color', 'emerald', '#059669')
-AddCustom('color', 'indigo', '#4F46E5')
-AddCustom('color', 'sky', '#0284C7')
-AddCustom('color', 'pink', '#DB2777')
-AddCustom('color', 'slate', '#475569')
-AddCustom('color', 'cobalt_soft', '#DBEAFE')
-AddCustom('color', 'coral_soft', '#FFE4E6')
-AddCustom('color', 'teal_soft', '#CCFBF1')
-AddCustom('color', 'amber_soft', '#FEF3C7')
-AddCustom('color', 'violet_soft', '#EDE9FE')
-AddCustom('color', 'emerald_soft', '#D1FAE5')
-AddCustom('color', 'sky_soft', '#E0F2FE')
-Set('colorTheme', 'default-latest')
-Set('StyleSheet/Line/width', '0.8pt')
-Set('StyleSheet/Line/color', 'ink')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '10pt')
-Set('StyleSheet/Font/color', 'ink')
-Set('StyleSheet/axis/outerticks', True)
-Set('StyleSheet/axis/Line/color', 'ink')
-Set('StyleSheet/axis/Line/width', '0.8pt')
-Set('StyleSheet/axis/Label/size', '10.5pt')
-Set('StyleSheet/axis/Label/color', 'ink')
-Set('StyleSheet/axis/TickLabels/size', '9pt')
-Set('StyleSheet/axis/TickLabels/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/width', '0.7pt')
-Set('StyleSheet/axis/MajorTicks/length', '4.5pt')
-Set('StyleSheet/axis/MinorTicks/color', 'muted')
-Set('StyleSheet/axis/MinorTicks/width', '0.5pt')
-Set('StyleSheet/axis/MinorTicks/length', '2.5pt')
-Set('StyleSheet/axis/GridLines/color', 'grid')
-Set('StyleSheet/axis/GridLines/width', '0.5pt')
-Set('StyleSheet/axis/GridLines/style', 'solid')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Set('StyleSheet/graph/Border/color', 'ink')
-Set('StyleSheet/graph/Border/width', '0.8pt')
-Set('StyleSheet/key/Text/size', '8.5pt')
-Set('StyleSheet/key/Background/color', '#FFFFFF')
-Set('StyleSheet/key/Background/transparency', 8)
-Set('StyleSheet/key/Border/color', '#CBD5E1')
-Set('StyleSheet/key/Border/width', '0.6pt')
-Set('StyleSheet/label/Text/color', 'ink')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('width', '18.2cm')
-Set('height', '13.4cm')
-Set('Background/hide', False)
-Add('graph', name='graph1', autoadd=False)
-To('graph1')
-Set('leftMargin', '1.8cm')
-Set('rightMargin', '4.8cm')
-Set('topMargin', '1.2cm')
-Set('bottomMargin', '1.6cm')
-Set('aspect', 1.0)
-Set('Background/color', '#F8FAFC')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Co-rotating  \\italic{x} / \\italic{a}')
-Set('min', -1.55)
-Set('max', 1.55)
-Set('TickLabels/format', '%.1f')
-Set('MajorTicks/step', 0.5)
-Set('GridLines/hide', False)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Co-rotating  \\italic{y} / \\italic{a}')
-Set('min', -1.55)
-Set('max', 1.55)
-Set('direction', 'vertical')
-Set('TickLabels/format', '%.1f')
-Set('MajorTicks/step', 0.5)
-Set('GridLines/hide', False)
-To('..')
-Add('implicit', name='imp_outer', autoadd=False)
-To('imp_outer')
-Set('function', 'roche(x, y) - phi_outer')
-Set('steps', 90)
-Set('precision', 'quadtree')
-Set('depth', 3)
-Set('key', 'Outer Trojan region')
-Set('Line/color', '#94A3B8')
-Set('Line/width', '1.0pt')
-Set('Line/style', 'dotted')
-To('..')
-Add('implicit', name='imp_L3', autoadd=False)
-To('imp_L3')
-Set('function', 'roche(x, y) - phi_L3')
-Set('steps', 90)
-Set('precision', 'quadtree')
-Set('depth', 3)
-Set('key', 'L_{3} equipotential')
-Set('Line/color', 'teal')
-Set('Line/width', '1.2pt')
-Set('Line/style', 'dash1')
-To('..')
-Add('implicit', name='imp_L2', autoadd=False)
-To('imp_L2')
-Set('function', 'roche(x, y) - phi_L2')
-Set('steps', 100)
-Set('precision', 'quadtree')
-Set('depth', 3)
-Set('key', 'L_{2} outer critical surface')
-Set('Line/color', 'amber')
-Set('Line/width', '1.4pt')
-To('..')
-Add('implicit', name='imp_L1', autoadd=False)
-To('imp_L1')
-Set('function', 'roche(x, y) - phi_L1')
-Set('steps', 110)
-Set('precision', 'quadtree')
-Set('depth', 3)
-Set('key', 'Critical Roche lobe (L_{1})')
-Set('Line/color', 'coral')
-Set('Line/width', '2.0pt')
-To('..')
-Add('implicit', name='imp_inner', autoadd=False)
-To('imp_inner')
-Set('function', 'roche(x, y) - phi_inner')
-Set('steps', 100)
-Set('precision', 'quadtree')
-Set('depth', 3)
-Set('key', 'Inner bound shells')
-Set('Line/color', 'cobalt')
-Set('Line/width', '1.3pt')
-To('..')
-Add('xy', name='stars', autoadd=False)
-To('stars')
-Set('dataScope', 'star')
-Set('marker', 'circle')
-Set('markerSize', '5.5pt')
-Set('xData', 'x')
-Set('yData', 'y')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '1.0pt')
-Set('MarkerFill/color', 'cobalt')
-To('..')
-Add('xy', name='lagrange_pts', autoadd=False)
-To('lagrange_pts')
-Set('dataScope', 'lagrange')
-Set('marker', 'cross')
-Set('markerSize', '4.5pt')
-Set('xData', 'x')
-Set('yData', 'y')
-Set('labels', 'label')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', 'ink')
-Set('MarkerLine/width', '1.0pt')
-Set('MarkerFill/color', 'amber')
-Set('Label/posnHorz', 'right')
-Set('Label/posnVert', 'top')
-Set('Label/size', '8.8pt')
-Set('Label/color', 'ink')
-Set('Label/bold', True)
-To('..')
-Add('label', name='lbl_m1', autoadd=False)
-To('lbl_m1')
-Set('label', '\\bold{M_{1}}')
-Set('xPos', [-0.28])
-Set('yPos', [-0.15])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('alignVert', 'top')
-Set('Text/size', '9.5pt')
-Set('Text/color', 'cobalt')
-To('..')
-Add('label', name='lbl_m2', autoadd=False)
-To('lbl_m2')
-Set('label', '\\bold{M_{2}}')
-Set('xPos', [0.72])
-Set('yPos', [-0.15])
-Set('positioning', 'axes')
-Set('alignHorz', 'centre')
-Set('alignVert', 'top')
-Set('Text/size', '9.5pt')
-Set('Text/color', 'cobalt')
-To('..')
-Add('label', name='q_note', autoadd=False)
-To('q_note')
-Set('label', 'Mass ratio  \\italic{q} = M_{2}/M_{1} = 0.39  (μ = 0.28)')
-Set('xPos', [1.03])
-Set('yPos', [0.2])
-Set('alignHorz', 'left')
-Set('Text/size', '8.0pt')
-Set('Text/color', 'slate')
-To('..')
-Add('key', name='key1', autoadd=False)
-To('key1')
-Set('title', 'Equipotentials')
-Set('Text/size', '8.2pt')
-Set('horzPosn', 'outside-right')
-Set('vertPosn', 'centre')
-Set('keyLength', '0.65cm')
-Set('titleSize', '9pt')
-Set('titleBold', True)
-To('..')
-Add('binding', name='star_color', autoadd=False)
-To('star_color')
-Set('values', 'cobalt')
-Set('targets', ('../stars/MarkerFill/color', '../lbl_m1/Text/color', '../lbl_m2/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', '\\bold{Binary Star Roche Equipotentials & Lagrange Points (F(x, y) = 0)}')
-Set('xPos', [0.43])
-Set('yPos', [0.97])
-Set('alignHorz', 'centre')
-Set('alignVert', 'top')
-Set('Text/size', '11pt')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'colors': {
+        'ink': '#1E293B',
+        'muted': '#64748B',
+        'grid': '#E2E8F0',
+        'surface': '#F8FAFC',
+        'cobalt': '#2563EB',
+        'coral': '#E11D48',
+        'teal': '#0D9488',
+        'amber': '#D97706',
+        'violet': '#7C3AED',
+        'orange': '#EA580C',
+        'emerald': '#059669',
+        'indigo': '#4F46E5',
+        'sky': '#0284C7',
+        'pink': '#DB2777',
+        'slate': '#475569',
+        'cobalt_soft': '#DBEAFE',
+        'coral_soft': '#FFE4E6',
+        'teal_soft': '#CCFBF1',
+        'amber_soft': '#FEF3C7',
+        'violet_soft': '#EDE9FE',
+        'emerald_soft': '#D1FAE5',
+        'sky_soft': '#E0F2FE',
+    },
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '06_roche_potential_implicit.csv',
+        {'splitcolumn': 'kind'},
+        size=210,
+        sha256='7280a3a42b3d8d1c7f709e5af853b8d4411581a739c812049c77f8cb9600cdfc',
+    ),
+    items={
+        'mu': Value(0.28),
+        'phi_L1': Value(-1.95105),
+        'phi_L2': Value(-1.77985),
+        'phi_L3': Value(-1.63648),
+        'phi_inner': Value(-2.40105),
+        'phi_outer': Value(-1.49648),
+        'roche': Function(
+            '-(1 - mu)/sqrt((x + mu)**2 + y**2) - mu/sqrt((x - 1 + mu)**2 + y**2) - 0.5*(x**2 + y**2)',
+            over=['x', 'y'],
+        ),
+        'star': {
+            'x': Column([-0.28, 0.72], origin='star/x'),
+            'y': Column([0, 0], origin='star/y'),
+            'label': Column(['M1 (Primary)', 'M2 (Donor)'], origin='star/label'),
+        },
+        'lagrange': {
+            'x': Column([0.3157, 1.2608, -1.1152, 0.22, 0.22], origin='lagrange/x'),
+            'y': Column([0, 0, 0, 0.866, -0.866], origin='lagrange/y'),
+            'label': Column(['L1', 'L2', 'L3', 'L4', 'L5'], origin='lagrange/label'),
+        },
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'colorTheme': 'default-latest',
+        'StyleSheet': {
+            'Line': {'width': '0.8pt', 'color': 'ink'},
+            'Font': {'font': 'Arial', 'size': '10pt', 'color': 'ink'},
+            'axis': {
+                'outerticks': True,
+                'Line': {'color': 'ink', 'width': '0.8pt'},
+                'Label': {'size': '10.5pt', 'color': 'ink'},
+                'TickLabels': {'size': '9pt', 'color': 'ink'},
+                'MajorTicks': {'color': 'ink', 'width': '0.7pt', 'length': '4.5pt'},
+                'MinorTicks': {'color': 'muted', 'width': '0.5pt', 'length': '2.5pt'},
+                'GridLines': {'color': 'grid', 'width': '0.5pt', 'style': 'solid'},
+            },
+            'axis-function': {'autoRange': 'next-tick'},
+            'graph': {'Border': {'color': 'ink', 'width': '0.8pt'}},
+            'key': {
+                'Text': {'size': '8.5pt'},
+                'Background': {'color': '#FFFFFF', 'transparency': 8},
+                'Border': {'color': '#CBD5E1', 'width': '0.6pt'},
+            },
+            'label': {'Text': {'color': 'ink'}},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'width': '18.2cm', 'height': '13.4cm', 'Background': {'hide': False}},
+            items={
+                'graph1': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '1.8cm',
+                        'rightMargin': '4.8cm',
+                        'topMargin': '1.2cm',
+                        'bottomMargin': '1.6cm',
+                        'aspect': 1.0,
+                        'Background': {'color': '#F8FAFC'},
+                    },
+                    items={
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'Co-rotating  \\italic{x} / \\italic{a}',
+                                'min': -1.55,
+                                'max': 1.55,
+                                'TickLabels': {'format': '%.1f'},
+                                'MajorTicks': {'step': 0.5},
+                                'GridLines': {'hide': False},
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'label': 'Co-rotating  \\italic{y} / \\italic{a}',
+                                'min': -1.55,
+                                'max': 1.55,
+                                'direction': 'vertical',
+                                'TickLabels': {'format': '%.1f'},
+                                'MajorTicks': {'step': 0.5},
+                                'GridLines': {'hide': False},
+                            },
+                        ),
+                        'imp_outer': Widget(
+                            'implicit',
+                            {
+                                'function': 'roche(x, y) - phi_outer',
+                                'steps': 90,
+                                'precision': 'quadtree',
+                                'depth': 3,
+                                'key': 'Outer Trojan region',
+                                'Line': {
+                                    'color': '#94A3B8',
+                                    'width': '1.0pt',
+                                    'style': 'dotted',
+                                },
+                            },
+                        ),
+                        'imp_L3': Widget(
+                            'implicit',
+                            {
+                                'function': 'roche(x, y) - phi_L3',
+                                'steps': 90,
+                                'precision': 'quadtree',
+                                'depth': 3,
+                                'key': 'L_{3} equipotential',
+                                'Line': {
+                                    'color': 'teal',
+                                    'width': '1.2pt',
+                                    'style': 'dash1',
+                                },
+                            },
+                        ),
+                        'imp_L2': Widget(
+                            'implicit',
+                            {
+                                'function': 'roche(x, y) - phi_L2',
+                                'steps': 100,
+                                'precision': 'quadtree',
+                                'depth': 3,
+                                'key': 'L_{2} outer critical surface',
+                                'Line': {'color': 'amber', 'width': '1.4pt'},
+                            },
+                        ),
+                        'imp_L1': Widget(
+                            'implicit',
+                            {
+                                'function': 'roche(x, y) - phi_L1',
+                                'steps': 110,
+                                'precision': 'quadtree',
+                                'depth': 3,
+                                'key': 'Critical Roche lobe (L_{1})',
+                                'Line': {'color': 'coral', 'width': '2.0pt'},
+                            },
+                        ),
+                        'imp_inner': Widget(
+                            'implicit',
+                            {
+                                'function': 'roche(x, y) - phi_inner',
+                                'steps': 100,
+                                'precision': 'quadtree',
+                                'depth': 3,
+                                'key': 'Inner bound shells',
+                                'Line': {'color': 'cobalt', 'width': '1.3pt'},
+                            },
+                        ),
+                        'stars': Widget(
+                            'xy',
+                            {
+                                'dataScope': 'star',
+                                'marker': 'circle',
+                                'markerSize': '5.5pt',
+                                'xData': 'x',
+                                'yData': 'y',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '1.0pt'},
+                                'MarkerFill': {'color': 'cobalt'},
+                            },
+                        ),
+                        'lagrange_pts': Widget(
+                            'xy',
+                            {
+                                'dataScope': 'lagrange',
+                                'marker': 'cross',
+                                'markerSize': '4.5pt',
+                                'xData': 'x',
+                                'yData': 'y',
+                                'labels': 'label',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': 'ink', 'width': '1.0pt'},
+                                'MarkerFill': {'color': 'amber'},
+                                'Label': {
+                                    'posnHorz': 'right',
+                                    'posnVert': 'top',
+                                    'size': '8.8pt',
+                                    'color': 'ink',
+                                    'bold': True,
+                                },
+                            },
+                        ),
+                        'lbl_m1': Widget(
+                            'label',
+                            {
+                                'label': '\\bold{M_{1}}',
+                                'xPos': [-0.28],
+                                'yPos': [-0.15],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'alignVert': 'top',
+                                'Text': {'size': '9.5pt', 'color': 'cobalt'},
+                            },
+                        ),
+                        'lbl_m2': Widget(
+                            'label',
+                            {
+                                'label': '\\bold{M_{2}}',
+                                'xPos': [0.72],
+                                'yPos': [-0.15],
+                                'positioning': 'axes',
+                                'alignHorz': 'centre',
+                                'alignVert': 'top',
+                                'Text': {'size': '9.5pt', 'color': 'cobalt'},
+                            },
+                        ),
+                        'q_note': Widget(
+                            'label',
+                            {
+                                'label': 'Mass ratio  \\italic{q} = M_{2}/M_{1} = 0.39  (μ = 0.28)',
+                                'xPos': [1.03],
+                                'yPos': [0.2],
+                                'alignHorz': 'left',
+                                'Text': {'size': '8.0pt', 'color': 'slate'},
+                            },
+                        ),
+                        'key1': Widget(
+                            'key',
+                            {
+                                'title': 'Equipotentials',
+                                'Text': {'size': '8.2pt'},
+                                'horzPosn': 'outside-right',
+                                'vertPosn': 'centre',
+                                'keyLength': '0.65cm',
+                                'titleSize': '9pt',
+                                'titleBold': True,
+                            },
+                        ),
+                        'star_color': Widget(
+                            'binding',
+                            {
+                                'values': 'cobalt',
+                                'targets': ('../stars/MarkerFill/color', '../lbl_m1/Text/color', '../lbl_m2/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                    },
+                ),
+                'title': Widget(
+                    'label',
+                    {
+                        'label': '\\bold{Binary Star Roche Equipotentials & Lagrange Points (F(x, y) = 0)}',
+                        'xPos': [0.43],
+                        'yPos': [0.97],
+                        'alignHorz': 'centre',
+                        'alignVert': 'top',
+                        'Text': {'size': '11pt'},
+                    },
+                ),
+            },
+        ),
+    },
+)

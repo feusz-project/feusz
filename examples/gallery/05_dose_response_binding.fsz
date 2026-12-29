@@ -1,238 +1,312 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-28T23:41:38.034Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(1)
-SetVariable('half_resp', '50.0')
-SetFunction('hill4pl', 'bot + (100.0 - bot) / (1.0 + (x / ic50)**h)', over=['x', 'ic50', 'h', 'bot'])
-ImportFileCSV('05_dose_response_binding.csv', linked=True)
-AddCustom('color', 'ink', '#1E293B')
-AddCustom('color', 'muted', '#64748B')
-AddCustom('color', 'grid', '#E2E8F0')
-AddCustom('color', 'surface', '#F8FAFC')
-AddCustom('color', 'cobalt', '#2563EB')
-AddCustom('color', 'coral', '#E11D48')
-AddCustom('color', 'teal', '#0D9488')
-AddCustom('color', 'amber', '#D97706')
-AddCustom('color', 'violet', '#7C3AED')
-AddCustom('color', 'orange', '#EA580C')
-AddCustom('color', 'emerald', '#059669')
-AddCustom('color', 'indigo', '#4F46E5')
-AddCustom('color', 'sky', '#0284C7')
-AddCustom('color', 'pink', '#DB2777')
-AddCustom('color', 'slate', '#475569')
-AddCustom('color', 'cobalt_soft', '#DBEAFE')
-AddCustom('color', 'coral_soft', '#FFE4E6')
-AddCustom('color', 'teal_soft', '#CCFBF1')
-AddCustom('color', 'amber_soft', '#FEF3C7')
-AddCustom('color', 'violet_soft', '#EDE9FE')
-AddCustom('color', 'emerald_soft', '#D1FAE5')
-AddCustom('color', 'sky_soft', '#E0F2FE')
-Set('colorTheme', 'default-latest')
-Set('StyleSheet/Line/width', '0.8pt')
-Set('StyleSheet/Line/color', 'ink')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '10pt')
-Set('StyleSheet/Font/color', 'ink')
-Set('StyleSheet/axis/outerticks', True)
-Set('StyleSheet/axis/Line/color', 'ink')
-Set('StyleSheet/axis/Line/width', '0.8pt')
-Set('StyleSheet/axis/Label/size', '10.5pt')
-Set('StyleSheet/axis/Label/color', 'ink')
-Set('StyleSheet/axis/TickLabels/size', '9pt')
-Set('StyleSheet/axis/TickLabels/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/color', 'ink')
-Set('StyleSheet/axis/MajorTicks/width', '0.7pt')
-Set('StyleSheet/axis/MajorTicks/length', '4.5pt')
-Set('StyleSheet/axis/MinorTicks/color', 'muted')
-Set('StyleSheet/axis/MinorTicks/width', '0.5pt')
-Set('StyleSheet/axis/MinorTicks/length', '2.5pt')
-Set('StyleSheet/axis/GridLines/color', 'grid')
-Set('StyleSheet/axis/GridLines/width', '0.5pt')
-Set('StyleSheet/axis/GridLines/style', 'solid')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Set('StyleSheet/graph/Border/color', 'ink')
-Set('StyleSheet/graph/Border/width', '0.8pt')
-Set('StyleSheet/key/Text/size', '8.5pt')
-Set('StyleSheet/key/Background/color', '#FFFFFF')
-Set('StyleSheet/key/Background/transparency', 8)
-Set('StyleSheet/key/Border/color', '#CBD5E1')
-Set('StyleSheet/key/Border/width', '0.6pt')
-Set('StyleSheet/label/Text/color', 'ink')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('width', '17.0cm')
-Set('height', '11.0cm')
-Set('Background/hide', False)
-Add('graph', name='graph1', autoadd=False)
-To('graph1')
-Set('leftMargin', '1.8cm')
-Set('rightMargin', '4.6cm')
-Set('topMargin', '1.15cm')
-Set('bottomMargin', '1.6cm')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Compound Concentration (μM)')
-Set('min', 0.0005)
-Set('max', 200.0)
-Set('log', True)
-Set('GridLines/hide', False)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Cell Viability (% of vehicle control)')
-Set('min', -4.0)
-Set('max', 112.0)
-Set('direction', 'vertical')
-Set('MajorTicks/step', 25.0)
-Set('GridLines/hide', False)
-To('..')
-Add('function', name='ic50_line', autoadd=False)
-To('ic50_line')
-Set('function', 'half_resp')
-Set('Line/color', 'muted')
-Set('Line/width', '0.9pt')
-Set('Line/style', 'dashed')
-To('..')
-Add('label', name='lbl_ic50', autoadd=False)
-To('lbl_ic50')
-Set('label', 'IC_{50} threshold (50%)')
-Set('xPos', [0.0008])
-Set('yPos', [53.5])
-Set('positioning', 'axes')
-Set('Text/size', '8.3pt')
-Set('Text/color', 'muted')
-To('..')
-Add('function', name='fnA', autoadd=False)
-To('fnA')
-Set('function', 'hill4pl(x, 0.045, 1.15, 4.0)')
-Set('steps', 200)
-Set('Line/color', 'cobalt')
-Set('Line/width', '1.8pt')
-To('..')
-Add('function', name='fnB', autoadd=False)
-To('fnB')
-Set('function', 'hill4pl(x, 0.38, 0.95, 5.0)')
-Set('steps', 200)
-Set('Line/color', 'teal')
-Set('Line/width', '1.8pt')
-To('..')
-Add('function', name='fnC', autoadd=False)
-To('fnC')
-Set('function', 'hill4pl(x, 2.9, 1.30, 6.0)')
-Set('steps', 200)
-Set('Line/color', 'amber')
-Set('Line/width', '1.8pt')
-To('..')
-Add('function', name='fnD', autoadd=False)
-To('fnD')
-Set('function', 'hill4pl(x, 18.0, 0.85, 8.0)')
-Set('steps', 200)
-Set('Line/color', 'coral')
-Set('Line/width', '1.8pt')
-To('..')
-Add('xy', name='ptsA', autoadd=False)
-To('ptsA')
-Set('marker', 'circle')
-Set('markerSize', '3.5pt')
-Set('xData', 'conc_uM')
-Set('yData', 'drugA')
-Set('key', 'Lead A (45 nM)')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '0.6pt')
-Set('MarkerFill/color', 'cobalt')
-Set('ErrorBarLine/color', 'cobalt')
-Set('ErrorBarLine/width', '0.8pt')
-To('..')
-Add('xy', name='ptsB', autoadd=False)
-To('ptsB')
-Set('marker', 'square')
-Set('markerSize', '3.5pt')
-Set('xData', 'conc_uM')
-Set('yData', 'drugB')
-Set('key', 'Analog B (0.38 μM)')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '0.6pt')
-Set('MarkerFill/color', 'teal')
-Set('ErrorBarLine/color', 'teal')
-Set('ErrorBarLine/width', '0.8pt')
-To('..')
-Add('xy', name='ptsC', autoadd=False)
-To('ptsC')
-Set('marker', 'diamond')
-Set('markerSize', '3.5pt')
-Set('xData', 'conc_uM')
-Set('yData', 'drugC')
-Set('key', 'Analog C (2.9 μM)')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '0.6pt')
-Set('MarkerFill/color', 'amber')
-Set('ErrorBarLine/color', 'amber')
-Set('ErrorBarLine/width', '0.8pt')
-To('..')
-Add('xy', name='ptsD', autoadd=False)
-To('ptsD')
-Set('marker', 'triangle')
-Set('markerSize', '3.5pt')
-Set('xData', 'conc_uM')
-Set('yData', 'drugD')
-Set('key', 'Control D (18 μM)')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#FFFFFF')
-Set('MarkerLine/width', '0.6pt')
-Set('MarkerFill/color', 'coral')
-Set('ErrorBarLine/color', 'coral')
-Set('ErrorBarLine/width', '0.8pt')
-To('..')
-Add('binding', name='bind_markers', autoadd=False)
-To('bind_markers')
-Set('values', 'circle, square, diamond, triangle')
-Set('targets', ('../ptsA/marker', '../ptsB/marker', '../ptsC/marker', '../ptsD/marker'))
-To('..')
-Add('key', name='key1', autoadd=False)
-To('key1')
-Set('title', 'Kinase Inhibitors')
-Set('horzPosn', 'outside-right')
-Set('vertPosn', 'centre')
-Set('keyLength', '0.65cm')
-Set('symbolGap', 0.55)
-Set('titleSize', '9pt')
-Set('titleBold', True)
-To('..')
-Add('binding', name='compoundA_color', autoadd=False)
-To('compoundA_color')
-Set('values', 'cobalt')
-Set('targets', ('../fnA/Line/color', '../ptsA/MarkerFill/color', '../ptsA/ErrorBarLine/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='compoundB_color', autoadd=False)
-To('compoundB_color')
-Set('values', 'teal')
-Set('targets', ('../fnB/Line/color', '../ptsB/MarkerFill/color', '../ptsB/ErrorBarLine/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='compoundC_color', autoadd=False)
-To('compoundC_color')
-Set('values', 'amber')
-Set('targets', ('../fnC/Line/color', '../ptsC/MarkerFill/color', '../ptsC/ErrorBarLine/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='compoundD_color', autoadd=False)
-To('compoundD_color')
-Set('values', 'coral')
-Set('targets', ('../fnD/Line/color', '../ptsD/MarkerFill/color', '../ptsD/ErrorBarLine/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', '\\bold{Kinase Inhibitor IC_{50} Dose–Response Screening (4-Parameter Hill Model)}')
-Set('xPos', [0.46])
-Set('yPos', [0.97])
-Set('alignHorz', 'centre')
-Set('alignVert', 'top')
-Set('Text/size', '11pt')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'colors': {
+        'ink': '#1E293B',
+        'muted': '#64748B',
+        'grid': '#E2E8F0',
+        'surface': '#F8FAFC',
+        'cobalt': '#2563EB',
+        'coral': '#E11D48',
+        'teal': '#0D9488',
+        'amber': '#D97706',
+        'violet': '#7C3AED',
+        'orange': '#EA580C',
+        'emerald': '#059669',
+        'indigo': '#4F46E5',
+        'sky': '#0284C7',
+        'pink': '#DB2777',
+        'slate': '#475569',
+        'cobalt_soft': '#DBEAFE',
+        'coral_soft': '#FFE4E6',
+        'teal_soft': '#CCFBF1',
+        'amber_soft': '#FEF3C7',
+        'violet_soft': '#EDE9FE',
+        'emerald_soft': '#D1FAE5',
+        'sky_soft': '#E0F2FE',
+    },
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '05_dose_response_binding.csv',
+        size=838,
+        sha256='762da489372602d71af7b1f5435d05f155ced2b76a15d32617424573964caede',
+    ),
+    items={
+        'half_resp': Value(50.0),
+        'hill4pl': Function(
+            'bot + (100.0 - bot) / (1.0 + (x / ic50)**h)',
+            over=['x', 'ic50', 'h', 'bot'],
+        ),
+        'conc_uM': Column(
+            [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100],
+            origin='conc_uM',
+        ),
+        'drugA': Column(
+            [96.32, 97.02, 86.04, 60.99, 30.34, 16.04, 7.06, 4.91, 3.09, 1.42, 3.42],
+            error_plus=[5.65, 5.48, 4.04, 4.02, 2.91, 2.5, 2.38, 2.36, 2.3, 2.35, 2.32],
+            error_minus=[-4.6, -4.66, -4.36, -3.9, -2.96, -2.52, -2.19, -2.11, -2.14, -2.12, -2.15],
+            origin='drugA',
+        ),
+        'drugB': Column(
+            [98.92, 96.37, 95.25, 92.88, 74.78, 57.4, 32.92, 18.07, 8.24, 4.21, 7.59],
+            error_plus=[4.4, 5.67, 4.45, 5.16, 4.47, 4.25, 2.98, 2.63, 2.43, 2.39, 2.37],
+            error_minus=[-4.83, -5.23, -4.76, -5.02, -5.04, -3.4, -2.69, -2.56, -2.34, -2.25, -2.15],
+            origin='drugB',
+        ),
+        'drugC': Column(
+            [100.74, 100.21, 97.74, 101.94, 103.47, 93.67, 80.58, 51.93, 23.2, 11.89, 7.79],
+            error_plus=[4.84, 5.75, 5.67, 5.02, 5.88, 5.6, 4.62, 4.03, 2.74, 2.43, 2.35],
+            error_minus=[-5.21, -5.81, -4.1, -5.24, -5.78, -5.55, -4.03, -3.42, -2.7, -2.27, -2.22],
+            origin='drugC',
+        ),
+        'drugD': Column(
+            [98.7, 101.84, 102.02, 98.93, 100.76, 96.26, 94.16, 83.48, 61.37, 45.22, 25.15],
+            error_plus=[5.34, 5.63, 5.92, 4.46, 5.86, 5.97, 4.8, 4.6, 3.9, 3.73, 2.96],
+            error_minus=[-5.37, -5.48, -4.41, -5.03, -4.85, -4.95, -5.6, -5.08, -3.88, -2.96, -2.91],
+            origin='drugD',
+        ),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'colorTheme': 'default-latest',
+        'StyleSheet': {
+            'Line': {'width': '0.8pt', 'color': 'ink'},
+            'Font': {'font': 'Arial', 'size': '10pt', 'color': 'ink'},
+            'axis': {
+                'outerticks': True,
+                'Line': {'color': 'ink', 'width': '0.8pt'},
+                'Label': {'size': '10.5pt', 'color': 'ink'},
+                'TickLabels': {'size': '9pt', 'color': 'ink'},
+                'MajorTicks': {'color': 'ink', 'width': '0.7pt', 'length': '4.5pt'},
+                'MinorTicks': {'color': 'muted', 'width': '0.5pt', 'length': '2.5pt'},
+                'GridLines': {'color': 'grid', 'width': '0.5pt', 'style': 'solid'},
+            },
+            'axis-function': {'autoRange': 'next-tick'},
+            'graph': {'Border': {'color': 'ink', 'width': '0.8pt'}},
+            'key': {
+                'Text': {'size': '8.5pt'},
+                'Background': {'color': '#FFFFFF', 'transparency': 8},
+                'Border': {'color': '#CBD5E1', 'width': '0.6pt'},
+            },
+            'label': {'Text': {'color': 'ink'}},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'width': '17.0cm', 'height': '11.0cm', 'Background': {'hide': False}},
+            items={
+                'graph1': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '1.8cm',
+                        'rightMargin': '4.6cm',
+                        'topMargin': '1.15cm',
+                        'bottomMargin': '1.6cm',
+                    },
+                    items={
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'Compound Concentration (μM)',
+                                'min': 0.0005,
+                                'max': 200.0,
+                                'log': True,
+                                'GridLines': {'hide': False},
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'label': 'Cell Viability (% of vehicle control)',
+                                'min': -4.0,
+                                'max': 112.0,
+                                'direction': 'vertical',
+                                'MajorTicks': {'step': 25.0},
+                                'GridLines': {'hide': False},
+                            },
+                        ),
+                        'ic50_line': Widget(
+                            'function',
+                            {
+                                'function': 'half_resp',
+                                'Line': {
+                                    'color': 'muted',
+                                    'width': '0.9pt',
+                                    'style': 'dashed',
+                                },
+                            },
+                        ),
+                        'lbl_ic50': Widget(
+                            'label',
+                            {
+                                'label': 'IC_{50} threshold (50%)',
+                                'xPos': [0.0008],
+                                'yPos': [53.5],
+                                'positioning': 'axes',
+                                'Text': {'size': '8.3pt', 'color': 'muted'},
+                            },
+                        ),
+                        'fnA': Widget(
+                            'function',
+                            {
+                                'function': 'hill4pl(x, 0.045, 1.15, 4.0)',
+                                'steps': 200,
+                                'Line': {'color': 'cobalt', 'width': '1.8pt'},
+                            },
+                        ),
+                        'fnB': Widget(
+                            'function',
+                            {
+                                'function': 'hill4pl(x, 0.38, 0.95, 5.0)',
+                                'steps': 200,
+                                'Line': {'color': 'teal', 'width': '1.8pt'},
+                            },
+                        ),
+                        'fnC': Widget(
+                            'function',
+                            {
+                                'function': 'hill4pl(x, 2.9, 1.30, 6.0)',
+                                'steps': 200,
+                                'Line': {'color': 'amber', 'width': '1.8pt'},
+                            },
+                        ),
+                        'fnD': Widget(
+                            'function',
+                            {
+                                'function': 'hill4pl(x, 18.0, 0.85, 8.0)',
+                                'steps': 200,
+                                'Line': {'color': 'coral', 'width': '1.8pt'},
+                            },
+                        ),
+                        'ptsA': Widget(
+                            'xy',
+                            {
+                                'marker': 'circle',
+                                'markerSize': '3.5pt',
+                                'xData': 'conc_uM',
+                                'yData': 'drugA',
+                                'key': 'Lead A (45 nM)',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '0.6pt'},
+                                'MarkerFill': {'color': 'cobalt'},
+                                'ErrorBarLine': {'color': 'cobalt', 'width': '0.8pt'},
+                            },
+                        ),
+                        'ptsB': Widget(
+                            'xy',
+                            {
+                                'marker': 'square',
+                                'markerSize': '3.5pt',
+                                'xData': 'conc_uM',
+                                'yData': 'drugB',
+                                'key': 'Analog B (0.38 μM)',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '0.6pt'},
+                                'MarkerFill': {'color': 'teal'},
+                                'ErrorBarLine': {'color': 'teal', 'width': '0.8pt'},
+                            },
+                        ),
+                        'ptsC': Widget(
+                            'xy',
+                            {
+                                'marker': 'diamond',
+                                'markerSize': '3.5pt',
+                                'xData': 'conc_uM',
+                                'yData': 'drugC',
+                                'key': 'Analog C (2.9 μM)',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '0.6pt'},
+                                'MarkerFill': {'color': 'amber'},
+                                'ErrorBarLine': {'color': 'amber', 'width': '0.8pt'},
+                            },
+                        ),
+                        'ptsD': Widget(
+                            'xy',
+                            {
+                                'marker': 'triangle',
+                                'markerSize': '3.5pt',
+                                'xData': 'conc_uM',
+                                'yData': 'drugD',
+                                'key': 'Control D (18 μM)',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#FFFFFF', 'width': '0.6pt'},
+                                'MarkerFill': {'color': 'coral'},
+                                'ErrorBarLine': {'color': 'coral', 'width': '0.8pt'},
+                            },
+                        ),
+                        'bind_markers': Widget(
+                            'binding',
+                            {
+                                'values': 'circle, square, diamond, triangle',
+                                'targets': ('../ptsA/marker', '../ptsB/marker', '../ptsC/marker', '../ptsD/marker'),
+                            },
+                        ),
+                        'key1': Widget(
+                            'key',
+                            {
+                                'title': 'Kinase Inhibitors',
+                                'horzPosn': 'outside-right',
+                                'vertPosn': 'centre',
+                                'keyLength': '0.65cm',
+                                'symbolGap': 0.55,
+                                'titleSize': '9pt',
+                                'titleBold': True,
+                            },
+                        ),
+                        'compoundA_color': Widget(
+                            'binding',
+                            {
+                                'values': 'cobalt',
+                                'targets': ('../fnA/Line/color', '../ptsA/MarkerFill/color', '../ptsA/ErrorBarLine/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'compoundB_color': Widget(
+                            'binding',
+                            {
+                                'values': 'teal',
+                                'targets': ('../fnB/Line/color', '../ptsB/MarkerFill/color', '../ptsB/ErrorBarLine/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'compoundC_color': Widget(
+                            'binding',
+                            {
+                                'values': 'amber',
+                                'targets': ('../fnC/Line/color', '../ptsC/MarkerFill/color', '../ptsC/ErrorBarLine/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'compoundD_color': Widget(
+                            'binding',
+                            {
+                                'values': 'coral',
+                                'targets': ('../fnD/Line/color', '../ptsD/MarkerFill/color', '../ptsD/ErrorBarLine/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                    },
+                ),
+                'title': Widget(
+                    'label',
+                    {
+                        'label': '\\bold{Kinase Inhibitor IC_{50} Dose–Response Screening (4-Parameter Hill Model)}',
+                        'xPos': [0.46],
+                        'yPos': [0.97],
+                        'alignHorz': 'centre',
+                        'alignVert': 'top',
+                        'Text': {'size': '11pt'},
+                    },
+                ),
+            },
+        ),
+    },
+)

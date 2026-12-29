@@ -234,7 +234,7 @@ private slots:
         QVERIFY(link);
         QCOMPARE(link->params().value(QStringLiteral("blockfolders")), QVariant(true));
         const QString saved = documentSaveText(doc, tmp.path());
-        QVERIFY2(saved.contains(QLatin1String("blockfolders=True")), qPrintable(saved));
+        QVERIFY2(saved.contains(QLatin1String("'blockfolders': True")), qPrintable(saved));
         Document again;
         QVERIFY(loadCommandScript(again, saved, tmp.path()).ok);
         QVERIFY(again.dataset(QStringLiteral("run/block2/p_y")));
@@ -271,7 +271,7 @@ private slots:
         QVERIFY(bn);
         QCOMPARE(bn->data(), QStringList{QStringLiteral("q")});
         const QString saved = documentSaveText(doc, tmp.path());
-        QVERIFY2(saved.contains(QLatin1String("splitcolumn='sample'")), qPrintable(saved));
+        QVERIFY2(saved.contains(QLatin1String("'splitcolumn': 'sample'")), qPrintable(saved));
         Document again;
         QVERIFY(loadCommandScript(again, saved, tmp.path()).ok);
         QVERIFY(again.dataset(QStringLiteral("run/a_b/x")));
@@ -345,7 +345,7 @@ private slots:
         set(QStringLiteral("/p/g"), QString());
         QVERIFY(!documentSaveText(doc).contains(QLatin1String("dataScope")));
         set(QStringLiteral("/p/g"), QStringLiteral("run1"));
-        QVERIFY(documentSaveText(doc).contains(QLatin1String("Set('dataScope', 'run1')")));
+        QVERIFY(documentSaveText(doc).contains(QLatin1String("'dataScope': 'run1'")));
     }
 
     // (Feusz, dataset hierarchy H3) renames follow references in data

@@ -1,234 +1,306 @@
-# Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-28T23:24:58.367Z
+# A Feusz document. This is the syntax of Python, but it is read, not run.
 
-SetCompatLevel(0)
-SetFunction('bulge', '118*sqrt(x)/(x + 0.7)', over=['x'])
-SetFunction('disc', '250/1.46*sqrt(x/3.4)*exp(-x/8.6)', over=['x'])
-SetFunction('halo', '165*sqrt(1 - 5/x*arctan(x/5))', over=['x'])
-SetFunction('total', 'sqrt(halo(x)**2 + disc(x)**2 + bulge(x)**2)', over=['x'])
-SetFunction('visible', 'sqrt(disc(x)**2 + bulge(x)**2)', over=['x'])
-ImportFileCSV('31_galaxy_rotation_curve.csv', linked=True)
-Set('width', '14cm')
-Set('height', '10cm')
-Set('StyleSheet/Line/width', '0.6pt')
-Set('StyleSheet/Line/color', '#1f2937')
-Set('StyleSheet/Font/font', 'Arial')
-Set('StyleSheet/Font/size', '9pt')
-Set('StyleSheet/Font/color', '#1f2937')
-Set('StyleSheet/axis-function/autoRange', 'next-tick')
-Add('page', name='page1', autoadd=False)
-To('page1')
-Set('Background/color', 'white')
-Set('Background/hide', False)
-Add('label', name='title', autoadd=False)
-To('title')
-Set('label', 'Stars alone cannot hold a spiral galaxy together')
-Set('xPos', [0.03])
-Set('yPos', [0.965])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '11pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='subtitle', autoadd=False)
-To('subtitle')
-Set('label', 'Rotation curve of a simulated galaxy, with the parts of its mass model')
-Set('xPos', [0.03])
-Set('yPos', [0.9149999999999999])
-Set('positioning', 'relative')
-Set('alignVert', 'top')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#6b7280')
-To('..')
-Add('graph', name='graph1', autoadd=False)
-To('graph1')
-Set('leftMargin', '1.6cm')
-Set('rightMargin', '0.5cm')
-Set('topMargin', '1.7cm')
-Set('bottomMargin', '1.3cm')
-Set('Background/hide', True)
-Set('Border/hide', True)
-Add('label', name='name_b', autoadd=False)
-To('name_b')
-Set('label', 'Bulge')
-Set('xPos', [18.0])
-Set('yPos', [14.0])
-Set('positioning', 'axes')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#f59e0b')
-Set('Text/bold', True)
-To('..')
-Add('label', name='name_d', autoadd=False)
-To('name_d')
-Set('label', 'Disc')
-Set('xPos', [5.2])
-Set('yPos', [101.0])
-Set('positioning', 'axes')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#0ea5e9')
-Set('Text/bold', True)
-To('..')
-Add('label', name='name_v', autoadd=False)
-To('name_v')
-Set('label', 'Stars and gas')
-Set('xPos', [17.3])
-Set('yPos', [64.0])
-Set('positioning', 'axes')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#1f2937')
-Set('Text/bold', True)
-To('..')
-Add('label', name='name_h', autoadd=False)
-To('name_h')
-Set('label', 'Dark halo')
-Set('xPos', [13.2])
-Set('yPos', [114.0])
-Set('positioning', 'axes')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#7c3aed')
-Set('Text/bold', True)
-To('..')
-Add('label', name='name_t', autoadd=False)
-To('name_t')
-Set('label', 'Observed speed and its model')
-Set('xPos', [8.5])
-Set('yPos', [172.0])
-Set('positioning', 'axes')
-Set('margin', '0pt')
-Set('Text/size', '8.5pt')
-Set('Text/color', '#e11d48')
-Set('Text/bold', True)
-To('..')
-Add('xy', name='observed', autoadd=False)
-To('observed')
-Set('markerSize', '2.7pt')
-Set('xData', 'radius')
-Set('yData', 'velocity')
-Set('errorStyle', 'bar')
-Set('PlotLine/hide', True)
-Set('MarkerLine/color', '#1f2937')
-Set('MarkerLine/width', '0.9pt')
-Set('MarkerFill/color', 'white')
-Set('ErrorBarLine/color', '#1f2937')
-To('..')
-Add('function', name='f_total', autoadd=False)
-To('f_total')
-Set('function', 'total(x)')
-Set('steps', 300)
-Set('min', 0.05)
-Set('max', 25.0)
-Set('Line/color', '#e11d48')
-Set('Line/width', '2.2pt')
-To('..')
-Add('function', name='f_bulge', autoadd=False)
-To('f_bulge')
-Set('function', 'bulge(x)')
-Set('steps', 300)
-Set('min', 0.05)
-Set('max', 25.0)
-Set('Line/color', '#f59e0b')
-Set('Line/width', '1.4pt')
-To('..')
-Add('function', name='f_disc', autoadd=False)
-To('f_disc')
-Set('function', 'disc(x)')
-Set('steps', 300)
-Set('min', 0.05)
-Set('max', 25.0)
-Set('Line/color', '#0ea5e9')
-Set('Line/width', '1.4pt')
-To('..')
-Add('function', name='f_visible', autoadd=False)
-To('f_visible')
-Set('function', 'visible(x)')
-Set('steps', 300)
-Set('min', 0.05)
-Set('max', 25.0)
-Set('Line/color', '#1f2937')
-Set('Line/width', '1.1pt')
-Set('Line/style', 'dashed')
-To('..')
-Add('function', name='f_halo', autoadd=False)
-To('f_halo')
-Set('function', 'halo(x)')
-Set('steps', 300)
-Set('min', 0.05)
-Set('max', 25.0)
-Set('Line/color', '#7c3aed')
-Set('Line/width', '1.4pt')
-Set('FillBelow/color', '#7c3aed')
-Set('FillBelow/hide', False)
-Set('FillBelow/transparency', 72)
-Set('FillBelow/gradient', 'vertical')
-To('..')
-Add('axis', name='x', autoadd=False)
-To('x')
-Set('label', 'Distance from the centre (kpc)')
-Set('min', 0.0)
-Set('max', 25.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'horizontal')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', True)
-To('..')
-Add('axis', name='y', autoadd=False)
-To('y')
-Set('label', 'Rotation speed (km s^{−1})')
-Set('min', 0.0)
-Set('max', 190.0)
-Set('autoMirror', False)
-Set('outerticks', True)
-Set('direction', 'vertical')
-Set('TickLabels/color', '#1f2937')
-Set('MajorTicks/length', '3.5pt')
-Set('MinorTicks/length', '2pt')
-Set('GridLines/color', '#e5e7eb')
-Set('GridLines/width', '0.5pt')
-Set('GridLines/style', 'solid')
-Set('GridLines/hide', False)
-To('..')
-Add('binding', name='halo_color', autoadd=False)
-To('halo_color')
-Set('values', '#7c3aed')
-Set('targets', ('../f_halo/Line/color', '../name_h/Text/color', '../f_halo/FillBelow/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='disc_color', autoadd=False)
-To('disc_color')
-Set('values', '#0ea5e9')
-Set('targets', ('../f_disc/Line/color', '../name_d/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='bulge_color', autoadd=False)
-To('bulge_color')
-Set('values', '#f59e0b')
-Set('targets', ('../f_bulge/Line/color', '../name_b/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='visible_color', autoadd=False)
-To('visible_color')
-Set('values', '#1f2937')
-Set('targets', ('../f_visible/Line/color', '../name_v/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-Add('binding', name='total_color', autoadd=False)
-To('total_color')
-Set('values', '#e11d48')
-Set('targets', ('../f_total/Line/color', '../name_t/Text/color'))
-Set('onShort', 'cycle')
-To('..')
-To('..')
-To('..')
+document = {
+    'format': 1,
+    'compat': 0,
+}
+
+data = Folder(
+    source=File(
+        'csv',
+        '31_galaxy_rotation_curve.csv',
+        size=719,
+        sha256='974966582585a6147852d3a049cefb5577900f21f3111d0bc47fa19dd02b5b65',
+    ),
+    items={
+        'bulge': Function('118*sqrt(x)/(x + 0.7)'),
+        'disc': Function('250/1.46*sqrt(x/3.4)*exp(-x/8.6)'),
+        'halo': Function('165*sqrt(1 - 5/x*arctan(x/5))'),
+        'total': Function('sqrt(halo(x)**2 + disc(x)**2 + bulge(x)**2)'),
+        'visible': Function('sqrt(disc(x)**2 + bulge(x)**2)'),
+        'radius': Column(
+            [0.6, 1.3394, 2.0788, 2.8182, 3.5576, 4.297, 5.0364, 5.7758, 6.5152, 7.2545, 7.9939,
+                8.7333, 9.4727, 10.212, 10.952, 11.691, 12.43, 13.17, 13.909, 14.648, 15.388,
+                16.127, 16.867, 17.606, 18.345, 19.085, 19.824, 20.564, 21.303, 22.042, 22.782,
+                23.521, 24.261, 25],
+            origin='radius',
+        ),
+        'velocity': Column(
+            [94.921, 130.34, 136.09, 128.14, 119.8, 136.77, 153.96, 143.33, 142.05, 140.6,
+                149.03, 148.5, 152.38, 152.37, 139.26, 145.16, 139.51, 145.43, 136.35, 135.33,
+                161.84, 143.56, 146.99, 156.88, 146.28, 142.52, 143.47, 138.82, 151.17, 141.54,
+                156.24, 142.32, 142.69, 142.26],
+            error=[5.6349, 8.9364, 5.5936, 7.9427, 8.3495, 5.9554, 6.1894, 5.8637, 4.5348, 6.3948,
+                5.2068, 5.2857, 4.9237, 4.9693, 8.0691, 6.1149, 5.2796, 6.9545, 7.0214, 7.2343,
+                8.5568, 4.751, 5.8569, 5.4231, 4.0839, 4.9078, 5.9733, 5.9666, 7.0836, 6.2613,
+                7.0367, 5.1153, 4.6699, 5.6464],
+            origin='velocity',
+        ),
+    },
+)
+
+figure = Widget(
+    'document',
+    {
+        'width': '14cm',
+        'height': '10cm',
+        'StyleSheet': {
+            'Line': {'width': '0.6pt', 'color': '#1f2937'},
+            'Font': {'font': 'Arial', 'size': '9pt', 'color': '#1f2937'},
+            'axis-function': {'autoRange': 'next-tick'},
+        },
+    },
+    items={
+        'page1': Widget(
+            'page',
+            {'Background': {'color': 'white', 'hide': False}},
+            items={
+                'title': Widget(
+                    'label',
+                    {
+                        'label': 'Stars alone cannot hold a spiral galaxy together',
+                        'xPos': [0.03],
+                        'yPos': [0.965],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '11pt', 'color': '#1f2937', 'bold': True},
+                    },
+                ),
+                'subtitle': Widget(
+                    'label',
+                    {
+                        'label': 'Rotation curve of a simulated galaxy, with the parts of its mass model',
+                        'xPos': [0.03],
+                        'yPos': [0.9149999999999999],
+                        'positioning': 'relative',
+                        'alignVert': 'top',
+                        'margin': '0pt',
+                        'Text': {'size': '8.5pt', 'color': '#6b7280'},
+                    },
+                ),
+                'graph1': Widget(
+                    'graph',
+                    {
+                        'leftMargin': '1.6cm',
+                        'rightMargin': '0.5cm',
+                        'topMargin': '1.7cm',
+                        'bottomMargin': '1.3cm',
+                        'Background': {'hide': True},
+                        'Border': {'hide': True},
+                    },
+                    items={
+                        'name_b': Widget(
+                            'label',
+                            {
+                                'label': 'Bulge',
+                                'xPos': [18.0],
+                                'yPos': [14.0],
+                                'positioning': 'axes',
+                                'margin': '0pt',
+                                'Text': {'size': '8.5pt', 'color': '#f59e0b', 'bold': True},
+                            },
+                        ),
+                        'name_d': Widget(
+                            'label',
+                            {
+                                'label': 'Disc',
+                                'xPos': [5.2],
+                                'yPos': [101.0],
+                                'positioning': 'axes',
+                                'margin': '0pt',
+                                'Text': {'size': '8.5pt', 'color': '#0ea5e9', 'bold': True},
+                            },
+                        ),
+                        'name_v': Widget(
+                            'label',
+                            {
+                                'label': 'Stars and gas',
+                                'xPos': [17.3],
+                                'yPos': [64.0],
+                                'positioning': 'axes',
+                                'margin': '0pt',
+                                'Text': {'size': '8.5pt', 'color': '#1f2937', 'bold': True},
+                            },
+                        ),
+                        'name_h': Widget(
+                            'label',
+                            {
+                                'label': 'Dark halo',
+                                'xPos': [13.2],
+                                'yPos': [114.0],
+                                'positioning': 'axes',
+                                'margin': '0pt',
+                                'Text': {'size': '8.5pt', 'color': '#7c3aed', 'bold': True},
+                            },
+                        ),
+                        'name_t': Widget(
+                            'label',
+                            {
+                                'label': 'Observed speed and its model',
+                                'xPos': [8.5],
+                                'yPos': [172.0],
+                                'positioning': 'axes',
+                                'margin': '0pt',
+                                'Text': {'size': '8.5pt', 'color': '#e11d48', 'bold': True},
+                            },
+                        ),
+                        'observed': Widget(
+                            'xy',
+                            {
+                                'markerSize': '2.7pt',
+                                'xData': 'radius',
+                                'yData': 'velocity',
+                                'errorStyle': 'bar',
+                                'PlotLine': {'hide': True},
+                                'MarkerLine': {'color': '#1f2937', 'width': '0.9pt'},
+                                'MarkerFill': {'color': 'white'},
+                                'ErrorBarLine': {'color': '#1f2937'},
+                            },
+                        ),
+                        'f_total': Widget(
+                            'function',
+                            {
+                                'function': 'total(x)',
+                                'steps': 300,
+                                'min': 0.05,
+                                'max': 25.0,
+                                'Line': {'color': '#e11d48', 'width': '2.2pt'},
+                            },
+                        ),
+                        'f_bulge': Widget(
+                            'function',
+                            {
+                                'function': 'bulge(x)',
+                                'steps': 300,
+                                'min': 0.05,
+                                'max': 25.0,
+                                'Line': {'color': '#f59e0b', 'width': '1.4pt'},
+                            },
+                        ),
+                        'f_disc': Widget(
+                            'function',
+                            {
+                                'function': 'disc(x)',
+                                'steps': 300,
+                                'min': 0.05,
+                                'max': 25.0,
+                                'Line': {'color': '#0ea5e9', 'width': '1.4pt'},
+                            },
+                        ),
+                        'f_visible': Widget(
+                            'function',
+                            {
+                                'function': 'visible(x)',
+                                'steps': 300,
+                                'min': 0.05,
+                                'max': 25.0,
+                                'Line': {
+                                    'color': '#1f2937',
+                                    'width': '1.1pt',
+                                    'style': 'dashed',
+                                },
+                            },
+                        ),
+                        'f_halo': Widget(
+                            'function',
+                            {
+                                'function': 'halo(x)',
+                                'steps': 300,
+                                'min': 0.05,
+                                'max': 25.0,
+                                'Line': {'color': '#7c3aed', 'width': '1.4pt'},
+                                'FillBelow': {
+                                    'color': '#7c3aed',
+                                    'hide': False,
+                                    'transparency': 72,
+                                    'gradient': 'vertical',
+                                },
+                            },
+                        ),
+                        'x': Widget(
+                            'axis',
+                            {
+                                'label': 'Distance from the centre (kpc)',
+                                'min': 0.0,
+                                'max': 25.0,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'horizontal',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt'},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': True,
+                                },
+                            },
+                        ),
+                        'y': Widget(
+                            'axis',
+                            {
+                                'label': 'Rotation speed (km s^{−1})',
+                                'min': 0.0,
+                                'max': 190.0,
+                                'autoMirror': False,
+                                'outerticks': True,
+                                'direction': 'vertical',
+                                'TickLabels': {'color': '#1f2937'},
+                                'MajorTicks': {'length': '3.5pt'},
+                                'MinorTicks': {'length': '2pt'},
+                                'GridLines': {
+                                    'color': '#e5e7eb',
+                                    'width': '0.5pt',
+                                    'style': 'solid',
+                                    'hide': False,
+                                },
+                            },
+                        ),
+                        'halo_color': Widget(
+                            'binding',
+                            {
+                                'values': '#7c3aed',
+                                'targets': ('../f_halo/Line/color', '../name_h/Text/color', '../f_halo/FillBelow/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'disc_color': Widget(
+                            'binding',
+                            {
+                                'values': '#0ea5e9',
+                                'targets': ('../f_disc/Line/color', '../name_d/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'bulge_color': Widget(
+                            'binding',
+                            {
+                                'values': '#f59e0b',
+                                'targets': ('../f_bulge/Line/color', '../name_b/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'visible_color': Widget(
+                            'binding',
+                            {
+                                'values': '#1f2937',
+                                'targets': ('../f_visible/Line/color', '../name_v/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                        'total_color': Widget(
+                            'binding',
+                            {
+                                'values': '#e11d48',
+                                'targets': ('../f_total/Line/color', '../name_t/Text/color'),
+                                'onShort': 'cycle',
+                            },
+                        ),
+                    },
+                ),
+            },
+        ),
+    },
+)

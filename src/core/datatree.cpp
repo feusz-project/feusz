@@ -59,6 +59,75 @@ std::vector<DataNode> dataChildren(const Document& doc, const QString& folder) {
     return out;
 }
 
+QVariantMap dataEntry(const Document& doc, const QString& path) {
+    const auto text = [](const char* s) { return QString::fromLatin1(s); };
+    QVariantMap out;
+    const auto part = doc.parts().find(path);
+    if (const auto ds = doc.datasets().find(path); ds != doc.datasets().end()) {
+        const Dataset* d = ds->second.dataset.get();
+        const int dims = d->dimensions();
+        out[text("kind")] = dims == 2 ? text("grid") : dims == 1 ? text("column") : text("array");
+        if (dims == 2) {
+            QVariantMap at;
+            const auto evaluated = doc.evaluated(path);
+            if (const auto* g = dynamic_cast<const Dataset2D*>(evaluated.get())) {
+                const auto list = [](const Column& c) {
+                    QVariantList l;
+                    for (double v : c)
+                        l << v;
+                    return l;
+                };
+                const auto add = [&](const Dataset2D::Axis& axis, const QString& name) {
+                    if (axis.range)
+                        at[name + text("range")] =
+                            QVariantList{axis.range->first, axis.range->second};
+                    if (axis.edge)
+                        at[name + text("edge")] = list(*axis.edge);
+                    if (axis.cent)
+                        at[name + text("cent")] = list(*axis.cent);
+                };
+                add(g->xAxis(), text("x"));
+                add(g->yAxis(), text("y"));
+            }
+            out[text("coordinates")] = at;
+        }
+    } else if (part == doc.parts().end()) {
+        if (!isDataFolder(doc, path))
+            return {};
+        out[text("kind")] = text("folder");
+    } else if (const auto* v = std::get_if<Variable>(&part->second)) {
+        out[text("kind")] = text("value");
+        out[text("type")] = variableKindName(v->kind);
+        out[text("format")] = v->format;
+        out[text("error")] = v->error;
+        double number = 0;
+        const bool made = !v->from.isEmpty();
+        if (!made && v->kind == Variable::Kind::Number && !plainNumber(v->value, &number))
+            out[text("expression")] = v->value;
+    } else if (const auto* f = std::get_if<Function>(&part->second)) {
+        out[text("kind")] = text("function");
+        out[text("expr")] = f->exprs.size() == 1 ? QVariant(f->exprs.front()) : QVariant(f->exprs);
+        out[text("over")] = f->over;
+        QVariantMap params, domain;
+        for (const auto& [name, value] : f->params)
+            params[name] = value;
+        for (const auto& [name, range] : f->domain)
+            domain[name] = QStringList{range.min, range.max};
+        out[text("params")] = params;
+        out[text("domain")] = domain;
+        out[text("implicit")] = f->implicit;
+        out[text("format")] = f->format;
+    } else {
+        out[text("kind")] = text("operation");
+        out[text("type")] = std::get<Analysis>(part->second).kind;
+    }
+    const DataAttributes a = doc.dataAttributes(path);
+    out[text("quantity")] = a.quantity;
+    out[text("unit")] = a.unit;
+    out[text("rows")] = a.rows;
+    return out;
+}
+
 std::vector<DataNode> dataDescendants(const Document& doc, const QString& folder) {
     // (by folder, without looking through all for each)
     std::vector<DataNode> out;

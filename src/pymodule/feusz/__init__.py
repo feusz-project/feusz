@@ -39,7 +39,9 @@ if sys.platform == "win32":
             os.add_dll_directory(_dir)
 
 from . import _core
+from . import data as _data
 from .commands import Commands
+from .data import Array, Column, Expression, Function, Grid, Reference, Value, Widget
 
 # (the Qt application Feusz made, before Qt's own data at exit)
 atexit.register(_core._shutdown)
@@ -50,7 +52,8 @@ _plugins = os.path.join(os.path.dirname(__file__), "plugins")
 if os.path.isdir(_plugins):
     _core._add_library_path(_plugins)
 
-__all__ = ["Document", "embed", "init_drawing", "load_plugin"]
+__all__ = ["Array", "Column", "Document", "Expression", "Function", "Grid", "Reference", "Value",
+           "Widget", "embed", "init_drawing", "load_plugin"]
 
 __version__ = _core.__version__
 
@@ -137,8 +140,8 @@ class Document(Commands):
                          backcolor, bool(strict), bool(document))
 
     def Save(self, filename, mode=None):
-        """Save HDF5 for .fszh5, otherwise a command script (.fsz); or with
-        mode='hdf5' or mode='fsz' (a script), that, whatever the name.
+        """Save HDF5 for .fszh5, otherwise text (.fsz); or with mode='hdf5' or
+        mode='fsz' that, whatever the name.
         Files are read by what they contain, so Load needs no mode.
 
         Files of Veusz (.vsz, .vszh5) can be loaded, but not saved: these
@@ -170,6 +173,18 @@ class Document(Commands):
         trusted=True and refused (RuntimeError) without it. Veusz always
         runs it."""
         self._doc.load(os.fspath(filename), bool(trusted))
+
+    @property
+    def data(self):
+        """(Feusz) The data as nested dicts: doc.data['run1']['T'].unit, and
+        doc.data['T'] = Value(300, unit='K'). See feusz.data."""
+        return _data.Folder(self)
+
+    @property
+    def figure(self):
+        """(Feusz) The widgets as nested dicts, with their settings:
+        doc.figure['page1']['graph1/x']['label'] = 'Time'."""
+        return _data.WidgetView(self, "/")
 
     @property
     def trusted(self):

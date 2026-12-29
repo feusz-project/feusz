@@ -127,9 +127,32 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
             }
         // (the plugin may be another version now)
         const auto now = linkedFiles(temp);
-        const auto wasRead = keeps && !now.empty()       ? now.front()
-                             : link->problem().isEmpty() ? link
-                                                         : link->withProblem({});
+        const auto wasRead = [&] {
+            if (keeps && !now.empty())
+                return now.front();
+            const auto read = link->problem().isEmpty() ? link : link->withProblem({});
+            // (and so may the file)
+            const bool same = now.empty() || now.front()->contents().sha256 == link->contents().sha256;
+            return same ? read : read->withContents(now.front()->contents());
+        }();
+        // (what is not known of either cannot be compared)
+        const auto differs = [&](const char* key) {
+            const QString k = QLatin1String(key), was = link->saved().value(k).toString();
+            return !was.isEmpty() && was != wasRead->saved().value(k).toString();
+        };
+        const QString file = QFileInfo(link->filename()).fileName();
+        const QString plugin = link->params().value(QStringLiteral("plugin")).toString();
+        if (differs("version"))
+            result.warnings
+                << QStringLiteral("'%1' was read by the plugin '%2' %3, and the values here by its "
+                                  "version %4")
+                       .arg(file, plugin,
+                            wasRead->saved().value(QStringLiteral("version")).toString(),
+                            link->saved().value(QStringLiteral("version")).toString());
+        else if (differs("sha256"))
+            result.warnings << QStringLiteral("The plugin '%1', which read '%2', has changed since "
+                                              "the values here were read")
+                                   .arg(plugin, file);
         const auto had = variablesOf(doc, link.get()), given = variablesOf(temp, nullptr);
         // (Feusz) what the file gave before and gives no more is kept
         QStringList gone;

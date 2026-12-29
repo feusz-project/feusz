@@ -27,6 +27,10 @@ public:
     LinkedFile(QString command, QStringList fixed, QVariantMap defaults, QVariantMap params,
                QMap<QString, QString> renamed = {});
 
+    // (Feusz) The same for a command by its name, whose parameters and defaults
+    // are known here. Throws feusz::Error if it is none that imports files.
+    static std::shared_ptr<const LinkedFile> of(const QString& command, const QVariantMap& params);
+
     // (Feusz, dev_log/knowledge.md) A file read by a plugin of the user's: the
     // values are saved with the link, so that they are there without the
     // plugin or the file. `given`: the import's arguments but the plugin
@@ -50,9 +54,26 @@ public:
     const QString& problem() const { return m_problem; }
     std::shared_ptr<const LinkedFile> withProblem(const QString& problem) const;
 
+    // (Feusz, data_structure.md) What the file was when it was read, so that a
+    // document tells whether it has changed: its size (-1: not known) and
+    // the digest of its bytes
+    struct FileContents {
+        qint64 size = -1;
+        QString sha256;
+    };
+    const FileContents& contents() const { return m_contents; }
+    std::shared_ptr<const LinkedFile> withContents(FileContents contents) const;
+    std::shared_ptr<const LinkedFile> withFileAsItIs() const; // (its contents now)
+    // Whether the file is there and as it was read. By its size alone unless
+    // `digest`, which reads all of it.
+    enum class FileState { Same, Changed, Missing };
+    FileState fileState(bool digest = false) const;
+
     const QString& command() const { return m_command; }
     QString filename() const;
     const QVariantMap& params() const { return m_params; }
+    // The parameters saveText() writes, but "filename", "linked" and "renames"
+    QVariantMap options() const;
 
     // Veusz LinkedFileBase._saveHelper(): the command that reloads the
     // file, with the filename relative to `relDir` if given, then every
@@ -82,6 +103,7 @@ private:
     QStringList m_always; // (parameters written whatever their value)
     QVariantMap m_saved;
     QString m_problem;
+    FileContents m_contents;
 };
 
 // Veusz utils.relpath(): `filename` relative to directory `dir`, or the

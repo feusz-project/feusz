@@ -271,8 +271,8 @@ private slots:
         QCOMPARE(ci.Get(QStringLiteral("/page1/graph1/xy1/FillBelow/color")).toString(),
                  QStringLiteral("red"));
 
-        const QString text = documentSaveText(doc);
-        QVERIFY2(text.startsWith(QLatin1String("# Feusz saved document")), qPrintable(text));
+        const QString text = documentCommandText(doc);
+        QVERIFY2(text.startsWith(QLatin1String("# Feusz commands")), qPrintable(text));
         QVERIFY2(text.contains(QLatin1String(
             "SetCompatLevel(1)\n"
             "ImportString('x(numeric)','''\n1.000000e+00\n2.000000e+00\n''')\n"
@@ -355,7 +355,7 @@ private slots:
         QVERIFY2(text.contains(
                      QLatin1String("\n#feusz: Set('StyleSheet/implicit/Line/width', '3pt')\n")),
                  qPrintable(text));
-        QVERIFY(documentSaveText(doc).contains(
+        QVERIFY(documentCommandText(doc).contains(
             QLatin1String("\nSet('StyleSheet/implicit/Line/width', '3pt')\n")));
         Document other;
         QVERIFY(loadCommandScript(other, text).ok);

@@ -1,6 +1,6 @@
 # Commands and the Python package
 
-Feusz' console, scripts and documents use the same commands. In the window they
+Feusz' console and scripts use the same commands. In the window they
 act on the document that is open:
 
 ```python
@@ -28,6 +28,33 @@ doc.Export("figure.pdf", strict=True)
 | Plot window, `GetClick()` | The window itself | None |
 
 What the commands name is in [Widgets and their settings](widgets/index.md).
+
+## Data and figure as dicts
+
+In the package, `doc.data` and `doc.figure` are the document as nested dicts, with
+the names a [saved document](reference.md#the-saved-document) has:
+
+```python
+from feusz import Column, Expression, Value
+
+doc.data["run1"] = {
+    "T": Value(298.15, error=0.5, unit="K"),
+    "time": Column([0, 1, 2], quantity="Time", unit="s"),
+    "rate": Column(Expression("1 / (time + 1)")),
+}
+doc.data["run1"]["T"].unit             # 'K'
+doc.data["run1/T"].value = 300         # what uses it follows
+doc.data["run2"] = doc.data["run1"]    # a copy, with its formulas
+doc.figure["page1/graph1/xy1"]["MarkerFill/color"] = "red"
+```
+
+Numbers, texts and dates alone become a `Value`, and lists and arrays a `Column`,
+`Grid` or `Array`.
+
+```{eval-rst}
+.. automodule:: feusz.data
+   :members: Value, Column, Grid, Array, Function, Expression, Reference, Widget, Item, Folder, Settings, WidgetView
+```
 
 ## Commands
 

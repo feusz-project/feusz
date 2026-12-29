@@ -85,7 +85,7 @@ These are the owner's decisions. Do not re-open them.
 |---|---|---|
 | D1 | Architecture | A new C++ application: a C++ core, a Qt Widgets GUI and an embedded CPython. No PyQt and no sip |
 | D2 | Python binding | nanobind for the public API. The CPython C API starts and stops the interpreter and sets up imports |
-| D3 | Loading `.vsz` | Documents keep being run as Python, outside modules included, as in Veusz. `.fsz` stays a Python command script. Safety comes from the trust model (§5). **Changed 2026-12-30** for `.fsz`, not built yet: two trees, data and figure, as nested dicts with typed values in Python's syntax, which are read and not run (`data_structure.md` §5.7) |
+| D3 | Loading `.vsz` | Documents keep being run as Python, outside modules included, as in Veusz. `.fsz` stays a Python command script. Safety comes from the trust model (§5). **Changed 2026-12-30** for `.fsz`: two trees, data and figure, as nested dicts with typed values in Python's syntax, which are read and not run (`data_structure.md` §5.7) |
 | D4 | Python use | The Python built into the application, and `pip install feusz` |
 | D5 | Way of working | Mainly one person with AI. GUI first. Windows, macOS and Linux together from the start |
 | D6 | Upstream | No contact with Veusz and no approval sought. Copyright notices that the GPL requires are kept |
@@ -265,11 +265,12 @@ Also:
 - Reads `.vsz`, `.vszh5`, `.fsz`, `.fszh5` and documents embedded in
   PNG files. Saves `.fsz` and `.fszh5`. Veusz files are never
   overwritten without asking.
-- `.fsz` is a Python command script. New commands and settings may be
-  added, but Veusz' commands keep their meaning in Veusz' documents; Feusz'
-  own may change until v1.0.0 (D37). Files of
-  Veusz are opened but not saved (D38); only style sheets (`.vst`) are written
-  for Veusz, with what only Feusz has as `#feusz:` comments.
+- `.fsz` has the data and the figure as nested dicts in Python's syntax, which is
+  read and never run; `.fszh5` has the same text with the arrays in HDF5
+  (`data_structure.md` §5.7). They may change until v1.0.0 (D37).
+- New commands and settings may be added, but Veusz' commands keep their meaning in
+  Veusz' documents. Files of Veusz are opened but not saved (D38); only style sheets
+  (`.vst`) are written for Veusz, with what only Feusz has as `#feusz:` comments.
 - Unknown items and missing data give diagnostics. A document opened
   only in part is opened with warnings that say what is missing, and
   what could not be applied is saved again.

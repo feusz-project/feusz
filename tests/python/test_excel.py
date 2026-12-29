@@ -148,14 +148,17 @@ class TestExcel(unittest.TestCase):
         doc.Save(saved)
         with open(saved, encoding="utf-8") as f:
             script = f.read()
-        self.assertIn("ImportFileXLSX('book.xlsx', linked=True)", script)
-        self.assertNotIn("SetData(", script)
-        # the file changed: read again, and when a document is opened
+        self.assertIn("'excel',\n                'book.xlsx',\n", script)
+        self.assertIn("{'prefix': 't/', 'sheet': 'two & \u4e09'}", script)
+        # the file changed: read again when it is asked for, not as a document is opened
         book["two &amp; \u4e09"] = rows([text("a")], [3])
         write(self.file, book)
         doc.ReloadData()
         self.assertEqual((doc.GetData("a")[0][0], doc.GetData("t/a")[0][0]), (1, 3))
-        self.assertEqual(feusz.Document(saved).GetData("t/a")[0][0], 3)
+        back = feusz.Document(saved)
+        self.assertEqual((back.GetData("a")[0][0], back.GetData("t/a")[0][0]), (1, 2))
+        back.ReloadData()
+        self.assertEqual((back.GetData("a")[0][0], back.GetData("t/a")[0][0]), (1, 3))
 
     def refused(self, why):
         doc = feusz.Document()

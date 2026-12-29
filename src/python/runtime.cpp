@@ -8,7 +8,9 @@
 #include "core/analysis.h"
 #include "core/vszwriter.h"
 
+#include "core/datapath.h"
 #include "core/dataset.h"
+#include "core/datatree.h"
 #include "core/document.h"
 #include "core/expression.h"
 #include "core/error.h"
@@ -2024,6 +2026,20 @@ nb::class_<ScriptedDocument> bindDocument(nb::module_& m) {
                                   mode == QLatin1String("fsz")    ? SaveFormat::Text
                                   : mode == QLatin1String("hdf5") ? SaveFormat::Hdf5
                                                                   : SaveFormat::ByName);
+             })
+        // (feusz/data.py)
+        .def("entry",
+             [](ScriptedDocument& d, nb::str path) -> nb::object {
+                 const QVariantMap entry = dataEntry(*d.doc, datapath::canonical(toQString(path)));
+                 return entry.isEmpty() ? nb::object(nb::none()) : fromVariant(entry);
+             })
+        .def("children",
+             [](ScriptedDocument& d, nb::str folder) {
+                 QStringList names;
+                 for (const DataNode& n : dataChildren(*d.doc, datapath::canonical(toQString(folder))))
+                     if (const QString name = n.path.section(u'/', -1); !names.contains(name))
+                         names << name;
+                 return fromVariant(names);
              })
         .def("wipe",
              [](ScriptedDocument& d) {

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Writing documents as command scripts (.fsz), alone or in HDF5 (.fszh5).
+// Documents as command scripts, which Veusz' way of loading reads, and saving
+// them to files (as text: core/fszwriter.h). Commands are what is copied to
+// the clipboard and shown to the user.
 //
 // The order is that of Veusz' Document.saveToFile(): a header,
 // SetCompatLevel(), the data commands, then the widget tree as
 // Add/To/Set/SetToReference commands (Veusz Widget.getSaveText()).
+
+#include "core/fszwriter.h"
 
 #include <QString>
 #include <QStringList>
@@ -37,7 +41,6 @@ QString widgetSaveText(const Widget& widget, bool saveAll = false);
 // saved file, if given. With `LinkedData::Embedded`, the datasets read
 // from files are written as their values instead (Veusz returnCopy()),
 // so the text needs no file (plan §7.5: a plot copied to Word).
-enum class LinkedData { Linked, Embedded };
 QString dataSaveText(const Document& doc, const QString& saveDir = {},
                      LinkedData linked = LinkedData::Linked);
 
@@ -61,14 +64,14 @@ enum class SaveFormat { ByName, Text, Hdf5 };
 // Whether Feusz opens a file of this name but does not save it (.vsz, .vszh5)
 bool isVeuszFileName(const QString& filename);
 
-// Atomically save a script or an HDF5 document (.fszh5). Throws Error
+// Atomically save as text or as HDF5 (.fszh5). Throws Error
 // without replacing the original file on failure, and for a name of Veusz'
 // (isVeuszFileName()).
 void saveDocumentFile(const Document& doc, const QString& filename,
                       SaveFormat format = SaveFormat::ByName);
 
-// Complete document file text.
-QString documentSaveText(const Document& doc, const QString& saveDir = {},
-                         LinkedData linked = LinkedData::Linked);
+// The commands making all of the document
+QString documentCommandText(const Document& doc, const QString& saveDir = {},
+                            LinkedData linked = LinkedData::Linked);
 
 } // namespace feusz

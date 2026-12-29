@@ -61,6 +61,11 @@ struct DataNode {
 // What is in `folder` ("" the top), in order; those of `kind` "operation"
 // come once, not also as a folder
 std::vector<DataNode> dataChildren(const Document& doc, const QString& folder);
+// (doc.data of Python) What there is to know of the thing or folder `path`,
+// but for its values: "kind" ("folder", "operation", "value", "column", "grid",
+// "array" or "function"), "quantity", "unit", "rows", and what defines a value
+// or function. Empty: nothing has the path.
+QVariantMap dataEntry(const Document& doc, const QString& path);
 // Everything in `folder` and the folders in it, a folder before what is in it
 std::vector<DataNode> dataDescendants(const Document& doc, const QString& folder);
 // Whether there is a folder `path` (canonical), empty or not; the top is one

@@ -260,12 +260,12 @@ class Plugins(unittest.TestCase):
         doc.Save(self.path("a.fsz"))
         with open(self.path("a.fsz"), encoding="utf-8") as f:
             text = f.read()
-        self.assertIn("ImportFilePlugin('%s', 'run1.foo', background=False, channel=1, "
-                      "linked=True, prefix='r/', saved={'datasets': ['r/counts', "
-                      "'r/wavelength'], 'sha256': '" % name, text)
-        self.assertIn("'version': '1.0'})", text)
+        for part in ("'background': False,", "'channel': 1,", "'plugin': '%s'," % name,
+                     "'prefix': 'r/',", "'version': '1.0',", "origin='wavelength'"):
+            self.assertIn(part, text)
+        self.assertIn("'counts': Column([100, 81], error=[10, 9], origin='counts')", text)
 
-        # another file by now: read again only for a trusted document
+        # another file by now: read again when asked for, only for a trusted document
         with open(self.path("run1.foo"), "w") as f:
             f.write("300\n400 4 1\n401 9 2\n402 16 3\n")
         for ext in ("fsz", "fszh5"):
@@ -278,18 +278,17 @@ class Plugins(unittest.TestCase):
                     self.assertTrue(ext.endswith("h5"))
                     continue
             with self.subTest(ext):
-                with self.assertWarnsRegex(RuntimeWarning, "not trusted"):
-                    back = feusz.Document(saved)
-                self.assertEqual(list(back.GetData("r/counts")[0]), [100, 81])
-                with warnings.catch_warnings():
-                    warnings.simplefilter("error")
-                    back = feusz.Document(saved, trusted=True)
+                for trusted in (False, True):
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("error")
+                        back = feusz.Document(saved, trusted=trusted)
+                    self.assertEqual(list(back.GetData("r/counts")[0]), [100, 81])
+                back.ReloadData()
                 self.assertEqual(list(back.GetData("r/counts")[0]), [4, 9, 16])
 
         # what the program asks for itself is done in any document
         back = feusz.Document()
-        with self.assertWarns(RuntimeWarning):
-            back.Load(self.path("a.fsz"))
+        back.Load(self.path("a.fsz"))
         back.ImportFilePlugin(name, self.path("run1.foo"), channel=2)
         self.assertEqual(list(back.GetData("counts")[0]), [1, 2, 3])
 
@@ -315,34 +314,43 @@ class Plugins(unittest.TestCase):
         doc = feusz.Document()
         doc.ImportFilePlugin(ident + ":read", self.path("run1.foo"), linked=True)
         doc.Save(self.path("a.fsz"))
+
+        def reloaded():
+            """The saved document with its file read again, and what is told"""
+            back = feusz.Document(self.path("a.fsz"), trusted=True)
+            with warnings.catch_warnings(record=True) as told:
+                warnings.simplefilter("always")
+                try:
+                    back.ReloadData()
+                except RuntimeError as e:
+                    warnings.warn(str(e))
+            return back, "\n".join(str(w.message) for w in told)
+
         # the same version, changed: loaded anew, and told
         self.write(body % "'x': [10], 'y': [2], 'z': [3]", ident)
-        with self.assertWarnsRegex(RuntimeWarning, "has changed since"):
-            back = feusz.Document(self.path("a.fsz"), trusted=True)
+        back, told = reloaded()
+        self.assertRegex(told, "has changed since")
         self.assertEqual(sorted(back.GetDatasets()), ["x", "y", "z"])
         self.assertEqual(list(back.GetData("x")[0]), [10])
         # another version, which gives one no more: its last value stays
         self.write(body % "'x': [100]", ident, version="2.0")
-        with warnings.catch_warnings(record=True) as told:
-            warnings.simplefilter("always")
-            back = feusz.Document(self.path("a.fsz"), trusted=True)
-        told = "\n".join(str(w.message) for w in told)
-        self.assertRegex(told, "2.0, and the saved values by its version 1.0")
+        back, told = reloaded()
+        self.assertRegex(told, "2.0, and the values here by its version 1.0")
         self.assertRegex(told, "no longer gives y")
         self.assertEqual(list(back.GetData("x")[0]), [100])
         self.assertEqual(list(back.GetData("y")[0]), [2])
         back.Save(self.path("b.fsz"))
         with open(self.path("b.fsz"), encoding="utf-8") as f:
-            self.assertIn("'datasets': ['x', 'y']", f.read())
+            text = f.read()
+        self.assertIn("'version': '2.0'", text)
+        self.assertIn("'y': Column([2], origin='y')", text)
         # broken: the values saved, and why; mended, it works again
         self.write("def (", ident)
-        with self.assertWarnsRegex(RuntimeWarning, "SyntaxError: .*p.py, line 11"):
-            back = feusz.Document(self.path("a.fsz"), trusted=True)
+        back, told = reloaded()
+        self.assertRegex(told, "SyntaxError: .*p.py, line 11")
         self.assertEqual(list(back.GetData("x")[0]), [1])
         self.write(body % "'x': [7]", ident, version="1.0")
-        with self.assertWarns(RuntimeWarning):
-            back = feusz.Document(self.path("a.fsz"), trusted=True)
-        self.assertEqual(list(back.GetData("x")[0]), [7])
+        self.assertEqual(list(reloaded()[0].GetData("x")[0]), [7])
         # nothing was written beside the plugin
         self.assertNotIn("__pycache__", os.listdir(self.dir))
 
@@ -583,8 +591,7 @@ class Plugins(unittest.TestCase):
             with self.subTest(ext):
                 rewrite("300 0.5 other")
                 back, told = quietly(feusz.Document, saved)
-                self.assertRegex(told, "not trusted")
-                self.assertNotRegex(told, "does not have all")
+                self.assertEqual(told, "")
                 self.assertEqual(back.GetVariable("r/temperature"), 295.3)
                 self.assertEqual(back.GetVariable("r/name"), text)
                 with self.assertRaisesRegex(RuntimeError, "is read from"):
@@ -592,6 +599,8 @@ class Plugins(unittest.TestCase):
                 quietly(back.Save, self.path("w." + ext))  # (nothing is lost)
                 back, told = quietly(feusz.Document, self.path("w." + ext), trusted=True)
                 self.assertEqual(told, "")
+                self.assertEqual(back.GetVariable("r/temperature"), 295.3)
+                quietly(back.ReloadData)
                 self.assertEqual(back.GetVariable("r/temperature"), 300)
                 self.assertEqual(back.GetVariable("r/temperature", "text"), "300.00 \u00b1 0.50")
                 self.assertEqual(back.GetVariable("r/name")[:5], "other")
@@ -604,8 +613,8 @@ class Plugins(unittest.TestCase):
                 self.assertEqual(back.GetVariable("r/name")[:2], "x ")
         with open(self.path("v.fsz"), encoding="utf-8") as f:
             saved = f.read()
-        self.assertIn("'variables': ['r/day', 'r/name', 'r/temperature']", saved)
-        self.assertIn("SetVariable('r/temperature', '295.3', error='0.2'", saved)
+        self.assertIn("'temperature': Value(295.3, error=0.2, format='%.2f', origin='temperature')",
+                      saved)
 
         # renamed, both kinds; the names are kept when it is read again
         rewrite("300 0.5 other")
@@ -766,6 +775,7 @@ def change(y: fp.Data("Data")):
         with open(self.path("a.fsz"), encoding="utf-8") as f:
             text = f.read()
         self.assertIn("'version': '1.0'", text)
+        self.assertIn("'y': Column([2, 4])", text)
         # as it was: nothing to tell, trusted or not
         for trusted in (True, False):
             with warnings.catch_warnings():

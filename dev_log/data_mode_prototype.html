@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     A sketch of the Data mode proposed in dataset_labels.md, to be tried in a
+     browser. Not a part of Feusz: nothing here is its code. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feusz: sketch of the new Data mode</title>
+<style>
+:root { --win:#efefef; --base:#fff; --line:#c3c3c3; --soft:#dedede; --text:#1c1c1c; --dim:#5b5b5b;
+  --acc:#2b78a8; --accbg:#d6e2ea; --warn:#9a4b00; --warnbg:#fff1dc; }
+* { box-sizing:border-box; }
+html,body { height:100%; margin:0; }
+body { font:13px/1.35 "Segoe UI",system-ui,sans-serif; color:var(--text); background:var(--win);
+  display:flex; flex-direction:column; }
+button,input,select { font:inherit; color:inherit; }
+button { background:linear-gradient(#fdfdfd,#ececec); border:1px solid #b5b5b5; border-radius:3px; padding:3px 10px; cursor:pointer; }
+button:hover:not(:disabled) { border-color:var(--acc); }
+button:disabled { color:#9a9a9a; cursor:default; }
+button.link { background:none; border:0; padding:0; color:var(--acc); text-decoration:underline; }
+button.x { padding:0 6px; border-color:transparent; background:none; color:var(--dim); }
+input,select { background:var(--base); border:1px solid #b5b5b5; border-radius:3px; padding:2px 6px; }
+:focus-visible { outline:2px solid var(--acc); outline-offset:-1px; }
+.note { background:#fffbe3; border-bottom:1px solid #ddd3a0; padding:5px 12px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+.bar { display:flex; gap:6px; align-items:center; padding:6px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.bar .sep { width:1px; height:20px; background:var(--line); margin:0 4px; }
+.main { flex:1; min-height:0; display:grid; grid-template-columns:104px 236px minmax(380px,1fr) 372px; }
+.modes { padding:6px 4px; display:flex; flex-direction:column; gap:4px; border-right:1px solid var(--line); }
+.modes button { background:none; border:0; border-left:3px solid transparent; border-radius:0; padding:7px 2px; display:grid; gap:2px; justify-items:center; }
+.modes button b { font:600 19px/1.1 "Segoe UI",sans-serif; }
+.modes button[aria-current=true] { background:var(--accbg); border-left-color:var(--acc); color:#1d5f88; }
+.tree { display:flex; flex-direction:column; min-height:0; padding:6px; gap:6px; }
+.tree ul { list-style:none; margin:0; padding:0; background:var(--base); border:1px solid #b5b5b5; flex:1; overflow:auto; }
+.tree li { padding:3px 6px; display:flex; gap:6px; align-items:baseline; cursor:default; user-select:none; }
+.tree li:hover { background:#f2f6f9; }
+.tree li[aria-selected=true] { background:var(--acc); color:#fff; }
+.tree li small { margin-left:auto; color:var(--dim); white-space:nowrap; }
+.tree li[aria-selected=true] small { color:#fff; }
+.tree .ic { width:16px; text-align:center; flex:none; }
+.tree .btns { display:flex; gap:4px; flex-wrap:wrap; }
+.hint { color:var(--dim); margin:0; font-size:12px; }
+.page { overflow:auto; padding:10px 14px 30px; background:var(--base); border:1px solid #b5b5b5; margin:6px 0; }
+.page h2 { margin:0; font-size:18px; font-weight:600; display:inline; }
+.head { display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; padding-bottom:8px; border-bottom:1px solid var(--soft); }
+.head .from { color:var(--dim); }
+.page h3 { font-size:13px; margin:18px 0 5px; display:flex; gap:10px; align-items:baseline; }
+.page h3 .hint { font-weight:400; }
+table { border-collapse:collapse; }
+th,td { border:1px solid var(--soft); padding:0; text-align:left; font-weight:400; }
+th { background:#f5f5f5; padding:2px 7px; color:#333; white-space:nowrap; }
+td.ro { padding:2px 7px; background:#fafafa; white-space:nowrap; font-variant-numeric:tabular-nums; }
+td input { border:0; border-radius:0; width:100%; padding:2px 7px; background:transparent; font-variant-numeric:tabular-nums; }
+td input::placeholder { color:#8d8d8d; }
+td.on, th.on { box-shadow:inset 0 0 0 2px var(--acc); }
+td.miss { background:var(--warnbg); }
+td.miss input::placeholder { color:var(--warn); }
+.meta td { background:#f3f7fa; }
+.scroll { overflow-x:auto; }
+.side { display:flex; flex-direction:column; gap:8px; padding:6px 8px 12px; overflow:auto; }
+.card { background:var(--base); border:1px solid var(--line); padding:8px 10px; }
+.card h4 { margin:0 0 6px; font-size:12px; color:var(--dim); font-weight:600; }
+.card.drop { outline:2px dashed var(--acc); }
+.kv { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:center; }
+.kv > span:nth-child(odd) { color:var(--dim); }
+.curve { display:flex; gap:6px; align-items:center; margin-top:4px; }
+.curve i { width:10px; height:10px; border-radius:50%; flex:none; }
+code { font-family:Consolas,monospace; font-size:12px; background:#f1f1f1; padding:0 3px; }
+.err { color:#a31515; }
+svg text { font-family:"Times New Roman",serif; }
+dialog { border:1px solid #999; border-radius:5px; padding:16px 18px; max-width:430px; }
+dialog p { margin:0 0 10px; }
+dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+@media (max-width:1080px) { .main { grid-template-columns:84px 200px minmax(300px,1fr); overflow:auto; } .side { grid-column:2 / -1; } }
+</style>
+</head>
+<body>
+<div class="note"><strong>A sketch, not Feusz.</strong>
+  <label>Start with <select id="scene">
+    <option value="runs">Several measurements</option>
+    <option value="one">A single table</option>
+    <option value="empty">Nothing yet</option></select></label>
+  <span id="msg" role="status"></span></div>
+<div class="bar" id="bar"></div>
+<div class="main">
+  <nav class="modes" id="modes" aria-label="Modes"></nav>
+  <section class="tree" id="tree" aria-label="Folders"></section>
+  <main class="page" id="page"></main>
+  <aside class="side" id="side" aria-label="Figure and details"></aside>
+</div>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+// ---------------------------------------------------------------- document
+// parts: path -> {t:'v', kind, v, e} (variable) or {t:'d', v:[texts]} (dataset).
+// The quantity and unit of "run1/y" are the variables "run1/y/quantity" and
+// "run1/y/unit", as in the proposal.
+let S, ui, undo = [], redo = [];
+const $ = id => document.getElementById(id);
+const COLORS = ['#0072b2', '#d55e00', '#009e73', '#9b4f96', '#a67c00', '#444444', '#56a0d3', '#c2185b'];
+const dir = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+const leaf = p => p.slice(p.lastIndexOf('/') + 1);
+const join = (f, n) => f ? f + '/' + n : n;
+const text = (v) => ({t: 'v', kind: 'text', v});
+const num = (v, e = '') => ({t: 'v', kind: 'number', v: String(v), e: String(e)});
+const byName = (a, b) => a.localeCompare(b, 'en', {numeric: true});
+
+function scene(which) {
+  S = {parts: {}, folders: [], files: {}, curves: [], keyText: '%{{ sample }}%', xt: '%{{ AXISTITLE() }}%',
+       yt: '%{{ AXISTITLE() }}%', unitStyle: '()', fit: {pattern: '', unit: 's^{-1}'}, collect: null};
+  const P = S.parts;
+  if (which === 'runs') {
+    P.R = num(8.314); P['R/unit'] = text('J mol^{-1} K^{-1}');
+    [[298.15, 'Sample A', .10], [308.15, 'Sample A', .17], [318.15, 'Sample B', .30], [328.15, 'Sample B', .47], [338.15, 'Sample C', .75]]
+      .forEach(([T, s, k], i) => addRun('run' + (i + 1), T, s, k, i === 3));
+    S.fit.pattern = 'run*';
+    P['calib/conc'] = {t: 'd', v: ['0', '1', '2', '4']}; P['calib/conc/unit'] = text('mM');
+    P['calib/signal'] = {t: 'd', v: ['0.01', '0.26', '0.49', '1.02']}; P['calib/note'] = text('made by hand');
+    S.curves = ['run1', 'run3', 'run5'].map(f => ({folder: f, x: 'time', y: 'absorbance'}));
+  } else if (which === 'one') {
+    P.time = {t: 'd', v: ['0', '1', '2', '3', '4', '5']}; P.voltage = {t: 'd', v: ['0.1', '0.9', '2.1', '2.9', '4.2', '4.9']};
+    P['time/unit'] = text('s'); P['voltage/unit'] = text('mV'); S.files[''] = 'table.csv';
+    S.curves = [{folder: '', x: 'time', y: 'voltage'}]; S.keyText = '';
+  }
+  undo = []; redo = [];
+  ui = {mode: 'data', sel: [which === 'runs' ? 'run1' : ''], item: null, foldCond: which !== 'runs', drag: null};
+}
+function addRun(f, T, sample, k, noT) {
+  const P = S.parts, n = [3, -5, 4, -2, 5, -4, 2, -3, 1];
+  P[f + '/sample'] = text(sample);
+  P[f + '/T'] = num(noT ? '' : T, noT ? '' : 0.5); P[f + '/T/unit'] = text('K');
+  P[f + '/time'] = {t: 'd', v: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(String)};
+  P[f + '/time/quantity'] = text('Time'); P[f + '/time/unit'] = text('s');
+  P[f + '/absorbance'] = {t: 'd', v: n.map((d, i) => (Math.exp(-k * i) * (1 + d / 250)).toFixed(4))};
+  P[f + '/absorbance/quantity'] = text('Absorbance'); P[f + '/absorbance/unit'] = text('a.u.');
+  S.files[f] = f + '.csv';
+}
+const has = p => Object.hasOwn(S.parts, p);
+const isMeta = p => (leaf(p) === 'unit' || leaf(p) === 'quantity') && has(dir(p));
+const meta = (p, w) => has(p + '/' + w) ? S.parts[p + '/' + w].v : '';
+const inFolder = (f, t) => Object.keys(S.parts).filter(p => dir(p) === f && S.parts[p].t === t && !isMeta(p));
+function folders() {
+  const out = new Set(S.folders);
+  for (const p in S.parts) { if (isMeta(p)) continue; for (let d = dir(p); d; d = dir(d)) out.add(d); }
+  if (S.collect) out.add('summary');
+  return [...out].sort(byName);
+}
+const glob = (pat, f) => pat.split(',').some(p => p.trim() &&
+  new RegExp('^' + p.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '$').test(f));
+
+// ----------------------------------------------------------------- results
+function fitOf(f) { // ln y = ln A - k t: enough for a sketch
+  if (!f || !glob(S.fit.pattern, f)) return null;
+  const x = S.parts[f + '/time'], y = S.parts[f + '/absorbance'];
+  if (x?.t !== 'd' || y?.t !== 'd') return {error: 'needs the columns time and absorbance'};
+  const pts = x.v.map((a, i) => [parseFloat(a), parseFloat(y.v[i])]).filter(([a, b]) => isFinite(a) && b > 0).map(([a, b]) => [a, Math.log(b)]);
+  const n = pts.length; if (n < 3) return {error: 'too few points'};
+  const mx = pts.reduce((s, p) => s + p[0], 0) / n, my = pts.reduce((s, p) => s + p[1], 0) / n;
+  const sxx = pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0); if (!sxx) return {error: 'all times are the same'};
+  const b = pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx, a = my - b * mx;
+  const s2 = pts.reduce((s, p) => s + (p[1] - a - b * p[0]) ** 2, 0) / (n - 2);
+  return {k: {v: -b, e: Math.sqrt(s2 / sxx)}, A: {v: Math.exp(a), e: Math.exp(a) * Math.sqrt(s2 * (1 / n + mx * mx / sxx))}};
+}
+function collected() {
+  if (!S.collect) return null;
+  const rows = folders().filter(f => f !== 'summary' && glob(S.collect.pattern, f));
+  return {rows, cols: S.collect.cols.map(c => ({name: c.replace('/', '_'), from: c, vals: rows.map(f => lookup(c, f))}))};
+}
+
+// ------------------------------------------------------------- expressions
+// a name in a folder: there first, then at the top level
+function lookup(name, folder, depth = 0) {
+  if (depth > 20) return {error: 'depends on itself'};
+  const path = name.replaceAll('`', '').replaceAll('.', '/');
+  for (const f of folder ? [folder, ''] : ['']) {
+    const p = join(f, path);
+    if (has(p) && S.parts[p].t === 'v') return value(p, depth);
+    const m = p.match(/^(.*)\/fit\/(k|A)$/), r = m && fitOf(m[1]);
+    if (r && !r.error) return r[m[2]];
+  }
+  return {error: `no “${name}”`};
+}
+function value(p, depth = 0) {
+  const x = S.parts[p];
+  if (x.kind === 'text') return {text: expand(x.v, dir(p), depth + 1)};
+  if (x.v.trim() === '') return {error: 'no value'};
+  const r = evaluate(x.v, dir(p), depth + 1);
+  if (!r.error && x.e.trim()) { const e = evaluate(x.e, dir(p), depth + 1); if (e.error) return e; r.e = Math.abs(e.v); }
+  return r;
+}
+const FUN = ['sqrt', 'exp', 'log', 'log10', 'sin', 'cos', 'tan', 'abs'];
+function evaluate(expr, folder, depth = 0) {
+  const names = [], vals = [];
+  let bad = null;
+  const code = expr.replace(/\d+\.?\d*(?:[eE][+-]?\d+)?|`[^`]+`|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/g, m => {
+    if (/^\d/.test(m)) return m;
+    if (FUN.includes(m)) return 'Math.' + m;
+    let i = names.indexOf(m);
+    if (i < 0) {
+      const r = lookup(m, folder, depth);
+      if (r.error) bad ??= r.error; else if (r.text !== undefined) bad ??= `“${m}” is a text`;
+      names.push(m); vals.push(r); i = names.length - 1;
+    }
+    return `a[${i}]`;
+  });
+  if (bad) return {error: bad};
+  if (!/^(?:Math\.\w+|a\[\d+\]|\d+\.?\d*(?:[eE][+-]?\d+)?|[\s+\-*/().,])*$/.test(code)) return {error: 'not an expression'};
+  try {
+    const fn = new Function('a', 'return (' + code + ')'), a = vals.map(x => x.v), v = fn(a);
+    if (typeof v !== 'number' || !isFinite(v)) return {error: 'no number'};
+    let s = 0;
+    vals.forEach((x, i) => { if (x.e) { const b = a.slice(); b[i] += x.e; s += (fn(b) - v) ** 2; } });
+    return {v, e: s ? Math.sqrt(s) : undefined};
+  } catch { return {error: 'not an expression'}; }
+}
+function fmt(r) {
+  if (r.error) return '—';
+  if (r.text !== undefined) return r.text;
+  if (!r.e) return String(+r.v.toPrecision(6));
+  let d = -Math.floor(Math.log10(r.e)); if (r.e * 10 ** d < 2) d++;
+  d = Math.max(0, Math.min(12, d));
+  return r.v.toFixed(d) + ' ± ' + r.e.toFixed(d);
+}
+const expand = (t, folder, depth = 0, special = {}) => t.replace(/%\{\{\s*(.*?)\s*\}\}%/g, (_, e) => {
+  if (e in special) return special[e]();
+  const r = /^[`A-Za-z_][\w.`/ -]*$/.test(e) && !/ [-/] /.test(e) ? lookup(e, folder, depth) : evaluate(e, folder, depth);
+  return r.error ? `*${r.error}*` : fmt(r);
+});
+const withUnit = (q, u) => !u ? q : S.unitStyle === '()' ? `${q} (${u})` : S.unitStyle === '/' ? `${q} / ${u}` : `${q} [${u}]`;
+function axisTitle(list) { // [[quantity, unit], …] of what is on the axis
+  const seen = [...new Map(list.map(x => [x.join('\n'), x])).values()];
+  const units = new Set(seen.map(x => x[1]));
+  return units.size === 1 ? withUnit(seen.map(x => x[0]).join(', '), seen[0][1]) : seen.map(x => withUnit(...x)).join(', ');
+}
+
+// ----------------------------------------------------------------- changes
+let down = false, pending = false;
+addEventListener('pointerdown', () => { down = true; }, true);
+for (const n of ['pointerup', 'pointercancel', 'dragend'])
+  addEventListener(n, () => setTimeout(() => { down = false; if (pending) render(); }, 0), true);
+function change(what, fn) {
+  const was = JSON.stringify(S);
+  const said = fn();
+  if (JSON.stringify(S) !== was) { undo.push([what, was]); redo = []; }
+  say(said || '');
+  later();
+}
+function later() { pending = true; setTimeout(() => { if (!down && pending) render(); }, 0); }
+function say(t) { $('msg').textContent = t; }
+function step(from, to) {
+  const x = from.pop(); if (!x) return;
+  to.push([x[0], JSON.stringify(S)]); S = JSON.parse(x[1]);
+  ui.sel = ui.sel.filter(f => !f || folders().includes(f)); if (!ui.sel.length) ui.sel = [''];
+  ui.item = null; say(''); render();
+}
+const okName = (n, inside) => !n.trim() ? 'Give a name.' : /[/`]/.test(n) ? '“/” and “`” cannot be in a name.'
+  : has(join(inside, n)) || folders().includes(join(inside, n)) ? `“${join(inside, n)}” exists already.` : '';
+const ident = n => /^[A-Za-z_]\w*$/.test(n);
+function written(p) { return p.split('/').every(ident) ? p.replaceAll('/', '.') : '`' + p + '`'; }
+function move(from, to) { // everything below, and all that names it
+  const go = p => p === from ? to : p.startsWith(from + '/') ? to + p.slice(from.length) : p;
+  let refs = 0;
+  const texts = t => t.replace(/`[^`]+`|(?<![\w.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/g, m => {
+    const p = m.replaceAll('`', '').replaceAll('.', '/');
+    if (go(p) === p) return m;
+    refs++; return written(go(p));
+  });
+  const parts = {};
+  for (const p in S.parts) {
+    const x = S.parts[p];
+    if (x.t === 'v') { if (x.kind === 'number') { x.v = texts(x.v); x.e = texts(x.e); } else x.v = x.v.replace(/%\{\{.*?\}\}%/g, texts); }
+    parts[go(p)] = x;
+  }
+  S.parts = parts; S.folders = S.folders.map(go);
+  S.files = Object.fromEntries(Object.entries(S.files).map(([f, n]) => [go(f), n]));
+  for (const c of S.curves) { if (go(c.folder) !== c.folder) refs++; c.folder = go(c.folder); }
+  S.keyText = S.keyText.replace(/%\{\{.*?\}\}%/g, texts);
+  for (const op of [S.fit, S.collect]) if (op && glob(op.pattern, from) && !glob(op.pattern, to)) { op.pattern += ', ' + to; refs++; }
+  return refs;
+}
+function renameFolder(f) {
+  if (!f || f === 'summary') return;
+  ask('Rename folder', `New name of “${f}”. Its datasets, variables and results go with it, and all that uses them follows.`, leaf(f), n => {
+    if (n === leaf(f)) return ''; const why = okName(n, dir(f)); if (why) return why;
+    const to = join(dir(f), n);
+    change('rename folder', () => { const r = move(f, to); ui.sel = [to]; ui.item = null; return `${f} is now ${to}. ${r} use(s) of it followed.`; });
+    return '';
+  });
+}
+function copyFolder(f) {
+  let n = 2; while (folders().includes(f + '_' + n)) n++;
+  const to = f + '_' + n;
+  change('duplicate folder', () => {
+    for (const p of Object.keys(S.parts)) if (p.startsWith(f + '/')) S.parts[to + p.slice(f.length)] = structuredClone(S.parts[p]);
+    S.folders.push(to); ui.sel = [to]; ui.item = null; return `${to} has everything ${f} has, without the link to a file.`;
+  });
+}
+function deleteFolders(list) {
+  const inside = p => list.some(f => p === f || p.startsWith(f + '/'));
+  change('delete', () => {
+    if (list.includes('summary')) S.collect = null;
+    for (const p of Object.keys(S.parts)) if (inside(p)) delete S.parts[p];
+    S.folders = S.folders.filter(f => !inside(f)); for (const f in S.files) if (f && inside(f)) delete S.files[f];
+    const n = S.curves.length; S.curves = S.curves.filter(c => !c.folder || !inside(c.folder));
+    ui.sel = ['']; ui.item = null;
+    return `Deleted ${list.join(', ')} with all inside` + (n > S.curves.length ? `, and ${n - S.curves.length} curve(s) of it.` : '.');
+  });
+}
+function ask(title, about, start, done) {
+  const d = $('dlg'), box = h('input', {value: start, 'aria-label': title, style: 'width:100%'}), why = h('p', {class: 'err'});
+  const ok = e => { e.preventDefault(); const w = done(box.value.trim()); why.textContent = w; if (!w) d.close(); };
+  d.replaceChildren(h('form', {onsubmit: ok}, h('p', {}, h('strong', {}, title)), h('p', {}, about), box, why,
+    h('div', {class: 'row'}, h('button', {type: 'button', onclick: () => d.close()}, 'Cancel'), h('button', {}, 'OK'))));
+  d.showModal(); box.select();
+}
+function addCurve(f) {
+  if (f === 'summary') return say('The columns of summary are in the second graph.');
+  const cols = inFolder(f, 'd'), like = S.curves.find(c => cols.includes(join(f, c.x)) && cols.includes(join(f, c.y)));
+  const [x, y] = like ? [like.x, like.y] : cols.map(leaf);
+  if (!y) return say(`${f || 'The top level'} has not two columns to plot.`);
+  change('add plot', () => { S.curves.push({folder: f, x, y}); return `Added ${join(f, y)} against ${x}.`; });
+}
+function collect(list) {
+  change('collect', () => {
+    const run = list.every(f => glob('run*', f)) && folders().filter(f => glob('run*', f)).length === list.length;
+    const cols = [...new Set(list.flatMap(f => [...inFolder(f, 'v').map(leaf), ...(fitOf(f)?.k ? ['fit/k'] : [])]))];
+    S.collect = {pattern: run ? 'run*' : list.join(', '), cols}; ui.sel = ['summary']; ui.item = null;
+    return 'summary has a row for each folder of ' + S.collect.pattern + (run ? '. A new run adds one.' : '.');
+  });
+}
+
+// --------------------------------------------------------------- the window
+function h(tag, at = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(at)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'value') e.value = v; else if (k === 'checked') e.checked = v;
+    else if (k.startsWith('aria-') && v != null) e.setAttribute(k, String(v));
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
+}
+function field(fid, val, set, at = {}) {
+  return h('input', {'data-fid': fid, value: val, onchange: e => set(e.target.value), onkeydown: e => {
+    if (e.key === 'Enter') { const m = fid.match(/^(c:.*:)(\d+)$/); const to = m && document.querySelector(`[data-fid="${CSS.escape(m[1] + (+m[2] + 1))}"]`); to ? to.focus() : e.target.blur(); }
+    if (e.key === 'Escape') { e.target.value = val; e.target.blur(); }
+  }, ...at});
+}
+function render() {
+  pending = false;
+  const at = document.activeElement?.dataset?.fid, y = $('page').scrollTop;
+  bar(); modes(); tree();
+  $('page').replaceChildren(...({data: dataPage, functions: functionsPage, analysis: analysisPage, plot: plotPage, colors: () => [h('p', {class: 'hint'}, 'The Colors mode stays as it is. It is not part of this sketch.')]})[ui.mode]());
+  side(); $('page').scrollTop = y;
+  if (at) document.querySelector(`[data-fid="${CSS.escape(at)}"]`)?.focus({preventScroll: true});
+}
+function bar() {
+  const u = undo.at(-1), r = redo.at(-1);
+  $('bar').replaceChildren(
+    h('button', {disabled: !u, onclick: () => step(undo, redo)}, 'Undo' + (u ? ' ' + u[0] : '')),
+    h('button', {disabled: !r, onclick: () => step(redo, undo)}, 'Redo'), h('span', {class: 'sep'}),
+    h('button', {onclick: importRun}, 'Import file…'),
+    h('button', {onclick: () => ask('New folder', 'For data entered by hand.', '', n => { const why = okName(n, ''); if (why) return why; change('new folder', () => { S.folders.push(n); ui.sel = [n]; ui.item = null; ui.mode = 'data'; }); return ''; })}, 'New folder…'),
+    h('span', {class: 'sep'}),
+    h('label', {}, 'Units on axes ', h('select', {onchange: e => change('style of units', () => { S.unitStyle = e.target.value; })},
+      ...[['()', 'Time (s)'], ['/', 'Time / s'], ['[]', 'Time [s]']].map(([v, t]) => h('option', {value: v, selected: S.unitStyle === v}, t)))));
+}
+function importRun() {
+  let n = 1; while (folders().includes('run' + n)) n++;
+  ask('Import file', `Pretend that run${n}.csv is read. The folder is named after the file; the file gives the units, not the temperature. An empty name puts the columns at the top level.`, 'run' + n, name => {
+    if (name) { const why = okName(name, ''); if (why) return why; } else if (has('time') || has('absorbance')) return 'The top level has such columns already.';
+    change('import', () => {
+      const f = name || 'top level'; addRun(f, 0, '', .1 + .13 * n, true);
+      delete S.parts[f + '/sample']; delete S.parts[f + '/T']; delete S.parts[f + '/T/unit'];
+      if (!name) { for (const p of Object.keys(S.parts)) if (p.startsWith(f + '/')) { S.parts[p.slice(f.length + 1)] = S.parts[p]; delete S.parts[p]; } delete S.files[f]; }
+      S.files[name] = `run${n}.csv`; ui.sel = [name]; ui.item = null; ui.mode = 'data';
+      return `Read run${n}.csv into ${f}.`;
+    });
+    return '';
+  });
+}
+function modes() {
+  const m = [['plot', '⌇', 'Plot'], ['data', '▦', 'Data'], ['functions', 'ƒ', 'Functions'], ['analysis', 'Σ', 'Analysis'], ['colors', '◐', 'Colors']];
+  $('modes').replaceChildren(...m.map(([id, ic, t]) => h('button', {'aria-current': ui.mode === id, onclick: () => { ui.mode = id; render(); }}, h('b', {'aria-hidden': 'true'}, ic), t)));
+}
+function pick(f, e) {
+  const all = ['', ...folders()];
+  if (e?.ctrlKey || e?.metaKey) { ui.sel = ui.sel.includes(f) ? ui.sel.filter(x => x !== f) : [...ui.sel, f]; if (!ui.sel.length) ui.sel = [f]; }
+  else if (e?.shiftKey) { const a = all.indexOf(ui.sel[0]), b = all.indexOf(f); ui.sel = a <= b ? all.slice(a, b + 1) : all.slice(b, a + 1).reverse(); }
+  else ui.sel = [f];
+  if (ui.sel.length > 1) ui.sel = ui.sel.filter(x => x !== '');
+  ui.item = null; ui.mode = 'data'; render();
+}
+function tree() {
+  const all = folders(), sibs = all.filter(f => /^run/.test(f)), one = ui.sel.length === 1 ? ui.sel[0] : null;
+  const row = (f, name, ic, small, tip) => h('li', {role: 'option', tabindex: 0, 'data-fid': 'f:' + f, 'aria-selected': ui.sel.includes(f) && ui.mode === 'data', title: tip,
+      style: `padding-left:${6 + 14 * (f ? f.split('/').length - 1 : 0)}px`, draggable: !!f, onclick: e => pick(f, e), ondblclick: () => renameFolder(f),
+      ondragstart: e => { ui.drag = f; e.dataTransfer.setData('text/plain', f); e.dataTransfer.effectAllowed = 'copy'; },
+      onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(f, e); } if (e.key === 'F2') renameFolder(f);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? e.currentTarget.nextSibling : e.currentTarget.previousSibling)?.focus(); } }},
+    h('span', {class: 'ic', 'aria-hidden': 'true'}, ic), name, h('small', {}, small));
+  const real = ui.sel.filter(f => f);
+  $('tree').replaceChildren(
+    h('div', {class: 'btns'},
+      h('button', {disabled: !one || one === 'summary', onclick: () => renameFolder(one)}, 'Rename'),
+      h('button', {disabled: !one || one === 'summary', onclick: () => copyFolder(one)}, 'Duplicate'),
+      h('button', {disabled: !real.length, onclick: () => deleteFolders(real)}, 'Delete')),
+    h('ul', {role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Folders'},
+      row('', 'Document', '⌂', counts(''), 'What belongs to no folder'),
+      ...all.map(f => row(f, leaf(f), f === 'summary' ? 'Σ' : S.files[f] ? '⎘' : '▭', f === 'summary' ? 'collected' : counts(f), S.files[f] ? 'From ' + S.files[f] : f === 'summary' ? 'Made by an operation' : 'Made by hand'))),
+    h('button', {disabled: sibs.length < 2, onclick: () => { ui.sel = sibs; ui.item = null; ui.mode = 'data'; render(); }}, 'Compare all runs'),
+    h('p', {class: 'hint'}, 'Ctrl or Shift and click: several folders, to compare. Double-click or F2: rename. Drag a folder to the graph to plot it.'));
+}
+const counts = f => { const v = inFolder(f, 'v').length, d = inFolder(f, 'd').length; return `${d} col, ${v} val`; };
+const sel = p => ui.item === p;
+const pickItem = p => () => { if (ui.item !== p) { ui.item = p; later(); } };
+
+function setPart(p, key, v) {
+  if (has(p) && S.parts[p][key] === v) return;
+  change('change ' + leaf(p), () => { S.parts[p][key] = v; });
+}
+function setMeta(p, w, v) {
+  if (meta(p, w) === v) return;
+  change(`change ${w}`, () => { if (v.trim()) S.parts[p + '/' + w] = text(v); else delete S.parts[p + '/' + w]; });
+}
+function dataPage() {
+  if (ui.sel.length > 1) return comparePage(ui.sel);
+  const f = ui.sel[0];
+  if (f === 'summary') return summaryPage();
+  const vars = inFolder(f, 'v'), cols = inFolder(f, 'd'), fit = fitOf(f), subs = folders().filter(x => dir(x) === f && x !== 'summary');
+  const out = [h('div', {class: 'head'}, h('h2', {}, f || 'Document'),
+    h('span', {class: 'from'}, S.files[f] ? 'From ' + S.files[f] : f ? 'Made by hand' : 'What belongs to no folder. Its values can be used everywhere.'),
+    S.files[f] && h('button', {onclick: () => say(`Pretend that ${S.files[f]} was read again. Values, units and conditions typed here stay.`)}, 'Reload'),
+    h('button', {disabled: cols.length < 2, onclick: () => addCurve(f)}, 'Add to graph'))];
+  const showCond = f || vars.length || !ui.foldCond;
+  out.push(h('h3', {}, f ? 'Conditions' : 'Values', h('span', {class: 'hint'}, f ? 'One value each: what holds for the whole folder' : 'Constants shared by the whole document')));
+  if (showCond) out.push(condTable(f, vars));
+  else out.push(h('button', {onclick: () => { ui.foldCond = false; render(); }}, 'Add a value…'));
+  out.push(h('h3', {}, 'Columns'), colTable(f, cols));
+  if (fit) out.push(h('h3', {}, 'Results', h('span', {class: 'hint'}, 'Made by the operation fit, not edited here')),
+    fit.error ? h('p', {class: 'err'}, 'fit: ' + fit.error) : h('table', {}, h('tbody', {}, ...['k', 'A'].map(n => {
+      const p = join(f, 'fit/' + n);
+      return h('tr', {}, h('th', {class: sel(p) && 'on'}, h('button', {class: 'link', onclick: pickItem(p)}, 'fit/' + n)), h('td', {class: 'ro'}, fmt(fit[n])), h('td', {class: 'ro'}, unitText(n === 'k' ? S.fit.unit : '')));
+    }))), h('p', {}, h('button', {class: 'link', onclick: () => { ui.mode = 'analysis'; render(); }}, 'Open fit in Analysis')));
+  if (f && subs.length) out.push(h('h3', {}, 'Folders inside'), h('p', {}, ...subs.flatMap(x => [h('button', {class: 'link', onclick: () => pick(x)}, leaf(x)), '  '])));
+  return out;
+}
+function condTable(f, vars) {
+  const add = n => { if (!n.trim()) return; const why = okName(n.trim(), f) || (ident(n.trim()) ? '' : 'Letters, digits and “_”, starting with a letter: expressions use this name.');
+    if (why) { say(why); return later(); } change('add value', () => { S.parts[join(f, n.trim())] = num('', ''); ui.item = join(f, n.trim()); }); };
+  return h('table', {}, h('thead', {}, h('tr', {}, ...['Name', 'Value', 'Error', 'Unit', 'Shown as', ''].map(t => h('th', {}, t)))), h('tbody', {},
+    ...vars.map(p => { const x = S.parts[p], r = value(p);
+      return h('tr', {}, h('th', {class: sel(p) && 'on'}, h('button', {class: 'link', onclick: pickItem(p)}, leaf(p))),
+        h('td', {style: 'width:190px'}, field('v:' + p, x.v, v => change('change ' + leaf(p), () => { x.v = v; x.kind = guess(p, v, x.kind); }), {onfocus: pickItem(p), 'aria-label': leaf(p) + ' value', placeholder: 'value, text or expression'})),
+        h('td', {style: 'width:70px'}, x.kind === 'number' ? field('e:' + p, x.e, v => setPart(p, 'e', v), {onfocus: pickItem(p), 'aria-label': leaf(p) + ' error'}) : ''),
+        h('td', {style: 'width:90px'}, x.kind === 'number' ? field('u:' + p, meta(p, 'unit'), v => setMeta(p, 'unit', v), {onfocus: pickItem(p), 'aria-label': leaf(p) + ' unit'}) : ''),
+        h('td', {class: 'ro' + (r.error ? ' err' : '')}, r.error || fmt(r) + (x.kind === 'number' && meta(p, 'unit') ? ' ' + unitText(meta(p, 'unit')) : '')),
+        h('td', {}, h('button', {class: 'x', 'aria-label': 'Delete ' + leaf(p), onclick: () => change('delete ' + leaf(p), () => { for (const q of Object.keys(S.parts)) if (q === p || q.startsWith(p + '/')) delete S.parts[q]; ui.item = null; })}, '×'))); }),
+    h('tr', {}, h('td', {colspan: 6}, field('new:' + f, '', add, {placeholder: 'Add: type a name, such as pressure', 'aria-label': 'Name of a new value'})))));
+}
+// a number or an expression that works is a number; anything else a text
+function guess(p, v, was) {
+  if (!v.trim()) return was;
+  if (isFinite(Number(v))) return 'number';
+  return evaluate(v, dir(p)).error ? 'text' : 'number';
+}
+function colTable(f, cols) {
+  const rows = Math.max(3, ...cols.map(c => S.parts[c].v.length)) + 1;
+  const add = n => { n = n.trim(); if (!n) return; const why = okName(n, f); if (why) { say(why); return later(); } change('add column', () => { S.parts[join(f, n)] = {t: 'd', v: []}; ui.item = join(f, n); }); };
+  const mrow = (w, ph) => h('tr', {class: 'meta'}, h('th', {}, w), ...cols.map(c => h('td', {}, field(`m:${w}:${c}`, meta(c, w), v => setMeta(c, w, v), {onfocus: pickItem(c), placeholder: ph(c), 'aria-label': `${w} of ${leaf(c)}`}))), h('td', {}));
+  return h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), ...cols.map(c => h('th', {class: sel(c) && 'on', style: 'min-width:112px'}, h('button', {class: 'link', onclick: pickItem(c)}, leaf(c)))),
+      h('td', {style: 'min-width:130px'}, field('newcol:' + f, '', add, {placeholder: 'Add a column', 'aria-label': 'Name of a new column'})))), h('tbody', {},
+    mrow('quantity', leaf), mrow('unit', () => ''),
+    ...Array.from({length: rows}, (_, i) => h('tr', {}, h('th', {}, String(i + 1)), ...cols.map(c => h('td', {}, field(`c:${c}:${i}`, S.parts[c].v[i] ?? '', v => { if ((S.parts[c].v[i] ?? '') === v) return;
+      change('change ' + leaf(c), () => { const a = S.parts[c].v; while (a.length < i) a.push(''); a[i] = v; while (a.length && a.at(-1) === '') a.pop(); }); }, {onfocus: pickItem(c), 'aria-label': `${leaf(c)}, row ${i + 1}`}))), h('td', {}))))));
+}
+function comparePage(list) {
+  const fs = list.filter(f => f !== 'summary').sort(byName), names = [...new Set(fs.flatMap(f => inFolder(f, 'v').map(leaf)))], anyFit = fs.some(f => fitOf(f));
+  const unit = n => [...new Set(fs.map(f => meta(join(f, n), 'unit')).filter(Boolean))].map(unitText).join(', ');
+  const missing = fs.reduce((s, f) => s + names.filter(n => !has(join(f, n)) || !S.parts[join(f, n)].v.trim()).length, 0);
+  return [h('div', {class: 'head'}, h('h2', {}, `${fs.length} folders`), h('span', {class: 'from'}, missing ? `${missing} value(s) missing` : 'Every folder has every value'),
+      h('button', {onclick: () => change('add plots', () => { let n = 0; for (const f of fs) if (has(f + '/time') && has(f + '/absorbance') && !S.curves.some(c => c.folder === f)) { S.curves.push({folder: f, x: 'time', y: 'absorbance'}); n++; } return `${n} curve(s) added.`; })}, 'Add to graph'),
+      h('button', {onclick: () => collect(fs)}, 'Collect into columns')),
+    h('h3', {}, 'Conditions and results', h('span', {class: 'hint'}, 'Type here to fill in or change; Enter goes down')),
+    h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Folder'), ...names.map(n => h('th', {}, n + (unit(n) ? ` (${unit(n)})` : ''))), anyFit && h('th', {}, `fit/k (${unitText(S.fit.unit)})`),
+        h('td', {style: 'min-width:130px'}, field('newcmp', '', n => { n = n.trim(); if (!n) return; if (!ident(n)) { say('Letters, digits and “_”, starting with a letter: expressions use this name.'); return later(); }
+          change('add value', () => { for (const f of fs) if (!has(join(f, n))) S.parts[join(f, n)] = num('', ''); }); }, {placeholder: 'Add to all', 'aria-label': 'Name of a new value for all'})))),
+      h('tbody', {}, ...fs.map((f, i) => { const r = fitOf(f); return h('tr', {}, h('th', {}, h('button', {class: 'link', onclick: () => pick(f)}, f)),
+        ...names.map(n => { const p = join(f, n), x = S.parts[p]; return h('td', {class: !x?.v.trim() && 'miss', style: 'min-width:110px'}, field(`c:cmp.${n}:${i}`, x?.v ?? '', v => { if ((x?.v ?? '') === v) return;
+          change('change ' + n, () => { const q = S.parts[p] ??= num('', ''); q.v = v; q.kind = guess(p, v, q.kind); if (n !== 'unit' && q.kind === 'number' && !has(p + '/unit')) { const u = fs.map(g => meta(join(g, n), 'unit')).find(Boolean); if (u) S.parts[p + '/unit'] = text(u); } }); }, {onfocus: x && pickItem(p), placeholder: 'missing', 'aria-label': `${n} of ${f}`})); }),
+        anyFit && h('td', {class: 'ro' + (r?.k ? '' : ' miss')}, r?.k ? fmt(r.k) : r?.error || 'not fitted')); })))),
+    h('p', {class: 'hint'}, 'Collect gives datasets with a row for each folder, to plot one condition against a result.')];
+}
+function summaryPage() {
+  const c = collected();
+  return [h('div', {class: 'head'}, h('h2', {}, 'summary'), h('span', {class: 'from'}, `Collected from ${S.collect.pattern}`), h('button', {onclick: () => { ui.mode = 'analysis'; render(); }}, 'Open in Analysis')),
+    h('h3', {}, 'Columns', h('span', {class: 'hint'}, 'Made by the operation collect; they follow the folders')),
+    h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), ...c.cols.map(x => h('th', {}, x.name + (colUnit(x.from, c.rows) ? ` (${unitText(colUnit(x.from, c.rows))})` : ''))))),
+      h('tbody', {}, ...c.rows.map((f, i) => h('tr', {}, h('th', {}, h('button', {class: 'link', onclick: () => pick(f)}, f)), ...c.cols.map(x => h('td', {class: 'ro' + (x.vals[i].error ? ' miss' : '')}, x.vals[i].error ? 'missing' : fmt(x.vals[i])))))))),
+    h('p', {class: 'hint'}, 'A folder with a value missing keeps its row, and its point is not drawn.')];
+}
+const colUnit = (from, rows) => from === 'fit/k' ? S.fit.unit : rows.map(f => meta(join(f, from), 'unit')).find(Boolean) || '';
+function functionsPage() {
+  return [h('div', {class: 'head'}, h('h2', {}, 'Functions'), h('span', {class: 'from'}, 'Stays as it is: rules that belong to no measurement')),
+    h('p', {}, h('code', {}, 'decay(t) = A*exp(-k*t)')), h('p', {class: 'hint'}, 'This model is used by the operation fit. Not editable in this sketch.')];
+}
+function analysisPage() {
+  const all = folders().filter(f => f !== 'summary');
+  const matches = pat => { const m = all.filter(f => glob(pat, f)); return h('span', {class: m.length ? 'from' : 'err'}, m.length ? `${m.length} folder(s): ${m.join(', ')}` : 'no folder of this name'); };
+  return [h('div', {class: 'head'}, h('h2', {}, 'Analysis'), h('span', {class: 'from'}, 'Rules; their results are in the folders')),
+    h('h3', {}, 'fit'), h('div', {class: 'kv'},
+      h('span', {}, 'Model'), h('span', {}, h('code', {}, 'decay(t) = A*exp(-k*t)')),
+      h('span', {}, 'Data'), h('span', {}, 'absorbance against time'),
+      h('span', {}, 'For each folder'), field('fitpat', S.fit.pattern, v => v !== S.fit.pattern && change('change fit', () => { S.fit.pattern = v; }), {'aria-label': 'Folders to fit', placeholder: 'run*'}),
+      h('span', {}, ''), matches(S.fit.pattern),
+      h('span', {}, 'Unit of k'), field('fitunit', S.fit.unit, v => v !== S.fit.unit && change('change fit', () => { S.fit.unit = v; }), {'aria-label': 'Unit of k'}),
+      h('span', {}, 'Results'), h('span', {}, h('code', {}, '<folder>/fit/k'), ' and ', h('code', {}, '<folder>/fit/A'))),
+    h('h3', {}, 'collect'), S.collect ? h('div', {class: 'kv'},
+      h('span', {}, 'From each folder'), field('colpat', S.collect.pattern, v => v !== S.collect.pattern && change('change collect', () => { S.collect.pattern = v; }), {'aria-label': 'Folders to collect from'}),
+      h('span', {}, ''), matches(S.collect.pattern),
+      h('span', {}, 'Values'), field('colcols', S.collect.cols.join(', '), v => change('change collect', () => { S.collect.cols = v.split(',').map(x => x.trim()).filter(Boolean); }), {'aria-label': 'Values to collect'}),
+      h('span', {}, 'Results'), h('button', {class: 'link', style: 'justify-self:start', onclick: () => pick('summary')}, 'summary'))
+      : h('p', {class: 'hint'}, 'Not there yet. Select several folders in Data and press “Collect into columns”.')];
+}
+function plotPage() {
+  const g = graphs(560, 380);
+  return [h('div', {class: 'head'}, h('h2', {}, 'Plot'), h('span', {class: 'from'}, 'Stays as it is. Here the page only')), ...g];
+}
+
+// ------------------------------------------------------- figure and details
+function side() {
+  const card = h('div', {class: 'card', ondragover: e => { if (ui.drag !== null) { e.preventDefault(); card.classList.add('drop'); } }, ondragleave: () => card.classList.remove('drop'),
+    ondrop: e => { e.preventDefault(); const f = ui.drag; ui.drag = null; card.classList.remove('drop'); if (f !== null) addCurve(f); }}, h('h4', {}, 'Page 1'), ...(ui.mode === 'plot' ? [] : graphs(348, 236)),
+    ...S.curves.map((c, i) => h('div', {class: 'curve'}, h('i', {style: 'background:' + COLORS[i % COLORS.length]}),
+      h('select', {'data-fid': 'cur:' + i, 'aria-label': `Folder of curve ${i + 1}`, onchange: e => change('change folder', () => { c.folder = e.target.value; return 'The curve, its key and the axes follow.'; })},
+        ...['', ...folders()].filter(f => f === c.folder || (has(join(f, c.x)) && has(join(f, c.y)))).map(f => h('option', {value: f, selected: f === c.folder}, f || 'Document'))),
+      h('span', {class: 'hint'}, `${c.y} against ${c.x}`), h('button', {class: 'x', 'aria-label': 'Remove curve', onclick: () => change('remove plot', () => { S.curves.splice(i, 1); })}, '×'))),
+    h('div', {class: 'kv', style: 'margin-top:8px'},
+      h('span', {}, 'Key text'), field('key', S.keyText, v => v !== S.keyText && change('key text', () => { S.keyText = v; }), {'aria-label': 'Key text'}),
+      h('span', {}, ''), h('span', {}, ...[['sample', '%{{ sample }}%'], ['T', '%{{ T }}% K'], ['both', '%{{ sample }}%, %{{ T }}% K'], ['none', '']].flatMap(([n, t]) => [h('button', {class: 'link', onclick: () => change('key text', () => { S.keyText = t; })}, n), ' '])),
+      h('span', {}, 'y title'), field('yt', S.yt, v => v !== S.yt && change('axis title', () => { S.yt = v; }), {'aria-label': 'Title of the y axis'})));
+  $('side').replaceChildren(card, h('div', {class: 'card'}, h('h4', {}, 'Details'), ...details()));
+}
+function details() {
+  const p = ui.item;
+  if (!p) return [h('p', {class: 'hint'}, 'Click a name to see what it is, how expressions write it and where it is used. Formats and expressions, now in Variables, are edited here.')];
+  const m = p.match(/^(.*)\/fit\/(k|A)$/), x = S.parts[p];
+  if (!m && !x) return [h('p', {class: 'hint'}, 'It is gone.')];
+  const f = m ? m[1] : dir(p), n = m ? 'fit.' + m[2] : leaf(p), uses = usedIn(p, f, m ? 'fit/' + m[2] : leaf(p));
+  const kv = [h('span', {}, 'Name'), h('code', {style: 'justify-self:start'}, p), h('span', {}, 'In expressions'), h('span', {}, h('code', {}, written(p)), f && [', in its folder ', h('code', {}, n)]),
+    h('span', {}, 'What it is'), h('span', {}, m ? 'Result of fit' : x.t === 'd' ? `Column of ${x.v.length} values` : x.kind === 'text' ? 'Text' : /^[-+\d.eE\s]*$/.test(x.v) ? 'Number' : 'Expression')];
+  if (x?.t === 'v') kv.push(h('span', {}, 'Value'), field('dv:' + p, x.v, v => v !== x.v && change('change ' + leaf(p), () => { x.v = v; x.kind = guess(p, v, x.kind); }), {'aria-label': 'Value'}), h('span', {}, 'Shown as'), h('span', {}, value(p).error || fmt(value(p))));
+  kv.push(h('span', {}, 'Used in'), h('span', {}, uses.length ? uses.join('; ') : 'nothing yet'));
+  return [h('div', {class: 'kv'}, ...kv)];
+}
+function usedIn(p, f, name) {
+  const out = [], ref = n => new RegExp('(?<![\\w.`])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!\\w)');
+  const own = ref(name.replaceAll('/', '.')), full = ref(written(p));
+  for (const q in S.parts) { const y = S.parts[q]; if (y.t !== 'v' || q === p || isMeta(q)) continue; const t = y.kind === 'number' ? y.v + ' ' + y.e : (y.v.match(/%\{\{.*?\}\}%/g) || []).join(' ');
+    if (full.test(t) || (dir(q) === f && own.test(t)) || (!f && own.test(t))) out.push(q); }
+  const key = (S.keyText.match(/%\{\{.*?\}\}%/g) || []).join(' ');
+  if (S.curves.some(c => c.folder === f && (c.x === name || c.y === name))) out.push('the graph');
+  if (full.test(key) || (own.test(key) && S.curves.some(c => c.folder === f))) out.push('the key');
+  if (glob(S.fit.pattern, f) && ['time', 'absorbance'].includes(name)) out.push('fit');
+  if (S.collect && glob(S.collect.pattern, f) && S.collect.cols.includes(name)) out.push('collect');
+  return out;
+}
+const SUP = {'-': '⁻', '+': '⁺', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹'};
+const unitText = t => t.replace(/\^(?:\{([^}]*)\}|(.))/g, (_, a, b) => [...(a ?? b)].map(c => SUP[c] ?? c).join('')).replaceAll('\\Delta', 'Δ').replaceAll('\\mu', 'μ').replaceAll('\\circ', '°');
+function graphs(w, H) {
+  const nums = a => a.map(v => v.trim() === '' ? NaN : Number(v));
+  const cs = S.curves.map((c, i) => ({c, i})).filter(({c}) => has(join(c.folder, c.x)) && has(join(c.folder, c.y)));
+  const qu = (c, w) => { const p = join(c.folder, c[w]); return [meta(p, 'quantity') || c[w], meta(p, 'unit')]; };
+  const title = (t, w) => cs.length ? expand(t, '', 0, {'AXISTITLE()': () => axisTitle(cs.map(({c}) => qu(c, w)))}) : '';
+  const out = [plot(w, H, cs.map(({c, i}) => ({x: nums(S.parts[join(c.folder, c.x)].v), y: nums(S.parts[join(c.folder, c.y)].v), color: COLORS[i % COLORS.length], key: expand(S.keyText, c.folder), fit: c.x === 'time' && c.y === 'absorbance' ? fitOf(c.folder) : null})), title(S.xt, 'x'), title(S.yt, 'y'), 'Graph of the columns')];
+  const s = collected(), T = s?.cols.find(c => c.from === 'T'), k = s?.cols.find(c => c.from === 'fit/k');
+  if (T && k) out.push(plot(w, H - 40, [{x: T.vals.map(r => r.v ?? NaN), y: k.vals.map(r => r.v ?? NaN), ex: T.vals.map(r => r.e), ey: k.vals.map(r => r.e), color: '#222'}], withUnit('T', colUnit('T', s.rows)), withUnit('k', S.fit.unit), 'Graph of the collected values'));
+  return out;
+}
+function ticks(a, b) { const raw = (b - a) / 5, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].find(m => m * p >= raw) * p, out = []; for (let t = Math.ceil(a / s - 1e-9) * s; t <= b + s * 1e-9; t += s) out.push(+t.toPrecision(10)); return out; }
+function plot(w, H, series, xt, yt, name) {
+  const N = 'http://www.w3.org/2000/svg', el = (t, a, ...k) => { const e = document.createElementNS(N, t); for (const x in a) e.setAttribute(x, a[x]); e.append(...k); return e; };
+  const L = 50, R = 12, T = 10, B = 42, big = w > 400 ? 14 : 12;
+  const ok = series.flatMap(s => s.x.map((x, i) => [x, s.y[i]]).filter(p => isFinite(p[0]) && isFinite(p[1])));
+  const svg = el('svg', {viewBox: `0 0 ${w} ${H}`, width: '100%', role: 'img', 'aria-label': name + (yt ? `: ${unitText(yt)} against ${unitText(xt)}` : '')});
+  if (!ok.length) { svg.append(el('rect', {x: L, y: T, width: w - L - R, height: H - T - B, fill: 'none', stroke: '#000'}), el('text', {x: (w + L - R) / 2, y: H / 2, 'text-anchor': 'middle', 'font-size': 13, fill: '#555'}, 'Drag a folder here')); return svg; }
+  const range = i => { let a = Math.min(...ok.map(p => p[i])), b = Math.max(...ok.map(p => p[i])); if (a === b) { a -= 1; b += 1; } const m = (b - a) * .07; return [i && a >= 0 ? 0 : a - m, b + m]; };
+  const [x0, x1] = range(0), [y0, y1] = range(1), X = v => L + (v - x0) / (x1 - x0) * (w - L - R), Y = v => H - B - (v - y0) / (y1 - y0) * (H - T - B);
+  svg.append(el('rect', {x: L, y: T, width: w - L - R, height: H - T - B, fill: '#fff', stroke: '#000'}));
+  for (const t of ticks(x0, x1)) svg.append(el('path', {d: `M${X(t)} ${H - B}v-6M${X(t)} ${T}v6`, stroke: '#000'}), el('text', {x: X(t), y: H - B + 14, 'text-anchor': 'middle', 'font-size': big}, String(t)));
+  for (const t of ticks(y0, y1)) svg.append(el('path', {d: `M${L} ${Y(t)}h6M${w - R} ${Y(t)}h-6`, stroke: '#000'}), el('text', {x: L - 5, y: Y(t) + 4, 'text-anchor': 'end', 'font-size': big}, String(t)));
+  svg.append(el('text', {x: (L + w - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': big + 1}, unitText(xt)), el('text', {transform: `translate(14 ${(T + H - B) / 2}) rotate(-90)`, 'text-anchor': 'middle', 'font-size': big + 1}, unitText(yt)));
+  for (const s of series) {
+    if (s.fit?.k) { const d = Array.from({length: 41}, (_, i) => x0 + (x1 - x0) * i / 40).map(x => [x, s.fit.A.v * Math.exp(-s.fit.k.v * x)]).filter(p => p[1] <= y1 && p[1] >= y0).map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''); svg.append(el('path', {d, fill: 'none', stroke: s.color, 'stroke-width': 1.3})); }
+    s.x.forEach((x, i) => { const y = s.y[i]; if (!isFinite(x) || !isFinite(y)) return;
+      if (s.ey?.[i]) svg.append(el('path', {d: `M${X(x)} ${Y(y - s.ey[i])}V${Y(y + s.ey[i])}`, stroke: s.color})); if (s.ex?.[i]) svg.append(el('path', {d: `M${X(x - s.ex[i])} ${Y(y)}H${X(x + s.ex[i])}`, stroke: s.color}));
+      svg.append(el('circle', {cx: X(x), cy: Y(y), r: 3, fill: s.color})); });
+  }
+  const keys = series.filter(s => s.key), kw = Math.max(0, ...keys.map(s => unitText(s.key).length)) * big * .48 + 24;
+  keys.forEach((s, i) => svg.append(el('circle', {cx: w - R - kw, cy: T + 15 + i * (big + 4), r: 3, fill: s.color}), el('text', {x: w - R - kw + 9, y: T + 19 + i * (big + 4), 'font-size': big}, unitText(s.key))));
+  return svg;
+}
+$('scene').addEventListener('change', e => { scene(e.target.value); say(''); render(); });
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !/INPUT/.test(e.target.tagName) && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); e.key.toLowerCase() === 'y' || e.shiftKey ? step(redo, undo) : step(undo, redo); } });
+scene('runs'); render();
+</script>
+</body>
+</html>

@@ -1,12 +1,12 @@
 # The structure of data: measurements, conditions, quantities and units
 
-Written 2026-12-29, revised the same day after discussion with the owner. A proposal;
-nothing is built. It began with Veusz' requests for labels and units of datasets (§1) and
-led to a wider question: what structure data should have in Feusz. The questions for the
-owner are in §9.
+Written 2026-12-29, revised 2026-12-30 after discussion with the owner, who chose the form of the
+file: nested dicts with typed values, two trees, read and not run. Nothing is built. It
+began with Veusz' requests for labels and units of datasets (§1) and led to a wider question: what
+structure data should have in Feusz. The questions left are in §9.
 
 **To try it:** open [data_mode_prototype.html](data_mode_prototype.html) in a browser. It is a
-sketch of the window in §5.7 with made-up data, not a part of Feusz.
+sketch of the window in §5.9 with made-up data, not a part of Feusz.
 
 ## 1. What was asked and discussed in Veusz
 
@@ -78,366 +78,404 @@ feature, but that an import plugin can do it.
 
 ## 2. In short
 
-- **The unit of data is a measurement:** columns, the conditions they were taken under,
-  and what was calculated from them. In Feusz it is a folder. The folder exists already, but
-  only as a part of names; it has to become a thing that can be renamed, copied,
-  deleted and worked on as a whole.
-- **Conditions are variables in the folder**, beside its datasets: `run1/sample`,
-  `run1/T`. This works today.
-- **A column has a quantity and a unit**, as text variables below it: `run1/y/quantity`,
-  `run1/y/unit`. Feusz gives these two names a meaning: axis titles can be made from them.
-- **No label for datasets.** What tells curves apart in a key belongs to the measurement
-  (its sample, its temperature) or is the name of the column.
-- **Units are for display.** Feusz does not convert units or calculate with them.
-- **Data and Variables become one mode**, as they show parts of the same thing: a page
-  for a folder, and a table to compare several.
+- **A document is two trees: data and figure.** The figure refers to the data, never the other
+  way round.
+- **The data are a tree of folders**, written as nested dicts. In a folder are values, columns,
+  functions and other folders. A measurement is a folder; so are a calibration and the results
+  of a fit.
+- **The parts are typed values, not dicts:** `Value`, `Column`, `Function`. Keys of a dict are
+  always things in a folder; what describes a thing (unit, error) is an argument of its type.
+- **Functions and operations belong to the data tree**, not to modes of their own. A calibration
+  curve belongs to its calibration, a general model to the document.
+- **A folder has a source:** none (made by hand), a file, or an operation.
+- **`.fsz` is this structure, written in Python's syntax** but read, not run. `.fszh5` is the
+  same with the arrays in HDF5.
+- **Quantity and unit are attributes** of a column, the unit of a value too. There is no label.
+  They are for display: Feusz does not convert units.
+- **Two modes, Data and Plot,** in place of six.
 
-The reason is the purpose of Feusz (D34, D25): the figure is a document that can be
-reproduced, and what the data are should be written once, with the data, not again in
-every graph.
+The reason is the purpose of Feusz (D34): the figure is a document that can be reproduced, and
+what the data are should be written once, with the data. No backward compatibility within Feusz
+is needed before v1.0.0 (D37), so the structure can be chosen for itself.
 
 ## 3. What belongs where
 
 | Belongs to | What | Example | Shown in |
 |---|---|---|---|
-| Measurement (folder) | Conditions, sample, source file | 298.15 ± 0.5 K, "Sample A" | Keys, labels, further calculation |
-| Column (dataset) | Values, errors, quantity, unit | Absorbance, a.u. | Axis and colour bar titles |
-| Figure (widgets) | How it is shown | Colours, ranges, the place of the key | |
+| Folder | Conditions, sample, source | 298.15 ± 0.5 K, "Sample A" | Keys, labels, calculation |
+| Column | Values, errors, quantity, unit | Absorbance, a.u. | Titles of axes and colour bars |
+| Figure | How it is shown | Colours, ranges, the place of the key | |
 
-A key says *which* data they are, an axis *what* is measured. This is the question nobody
-asked in Veusz (§1.3), and why one label for both does not work:
+A key says *which* data they are, an axis *what* is measured. This is the question nobody asked
+in Veusz (§1.3), and why one label for both does not work:
 
 | Data | Key wants | Axis wants |
 |---|---|---|
 | Columns `time`, `voltage` | (one curve: often no key) | Time (s), Voltage (mV) |
 | Columns `drugA`, `drugB`, `drugC` (gallery 05) | Their names | Response (%) |
-| Folders `run1/y`, `run2/y` | Sample or temperature | Absorbance (a.u.) |
+| Folders `run1`, `run2` with a column `y` | Sample or temperature | Absorbance (a.u.) |
 
-**Why no label.** With conditions in the folder it would be a second place for the
-sample's name. It would also fix one answer where the figure has the choice: the same
-measurements are told apart by sample in one figure, by temperature in another. For the
-wide table in the second row the column's name does it, and the key text of a plot can
-always be typed.
+**Why no label.** It would be a second place for the sample's name, and fix one answer where the
+figure has the choice: the same measurements are told apart by sample in one figure, by
+temperature in another. For the wide table in the second row the column's name does it.
 
-**Why not one variable holding everything**, such as `{'T': 298, 'y': [1, 2]}`. It gives
-"does not give a number" today. If it were allowed, its inside would be one lump: no table to edit it in,
-no errors, no link to a file, no calculation of only what changed, and no datasets for
-Veusz. It is also against D26. A folder gives the same way of writing, `run1.y`, with each
-part on its own.
+**Why not plain dicts throughout**, such as `{'T': {'value': 298.15, 'unit': 'K'}}`:
+- Nothing tells whether that is a condition `T` or a folder `T` with two things in it.
+- In `'k*2'` nothing tells a text from an expression.
+- A dict in one variable would be one lump: no table to edit it in, no errors, no link to a
+  file, no calculation of only what changed.
 
 ## 4. What works now, and what does not
 
-All of this was tried on 2026-12-29 with the current version.
+Tried on 2026-12-29 and 30. Today datasets and "parts" (variables, functions, operations) are
+two flat lists with `/` in their names; a folder is only a part of a name.
 
-```python
-SetData('run1/time', [0, 1, 2])
-SetData('run1/absorbance', [1.0, 0.5, 0.2])
-SetVariable('run1/sample', 'Sample A', kind='text')
-SetVariable('run1/temperature', '298.15', error='0.5')
-SetVariable('run1/absorbance/quantity', 'Absorbance', kind='text')
-SetVariable('run1/absorbance/unit', 'a.u.', kind='text')
-```
-
-| Written | Where | Result |
+| # | Fault | Answer |
 |---|---|---|
-| `run1.absorbance/run1.temperature` | A dataset's expression | Calculated |
-| `run1.y.max()` | A variable | Calculated |
-| `run1.T - 273.15` | A variable | 24.9 ± 0.5 |
-| `[run1.T, run2.T, run3.T]` | A dataset's expression | A column, also with errors |
-| `%{{ run1.sample }}%, %{{ run1.temperature }}% K` | Key text | Sample A, 298.1 ± 0.5 K |
-| `%{{ run1.absorbance.quantity }}% (%{{ run1.absorbance.unit }}%)` | Axis title | Absorbance (a.u.) |
+| F1 | Renaming a folder moves its datasets only; its variables, and what uses them, keep the old name | One tree (§5.1) |
+| F2 | Deleting a folder leaves its variables | One tree |
+| F3 | Renaming a dataset leaves `y/unit`, `y/quantity` behind | They are attributes (§5.2) |
+| F4 | A variable cannot be below a name that is not an identifier (`sample-1/T`), though the import makes such folders by default | Any text is a key |
+| F5 | Saved as `.vsz`, a text with `%{{ run1.y.unit }}%` keeps the expression, which Veusz cannot read | Gone with D38 |
+| F6 | `%{{ sample }}%` in the key text of a plot with the data scope `run1` is an error: it is looked up where the key is | §5.6 |
+| F7 | Nothing works on several measurements; each new one has to be added to each expression | Rules, Collect (§5.5) |
+| F8 | Texts cannot be collected into a column | Collect |
+| F9 | `run1.T.unit` is an error, as `run1.T` is found first and is a number | Attributes |
+| F10 | A variable or function in a folder does not find the others there by short names: with `run1/k`, the variable `run1/w` = `k*2` is an error. A copy of a folder still refers to the first one | §5.3 |
 
-Single values are expressed well. What fails is everything about the folder as a whole:
+What works and stays: expressions carry errors (`run1.T - 273.15` gives 24.9 ± 0.5), labels show
+values with `%{{ ... }}%`, and a function can be in a folder (`SetFunction('run1/dec', ...)`);
+only the window keeps them apart.
 
-| # | Fault | Kind |
-|---|---|---|
-| F1 | Renaming a folder moves its datasets only. Its variables, and the texts that use them, keep the old name | To be fixed in any case |
-| F2 | Deleting a folder leaves its variables | To be fixed in any case |
-| F3 | Renaming a dataset leaves its `unit` and `quantity` behind | Follows from this proposal |
-| F4 | A variable cannot be below a name that is not an identifier: `wave number/unit` is refused. Such names are common: columns `Time (s)`, folders named after files (`sample-1`), as the import does by default | Blocks this proposal |
-| F5 | Saved as `.vsz`, a text with `%{{ run1.y.unit }}%` keeps the expression, which Veusz cannot read. `%{{ run1.T }}%` becomes its value, as it should. The cause may be that the dataset `run1/y` is found first | To be fixed in any case |
-| F6 | `%{{ sample }}%` in the key text of a plot with the data scope `run1` is an error: it is looked up where the key is, not where the data are | Missing |
-| F7 | Nothing works on several measurements: `[r.T for r in (run1, run2)]` and `peak(run1)` fail, as `run1` is no value; each new measurement has to be added to each expression | Missing |
-| F8 | Texts cannot be collected into a column: `[run1.sample, run2.sample]` | Missing |
-| F9 | The unit of a variable is not found with dots: `run1.T.unit` is an error ("no attribute 'unit'"), as `run1.T` is found first and is a number. `` `run1/T/unit` `` works, and so does `run1.y.unit` below a dataset | Blocks units of conditions |
-| F10 | A variable or function in a folder does not find the others there by their short names: with `run1/k`, the variable `run1/w` = `k*2` and the function `run1/dec` = `k*t` are errors. Only `run1.k` works, so a copy of a folder still refers to the first one | Missing |
+**The files:**
+
+| Finding | |
+|---|---|
+| A measurement is scattered | All variables of all folders come first, then all datasets, by name |
+| No version of the format | Only `SetCompatLevel()`, which is Veusz' |
+| Every save changes the file | The time of saving is in it |
+| Values of linked files are not saved | Without the CSV file the columns are missing |
+| `.fszh5` is no tree | Datasets in one flat group with `/` escaped, the rest a script in a text |
+| Slow to read as text | 300,000 values: 7.2 s, as `.fszh5` 0.01 s (debug build). It is the reader, not the text: Python reads the same numbers in 0.1 s |
 
 ## 5. Design
 
-### 5.1 What belongs to what
+### 5.1 Two trees
 
-The page of a figure is a tree of widgets; its data are a tree too. There is **one kind of
-object, the folder.** A measurement, a file, a sample with several measurements and the
-results of an operation are all named groups of parts. Separate kinds would make the user
-decide first whether something is a file or a measurement. What differs is where the parts
-come from, and the window shows that:
+```text
+data                              figure
+  R                                 page1
+  decay(t; A, k)                      graph1
+  calib                                 x, y, key1
+    conc, signal                        xy1        -> run1: time, absorbance
+    fit      <- Operation               function1  -> run1: fit/model
+      a, b, model
+    conc_of(s)
+  run1       <- run1.csv
+    sample, T
+    time, absorbance
+    fit      <- fit_runs
+      A, k, model
+  fit_runs   : Fit in each run*
+  summary    <- Collect from run*
+```
 
-| Group | Example | In the window |
+- **The tree says where a thing belongs, not what depends on what.** Dependencies are a network
+  across it. The window shows them for each thing: what it uses and where it is used.
+- **The figure refers to data by a folder and the names in it.** Data cannot read the figure (no
+  `SETTING()`), as now.
+- **A thing is in one folder only.** Names in a folder are unique, whatever their kind. Tags
+  stay for groups across folders.
+- **The order is the user's**, not the alphabet's, and is saved.
+- **Rename, move, copy and delete** work on anything in the tree with all that is in it, in one
+  undo step. What refers to it follows a rename.
+
+| Source of a folder | Example | Its contents |
 |---|---|---|
-| Read from a file | `run1` | The file's name, and Reload |
-| Made by hand | `calib` | All can be edited |
-| Results of an operation | `run1/fit` | Not edited here; a link to the operation |
-| A group of groups | `sampleA/run1` | One inside the other |
+| None | `calib` | All can be edited |
+| A file | `run1` | Columns from the file, renewed by Reload; conditions and others beside them are the user's |
+| An operation | `run1/fit` | Results, renewed when calculated; not edited, except units and names |
 
-The window says "folder", as now. "Measurement" would be wrong for a calibration or a
-simulation.
+What came from the source has `origin`, its name there. So a column can be renamed and still be
+read again from the file, and what the user added is never overwritten. A folder has one source.
+A second file goes into a second folder. Veusz' documents may read several files into the top
+level, so there `source` can be a list and `origin` a pair of its number and the name.
 
-**What belongs to no folder** is at the top level. That is not a place for leftovers: it belongs to
-the document.
-- *Variables* there are constants for all (`R`, a threshold), and are found from every folder.
-- *Datasets* there are enough for a figure with one table. They are not used
-  in place of one that is missing in a folder (scopes are strict, `knowledge.md` §3.2), as that
-  would draw the wrong data.
+**What belongs to no folder** is at the top of the tree, which is a folder too. It belongs to
+the document: constants, general models, and the columns of a figure with one table.
 
-**A part is in one folder only.** Groups across folders are made with tags.
+### 5.2 The parts
 
-**Results** of one measurement go into its folder, those of several into a folder of their own.
-
-| Name | What | In expressions |
+| Type | First argument | Others |
 |---|---|---|
-| `R` | A constant of the document | `R` |
-| `run1/T` | A condition | `run1.T`; in its own folder `T`, once F10 is fixed |
-| `run1/y` | A column | `run1.y` |
-| `run1/y/unit` | Its unit | `run1.y.unit` |
-| `run1/T/unit` | The unit of a condition | `run1.T.unit`, once F9 is fixed |
-| `run1/fit/k` | A result | `run1.fit.k` |
-| `summary/k` | A column collected from several | `summary.k` |
-| `sample-1/T` | A condition, with a name that is no identifier | `` `sample-1/T` `` |
+| `Value` | A number, a text, a date, or `Expression` | `error`, `unit`, `format` |
+| `Column` | A list of numbers, texts or dates, or `Expression` | `error` (or `error_plus`, `error_minus`), `quantity`, `unit` |
+| `Grid` | Rows of numbers (2D), or `Expression` | `x`, `y` (ranges or positions), `quantity`, `unit` |
+| `Function` | Its expression | `over`, `params` |
+| `Rule` | A kind of operation | Its settings, `each`, `into`, `units` |
+| `Folder` | | `source`, `items` |
 
-### 5.2 The folder as a thing
-
-- **Rename, move, copy, delete, copy to another document** take all parts of a folder:
-  datasets, variables, functions and operations with their results. One undo step; all that
-  refers to them follows a rename (rule 4 of `project_plan.md` §7.6).
-- **A dataset takes the variables below it** in the same way.
-- **Names (F4).** Any part may be in a folder, or below a dataset, whose name is not an
-  identifier. Its own last name stays an identifier. Expressions write the path in backquotes, as for datasets:
-  `` `sample-1/T` ``. A document with such a name cannot be opened by the versions released
-  so far.
-- Folders stay virtual. There is no command that makes one, and nothing is saved for it.
-
-### 5.3 Quantity and unit
-
-- Text variables with these names, directly below a dataset. No new command and no new
-  field in files. Import plugins that give variables can fill them in today.
-- Texts have Veusz' markup: `cm^{-1}`, `\Delta T`.
-- Without `quantity` the name of the column is used, so most columns only need a unit.
-- **Conditions have a unit too**, `run1/T/unit`: the sketch showed that the title of a
-  graph against `T` needs it. The variable can be made today, but is read in backquotes only
-  (F9). The error has the unit of the value. Collect (§5.6) passes units on; operations have
-  a field for the units of their results.
-- `run1/y/unit` belongs to `run1/y` alone. There is no inheritance from other
-  folders; the window sets it for several datasets at once.
+- **Short forms:** a number or a text stands for a `Value` without attributes, a dict for a
+  `Folder` without source.
+- **`Expression` is only the contents** of a value or a column. `Value(Expression('T - 273.15'),
+  unit='K')` says without calculating anything that it is one value, so a document can be shown
+  and checked without Python (principle 2).
+- **Quantity and unit** are texts with Veusz' markup (`cm^{-1}`, `\Delta T`). Without a quantity
+  the name of the column is used. They are display only.
 
 | Action | Quantity and unit |
 |---|---|
-| Change of values, reload, `SetData()` on an existing name | Kept |
-| Rename, move, copy, delete of the dataset | Go with it |
-| Import over an existing name | Those in the file replace them. If it has none they are kept, and the dialog says so with the unit, as it may be other data |
-| Expression, filter, operation | None. Feusz cannot know the unit of a result |
+| Change of values, reload, new calculation | Kept |
+| Rename, move, copy, delete | Go with the thing |
+| Import over an existing name | Those in the file replace them. If it has none they are kept, and the dialog says so |
+| Expression, filter, operation | None of their own, as Feusz cannot know them. The user gives them; a rule has `units` for all its results |
 
-### 5.4 Axis titles
+### 5.3 Names in expressions
 
-`AXISTITLE()` in the title of an axis or colour bar gives quantity and unit of the data shown
-on it: "Absorbance (a.u.)". It mixes with other text and follows the data. An empty title
-stays empty, so existing documents do not change, and no setting changes itself (§1.2,
-points 2 and 3).
+- A name is looked up **in the folder of what uses it, then in the folders around it**, up to
+  the top. In `run1`, `T - 273.15` is its own temperature, `R` the document's constant. A copy
+  of `run1` then means its own `T` by itself.
+- **Columns are the exception:** only those in the same folder are found by a short name. A
+  missing `y` must not become another folder's `y` silently (H-D5, "scopes are strict"). From
+  elsewhere one writes `run1.y`, or `` `../y` `` from a folder inside.
+- Dots go into folders: `run1.fit.k`. At the end `.unit`, `.quantity` and `.error` give
+  attributes. Names that are no identifiers are written as a path in backquotes: `` `sample-1/T`
+  ``.
+- Any text can be a name, except those with `/` or a backquote, `.`, `..` and an empty one. New
+  values and functions should be identifiers; the window asks for it.
+- The arguments and parameters of a function come before everything else.
 
-With several plots it never picks one silently:
-- the same quantity and unit everywhere: once, "Response (%)";
-- different quantities, one unit: "Voltage A, Voltage B (mV)";
-- different units: each with its own, "Current (mA), Voltage (mV)".
+| Path | What | In expressions |
+|---|---|---|
+| `R` | A constant of the document | `R` |
+| `run1/T` | A condition | `run1.T`; in and below its folder `T` |
+| `run1/y` | A column | `run1.y`; in its folder `y` |
+| `run1/fit/k` | A result | `run1.fit.k`; in `run1` `fit.k` |
+| `calib/conc_of` | A function of the calibration | `calib.conc_of(y)` |
 
-Plots of functions and hidden plots do not count.
+### 5.4 Functions
 
-The style is one setting of the document, as journals differ: "Time (s)" (default),
-"Time / s", "Time [s]".
+A function is a thing in the tree like a value. Where it is says what it belongs to:
 
-It is resolved in C++, so that a document with static data draws without Python
-(principle 2). Which plots are on an axis has to be known in `src/core` for this;
-`lookupAxis()` is in `src/render` now.
-
-### 5.5 Key texts
-
-Names in the key text of a plot are looked up **where its data are** (F6): in the folder of its
-data, then at the top level. `%{{ sample }}%` then works in every plot, and
-follows when the plot is given another measurement.
-
-- Which data: y for xy plots, the second dataset for polar and ternary points, the data
-  of histograms, images and contours. Bar charts and box plots have several datasets: only
-  their data scope counts.
-- One change for existing documents: if a name is both at the top level and in the folder, a key
-  now shows the first and will show the second. Only documents made with Feusz can be
-  concerned. To be named in the release notes.
-
-This is the answer to #139 and #397. A plot made in the window also starts with a key text:
-the name of the column, or of the measurement if there are several. That is plain text,
-which the user can change. `Add()` in scripts stays as in Veusz.
-
-### 5.6 Several measurements
-
-The figure this is for: a rate constant from each of several measurements, against their
-temperature. Two additions to the Analysis mode, in place of new syntax in expressions:
-
-- **Collect:** from the folders `run*`, one row for each: `T`, `sample`, `fit/k`. It
-  gives datasets, with errors, texts as text (F8). A new measurement adds a row.
-- **For each folder:** an operation can be given `run*` in place of one input, and puts
-  its results into each folder (`run1/fit`, `run2/fit`).
-
-As operations they show what they use and where they are used, follow renames, and can be
-manual. Measurements can lack a value: the row is empty, with a warning. The
-order is by name, with numbers counted (`run2` before `run10`).
-
-Folders as values in expressions (`peak(run1)`) are left out. They would do the same in a second
-way, and hide from Feusz what an expression depends on.
-
-### 5.7 The window
-
-Data and Variables become one mode. The modes are then a figure, its data, and the two
-kinds of rules:
-
-| Mode | Holds |
+| Function | Place |
 |---|---|
-| Plot | Pages and widgets |
-| Data | The tree of measurements: conditions, columns, results |
-| Functions | Models and conversions |
-| Analysis | Operations |
+| A general model, `A*exp(-k*t)` | The document |
+| A calibration curve, `(s - fit.b)/fit.a` | `calib`, whose fit it uses |
+| The curve found by a fit | `run1/fit/model`, made by the operation |
 
-The tree is at the left. **What is in the middle depends on what is selected in it.**
+A list of all functions, or all operations, is a filter of the tree.
 
-**One folder:** all of it on one page.
+### 5.5 Operations and rules
 
-```text
-run1        From run1.csv   [Reload] [Add to graph]
-Conditions  sample   Sample A
-            T        298.15   0.5   K
-Columns                 time      absorbance
-            quantity    Time      Absorbance
-            unit        s         a.u.
-            1           0         1.0120
-            2           1         0.8867
-Results     fit/k    0.101 +/- 0.002  s^-1     -> open in Analysis
+- **An operation is the source of a folder.** Its results are ordinary things in that folder,
+  each with its `origin`, so they can have a unit and are used as any other.
+- **A rule does one operation in several folders:** `Rule('Fit', {...}, each='run*',
+  into='fit')`. It makes `run1/fit`, `run2/fit` and so on, whose source is the rule. A new
+  `run6` is fitted too. Names in its settings are looked up in each folder. `each` is a pattern
+  among the folders beside the rule.
+- **Collect** is an operation that gives columns with a row for each folder: `sample`, `T`,
+  `fit/k`, with errors and units. A folder that lacks a value keeps its row, with a gap.
+- If a calculation fails there are no results, and it is said why. Old numbers are never shown
+  as new ones.
+- A rename is followed by a rule if it holds in all its folders (the model `decay`). If a column
+  is renamed in one folder only, the rule stays, and tells which folder it does not work in.
+
+### 5.6 Key texts and axis titles
+
+- **Names in the key text of a plot** are looked up where its data are: in its folder, then
+  outwards. `%{{ sample }}%` works in every plot, and follows when the plot is given another
+  folder. This is the answer to #139 and #397.
+- **`AXISTITLE()`** in the title of an axis or colour bar gives quantity and unit of the data on
+  it. With several plots it never picks one silently:
+  - the same everywhere: once, "Response (%)";
+  - different quantities, one unit: "Voltage A, Voltage B (mV)";
+  - different units: each with its own, "Current (mA), Voltage (mV)".
+- An empty title stays empty; no setting changes itself (§1.2, points 2 and 3). Plots of
+  functions and hidden plots do not count.
+- The style of units is one setting of the document: "Time (s)", "Time / s" or "Time [s]".
+- It is resolved in C++, so that static documents draw without Python. Which plots are on an
+  axis has to be known in `src/core` for this; `lookupAxis()` is in `src/render` now.
+
+### 5.7 The file
+
+```python
+from feusz.document import *
+
+document = {'format': 1, 'units': '()'}
+
+data = {
+    'R': Value(8.314, unit='J mol^{-1} K^{-1}'),
+    'decay': Function('A*exp(-k*t)', over=['t'], params={'A': 1, 'k': 0.1}),
+    'run1': Folder(source=File('csv', 'run1.csv'), items={
+        'sample': 'Sample A',
+        'T': Value(298.15, error=0.5, unit='K'),
+        'T_C': Value(Expression('T - 273.15')),
+        'time': Column([0, 1, 2], quantity='Time', unit='s', origin='Time'),
+        'absorbance': Column([1.012, 0.8867, 0.8318], quantity='Absorbance', unit='a.u.', origin='Abs'),
+        'fit': Folder(source=From('/fit_runs'), items={
+            'k': Value(0.1006, error=0.0023, unit='s^{-1}', origin='k'),
+        }),
+    }),
+    'fit_runs': Rule('Fit', {'x': 'time', 'y': 'absorbance', 'model': 'decay'},
+                     each='run*', into='fit', units={'k': 's^{-1}'}),
+}
+
+figure = Widget('document', items={
+    'page1': Widget('page', items={
+        'graph1': Widget('graph', items={
+            'x': Widget('axis', {'label': '%{{ AXISTITLE() }}%'}),
+            'xy1': Widget('xy', {'dataScope': '/run1', 'xData': 'time', 'yData': 'absorbance',
+                                 'MarkerFill': {'color': 'red'}}),
+        }),
+    }),
+})
 ```
 
-**Several folders:** a table to compare them. Feusz has nothing like it now.
+- **It is Python's syntax, but is not run** (changes D3 for `.fsz`). The reader in C++ knows
+  three names, `document`, `data` and `figure`, literals (with `nan` and `inf`) and the types of
+  §5.2 with `File`, `Operation`, `From`, `Widget`, `Reference` and `Expression`. Anything else
+  is an error with its line. Programs that make documents are `.py` files which use the API.
+  With the first line it is also a valid Python module, so other tools can read it.
+- **Kinds are texts, not names of types:** `Operation('Fit peaks', ...)`, `File('csv', ...)`,
+  `Widget('xy', ...)`. Plugins bring kinds of their own, and the reader does not have to know
+  them to keep them.
+- **Settings of widgets** are Veusz' names, nested by group; only those that differ from the
+  default are written. A setting can be an `Expression` (D33) or a `Reference`.
+- **A key given twice is an error.** Python itself takes the last one without a word, and data
+  would be lost.
+- **`format`** is one number. A file with another is refused with a clear message, not misread.
+  There is no conversion before v1.0.0 (D37).
+- **Values from files and operations are saved** with a digest of what they were made from. A
+  document then opens complete without its files, and it is seen whether they have changed.
+- **The same document gives the same text:** no time of saving, no version of the program.
+  Numbers are the shortest that give the same value.
+- `document` also holds imports for Python, named colours and colour maps, and the definitions
+  of Veusz' documents that fit nowhere else.
+- Trust (§5 of `project_plan.md`) is still needed for functions, imports and plugins, but no
+  longer for a file's own statements.
 
-```text
-          sample     T (K)     fit/k (s^-1)
-run1      Sample A   298.15    0.101 +/- 0.002
-run2      Sample A   308.15    0.171 +/- 0.002
-run4      Sample B   missing   0.470 +/- 0.002
+**`.fszh5`** has the same text in one HDF5 dataset, with `Column(Stored(), unit='s')` in place
+of long lists. The array is at the same path, `/data/run1/time`: folders are HDF5 groups. So
+there is one reader and one meaning. Units are written as attributes too, for other programs;
+Feusz reads those in the text. Documents in images and in Office, and the clipboard, use the
+text.
+
+### 5.8 Python
+
+```python
+doc.data['run1']['T'].unit                      # 'K'
+doc.data['run1']['T'] = Value(300, error=0.5)   # an undo step, and the figure follows
+doc.data['run2'] = doc.data['run1'].copy()
+doc.figure['page1']['graph1']['xy1']['MarkerFill/color'] = 'red'
 ```
 
-Conditions are filled in here for all measurements at once, a missing one is seen, and
-"Collect into columns" makes the datasets of §5.6 from it.
+It behaves as a dict, but is not one: the tree is in the C++ core, which has to know of each
+change for drawing, undo and dependencies. `Value(...)` alone is a plain description; taken from
+the document it is a view of the thing there. `Add`, `To`, `Set` and Veusz' other commands stay
+for the figure and for `.vsz` files.
 
-**The top level:** the same page, with the constants and the columns that belong to no
-folder. If there are no folders and no constants, the place for values is folded, and it
-looks nearly as the Data mode does now.
+### 5.9 The window
 
-**One part:** details at the side: its name in expressions, expression, error, format,
-what it uses and where it is used. This is what the Variables mode does now. Constants with
-long expressions are edited here too.
+| Mode | Tree | In the middle |
+|---|---|---|
+| Data | Data | The page of what is selected |
+| Plot | Figure | The page of the figure |
 
-- Quantity and unit are rows above the values. They are not listed among the
-  variables.
-- 2D datasets and very long columns do not fit on one page: a line for each, which opens a
-  view of its own.
-- "Insert value" at a text offers the conditions of the plot's own measurement first.
+- **One folder:** conditions, columns (quantity, unit and expression above the values),
+  functions, and results. For the results of an operation, its settings.
+- **Several folders:** a table to compare them, with their conditions and results. Conditions
+  are filled in here for all at once, a missing one is seen, and "Collect into columns" makes a
+  folder from it.
+- **The top of the tree:** the same page for what belongs to the document. With one table it
+  looks nearly as the Data mode does now.
+- **One thing:** details at the side: how expressions write it, its value, where it is used.
+- **Typing a value:** "=" begins an expression, as in the settings (D33); `298.15 ± 0.5` has an
+  error; anything else is a number or a text.
+- **With the figure:** choosing another folder for a curve changes it, its fitted line, its key
+  and the titles together. A folder dropped on a graph adds plots like those there.
+- 2D data and very long columns get a view of their own.
+- Colours and default styles belong to the figure, Python imports to the top of the data tree.
 
-**With the figure:** a plot names a folder and the columns in it. Choosing another folder
-changes the curve, its key and the axis titles together. A folder dropped on a graph adds a
-plot like the one that is there.
+**The sketch** (`data_mode_prototype.html`) can do this with made-up data. It fits and
+calculates errors for real, and "Show as file" gives the text of §5.7 for what is on the screen.
+Not in it: 2D data, tags, moving things, formats, reading a file, and most settings of widgets;
+errors of parameters of one fit count as independent. What to look for:
 
-**The sketch** (`data_mode_prototype.html`) has all of this except 2D data, tags, folders
-in folders and formats. It starts with several measurements, one table or nothing. What to
-look for:
+1. One tree for each mode, or both together ("Trees" at the top)?
+2. Is one table still as simple as now?
+3. Is it clear what belongs to a folder and what to the document?
+4. Are functions and results found where they belong? Is the filter needed?
+5. Is a rule for several folders understood?
+6. Is the file readable, and would one change it by hand?
 
-1. Is one table still as simple as now?
-2. Is it clear what belongs to a folder and what to the document?
-3. Is the comparing table found, and is it enough to fill in conditions? It has no errors
-   and no units to edit.
-4. Is the Variables mode missed?
-5. Is "for each folder: `run*`" in Analysis understood?
+### 5.10 Import
 
-This changes a part of D25 (separate modes for Data and Variables). What D25 is about, that each
-part is edited in one place, stays.
-
-### 5.8 Import
-
-- **Quantity and unit:** HDF5 (netCDF-4 files are HDF5 too) from `long_name` and
-  `units`; FITS from `TUNIT` and `BUNIT`; plugins by `quantity=` and `unit=` of their
-  datasets.
-- **Conditions:** plugins give them as variables already, into the folder of the import.
-- **CSV:** the dialog can say that a row after the header is the quantity, the unit or a
-  comment (#543; such rows can only be ignored now). Splitting headers such as `Time (s)` is an
-  option, off by default. The dataset's name stays the whole header, as links use it.
-  `voltage_mV` is not split: `x_max` looks the same.
-
-### 5.9 Files
-
-- `.fsz`, `.fszh5`: ordinary `SetVariable()` commands. The released versions open
-  such a document; only a title with `AXISTITLE()` shows an error there. The first proposal had a
-  command of its own, which they cannot read (§8).
-- `.vsz`: texts are written with what they show now, the variables as `#feusz:` comments,
-  as today (after F5).
+- **Quantity and unit:** HDF5 (netCDF-4 too) from `long_name` and `units`; FITS from `TUNIT` and
+  `BUNIT`; plugins by `quantity=` and `unit=`.
+- **Conditions:** plugins give them as values, into the folder of the import.
+- **CSV:** the dialog can say that a row after the header is the quantity, the unit or a comment
+  (#543). Splitting headers such as `Time (s)` is an option, off by default.
+- **Veusz' documents** become the two trees when opened. Datasets named `run1/x` go into
+  folders, constants and functions become values and functions. A name used twice, or a dataset
+  `a` beside `a/b`, cannot be kept: the later one gets another name, what uses it follows, and
+  it is reported.
 
 ## 6. What is left out
 
 | Left out | Why |
 |---|---|
-| Units that convert or calculate (#138) | They would be needed in every expression, plugin, fit and constant. A partial version gives wrong answers quietly. A "convert units" operation or plugin can write the new unit |
+| Units that convert or calculate (#138) | They would be needed in every expression, plugin, fit and constant. A partial version gives wrong answers quietly |
 | Classes, required conditions, inheritance | One would design types before drawing a figure. A measurement is what is in its folder |
-| Free attributes (#137) | They are variables below the dataset: `run1/y/detector` |
 | A label for datasets (#139) | §3 |
+| Free attributes of a column (#137) | A value beside it does it: `y_detector`. To be seen whether that is enough |
+| Folders as values in expressions, `peak(run1)` | They hide what an expression depends on. Rules and Collect do it |
+| JSON, TOML or a zip as the file | JSON and TOML have no place for types and expressions, a zip cannot be compared |
 
 ## 7. Risks
 
-- **A wrong unit is worse than none.** `TickLabels/scale`, changed values and a file
-  with another unit do not change it. An axis with a scale other than 1 and `AXISTITLE()`
-  gets a warning on export. The rest goes into the manual.
-- **The names `quantity` and `unit` get a meaning.** A user may have such a variable
-  below a dataset already. It is unlikely, and it changes nothing without `AXISTITLE()`,
-  except where the window shows it.
-- **One mode less** is a visible change for those used to Variables. The sketch is there
-  to decide it.
-- **Moving everything in a folder** touches renaming, which is the most intricate part of
-  the core. It needs tests for each kind of part and each kind of reference.
+- **It is a change of the core.** Datasets, parts, undo, links, snapshots for workers and all
+  panes use the two flat lists. The tests are the safety: Veusz' documents have to draw as
+  before at every stage.
+- **Old Feusz documents no longer open**, nor can figures in Word and PowerPoint or in images
+  that were made with a released version be edited (D37). The examples and the gallery are
+  converted once, when the format changes.
+- **A wrong unit is worse than none.** `TickLabels/scale`, changed values and a file with
+  another unit do not change it. An axis with a scale other than 1 and `AXISTITLE()` gets a
+  warning on export.
+- **Names looked up outwards** can find something unexpected, for example `T` of the document
+  where `run4` has none. The details show what a name means. Columns are excluded.
+- **Fewer modes** is a visible change for those used to Variables, Functions and Analysis.
 
-## 8. The first proposal, and why it was changed
+## 8. Earlier proposals, and why they were changed
 
-It gave each dataset three fields of its own, label, quantity and unit, with a command
-`DescribeData()` and functions `LABEL()` and `UNIT()`. Changed because:
-- it put into a column what belongs to the measurement (§3);
-- it needed a new command. Tried: the released versions refuse a file with
-  `DescribeData()`. `SetDataAttr()`, the name in PR #164, is worse: they take what starts with
-  `SetData` as making a dataset, and then have none of that name;
-- variables in folders do the same already, and are part of expressions, undo and
-  dependencies.
-
-Also dropped: an empty key text or "Auto" that shows a name (changes old documents, no
-way to leave a plot out), and copying a label into settings when the data change (§1.2, point 2).
+1. *Label, quantity and unit as fields of a dataset*, with a command `DescribeData()`: it put
+   into the column what belongs to the measurement (§3).
+2. *Variables below the dataset*, `run1/y/unit`: chosen because released versions could read it.
+   Without that condition (D37) it has only faults (F3, F9).
+3. *Data and Variables as one mode, Functions and Analysis kept*: they were taken for rules that
+   belong to nothing. A calibration curve and a fit do belong to something.
+4. *Commands in the file, sorted by folder*: nested dicts say the same without an order in which
+   they have to be run.
 
 ## 9. Stages and questions
 
-Each stage can be released alone.
+| Stage | Contents | Size |
+|---|---|---|
+| 1 | No more saving for Veusz (D38) | Small |
+| 2 | One data tree in the core: order, names, attributes, sources; rename, copy, delete; names looked up outwards | Large |
+| 3 | The new `.fsz` and `.fszh5`, the examples converted; `doc.data` and `doc.figure` | Large |
+| 4 | Key texts and `AXISTITLE()` | Medium |
+| 5 | The window with two trees | Large |
+| 6 | Rules, Collect, import of quantities and units | Large |
 
-| Stage | Contents | Size | Answers |
-|---|---|---|---|
-| 1 | Folders and datasets take all their parts along (F1–F3); names (F4, F9, F10); texts for Veusz (F5) | Medium | Faults |
-| 2 | Key texts look where the data are (F6); `AXISTITLE()` and its style; names as first key texts | Medium | #139, #397, the display part of #138 |
-| 3 | Data and Variables in one mode: the page of a folder, the table to compare, details | Large | #138 |
-| 4 | Import of quantities and units | Medium | #543 |
-| 5 | Collect, and operations for each folder (F7, F8) | Large | |
-
-Stage 1 is worth doing whatever is decided about the others. Tests that matter most:
-round trips through `.fsz`, `.fszh5` and `.vsz`; undo; every kind of reference to a renamed
-folder; relative names in data scopes; Veusz' documents drawn as before.
+Stage 3 comes before the window, so that no document of the new structure is ever saved in the
+old format. Between stages 2 and 3 there is no release. Tests that matter most: Veusz' documents
+drawn as before; the same text after reading and writing; undo; each kind of reference to a
+renamed thing.
 
 | # | Question | Proposed |
 |---|---|---|
-| 1 | The folder as a measurement, as the base of all this? | Yes |
-| 2 | Quantity and unit as variables with a meaning, for display only, without a label? | Yes |
-| 3 | Data and Variables as one mode (changes D25)? | Yes; to be decided with the sketch (§5.7) |
-| 4 | Default style of units | "Time (s)" |
-| 5 | When? | Stage 1 in 0.2.1, stage 2 with it if it is ready; the others after |
+| 1 | One tree for each mode, or both together? | One for each; decide with the sketch |
+| 2 | Default style of units | "Time (s)" |
+| 3 | Style sheets (`.vst`) | A `.fsz` with only a `figure` |
+| 4 | When? | Not in 0.2.1, which gets fixes only; as 0.3.0 |

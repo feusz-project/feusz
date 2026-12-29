@@ -87,9 +87,10 @@ without merging, or were merged after Veusz 4.2.1 (their links have
 
 - **The structure of data: measurements, conditions, quantities and units**
   (#137/#139/PR #161/PR #164, and parts of #138, #397, #543): proposal in
-  `dataset_labels.md`, with a sketch to try (`data_mode_prototype.html`), to be decided by the
-  owner. Its stage 1 has faults to fix in any
-  case: renaming or deleting a folder leaves its variables behind.
+  `dataset_labels.md`, with a sketch to try (`data_mode_prototype.html`). A document becomes two
+  trees, data and figure, with a new `.fsz` and `.fszh5` and two modes in the window. The form of
+  the file was chosen by the owner (2026-12-30); stages and open questions are in its §9. It also
+  removes present faults, such as variables left behind when a folder is renamed or deleted.
 - **Bugs left, seen in Feusz too:** #295 (diagonals in the faces of
   translucent 3D cubes), #497 (shared axes always on top).
 - **macOS:** #837 (stay open after the last window), and the unverified #548, #665, #666, #801, #833. Check

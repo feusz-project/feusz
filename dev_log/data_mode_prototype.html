@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later
-     A sketch of the Data mode proposed in dataset_labels.md, to be tried in a
+     A sketch of the window proposed in dataset_labels.md, to be tried in a
      browser. Not a part of Feusz: nothing here is its code. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Feusz: sketch of the new Data mode</title>
+<title>Feusz: sketch of the two trees</title>
 <style>
 :root { --win:#efefef; --base:#fff; --line:#c3c3c3; --soft:#dedede; --text:#1c1c1c; --dim:#5b5b5b;
   --acc:#2b78a8; --accbg:#d6e2ea; --warn:#9a4b00; --warnbg:#fff1dc; }
@@ -25,7 +25,7 @@ input,select { background:var(--base); border:1px solid #b5b5b5; border-radius:3
 .note { background:#fffbe3; border-bottom:1px solid #ddd3a0; padding:5px 12px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
 .bar { display:flex; gap:6px; align-items:center; padding:6px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
 .bar .sep { width:1px; height:20px; background:var(--line); margin:0 4px; }
-.main { flex:1; min-height:0; display:grid; grid-template-columns:104px 236px minmax(380px,1fr) 372px; }
+.main { flex:1; min-height:0; display:grid; grid-template-columns:76px 262px minmax(380px,1fr) 372px; }
 .modes { padding:6px 4px; display:flex; flex-direction:column; gap:4px; border-right:1px solid var(--line); }
 .modes button { background:none; border:0; border-left:3px solid transparent; border-radius:0; padding:7px 2px; display:grid; gap:2px; justify-items:center; }
 .modes button b { font:600 19px/1.1 "Segoe UI",sans-serif; }
@@ -35,6 +35,15 @@ input,select { background:var(--base); border:1px solid #b5b5b5; border-radius:3
 .tree li { padding:3px 6px; display:flex; gap:6px; align-items:baseline; cursor:default; user-select:none; }
 .tree li:hover { background:#f2f6f9; }
 .tree li[aria-selected=true] { background:var(--acc); color:#fff; }
+.tree .tw { width:12px; flex:none; color:var(--dim); }
+.tree li[aria-selected=true] .tw { color:#fff; }
+.tree li.bad small { color:#a31515; }
+.tree ul.short { flex:0 0 32%; }
+.tree .btns { align-items:center; }
+.tree .btns strong { margin-right:auto; }
+.tree .btns button, .tree .btns select { padding:2px 6px; }
+button[aria-pressed=true] { background:var(--accbg); border-color:var(--acc); }
+pre { font:12px/1.45 Consolas,monospace; margin:10px 0; white-space:pre; overflow-x:auto; }
 .tree li small { margin-left:auto; color:var(--dim); white-space:nowrap; }
 .tree li[aria-selected=true] small { color:#fff; }
 .tree .ic { width:16px; text-align:center; flex:none; }
@@ -56,6 +65,8 @@ td.on, th.on { box-shadow:inset 0 0 0 2px var(--acc); }
 td.miss { background:var(--warnbg); }
 td.miss input::placeholder { color:var(--warn); }
 .meta td { background:#f3f7fa; }
+td input[readonly] { color:#444; background:#fafafa; }
+th small { color:var(--dim); }
 .scroll { overflow-x:auto; }
 .side { display:flex; flex-direction:column; gap:8px; padding:6px 8px 12px; overflow:auto; }
 .card { background:var(--base); border:1px solid var(--line); padding:8px 10px; }
@@ -80,11 +91,12 @@ dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; 
     <option value="runs">Several measurements</option>
     <option value="one">A single table</option>
     <option value="empty">Nothing yet</option></select></label>
+  <label>Trees <select id="both"><option value="">One for each mode</option><option value="1">Both together</option></select></label>
   <span id="msg" role="status"></span></div>
 <div class="bar" id="bar"></div>
 <div class="main">
   <nav class="modes" id="modes" aria-label="Modes"></nav>
-  <section class="tree" id="tree" aria-label="Folders"></section>
+  <section class="tree" id="tree" aria-label="Trees"></section>
   <main class="page" id="page"></main>
   <aside class="side" id="side" aria-label="Figure and details"></aside>
 </div>
@@ -92,496 +104,636 @@ dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; 
 <script>
 'use strict';
 // ---------------------------------------------------------------- document
-// parts: path -> {t:'v', kind, v, e} (variable) or {t:'d', v:[texts]} (dataset).
-// The quantity and unit of "run1/y" are the variables "run1/y/quantity" and
-// "run1/y/unit", as in the proposal.
-let S, ui, undo = [], redo = [];
+// S.data and S.fig are the two trees. A node of the data has a name and k:
+//   folder    items, source: null | {k:'file', reader, path} | {k:'op', type, set} | {k:'rule', path}
+//   value     t: 'text' | 'number' | 'expr', v, e, unit
+//   column    v: [texts] or expr, err: [texts], quantity, unit
+//   function  expr, over, params ("A=1, k=0.1")
+//   rule      type, each, into, set, units ("k: s^{-1}")
+// origin: what the source of the folder calls it; its values come from there.
+let S, ui, undo = [], redo = [], memo = new Map();
 const $ = id => document.getElementById(id);
 const COLORS = ['#0072b2', '#d55e00', '#009e73', '#9b4f96', '#a67c00', '#444444', '#56a0d3', '#c2185b'];
 const dir = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
 const leaf = p => p.slice(p.lastIndexOf('/') + 1);
 const join = (f, n) => f ? f + '/' + n : n;
-const text = (v) => ({t: 'v', kind: 'text', v});
-const num = (v, e = '') => ({t: 'v', kind: 'number', v: String(v), e: String(e)});
+const ident = n => /^[A-Za-z_]\w*$/.test(n);
+const isNum = s => s.trim() !== '' && isFinite(Number(s));
+const child = (f, n) => get(f)?.items?.find(c => c.name === n);
+const get = p => p === '' ? S.data : p.split('/').reduce((n, s) => n?.items?.find(c => c.name === s), S.data);
+const kids = (f, k) => (get(f)?.items || []).filter(c => c.k === k);
+function walk(fn, f = '') { for (const c of [...(get(f).items || [])]) { const p = join(f, c.name); fn(p, c); if (c.k === 'folder') walk(fn, p); } }
+function all(k) { const out = []; walk((p, n) => { if (n.k === k) out.push(p); }); return out; }
+const glob = (pat, n) => pat.split(',').some(p => p.trim() &&
+  new RegExp('^' + p.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(n));
 const byName = (a, b) => a.localeCompare(b, 'en', {numeric: true});
 
+const val = (name, v, e = '', unit = '') => ({name, k: 'value', t: isNum(String(v)) ? 'number' : 'text', v: String(v), e: String(e), unit});
+const xval = (name, v, unit = '') => ({name, k: 'value', t: 'expr', v, e: '', unit});
+const col = (name, v, quantity = '', unit = '', origin) => ({name, k: 'column', v: v.map(String), quantity, unit, origin});
+const xcol = (name, expr, quantity = '', unit = '') => ({name, k: 'column', v: [], expr, quantity, unit});
+const func = (name, expr, over, params = '') => ({name, k: 'function', expr, over, params});
+const folder = (name, items, source = null) => ({name, k: 'folder', source, items});
+function run(name, T, sample, k, noT, bare) {
+  const n = [3, -5, 4, -2, 5, -4, 2, -3, 1];
+  const cols = [col('time', n.map((_, i) => i), 'Time', 's', 'Time'),
+    col('absorbance', n.map((d, i) => (Math.exp(-k * i) * (1 + d / 250)).toFixed(4)), 'Absorbance', 'a.u.', 'Abs')];
+  const T1 = val('T', noT ? '' : T, noT ? '' : .5, 'K'); T1.t = 'number';
+  return folder(name, bare ? cols : [val('sample', sample), T1, ...cols], {k: 'file', reader: 'csv', path: name + '.csv'});
+}
 function scene(which) {
-  S = {parts: {}, folders: [], files: {}, curves: [], keyText: '%{{ sample }}%', xt: '%{{ AXISTITLE() }}%',
-       yt: '%{{ AXISTITLE() }}%', unitStyle: '()', fit: {pattern: '', unit: 's^{-1}'}, collect: null};
-  const P = S.parts;
+  S = {doc: {units: '()'}, data: folder('', []), fig: []};
+  const D = S.data.items, G = name => ({name, xt: '%{{ AXISTITLE() }}%', yt: '%{{ AXISTITLE() }}%', key: which === 'runs' ? '%{{ sample }}%' : '', plots: []});
   if (which === 'runs') {
-    P.R = num(8.314); P['R/unit'] = text('J mol^{-1} K^{-1}');
+    D.push(val('R', 8.314, '', 'J mol^{-1} K^{-1}'), func('decay', 'A*exp(-k*t)', 't', 'A=1, k=0.1'), func('line', 'a*x + b', 'x', 'a=1, b=0'),
+      folder('calib', [col('conc', [0, 1, 2, 4], 'Concentration', 'mM'), col('signal', [0.01, 0.26, 0.49, 1.02], 'Absorbance', 'a.u.'),
+        folder('fit', [], {k: 'op', type: 'Fit', set: {x: 'conc', y: 'signal', model: 'line'}}), func('conc_of', '(s - fit.b)/fit.a', 's')]));
     [[298.15, 'Sample A', .10], [308.15, 'Sample A', .17], [318.15, 'Sample B', .30], [328.15, 'Sample B', .47], [338.15, 'Sample C', .75]]
-      .forEach(([T, s, k], i) => addRun('run' + (i + 1), T, s, k, i === 3));
-    S.fit.pattern = 'run*';
-    P['calib/conc'] = {t: 'd', v: ['0', '1', '2', '4']}; P['calib/conc/unit'] = text('mM');
-    P['calib/signal'] = {t: 'd', v: ['0.01', '0.26', '0.49', '1.02']}; P['calib/note'] = text('made by hand');
-    S.curves = ['run1', 'run3', 'run5'].map(f => ({folder: f, x: 'time', y: 'absorbance'}));
-  } else if (which === 'one') {
-    P.time = {t: 'd', v: ['0', '1', '2', '3', '4', '5']}; P.voltage = {t: 'd', v: ['0.1', '0.9', '2.1', '2.9', '4.2', '4.9']};
-    P['time/unit'] = text('s'); P['voltage/unit'] = text('mV'); S.files[''] = 'table.csv';
-    S.curves = [{folder: '', x: 'time', y: 'voltage'}]; S.keyText = '';
+      .forEach(([T, s, k], i) => D.push(run('run' + (i + 1), T, s, k, i === 3)));
+    get('run1').items.push(xcol('conc', 'calib.conc_of(absorbance)', 'Concentration', 'mM'));
+    D.push({name: 'fit_runs', k: 'rule', type: 'Fit', each: 'run*', into: 'fit', set: {x: 'time', y: 'absorbance', model: 'decay'}, units: 'k: s^{-1}'});
+    const g = G('graph1'); S.fig.push(g);
+    ['run1', 'run3', 'run5'].forEach((f, i) => g.plots.push({name: 'xy' + (i + 1), type: 'xy', folder: f, x: 'time', y: 'absorbance'}, {name: 'function' + (i + 1), type: 'function', folder: f, fn: 'fit/model'}));
+  } else {
+    if (which === 'one') { S.data.source = {k: 'file', reader: 'csv', path: 'table.csv'}; D.push(col('time', [0, 1, 2, 3, 4, 5], '', 's', 'time'), col('voltage', [.1, .9, 2.1, 2.9, 4.2, 4.9], '', 'mV', 'voltage')); }
+    const g = G('graph1'); S.fig.push(g);
+    if (which === 'one') g.plots.push({name: 'xy1', type: 'xy', folder: '', x: 'time', y: 'voltage'});
   }
-  undo = []; redo = [];
-  ui = {mode: 'data', sel: [which === 'runs' ? 'run1' : ''], item: null, foldCond: which !== 'runs', drag: null};
-}
-function addRun(f, T, sample, k, noT) {
-  const P = S.parts, n = [3, -5, 4, -2, 5, -4, 2, -3, 1];
-  P[f + '/sample'] = text(sample);
-  P[f + '/T'] = num(noT ? '' : T, noT ? '' : 0.5); P[f + '/T/unit'] = text('K');
-  P[f + '/time'] = {t: 'd', v: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(String)};
-  P[f + '/time/quantity'] = text('Time'); P[f + '/time/unit'] = text('s');
-  P[f + '/absorbance'] = {t: 'd', v: n.map((d, i) => (Math.exp(-k * i) * (1 + d / 250)).toFixed(4))};
-  P[f + '/absorbance/quantity'] = text('Absorbance'); P[f + '/absorbance/unit'] = text('a.u.');
-  S.files[f] = f + '.csv';
-}
-const has = p => Object.hasOwn(S.parts, p);
-const isMeta = p => (leaf(p) === 'unit' || leaf(p) === 'quantity') && has(dir(p));
-const meta = (p, w) => has(p + '/' + w) ? S.parts[p + '/' + w].v : '';
-const inFolder = (f, t) => Object.keys(S.parts).filter(p => dir(p) === f && S.parts[p].t === t && !isMeta(p));
-function folders() {
-  const out = new Set(S.folders);
-  for (const p in S.parts) { if (isMeta(p)) continue; for (let d = dir(p); d; d = dir(d)) out.add(d); }
-  if (S.collect) out.add('summary');
-  return [...out].sort(byName);
-}
-const glob = (pat, f) => pat.split(',').some(p => p.trim() &&
-  new RegExp('^' + p.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '$').test(f));
-
-// ----------------------------------------------------------------- results
-function fitOf(f) { // ln y = ln A - k t: enough for a sketch
-  if (!f || !glob(S.fit.pattern, f)) return null;
-  const x = S.parts[f + '/time'], y = S.parts[f + '/absorbance'];
-  if (x?.t !== 'd' || y?.t !== 'd') return {error: 'needs the columns time and absorbance'};
-  const pts = x.v.map((a, i) => [parseFloat(a), parseFloat(y.v[i])]).filter(([a, b]) => isFinite(a) && b > 0).map(([a, b]) => [a, Math.log(b)]);
-  const n = pts.length; if (n < 3) return {error: 'too few points'};
-  const mx = pts.reduce((s, p) => s + p[0], 0) / n, my = pts.reduce((s, p) => s + p[1], 0) / n;
-  const sxx = pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0); if (!sxx) return {error: 'all times are the same'};
-  const b = pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx, a = my - b * mx;
-  const s2 = pts.reduce((s, p) => s + (p[1] - a - b * p[0]) ** 2, 0) / (n - 2);
-  return {k: {v: -b, e: Math.sqrt(s2 / sxx)}, A: {v: Math.exp(a), e: Math.exp(a) * Math.sqrt(s2 * (1 / n + mx * mx / sxx))}};
-}
-function collected() {
-  if (!S.collect) return null;
-  const rows = folders().filter(f => f !== 'summary' && glob(S.collect.pattern, f));
-  return {rows, cols: S.collect.cols.map(c => ({name: c.replace('/', '_'), from: c, vals: rows.map(f => lookup(c, f))}))};
+  undo = []; redo = []; sync();
+  const old = ui || {};
+  ui = {mode: 'data', both: !!old.both, file: false, sel: [which === 'runs' ? 'run1' : ''], item: null, w: 'graph1', open: new Set(['run1', 'run1/fit']), only: '', valuesOpen: which === 'runs', drag: null};
 }
 
 // ------------------------------------------------------------- expressions
-// a name in a folder: there first, then at the top level
-function lookup(name, folder, depth = 0) {
-  if (depth > 20) return {error: 'depends on itself'};
-  const path = name.replaceAll('`', '').replaceAll('.', '/');
-  for (const f of folder ? [folder, ''] : ['']) {
-    const p = join(f, path);
-    if (has(p) && S.parts[p].t === 'v') return value(p, depth);
-    const m = p.match(/^(.*)\/fit\/(k|A)$/), r = m && fitOf(m[1]);
-    if (r && !r.error) return r[m[2]];
+const LEX = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|(`[^`]+`(?:\.[A-Za-z_]\w*)*)|([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)|(\*\*|[-+*/(),=]))/y;
+const segments = t => t[0] === '`' ? [...t.slice(1, t.indexOf('`', 1)).split('/'), ...t.slice(t.indexOf('`', 1) + 1).split('.').filter(Boolean)] : t.split('.');
+function lex(s) {
+  const out = []; LEX.lastIndex = 0; s = s.trimEnd();
+  while (LEX.lastIndex < s.length) {
+    const m = LEX.exec(s); if (!m) throw Error('not an expression');
+    const text = m[1] ?? m[2] ?? m[3] ?? m[4];
+    out.push({t: m[1] ? 'num' : m[4] ? 'op' : 'name', s: text, end: LEX.lastIndex, at: LEX.lastIndex - text.length});
   }
-  return {error: `no “${name}”`};
+  return out;
 }
-function value(p, depth = 0) {
-  const x = S.parts[p];
-  if (x.kind === 'text') return {text: expand(x.v, dir(p), depth + 1)};
-  if (x.v.trim() === '') return {error: 'no value'};
-  const r = evaluate(x.v, dir(p), depth + 1);
-  if (!r.error && x.e.trim()) { const e = evaluate(x.e, dir(p), depth + 1); if (e.error) return e; r.e = Math.abs(e.v); }
-  return r;
+const trees = new Map();
+function parse(s) {
+  if (trees.has(s)) return trees.get(s);
+  const T = lex(s); let i = 0;
+  const is = x => T[i]?.t === 'op' && T[i].s === x, need = x => { if (!is(x)) throw Error('not an expression'); i++; };
+  const sum = () => { let a = term(); while (is('+') || is('-')) { const o = T[i++].s; a = [o, a, term()]; } return a; };
+  const term = () => { let a = sign(); while (is('*') || is('/')) { const o = T[i++].s; a = [o, a, sign()]; } return a; };
+  const sign = () => { if (is('-')) { i++; return ['neg', sign()]; } if (is('+')) { i++; return sign(); } return power(); };
+  const power = () => { const a = atom(); if (is('**')) { i++; return ['**', a, sign()]; } return a; };
+  const atom = () => {
+    const k = T[i++]; if (!k) throw Error('not an expression');
+    if (k.t === 'num') return ['num', Number(k.s)];
+    if (k.t === 'op') { if (k.s !== '(') throw Error('not an expression'); const a = sum(); need(')'); return a; }
+    if (!is('(')) return ['name', segments(k.s), k.s];
+    i++; const args = [], kw = {};
+    while (!is(')')) { if (T[i]?.t === 'name' && T[i + 1]?.s === '=') { const n = T[i].s; i += 2; kw[n] = sum(); } else args.push(sum()); if (!is(')')) need(','); }
+    i++; return ['call', segments(k.s), args, kw, k.s];
+  };
+  const a = sum(); if (i < T.length) throw Error('not an expression');
+  trees.set(s, a); return a;
 }
-const FUN = ['sqrt', 'exp', 'log', 'log10', 'sin', 'cos', 'tan', 'abs'];
-function evaluate(expr, folder, depth = 0) {
-  const names = [], vals = [];
-  let bad = null;
-  const code = expr.replace(/\d+\.?\d*(?:[eE][+-]?\d+)?|`[^`]+`|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/g, m => {
-    if (/^\d/.test(m)) return m;
-    if (FUN.includes(m)) return 'Math.' + m;
-    let i = names.indexOf(m);
-    if (i < 0) {
-      const r = lookup(m, folder, depth);
-      if (r.error) bad ??= r.error; else if (r.text !== undefined) bad ??= `“${m}” is a text`;
-      names.push(m); vals.push(r); i = names.length - 1;
+// A name seen from a folder: there first, then in the folders around it. Only
+// columns are not looked for outside: a missing one would silently be another's.
+function resolve(segs, scope) {
+  let i = 0, at = scope; const chain = [];
+  if (segs[0] === '') { at = ''; chain[i++] = null; }
+  while (segs[i] === '..') { at = dir(at); chain[i++] = null; }
+  if (!i) {
+    let outside = false;
+    for (at = scope; ; at = dir(at)) {
+      const c = child(at, segs[0]);
+      if (c && !(c.k === 'column' && at !== scope)) break;
+      outside ||= !!c;
+      if (!at) throw Error(outside ? `the column “${segs[0]}” is not in this folder` : `no “${segs[0]}”`);
     }
-    return `a[${i}]`;
-  });
-  if (bad) return {error: bad};
-  if (!/^(?:Math\.\w+|a\[\d+\]|\d+\.?\d*(?:[eE][+-]?\d+)?|[\s+\-*/().,])*$/.test(code)) return {error: 'not an expression'};
+  }
+  let p = at, n = get(at);
+  for (; i < segs.length; i++) {
+    if (n.k !== 'folder') {
+      if (i === segs.length - 1 && ['unit', 'quantity'].includes(segs[i]) && n.k !== 'function') { chain[i] = null; return {p, n, attr: segs[i], chain}; }
+      throw Error(`“${p}” has no “${segs[i]}”`);
+    }
+    n = child(p, segs[i]); p = join(p, segs[i]); if (!n) throw Error(`no “${p}”`); chain[i] = p;
+  }
+  return {p, n, chain};
+}
+const FUN = {sqrt: Math.sqrt, exp: Math.exp, log: Math.log, log10: Math.log10, sin: Math.sin, cos: Math.cos, tan: Math.tan, abs: Math.abs};
+const AGG = {max: a => Math.max(...a), min: a => Math.min(...a), sum: a => a.reduce((s, x) => s + x, 0), mean: a => a.reduce((s, x) => s + x, 0) / a.length};
+// c: scope, row, vars. h: shifts of what has an error, what was used, depth
+function ev(a, c, h) {
+  const N = x => { const r = ev(x, c, h); if (typeof r === 'string') throw Error(`“${r}” is a text`); return r; };
+  switch (a[0]) {
+    case 'num': return a[1];
+    case 'neg': return -N(a[1]);
+    case '+': return N(a[1]) + N(a[2]);
+    case '-': return N(a[1]) - N(a[2]);
+    case '*': return N(a[1]) * N(a[2]);
+    case '/': return N(a[1]) / N(a[2]);
+    case '**': return N(a[1]) ** N(a[2]);
+    case 'name': {
+      if (a[1].length === 1 && Object.hasOwn(c.vars, a[1][0])) return c.vars[a[1][0]];
+      const r = resolve(a[1], c.scope);
+      if (r.attr) return r.n[r.attr] || (r.attr === 'quantity' ? r.n.name : '');
+      if (r.n.k === 'value') return evValue(r.p, r.n, h);
+      if (r.n.k === 'column') { if (c.row === undefined) throw Error(`“${r.p}” is a column, not one value`); return evCell(r.p, r.n, c.row, h); }
+      throw Error(`“${r.p}” is a ${r.n.k}`);
+    }
+    case 'call': {
+      const n = a[1].length === 1 ? a[1][0] : '';
+      if (Object.hasOwn(AGG, n)) return AGG[n](Array.from({length: rowsOf(a[2][0], c.scope)}, (_, row) => ev(a[2][0], {...c, row}, h)).filter(isFinite));
+      if (Object.hasOwn(FUN, n)) return FUN[n](N(a[2][0]));
+      const r = resolve(a[1], c.scope); if (r.n.k !== 'function') throw Error(`“${r.p}” is no function`);
+      const over = names(r.n.over); if (a[2].length > over.length) throw Error(`${r.n.name} takes ${over.length} argument(s)`);
+      const vars = {}; a[2].forEach((x, i) => { vars[over[i]] = N(x); }); for (const k in a[3]) vars[k] = N(a[3][k]);
+      return callFn(r.p, r.n, vars, h);
+    }
+  }
+}
+const names = s => s.split(',').map(x => x.trim()).filter(Boolean);
+const paramsOf = s => Object.fromEntries(names(s).map(x => x.split('=').map(y => y.trim())).map(([n, v]) => [n, Number(v)]));
+function deeper(h, fn) { if (++h.depth > 40) throw Error('depends on itself'); try { return fn(); } finally { h.depth--; } }
+function callFn(p, n, vars, h) {
+  const v = {...paramsOf(n.params), ...vars};
+  for (const o of names(n.over)) if (!Object.hasOwn(v, o)) throw Error(`${n.name} needs ${o}`);
+  if (!n.expr.trim()) throw Error(`${n.name} has no expression`);
+  return deeper(h, () => ev(parse(n.expr), {scope: dir(p), vars: v}, h));
+}
+function shifted(key, v, e, h) { if (h.over.has(key)) return h.over.get(key); if (e) h.used.set(key, [v, Math.abs(e)]); return v; }
+function evValue(p, n, h) {
+  if (n.t === 'text') return expand(n.v, dir(p), {}, h.depth + 1);
+  if (!n.v.trim()) throw Error(`“${p}” has no value`);
+  const v = n.t === 'number' ? Number(n.v) : deeper(h, () => ev(parse(n.v), {scope: dir(p), vars: {}}, h));
+  return n.e.trim() && isNum(n.e) ? shifted(p, v, Number(n.e), h) : v;
+}
+function evCell(p, n, row, h) {
+  if (n.expr) return deeper(h, () => ev(parse(n.expr), {scope: dir(p), vars: {}, row}, h));
+  const s = n.v[row] ?? ''; if (!s.trim()) return NaN;
+  return isNum(s) ? shifted(p + '#' + row, Number(s), Number(n.err?.[row] || 0), h) : s;
+}
+function rowsOf(a, scope) { // the shortest of the columns used in it
+  let n = Infinity;
+  const go = a => { if (a[0] === 'name') { try { const r = resolve(a[1], scope); if (r.n.k === 'column') n = Math.min(n, colData(r.p).length); } catch { /* told when it is calculated */ } }
+    else if (a[0] === 'call') { if (!Object.hasOwn(AGG, a[1][0])) a[2].forEach(go); } else a.slice(1).forEach(x => Array.isArray(x) && go(x)); };
+  if (a[0] === 'call' && Object.hasOwn(AGG, a[1][0])) go(a[2][0]); else go(a);
+  return n === Infinity ? 0 : n;
+}
+function calc(fn, blank) {
   try {
-    const fn = new Function('a', 'return (' + code + ')'), a = vals.map(x => x.v), v = fn(a);
-    if (typeof v !== 'number' || !isFinite(v)) return {error: 'no number'};
-    let s = 0;
-    vals.forEach((x, i) => { if (x.e) { const b = a.slice(); b[i] += x.e; s += (fn(b) - v) ** 2; } });
+    const h = {over: new Map(), used: new Map(), depth: 0}, v = fn(h);
+    if (typeof v === 'string') return {text: v};
+    if (!isFinite(v)) return blank ? {v: NaN} : {error: 'no number'};
+    let s = 0; for (const [k, [u, e]] of h.used) s += (fn({over: new Map([[k, u + e]]), used: new Map(), depth: 0}) - v) ** 2;
     return {v, e: s ? Math.sqrt(s) : undefined};
-  } catch { return {error: 'not an expression'}; }
+  } catch (x) { return {error: x instanceof RangeError ? 'depends on itself' : x.message}; }
+}
+const value = p => { const n = get(p); return calc(h => evValue(p, n, h)); };
+function colData(p) { // an array of {v, e} | {text}, with .error if it cannot be calculated
+  if (memo.has(p)) return memo.get(p);
+  const none = Object.assign([], {error: 'depends on itself'}); memo.set(p, none);
+  const n = get(p); let out;
+  try {
+    const len = n.expr ? rowsOf(parse(n.expr), dir(p)) : n.v.length;
+    out = Array.from({length: len}, (_, i) => calc(h => evCell(p, n, i, h), true));
+    out.error = n.expr ? (len ? out.find(x => x.error)?.error : calc(h => ev(parse(n.expr), {scope: dir(p), vars: {}}, h)).error || 'uses no column') : undefined;
+  } catch (x) { out = Object.assign([], {error: x.message}); }
+  memo.set(p, out); return out;
 }
 function fmt(r) {
   if (r.error) return '—';
   if (r.text !== undefined) return r.text;
+  if (!isFinite(r.v)) return '';
   if (!r.e) return String(+r.v.toPrecision(6));
   let d = -Math.floor(Math.log10(r.e)); if (r.e * 10 ** d < 2) d++;
-  d = Math.max(0, Math.min(12, d));
-  return r.v.toFixed(d) + ' ± ' + r.e.toFixed(d);
+  d = Math.max(0, Math.min(12, d)); return r.v.toFixed(d) + ' ± ' + r.e.toFixed(d);
 }
-const expand = (t, folder, depth = 0, special = {}) => t.replace(/%\{\{\s*(.*?)\s*\}\}%/g, (_, e) => {
-  if (e in special) return special[e]();
-  const r = /^[`A-Za-z_][\w.`/ -]*$/.test(e) && !/ [-/] /.test(e) ? lookup(e, folder, depth) : evaluate(e, folder, depth);
-  return r.error ? `*${r.error}*` : fmt(r);
-});
-const withUnit = (q, u) => !u ? q : S.unitStyle === '()' ? `${q} (${u})` : S.unitStyle === '/' ? `${q} / ${u}` : `${q} [${u}]`;
-function axisTitle(list) { // [[quantity, unit], …] of what is on the axis
-  const seen = [...new Map(list.map(x => [x.join('\n'), x])).values()];
-  const units = new Set(seen.map(x => x[1]));
-  return units.size === 1 ? withUnit(seen.map(x => x[0]).join(', '), seen[0][1]) : seen.map(x => withUnit(...x)).join(', ');
+function expand(t, scope, special = {}, depth = 0) {
+  if (depth > 20) throw Error('depends on itself');
+  return t.replace(/%\{\{\s*(.*?)\s*\}\}%/g, (_, e) => {
+    if (Object.hasOwn(special, e)) return special[e]();
+    const r = calc(h => { h.depth = depth; return ev(parse(e), {scope, vars: {}}, h); });
+    return r.error ? `*${r.error}*` : fmt(r);
+  });
 }
 
-// ----------------------------------------------------------------- changes
+// -------------------------------------------------------------- operations
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let j = i + 1; j < n; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j;
+    if (Math.abs(M[p][i]) < 1e-300) throw Error('the parameters cannot be told apart');
+    [M[i], M[p]] = [M[p], M[i]];
+    for (let j = 0; j < n; j++) if (j !== i) { const f = M[j][i] / M[i][i]; for (let k = i; k <= n; k++) M[j][k] -= f * M[i][k]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+function fit(set, scope) {
+  const at = s => { if (!s.trim()) throw Error('choose x, y and a model'); return resolve(s.trim().split('/'), scope); };
+  const X = at(set.x), Y = at(set.y), F = at(set.model);
+  if (X.n.k !== 'column' || Y.n.k !== 'column') throw Error('x and y have to be columns'); if (F.n.k !== 'function') throw Error(`“${set.model}” is no function`);
+  const xd = colData(X.p), yd = colData(Y.p), bad = xd.error || yd.error; if (bad) throw Error(bad);
+  const pts = xd.map((x, i) => [x.v, yd[i]?.v]).filter(p => p.every(Number.isFinite)), start = paramsOf(F.n.params), names1 = Object.keys(start), m = names1.length, over = names(F.n.over);
+  if (!m || over.length !== 1) throw Error('the model needs parameters and one variable'); if (pts.length <= m) throw Error('too few points');
+  const f = (p, x) => callFn(F.p, F.n, {...Object.fromEntries(names1.map((n, i) => [n, p[i]])), [over[0]]: x}, {over: new Map(), used: new Map(), depth: 0});
+  const chi = p => pts.reduce((s, [x, y]) => s + (y - f(p, x)) ** 2, 0);
+  let p = Object.values(start), c = chi(p), lam = 1e-3, JJ;
+  if (!isFinite(c)) throw Error('the model gives no number at the start');
+  const jac = () => { const J = pts.map(([x]) => p.map((v, i) => { const d = 1e-6 * Math.max(1, Math.abs(v)), q = p.slice(); q[i] += d; return (f(q, x) - f(p, x)) / d; })); JJ = p.map((_, i) => p.map((_, j) => J.reduce((s, r) => s + r[i] * r[j], 0))); return J; };
+  for (let n = 0; n < 60; n++) {
+    const J = jac(), g = p.map((_, i) => pts.reduce((s, [x, y], k) => s + J[k][i] * (y - f(p, x)), 0)), was = c;
+    for (; lam < 1e12; lam *= 10) { const d = solve(JJ.map((r, i) => r.map((v, j) => i === j ? v * (1 + lam) + 1e-30 : v)), g), q = p.map((v, i) => v + d[i]), cq = chi(q); if (cq <= c) { p = q; c = cq; lam /= 10; break; } }
+    if (was - c <= 1e-13 * (was + 1e-30)) break;
+  }
+  jac(); const s2 = c / (pts.length - m);
+  const err = p.map((_, i) => Math.sqrt(Math.max(0, s2 * solve(JJ, p.map((_, j) => +(i === j)))[i])));
+  const n = x => String(+x.toPrecision(10));
+  return [...names1.map((nm, i) => ({...val(nm, n(p[i]), n(err[i])), origin: nm})),
+    {...func('model', F.n.expr, F.n.over, names1.map((nm, i) => `${nm}=${n(p[i])}`).join(', ')), origin: 'model'}];
+}
+const matches = (pat, scope, not) => kids(scope, 'folder').map(c => c.name).filter(n => n !== not && glob(pat, n)).sort(byName).map(n => join(scope, n));
+function collect(set, scope, own) {
+  const rows = matches(set.each, scope, own); if (!rows.length) throw Error(`no folder of the name “${set.each}”`);
+  const label = {...col('folder', rows.map(leaf)), origin: 'folder'}, used = new Set(['folder']);
+  return [label, ...names(set.values).map(w => {
+    const got = rows.map(f => { try { const r = resolve(['', ...f.split('/'), ...w.split('/')], ''); return r.n.k === 'value' ? {...value(r.p), unit: r.n.unit} : {error: 'no value'}; } catch (x) { return {error: x.message}; } });
+    const name = used.has(leaf(w)) ? w.replaceAll('/', '_') : leaf(w); used.add(name);
+    return {...col(name, got.map(r => r.error ? '' : r.text ?? r.v), '', got.find(r => r.unit)?.unit || ''), err: got.map(r => r.e ? String(+r.e.toPrecision(10)) : ''), origin: w};
+  })];
+}
+// The results of the operations are nodes like others, as in a file.
+function sync() {
+  const rules = all('rule');
+  for (const p of all('folder')) { const s = get(p)?.source; if (s?.k === 'rule' && !(rules.includes(s.path) && matches(get(s.path).each, dir(s.path)).includes(dir(p)))) { const f = get(dir(p)); f.items = f.items.filter(c => c.name !== leaf(p)); } }
+  for (const r of rules) { const n = get(r); n.error = ident(n.into) ? '' : 'the results need a name';
+    if (!n.error) for (const f of matches(n.each, dir(r))) { const c = child(f, n.into);
+      if (!c) get(f).items.push(folder(n.into, [], {k: 'rule', path: r})); else if (c.source?.path !== r) n.error = `“${join(f, n.into)}” is there already`; } }
+  const made = all('folder').filter(p => ['op', 'rule'].includes(get(p).source?.k));
+  let was; for (let i = 0; i < 6; i++) {
+    memo.clear(); const now = JSON.stringify(S.data); if (now === was) break; was = now;
+    for (const p of made) {
+      const n = get(p), src = n.source.k === 'op' ? n.source : get(n.source.path), units = Object.fromEntries(names(src.units || '').map(x => x.split(':').map(y => y.trim())));
+      try { const out = src.type === 'Fit' ? fit(src.set, dir(p)) : collect(src.set, dir(p), n.name); n.error = '';
+        n.items = n.items.filter(c => !c.origin || out.some(o => o.origin === c.origin));
+        for (const o of out) { const c = n.items.find(c => c.origin === o.origin);
+          if (o.unit === '' && units[o.origin]) o.unit = units[o.origin];
+          if (!c) { let nm = o.name; while (child(p, nm)) nm += '_'; n.items.push({...o, name: nm}); } else Object.assign(c, o, {name: c.name, unit: n.source.k === 'rule' ? o.unit : o.unit || c.unit}); }
+      } catch (x) { n.error = x.message; for (const c of n.items) if (c.origin) { if (c.k === 'column') c.v = []; else if (c.k === 'function') c.expr = ''; else { c.v = ''; c.e = ''; } } }
+      memo.clear();
+    }
+  }
+  memo.clear();
+}
+
+// ------------------------------------------------------------------ changes
 let down = false, pending = false;
 addEventListener('pointerdown', () => { down = true; }, true);
-for (const n of ['pointerup', 'pointercancel', 'dragend'])
-  addEventListener(n, () => setTimeout(() => { down = false; if (pending) render(); }, 0), true);
+for (const n of ['pointerup', 'pointercancel', 'dragend']) addEventListener(n, () => setTimeout(() => { down = false; if (pending) render(); }, 0), true);
 function change(what, fn) {
-  const was = JSON.stringify(S);
-  const said = fn();
+  const was = JSON.stringify(S), said = fn(); sync();
   if (JSON.stringify(S) !== was) { undo.push([what, was]); redo = []; }
-  say(said || '');
-  later();
+  say(said || ''); later();
 }
 function later() { pending = true; setTimeout(() => { if (!down && pending) render(); }, 0); }
-function say(t) { $('msg').textContent = t; }
-function step(from, to) {
-  const x = from.pop(); if (!x) return;
-  to.push([x[0], JSON.stringify(S)]); S = JSON.parse(x[1]);
-  ui.sel = ui.sel.filter(f => !f || folders().includes(f)); if (!ui.sel.length) ui.sel = [''];
-  ui.item = null; say(''); render();
-}
-const okName = (n, inside) => !n.trim() ? 'Give a name.' : /[/`]/.test(n) ? '“/” and “`” cannot be in a name.'
-  : has(join(inside, n)) || folders().includes(join(inside, n)) ? `“${join(inside, n)}” exists already.` : '';
-const ident = n => /^[A-Za-z_]\w*$/.test(n);
-function written(p) { return p.split('/').every(ident) ? p.replaceAll('/', '.') : '`' + p + '`'; }
-function move(from, to) { // everything below, and all that names it
-  const go = p => p === from ? to : p.startsWith(from + '/') ? to + p.slice(from.length) : p;
-  let refs = 0;
-  const texts = t => t.replace(/`[^`]+`|(?<![\w.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/g, m => {
-    const p = m.replaceAll('`', '').replaceAll('.', '/');
-    if (go(p) === p) return m;
-    refs++; return written(go(p));
+const say = t => { $('msg').textContent = t; };
+function settle() { ui.sel = ui.sel.filter(p => get(p)); if (!ui.sel.length) ui.sel = ['']; if (ui.item && !get(ui.item)) ui.item = null; if (!widget(ui.w)) ui.w = 'graph1'; }
+function step(from, to) { const x = from.pop(); if (!x) return; to.push([x[0], JSON.stringify(S)]); S = JSON.parse(x[1]); memo.clear(); say(''); render(); }
+const badName = (n, inside, id) => !n ? 'Give a name.' : /[/`]/.test(n) || n === '.' || n === '..' ? '“/” and “`” cannot be in a name.'
+  : child(inside, n) ? `“${join(inside, n)}” exists already.` : id && !ident(n) ? 'Letters, digits and “_”, starting with a letter: expressions use this name.' : '';
+function written(segs) { return segs.every(ident) ? segs.join('.') : '`' + segs.join('/') + '`'; }
+// Every place that names something: kind 'expr' | 'label' | 'path', its text, how
+// to set it, the folder it is seen from, names that mean something else in it.
+function eachRef(fn) {
+  walk((p, n) => {
+    const f = dir(p);
+    if (n.origin) return;
+    if (n.k === 'value') { if (n.t === 'expr') fn('expr', n.v, s => { n.v = s; }, f, [], p); if (n.t === 'text') fn('label', n.v, s => { n.v = s; }, f, [], p); }
+    if (n.k === 'column' && n.expr) fn('expr', n.expr, s => { n.expr = s; }, f, [], p);
+    if (n.k === 'function') fn('expr', n.expr, s => { n.expr = s; }, f, [...names(n.over), ...Object.keys(paramsOf(n.params))], p);
+    const src = n.k === 'rule' ? n : n.source?.k === 'op' ? n.source : null; if (!src) return;
+    // (one name for several folders: it can follow only if it does in all of them)
+    const at = n.k === 'rule' ? matches(n.each, f) : src.type === 'Fit' ? [f] : matches(src.set.each, f, n.name), each = (text, set) => { const all = {of: at.length, hits: 0}; for (const a of at) fn('path', text, set, a, [], p, all); };
+    if (src.type === 'Fit') for (const k of ['x', 'y', 'model']) each(src.set[k], s => { src.set[k] = s; });
+    else names(src.set.values).forEach((w, i) => each(w, s => { src.set.values = names(src.set.values).map((x, j) => i === j ? s : x).join(', '); }));
   });
-  const parts = {};
-  for (const p in S.parts) {
-    const x = S.parts[p];
-    if (x.t === 'v') { if (x.kind === 'number') { x.v = texts(x.v); x.e = texts(x.e); } else x.v = x.v.replace(/%\{\{.*?\}\}%/g, texts); }
-    parts[go(p)] = x;
-  }
-  S.parts = parts; S.folders = S.folders.map(go);
-  S.files = Object.fromEntries(Object.entries(S.files).map(([f, n]) => [go(f), n]));
-  for (const c of S.curves) { if (go(c.folder) !== c.folder) refs++; c.folder = go(c.folder); }
-  S.keyText = S.keyText.replace(/%\{\{.*?\}\}%/g, texts);
-  for (const op of [S.fit, S.collect]) if (op && glob(op.pattern, from) && !glob(op.pattern, to)) { op.pattern += ', ' + to; refs++; }
-  return refs;
+  for (const g of S.fig) { for (const q of g.plots) for (const k of ['x', 'y', 'fn']) if (q[k]) fn('path', q[k], s => { q[k] = s; }, q.folder, [], g.name + '/' + q.name);
+    const q = g.plots.find(q => q.type === 'xy'); if (g.key && q) fn('label', g.key, s => { g.key = s; }, q.folder, [], 'the key of ' + g.name); }
 }
-function renameFolder(f) {
-  if (!f || f === 'summary') return;
-  ask('Rename folder', `New name of “${f}”. Its datasets, variables and results go with it, and all that uses them follows.`, leaf(f), n => {
-    if (n === leaf(f)) return ''; const why = okName(n, dir(f)); if (why) return why;
-    const to = join(dir(f), n);
-    change('rename folder', () => { const r = move(f, to); ui.sel = [to]; ui.item = null; return `${f} is now ${to}. ${r} use(s) of it followed.`; });
-    return '';
+function namesIn(kind, text) { // [segments, start, end]
+  if (kind === 'path') return [[text.split('/'), 0, text.length]];
+  if (kind === 'label') return [...text.matchAll(/%\{\{\s*(.*?)\s*\}\}%/g)].flatMap(m => namesIn('expr', m[1]).map(([s, a, b]) => { const at = m.index + m[0].indexOf(m[1]); return [s, a + at, b + at]; }));
+  try { return lex(text).filter(t => t.t === 'name').map(t => [segments(t.s), t.at, t.end]); } catch { return []; }
+}
+const seen = (segs, scope, own) => { if (segs.length === 1 && own.includes(segs[0])) return null; try { return resolve(segs, scope); } catch { return null; } };
+function rename(p, to) {
+  const now = join(dir(p), to), go = q => q === p ? now : q.startsWith(p + '/') ? now + q.slice(p.length) : q, sets = [], part = new Map(); let uses = 0;
+  eachRef((kind, text, set, scope, own, where, all) => {
+    let out = '', at = 0, hit = false;
+    for (const [segs, a, b] of namesIn(kind, text)) { const i = seen(segs, scope, own)?.chain.indexOf(p) ?? -1; if (i < 0) continue;
+      hit = true; const s = segs.slice(); s[i] = to; out += text.slice(at, a) + (kind === 'path' ? s.join('/') : written(s)); at = b; }
+    if (!hit) return; if (all) { if (all.hits++ === 0) part.set(all, where); if (all.hits < all.of) return; part.delete(all); } uses++; sets.push(() => set(out + text.slice(at)));
   });
+  const pats = []; walk((q, n) => { const s = n.k === 'rule' ? n : n.source?.type === 'Collect' ? n.source.set : null; if (s && dir(q) === dir(p) && glob(s.each, leaf(p)) && !glob(s.each, to)) pats.push(s); });
+  get(p).name = to; sets.forEach(f => f()); for (const s of pats) { s.each += ', ' + to; uses++; }
+  walk((q, n) => { if (n.source?.k === 'rule') n.source.path = go(n.source.path); });
+  for (const g of S.fig) for (const q of g.plots) if (go(q.folder) !== q.folder) { q.folder = go(q.folder); uses++; }
+  ui.sel = ui.sel.map(go); if (ui.item) ui.item = go(ui.item); ui.open = new Set([...ui.open].map(go));
+  return `${p} is now ${now}. ${uses} use(s) of it followed.` + (part.size ? ` ${[...new Set(part.values())].join(', ')} names it in several folders and was not changed.` : '');
 }
-function copyFolder(f) {
-  let n = 2; while (folders().includes(f + '_' + n)) n++;
-  const to = f + '_' + n;
-  change('duplicate folder', () => {
-    for (const p of Object.keys(S.parts)) if (p.startsWith(f + '/')) S.parts[to + p.slice(f.length)] = structuredClone(S.parts[p]);
-    S.folders.push(to); ui.sel = [to]; ui.item = null; return `${to} has everything ${f} has, without the link to a file.`;
-  });
+function askRename(p) {
+  const n = get(p); if (!p || !n) return;
+  ask('Rename', `New name of “${p}”. All that uses it follows.` + (n.k === 'folder' ? ' What is inside goes with it.' : ''), n.name, to => {
+    if (to === n.name) return ''; const why = badName(to, dir(p), !['folder', 'column'].includes(n.k)); if (why) return why; change('rename', () => rename(p, to)); return ''; });
 }
-function deleteFolders(list) {
-  const inside = p => list.some(f => p === f || p.startsWith(f + '/'));
+function copy(p) {
+  let n = 2; while (child(dir(p), leaf(p) + '_' + n)) n++;
+  const to = leaf(p) + '_' + n, f = get(dir(p));
+  change('duplicate', () => { const c = structuredClone(get(p)); c.name = to; if (c.source?.k === 'file') { c.source = null; for (const i of c.items) delete i.origin; }
+    f.items.splice(f.items.indexOf(get(p)) + 1, 0, c); if (c.k === 'folder' || c.k === 'rule') { ui.sel = [join(dir(p), to)]; ui.item = null; } else ui.item = join(dir(p), to);
+    return c.k === 'folder' ? `Its short names now mean what is in ${to}.` : ''; });
+}
+function remove(list) {
   change('delete', () => {
-    if (list.includes('summary')) S.collect = null;
-    for (const p of Object.keys(S.parts)) if (inside(p)) delete S.parts[p];
-    S.folders = S.folders.filter(f => !inside(f)); for (const f in S.files) if (f && inside(f)) delete S.files[f];
-    const n = S.curves.length; S.curves = S.curves.filter(c => !c.folder || !inside(c.folder));
-    ui.sel = ['']; ui.item = null;
-    return `Deleted ${list.join(', ')} with all inside` + (n > S.curves.length ? `, and ${n - S.curves.length} curve(s) of it.` : '.');
+    for (const p of list) { const f = get(dir(p)); if (f) f.items = f.items.filter(c => c.name !== leaf(p)); }
+    const gone = q => list.some(p => q === p || q.startsWith(p + '/')); let n = 0;
+    for (const g of S.fig) { const was = g.plots.length; g.plots = g.plots.filter(q => !gone(q.folder)); n += was - g.plots.length; }
+    return `Deleted ${list.join(', ')}` + (n ? `, and ${n} plot(s) of it.` : '.');
   });
 }
 function ask(title, about, start, done) {
   const d = $('dlg'), box = h('input', {value: start, 'aria-label': title, style: 'width:100%'}), why = h('p', {class: 'err'});
-  const ok = e => { e.preventDefault(); const w = done(box.value.trim()); why.textContent = w; if (!w) d.close(); };
-  d.replaceChildren(h('form', {onsubmit: ok}, h('p', {}, h('strong', {}, title)), h('p', {}, about), box, why,
+  d.replaceChildren(h('form', {onsubmit: e => { e.preventDefault(); const w = done(box.value.trim()); why.textContent = w; if (!w) d.close(); }}, h('p', {}, h('strong', {}, title)), h('p', {}, about), box, why,
     h('div', {class: 'row'}, h('button', {type: 'button', onclick: () => d.close()}, 'Cancel'), h('button', {}, 'OK'))));
   d.showModal(); box.select();
 }
-function addCurve(f) {
-  if (f === 'summary') return say('The columns of summary are in the second graph.');
-  const cols = inFolder(f, 'd'), like = S.curves.find(c => cols.includes(join(f, c.x)) && cols.includes(join(f, c.y)));
-  const [x, y] = like ? [like.x, like.y] : cols.map(leaf);
-  if (!y) return say(`${f || 'The top level'} has not two columns to plot.`);
-  change('add plot', () => { S.curves.push({folder: f, x, y}); return `Added ${join(f, y)} against ${x}.`; });
+function add(f, n) { change('add ' + n.name, () => { get(f).items.push(n); if (!['folder', 'rule'].includes(n.k)) ui.item = join(f, n.name); }); }
+// What is typed for a value: "=" begins an expression, "1.2 ± 0.1" has an error
+function typed(n, s) {
+  s = s.trim(); const m = s.match(/^(\S+)\s*(?:±|\+-|\+\/-)\s*(\S+)$/);
+  if (s[0] === '=') { n.t = 'expr'; n.v = s.slice(1).trim(); n.e = ''; } else if (m && isNum(m[1]) && isNum(m[2])) { n.t = 'number'; n.v = m[1]; n.e = m[2]; }
+  else if (isNum(s)) { n.t = 'number'; n.v = s; } else if (!s) { n.v = ''; if (n.t === 'expr') n.t = 'number'; } else { n.t = 'text'; n.v = s; n.e = ''; }
 }
-function collect(list) {
-  change('collect', () => {
-    const run = list.every(f => glob('run*', f)) && folders().filter(f => glob('run*', f)).length === list.length;
-    const cols = [...new Set(list.flatMap(f => [...inFolder(f, 'v').map(leaf), ...(fitOf(f)?.k ? ['fit/k'] : [])]))];
-    S.collect = {pattern: run ? 'run*' : list.join(', '), cols}; ui.sel = ['summary']; ui.item = null;
-    return 'summary has a row for each folder of ' + S.collect.pattern + (run ? '. A new run adds one.' : '.');
-  });
+const shown = n => (n.t === 'expr' ? '= ' : '') + n.v;
+
+// ------------------------------------------------------------------ figure
+const widget = w => { const g = S.fig.find(g => g.name === w.split('/')[0]); return w.includes('/') ? g?.plots.find(p => p.name === leaf(w)) : g; };
+const color = (g, q) => COLORS[[...new Set(g.plots.map(p => p.folder))].indexOf(q.folder) % COLORS.length];
+const free = (g, t) => { let n = 1; while (g.plots.some(p => p.name === t + n)) n++; return t + n; };
+const look = (q, k) => { try { return resolve(q[k].split('/'), q.folder); } catch { return null; } };
+function addPlots(f, g = S.fig[0]) {
+  const cols = kids(f, 'column').map(c => c.name); if (cols.length < 2) return 0;
+  if (g.plots.some(q => q.folder === f)) return 0;
+  const like = g.plots.find(q => q.type === 'xy' && cols.includes(q.x) && cols.includes(q.y)), [x, y] = like ? [like.x, like.y] : get(f).source?.type === 'Collect' ? [cols.find(c => c === 'T') || cols[1], cols.at(-1)] : cols;
+  g.plots.push({name: free(g, 'xy'), type: 'xy', folder: f, x, y}); if (get(join(f, 'fit/model'))) g.plots.push({name: free(g, 'function'), type: 'function', folder: f, fn: 'fit/model'});
+  return 1;
 }
+function plotFolder(f) {
+  const own = get(f)?.source?.type === 'Collect';
+  change('add plot', () => { let g = S.fig[0];
+    if (own) { g = S.fig.find(g => g.plots.some(q => q.folder === f)); if (!g) { g = {name: 'graph' + (S.fig.length + 1), xt: '%{{ AXISTITLE() }}%', yt: '%{{ AXISTITLE() }}%', key: '', plots: []}; S.fig.push(g); } }
+    return addPlots(f, g) ? `Added ${f || 'the columns of the document'} to ${g.name}.` : `${f || 'The document'} is in ${g.name} already, or has not two columns.`; });
+}
+const withUnit = (q, u) => !u ? q : S.doc.units === '()' ? `${q} (${u})` : S.doc.units === '/' ? `${q} / ${u}` : `${q} [${u}]`;
+function axisTitle(list) {
+  const own = [...new Map(list.map(x => [x.join('\n'), x])).values()];
+  return new Set(own.map(x => x[1])).size === 1 ? withUnit(own.map(x => x[0]).join(', '), own[0][1]) : own.map(x => withUnit(...x)).join(', ');
+}
+function graph(g, w, H) {
+  const series = [], xs = [], ys = [];
+  for (const q of g.plots) {
+    if (q.type === 'function') { const r = look(q, 'fn'); if (r?.n.k === 'function' && names(r.n.over).length === 1) series.push({f: x => { try { return callFn(r.p, r.n, {[names(r.n.over)[0]]: x}, {over: new Map(), used: new Map(), depth: 0}); } catch { return NaN; } }, color: color(g, q)}); continue; }
+    const x = look(q, 'x'), y = look(q, 'y'); if (x?.n.k !== 'column' || y?.n.k !== 'column') continue;
+    xs.push([x.n.quantity || x.n.name, x.n.unit]); ys.push([y.n.quantity || y.n.name, y.n.unit]);
+    const xd = colData(x.p), yd = colData(y.p); series.push({x: xd.map(r => r.v ?? NaN), y: yd.map(r => r.v ?? NaN), ex: xd.map(r => r.e), ey: yd.map(r => r.e), color: color(g, q), key: expand(g.key, q.folder)});
+  }
+  const title = (t, l) => l.length ? expand(t, '', {'AXISTITLE()': () => axisTitle(l)}) : '';
+  return plot(w, H, series, title(g.xt, xs), title(g.yt, ys), g.name);
+}
+
+// -------------------------------------------------------------------- file
+const py = s => "'" + s.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n') + "'";
+const pyNum = s => isNum(s) ? String(Number(s)) : 'nan';
+const pyArg = (k, v) => v ? [`${k}=${py(v)}`] : [];
+function pyList(a, pad) {
+  const text = a.some(s => s.trim() && !isNum(s)), out = a.map(s => text ? py(s) : pyNum(s)); if (out.join(', ').length < 62) return '[' + out.join(', ') + ']';
+  const lines = []; let l = ''; for (const x of out) { if (l && (l + x).length > 76 - pad.length) { lines.push(l.trimEnd()); l = ''; } l += x + ', '; } lines.push(l.trimEnd());
+  return '[\n' + lines.map(x => pad + '    ' + x).join('\n') + '\n' + pad + ']';
+}
+const pySet = o => '{' + Object.entries(o).map(([k, v]) => `${py(k)}: ${py(v)}`).join(', ') + '}';
+function pyNode(n, pad) {
+  const more = [...pyArg('quantity', n.quantity), ...pyArg('unit', n.unit), ...pyArg('origin', n.origin)];
+  const call = (name, ...a) => `${name}(${[...a, ...more].join(', ')})`;
+  if (n.k === 'value') { const v = n.t === 'expr' ? `Expression(${py(n.v)})` : n.t === 'text' ? py(n.v) : pyNum(n.v), e = n.t !== 'text' && isNum(n.e) ? [`error=${pyNum(n.e)}`] : []; return more.length || e.length || n.t === 'expr' ? call('Value', v, ...e) : v; }
+  if (n.k === 'column') return call('Column', n.expr ? `Expression(${py(n.expr)})` : pyList(n.v, pad), ...(!n.expr && n.err?.some(Boolean) ? ['error=' + pyList(n.err, pad)] : []));
+  if (n.k === 'function') { const p = Object.entries(paramsOf(n.params)); return call('Function', py(n.expr), `over=[${names(n.over).map(py).join(', ')}]`, ...(p.length ? [`params={${p.map(([k, v]) => `${py(k)}: ${pyNum(String(v))}`).join(', ')}}`] : [])); }
+  if (n.k === 'rule') { const u = names(n.units).map(x => x.split(':').map(y => y.trim())).filter(x => x.length === 2); return `Rule(${py(n.type)}, ${pySet(n.set)}, each=${py(n.each)}, into=${py(n.into)}${u.length ? `, units=${pySet(Object.fromEntries(u))}` : ''})`; }
+  const s = n.source, inner = n.items.length ? '{\n' + n.items.map(c => `${pad}    ${py(c.name)}: ${pyNode(c, pad + '    ')},\n`).join('') + pad + '}' : '{}';
+  if (!s) return inner;
+  return `Folder(source=${s.k === 'file' ? `File(${py(s.reader)}, ${py(s.path)})` : s.k === 'rule' ? `From(${py('/' + s.path)})` : `Operation(${py(s.type)}, ${pySet(s.set)})`}, items=${inner})`;
+}
+function pyFig() {
+  const W = (t, set, items, pad) => `Widget(${py(t)}${Object.keys(set).length ? ', ' + pySet(set) : ''}${items ? `, items={\n${items.map(([n, x]) => `${pad}    ${py(n)}: ${x},\n`).join('')}${pad}}` : ''})`;
+  const P = '            ';
+  return 'figure = ' + W('document', {}, [['page1', W('page', {}, S.fig.map(g => [g.name, W('graph', {}, [['x', W('axis', {label: g.xt})], ['y', W('axis', {label: g.yt, direction: 'vertical'})],
+    ...(g.key ? [['key1', W('key', {})]] : []),
+    ...g.plots.map(q => [q.name, W(q.type, {dataScope: '/' + q.folder, ...(q.type === 'xy' ? {xData: q.x, yData: q.y, ...(g.key ? {key: g.key} : {})} : {function: q.fn}), color: color(g, q)})])], P.slice(4))]), '    ')]], '') + '\n';
+}
+const fileText = () => `from feusz.document import *\n\ndocument = {'format': 1, 'units': ${py(S.doc.units)}}\n\ndata = ${pyNode(S.data, '')}\n\n${pyFig()}`;
 
 // --------------------------------------------------------------- the window
 function h(tag, at = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(at)) {
-    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (k === 'value') e.value = v; else if (k === 'checked') e.checked = v;
-    else if (k.startsWith('aria-') && v != null) e.setAttribute(k, String(v));
-    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value') e.value = v; else if (k === 'checked') e.checked = v;
+    else if (k.startsWith('aria-') && v != null) e.setAttribute(k, String(v)); else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
   }
   e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
 }
 function field(fid, val, set, at = {}) {
-  return h('input', {'data-fid': fid, value: val, onchange: e => set(e.target.value), onkeydown: e => {
-    if (e.key === 'Enter') { const m = fid.match(/^(c:.*:)(\d+)$/); const to = m && document.querySelector(`[data-fid="${CSS.escape(m[1] + (+m[2] + 1))}"]`); to ? to.focus() : e.target.blur(); }
+  return h('input', {'data-fid': fid, value: val, onchange: e => { if (e.target.value !== val) set(e.target.value); }, onkeydown: e => {
+    if (e.key === 'Enter') { const m = fid.match(/^(c:.*:)(\d+)$/), to = m && document.querySelector(`[data-fid="${CSS.escape(m[1] + (+m[2] + 1))}"]`); to ? to.focus() : e.target.blur(); }
     if (e.key === 'Escape') { e.target.value = val; e.target.blur(); }
   }, ...at});
 }
+// a field for one property of an object of the document
+const prop = (fid, o, k, what, at = {}) => field(fid, o[k] ?? '', v => change('change ' + what, () => { o[k] = v.trim(); }), {'aria-label': what, ...at});
+const tr = (...c) => h('tr', {}, ...c), td = (...c) => h('td', {}, ...c), ro = (t, c = '') => h('td', {class: 'ro ' + c}, t), th = (...c) => h('th', {}, ...c);
+const link = (t, fn) => h('button', {class: 'link', onclick: fn}, t);
+const row2 = (a, ...b) => [h('span', {}, a), h('span', {}, ...b)];
 function render() {
-  pending = false;
-  const at = document.activeElement?.dataset?.fid, y = $('page').scrollTop;
+  pending = false; settle();
+  const at = document.activeElement?.dataset?.fid, y = $('page').scrollTop, ty = $('data')?.scrollTop;
   bar(); modes(); tree();
-  $('page').replaceChildren(...({data: dataPage, functions: functionsPage, analysis: analysisPage, plot: plotPage, colors: () => [h('p', {class: 'hint'}, 'The Colors mode stays as it is. It is not part of this sketch.')]})[ui.mode]());
-  side(); $('page').scrollTop = y;
+  $('page').replaceChildren(...(ui.file ? filePage() : ui.mode === 'plot' ? plotPage() : dataPage()));
+  side(); $('page').scrollTop = y; if ($('data') && ty) $('data').scrollTop = ty;
   if (at) document.querySelector(`[data-fid="${CSS.escape(at)}"]`)?.focus({preventScroll: true});
 }
 function bar() {
   const u = undo.at(-1), r = redo.at(-1);
-  $('bar').replaceChildren(
-    h('button', {disabled: !u, onclick: () => step(undo, redo)}, 'Undo' + (u ? ' ' + u[0] : '')),
-    h('button', {disabled: !r, onclick: () => step(redo, undo)}, 'Redo'), h('span', {class: 'sep'}),
+  $('bar').replaceChildren(h('button', {disabled: !u, onclick: () => step(undo, redo)}, 'Undo' + (u ? ' ' + u[0] : '')), h('button', {disabled: !r, onclick: () => step(redo, undo)}, 'Redo'), h('span', {class: 'sep'}),
     h('button', {onclick: importRun}, 'Import file…'),
-    h('button', {onclick: () => ask('New folder', 'For data entered by hand.', '', n => { const why = okName(n, ''); if (why) return why; change('new folder', () => { S.folders.push(n); ui.sel = [n]; ui.item = null; ui.mode = 'data'; }); return ''; })}, 'New folder…'),
-    h('span', {class: 'sep'}),
-    h('label', {}, 'Units on axes ', h('select', {onchange: e => change('style of units', () => { S.unitStyle = e.target.value; })},
-      ...[['()', 'Time (s)'], ['/', 'Time / s'], ['[]', 'Time [s]']].map(([v, t]) => h('option', {value: v, selected: S.unitStyle === v}, t)))));
+    h('button', {onclick: () => ask('New folder', 'For data entered by hand.', '', n => { const why = badName(n, ''); if (why) return why; change('new folder', () => { S.data.items.push(folder(n, [])); show(n); }); return ''; })}, 'New folder…'),
+    h('span', {class: 'sep'}), h('label', {}, 'Units on axes ', h('select', {onchange: e => change('style of units', () => { S.doc.units = e.target.value; })},
+      ...[['()', 'Time (s)'], ['/', 'Time / s'], ['[]', 'Time [s]']].map(([v, t]) => h('option', {value: v, selected: S.doc.units === v}, t)))),
+    h('button', {'aria-pressed': ui.file, onclick: () => { ui.file = !ui.file; render(); }}, 'Show as file'));
 }
 function importRun() {
-  let n = 1; while (folders().includes('run' + n)) n++;
-  ask('Import file', `Pretend that run${n}.csv is read. The folder is named after the file; the file gives the units, not the temperature. An empty name puts the columns at the top level.`, 'run' + n, name => {
-    if (name) { const why = okName(name, ''); if (why) return why; } else if (has('time') || has('absorbance')) return 'The top level has such columns already.';
-    change('import', () => {
-      const f = name || 'top level'; addRun(f, 0, '', .1 + .13 * n, true);
-      delete S.parts[f + '/sample']; delete S.parts[f + '/T']; delete S.parts[f + '/T/unit'];
-      if (!name) { for (const p of Object.keys(S.parts)) if (p.startsWith(f + '/')) { S.parts[p.slice(f.length + 1)] = S.parts[p]; delete S.parts[p]; } delete S.files[f]; }
-      S.files[name] = `run${n}.csv`; ui.sel = [name]; ui.item = null; ui.mode = 'data';
-      return `Read run${n}.csv into ${f}.`;
-    });
-    return '';
-  });
+  let n = 1; while (child('', 'run' + n)) n++;
+  ask('Import file', `Pretend that run${n}.csv is read. The folder is named after the file. It gives units, but no conditions. An empty name puts the columns into the document itself.`, 'run' + n, name => {
+    if (name) { const why = badName(name, ''); if (why) return why; } else if (S.data.source || child('', 'time') || child('', 'absorbance')) return 'The document has such columns already.';
+    change('import', () => { const r = run('run' + n, 0, '', .1 + .13 * n, true, true); if (name) { r.name = name; S.data.items.push(r); } else { S.data.source = r.source; S.data.items.push(...r.items); } show(name); return `Read run${n}.csv.`; }); return ''; });
 }
 function modes() {
-  const m = [['plot', '⌇', 'Plot'], ['data', '▦', 'Data'], ['functions', 'ƒ', 'Functions'], ['analysis', 'Σ', 'Analysis'], ['colors', '◐', 'Colors']];
-  $('modes').replaceChildren(...m.map(([id, ic, t]) => h('button', {'aria-current': ui.mode === id, onclick: () => { ui.mode = id; render(); }}, h('b', {'aria-hidden': 'true'}, ic), t)));
+  $('modes').replaceChildren(...[['data', '▦', 'Data'], ['plot', '⌇', 'Plot']].map(([id, ic, t]) => h('button', {'aria-current': !ui.file && ui.mode === id, onclick: () => { ui.mode = id; ui.file = false; render(); }}, h('b', {'aria-hidden': 'true'}, ic), t)));
 }
-function pick(f, e) {
-  const all = ['', ...folders()];
-  if (e?.ctrlKey || e?.metaKey) { ui.sel = ui.sel.includes(f) ? ui.sel.filter(x => x !== f) : [...ui.sel, f]; if (!ui.sel.length) ui.sel = [f]; }
-  else if (e?.shiftKey) { const a = all.indexOf(ui.sel[0]), b = all.indexOf(f); ui.sel = a <= b ? all.slice(a, b + 1) : all.slice(b, a + 1).reverse(); }
-  else ui.sel = [f];
-  if (ui.sel.length > 1) ui.sel = ui.sel.filter(x => x !== '');
-  ui.item = null; ui.mode = 'data'; render();
+function show(p, item = null) { ui.sel = [p]; ui.item = item; ui.mode = 'data'; ui.file = false; for (let f = dir(p); f; f = dir(f)) ui.open.add(f); later(); }
+function pick(p, e) {
+  const n = get(p), page = n.k === 'folder' || n.k === 'rule'; ui.mode = 'data'; ui.file = false;
+  if (!page) { ui.sel = [dir(p)]; ui.item = p; return render(); }
+  const f = ui.sel.filter(q => q && get(q)?.k === 'folder');
+  if ((e?.ctrlKey || e?.metaKey) && p && n.k === 'folder') ui.sel = f.includes(p) ? f.filter(x => x !== p) : [...f, p];
+  else if (e?.shiftKey && f.length && dir(f[0]) === dir(p)) { const a = kids(dir(p), 'folder').map(c => join(dir(p), c.name)), i = a.indexOf(f[0]), j = a.indexOf(p); ui.sel = i <= j ? a.slice(i, j + 1) : a.slice(j, i + 1).reverse(); }
+  else ui.sel = [p];
+  ui.item = null; render();
 }
+const icon = n => n.k === 'folder' ? {file: '⎘', op: 'Σ', rule: 'Σ'}[n.source?.k] || '▭' : {value: '=', column: '▥', function: 'ƒ', rule: '↻'}[n.k];
+const about = n => n.k === 'folder' ? {file: n.source?.path, op: n.source?.type, rule: 'by ' + n.source?.path}[n.source?.k] || '' : n.k === 'rule' ? n.each : '';
 function tree() {
-  const all = folders(), sibs = all.filter(f => /^run/.test(f)), one = ui.sel.length === 1 ? ui.sel[0] : null;
-  const row = (f, name, ic, small, tip) => h('li', {role: 'option', tabindex: 0, 'data-fid': 'f:' + f, 'aria-selected': ui.sel.includes(f) && ui.mode === 'data', title: tip,
-      style: `padding-left:${6 + 14 * (f ? f.split('/').length - 1 : 0)}px`, draggable: !!f, onclick: e => pick(f, e), ondblclick: () => renameFolder(f),
-      ondragstart: e => { ui.drag = f; e.dataTransfer.setData('text/plain', f); e.dataTransfer.effectAllowed = 'copy'; },
-      onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(f, e); } if (e.key === 'F2') renameFolder(f);
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? e.currentTarget.nextSibling : e.currentTarget.previousSibling)?.focus(); } }},
-    h('span', {class: 'ic', 'aria-hidden': 'true'}, ic), name, h('small', {}, small));
-  const real = ui.sel.filter(f => f);
-  $('tree').replaceChildren(
+  const rows = [], put = (p, n, depth) => {
+    const open = ui.open.has(p), has = n.k === 'folder' && n.items.length && !ui.only;
+    rows.push(h('li', {role: 'treeitem', tabindex: 0, 'data-fid': 'f:' + p, 'aria-level': depth + 1, 'aria-expanded': has ? open : null, 'aria-selected': ui.mode === 'data' && (ui.item ? ui.item === p : ui.sel.includes(p)), class: n.error && 'bad', title: n.error || p,
+        style: `padding-left:${4 + 14 * depth}px`, draggable: n.k === 'folder', onclick: e => pick(p, e), ondblclick: () => askRename(p),
+        ondragstart: e => { ui.drag = p; e.dataTransfer.setData('text/plain', p); }, onkeydown: e => { const li = e.currentTarget;
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p, e); } if (e.key === 'F2') askRename(p);
+          if (has && (e.key === 'ArrowRight' && !open || e.key === 'ArrowLeft' && open)) toggle(p);
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? li.nextSibling : li.previousSibling)?.focus(); } }},
+      h('span', {class: 'tw', onclick: e => { if (has) { e.stopPropagation(); toggle(p); } }}, has ? (open ? '▾' : '▸') : ''), h('span', {class: 'ic', 'aria-hidden': 'true'}, icon(n)), ui.only ? p : n.name, h('small', {}, about(n))));
+    if (has && open) for (const c of n.items) put(join(p, c.name), c, depth + 1);
+  };
+  if (ui.only) walk((p, n) => { if (ui.only === 'function' ? n.k === 'function' : n.k === 'rule' || ['op', 'rule'].includes(n.source?.k)) put(p, n, 0); });
+  else for (const c of S.data.items) put(c.name, c, 0);
+  const one = ui.item || (ui.sel.length === 1 ? ui.sel[0] : ''), node = one && get(one), many = ui.item ? [ui.item] : ui.sel.filter(p => p), fixed = node?.origin && node.k !== 'column' || node?.source?.k === 'rule';
+  const runs = kids('', 'folder').filter(c => /^run/.test(c.name)).map(c => c.name);
+  const data = [h('div', {class: 'btns'}, h('strong', {}, 'Data'), h('select', {'aria-label': 'Show in the tree', onchange: e => { ui.only = e.target.value; render(); }}, ...[['', 'All'], ['function', 'Functions'], ['op', 'Operations']].map(([v, t]) => h('option', {value: v, selected: ui.only === v}, t)))),
     h('div', {class: 'btns'},
-      h('button', {disabled: !one || one === 'summary', onclick: () => renameFolder(one)}, 'Rename'),
-      h('button', {disabled: !one || one === 'summary', onclick: () => copyFolder(one)}, 'Duplicate'),
-      h('button', {disabled: !real.length, onclick: () => deleteFolders(real)}, 'Delete')),
-    h('ul', {role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Folders'},
-      row('', 'Document', '⌂', counts(''), 'What belongs to no folder'),
-      ...all.map(f => row(f, leaf(f), f === 'summary' ? 'Σ' : S.files[f] ? '⎘' : '▭', f === 'summary' ? 'collected' : counts(f), S.files[f] ? 'From ' + S.files[f] : f === 'summary' ? 'Made by an operation' : 'Made by hand'))),
-    h('button', {disabled: sibs.length < 2, onclick: () => { ui.sel = sibs; ui.item = null; ui.mode = 'data'; render(); }}, 'Compare all runs'),
-    h('p', {class: 'hint'}, 'Ctrl or Shift and click: several folders, to compare. Double-click or F2: rename. Drag a folder to the graph to plot it.'));
+      h('button', {disabled: !node || fixed, onclick: () => askRename(one)}, 'Rename'), h('button', {disabled: !node || fixed, onclick: () => copy(one)}, 'Duplicate'), h('button', {disabled: !many.length || fixed, onclick: () => remove(many)}, 'Delete')),
+    h('ul', {role: 'tree', id: 'data', 'aria-label': 'Data'}, h('li', {role: 'treeitem', tabindex: 0, 'data-fid': 'f:', 'aria-selected': ui.mode === 'data' && !ui.item && ui.sel[0] === '', onclick: e => pick('', e), onkeydown: e => { if (e.key === 'Enter') pick(''); }}, h('span', {class: 'tw'}), h('span', {class: 'ic', 'aria-hidden': 'true'}, '⌂'), 'Document', h('small', {}, S.data.source?.path || '')), ...rows),
+    h('button', {disabled: runs.length < 2, onclick: () => { ui.sel = runs; ui.item = null; ui.mode = 'data'; ui.file = false; render(); }}, 'Compare all runs')];
+  const w = (id, name, ic, depth, small = '') => h('li', {role: 'treeitem', tabindex: 0, 'data-fid': 'w:' + id, 'aria-selected': ui.mode === 'plot' && ui.w === id, style: `padding-left:${18 + 14 * depth}px`, onclick: () => { ui.w = id; ui.mode = 'plot'; ui.file = false; render(); }, onkeydown: e => { if (e.key === 'Enter') e.currentTarget.click(); }}, h('span', {class: 'ic', 'aria-hidden': 'true'}, ic), name, h('small', {}, small));
+  const fig = [h('div', {class: 'btns'}, h('strong', {}, 'Figure')), h('ul', {role: 'tree', 'aria-label': 'Figure', class: ui.both && 'short'}, h('li', {role: 'treeitem'}, h('span', {class: 'ic'}, '▯'), 'page1'),
+    ...S.fig.flatMap(g => [w(g.name, g.name, '⊞', 0), ...g.plots.map(q => w(g.name + '/' + q.name, q.name, q.type === 'xy' ? '⁘' : 'ƒ', 1, q.folder || 'Document'))]))];
+  $('tree').replaceChildren(...(ui.both || ui.mode === 'data' ? data : []), ...(ui.both || ui.mode === 'plot' ? fig : []));
 }
-const counts = f => { const v = inFolder(f, 'v').length, d = inFolder(f, 'd').length; return `${d} col, ${v} val`; };
-const sel = p => ui.item === p;
-const pickItem = p => () => { if (ui.item !== p) { ui.item = p; later(); } };
+const toggle = p => { ui.open.has(p) ? ui.open.delete(p) : ui.open.add(p); render(); };
+const focusItem = p => () => { if (ui.item !== p) { ui.item = p; later(); } };
+const nameCell = (p, t = leaf(p)) => h('th', {class: ui.item === p && 'on'}, link(t, focusItem(p)));
+const del = p => h('td', {}, h('button', {class: 'x', 'aria-label': 'Delete ' + leaf(p), onclick: () => remove([p])}, '×'));
+const adder = (f, fid, ph, id, make) => field(fid, '', s => { const n = s.trim(), why = n && badName(n, f, id); if (why) { say(why); return later(); } if (n) add(f, make(n)); }, {placeholder: ph, 'aria-label': ph});
 
-function setPart(p, key, v) {
-  if (has(p) && S.parts[p][key] === v) return;
-  change('change ' + leaf(p), () => { S.parts[p][key] = v; });
-}
-function setMeta(p, w, v) {
-  if (meta(p, w) === v) return;
-  change(`change ${w}`, () => { if (v.trim()) S.parts[p + '/' + w] = text(v); else delete S.parts[p + '/' + w]; });
-}
 function dataPage() {
   if (ui.sel.length > 1) return comparePage(ui.sel);
-  const f = ui.sel[0];
-  if (f === 'summary') return summaryPage();
-  const vars = inFolder(f, 'v'), cols = inFolder(f, 'd'), fit = fitOf(f), subs = folders().filter(x => dir(x) === f && x !== 'summary');
-  const out = [h('div', {class: 'head'}, h('h2', {}, f || 'Document'),
-    h('span', {class: 'from'}, S.files[f] ? 'From ' + S.files[f] : f ? 'Made by hand' : 'What belongs to no folder. Its values can be used everywhere.'),
-    S.files[f] && h('button', {onclick: () => say(`Pretend that ${S.files[f]} was read again. Values, units and conditions typed here stay.`)}, 'Reload'),
-    h('button', {disabled: cols.length < 2, onclick: () => addCurve(f)}, 'Add to graph'))];
-  const showCond = f || vars.length || !ui.foldCond;
-  out.push(h('h3', {}, f ? 'Conditions' : 'Values', h('span', {class: 'hint'}, f ? 'One value each: what holds for the whole folder' : 'Constants shared by the whole document')));
-  if (showCond) out.push(condTable(f, vars));
-  else out.push(h('button', {onclick: () => { ui.foldCond = false; render(); }}, 'Add a value…'));
-  out.push(h('h3', {}, 'Columns'), colTable(f, cols));
-  if (fit) out.push(h('h3', {}, 'Results', h('span', {class: 'hint'}, 'Made by the operation fit, not edited here')),
-    fit.error ? h('p', {class: 'err'}, 'fit: ' + fit.error) : h('table', {}, h('tbody', {}, ...['k', 'A'].map(n => {
-      const p = join(f, 'fit/' + n);
-      return h('tr', {}, h('th', {class: sel(p) && 'on'}, h('button', {class: 'link', onclick: pickItem(p)}, 'fit/' + n)), h('td', {class: 'ro'}, fmt(fit[n])), h('td', {class: 'ro'}, unitText(n === 'k' ? S.fit.unit : '')));
-    }))), h('p', {}, h('button', {class: 'link', onclick: () => { ui.mode = 'analysis'; render(); }}, 'Open fit in Analysis')));
-  if (f && subs.length) out.push(h('h3', {}, 'Folders inside'), h('p', {}, ...subs.flatMap(x => [h('button', {class: 'link', onclick: () => pick(x)}, leaf(x)), '  '])));
+  const f = ui.sel[0], n = get(f); if (n.k === 'rule') return rulePage(f, n);
+  const src = n.source, made = src && src.k !== 'file', vals = kids(f, 'value'), cols = kids(f, 'column'), fns = kids(f, 'function'), subs = [...kids(f, 'folder'), ...kids(f, 'rule')];
+  const out = [h('div', {class: 'head'}, h('h2', {}, f || 'Document'), h('span', {class: 'from'}, src ? src.k === 'file' ? 'From ' + src.path : src.k === 'op' ? `Made by the operation ${src.type}` : 'Made by the rule ' : f ? 'Made by hand' : 'What is here can be used in every folder'),
+    src?.k === 'rule' && link(src.path, () => show(src.path)), src?.k === 'file' && h('button', {onclick: () => say(`Pretend that ${src.path} was read again. Names, units and conditions stay.`)}, 'Reload'),
+    h('button', {disabled: cols.length < 2, onclick: () => plotFolder(f)}, 'Add to graph'), f && !made && h('button', {disabled: cols.length < 2 || !!child(f, 'fit'), onclick: () => { change('add fit', () => { n.items.push(folder('fit', [], {k: 'op', type: 'Fit', set: {x: cols[0].name, y: cols[1].name, model: all('function').find(p => !p.includes('/')) || ''}})); show(join(f, 'fit')); }); }}, 'Add fit'))];
+  if (n.error) out.push(h('p', {class: 'err'}, `${src.type || 'The rule'}: ${n.error}. There are no results, and what uses them is not drawn.`));
+  if (src?.k === 'op') out.push(h('h3', {}, 'Settings'), settings(src));
+  if (!made || vals.length) { out.push(h('h3', {}, made ? 'Results' : f ? 'Conditions' : 'Values', h('span', {class: 'hint'}, made ? 'Not edited here, but the units' : f ? 'What holds for the whole folder. “=” begins an expression' : 'Constants of the document. “=” begins an expression')));
+    out.push(f || vals.length || ui.valuesOpen ? valueTable(f, vals, made) : h('button', {onclick: () => { ui.valuesOpen = true; render(); }}, 'Add a value…')); }
+  if (!made || cols.length) out.push(h('h3', {}, 'Columns', made && h('span', {class: 'hint'}, 'They follow the folders')), colTable(f, cols, made));
+  if (fns.length || !made && (f || ui.valuesOpen)) out.push(h('h3', {}, 'Functions', h('span', {class: 'hint'}, made ? 'With the parameters found' : f ? 'What belongs to this folder; its names are looked up here first' : 'For every folder')), fnTable(f, fns, made));
+  if (subs.length) out.push(h('h3', {}, 'Inside'), h('table', {}, h('tbody', {}, ...subs.map(c => { const p = join(f, c.name), r = (c.items || []).filter(i => i.k === 'value' && i.origin); return tr(th(link(c.name, () => show(p))), ro(about(c) || 'folder'), ro(c.error ? c.error : r.map(i => `${i.name} = ${fmt(value(join(p, i.name)))}${i.unit ? ' ' + unitText(i.unit) : ''}`).join(',  '), c.error && 'err')); }))));
   return out;
 }
-function condTable(f, vars) {
-  const add = n => { if (!n.trim()) return; const why = okName(n.trim(), f) || (ident(n.trim()) ? '' : 'Letters, digits and “_”, starting with a letter: expressions use this name.');
-    if (why) { say(why); return later(); } change('add value', () => { S.parts[join(f, n.trim())] = num('', ''); ui.item = join(f, n.trim()); }); };
-  return h('table', {}, h('thead', {}, h('tr', {}, ...['Name', 'Value', 'Error', 'Unit', 'Shown as', ''].map(t => h('th', {}, t)))), h('tbody', {},
-    ...vars.map(p => { const x = S.parts[p], r = value(p);
-      return h('tr', {}, h('th', {class: sel(p) && 'on'}, h('button', {class: 'link', onclick: pickItem(p)}, leaf(p))),
-        h('td', {style: 'width:190px'}, field('v:' + p, x.v, v => change('change ' + leaf(p), () => { x.v = v; x.kind = guess(p, v, x.kind); }), {onfocus: pickItem(p), 'aria-label': leaf(p) + ' value', placeholder: 'value, text or expression'})),
-        h('td', {style: 'width:70px'}, x.kind === 'number' ? field('e:' + p, x.e, v => setPart(p, 'e', v), {onfocus: pickItem(p), 'aria-label': leaf(p) + ' error'}) : ''),
-        h('td', {style: 'width:90px'}, x.kind === 'number' ? field('u:' + p, meta(p, 'unit'), v => setMeta(p, 'unit', v), {onfocus: pickItem(p), 'aria-label': leaf(p) + ' unit'}) : ''),
-        h('td', {class: 'ro' + (r.error ? ' err' : '')}, r.error || fmt(r) + (x.kind === 'number' && meta(p, 'unit') ? ' ' + unitText(meta(p, 'unit')) : '')),
-        h('td', {}, h('button', {class: 'x', 'aria-label': 'Delete ' + leaf(p), onclick: () => change('delete ' + leaf(p), () => { for (const q of Object.keys(S.parts)) if (q === p || q.startsWith(p + '/')) delete S.parts[q]; ui.item = null; })}, '×'))); }),
-    h('tr', {}, h('td', {colspan: 6}, field('new:' + f, '', add, {placeholder: 'Add: type a name, such as pressure', 'aria-label': 'Name of a new value'})))));
+function valueTable(f, vals, made) {
+  return h('table', {}, h('thead', {}, tr(...['Name', ...(made ? [] : ['Value', 'Error']), 'Unit', 'Shown as', ''].map(t => th(t)))), h('tbody', {}, ...vals.map(n => {
+    const p = join(f, n.name), r = value(p), on = {onfocus: focusItem(p)}, own = n.origin && made;
+    return tr(nameCell(p), !made && h('td', {style: 'width:180px'}, field('v:' + p, shown(n), s => change('change ' + n.name, () => typed(n, s)), {...on, 'aria-label': n.name + ' value', placeholder: 'number, text or = expression'})),
+      !made && h('td', {style: 'width:64px'}, n.t === 'number' ? prop('e:' + p, n, 'e', n.name + ' error', on) : ''), h('td', {style: 'width:92px'}, n.t !== 'text' ? prop('u:' + p, n, 'unit', n.name + ' unit', on) : ''),
+      ro(r.error || fmt(r) + (n.unit ? ' ' + unitText(n.unit) : ''), r.error && 'err'), own ? td() : del(p)); }),
+    !made && tr(h('td', {colspan: 6}, adder(f, 'new:' + f, 'Add a value: type its name', true, n => ({...val(n, ''), t: 'number'}))))));
 }
-// a number or an expression that works is a number; anything else a text
-function guess(p, v, was) {
-  if (!v.trim()) return was;
-  if (isFinite(Number(v))) return 'number';
-  return evaluate(v, dir(p)).error ? 'text' : 'number';
+function colTable(f, cols, made) {
+  const data = cols.map(c => colData(join(f, c.name))), len = Math.max(made ? 0 : 3, ...data.map(d => d.length)) + (made ? 0 : 1);
+  const meta = (w, ph) => tr(th(w), ...cols.map(c => td(prop(`m:${w}:${join(f, c.name)}`, c, w === 'expression' ? 'expr' : w, `${w} of ${c.name}`, {placeholder: ph(c), readonly: made && w === 'expression', onfocus: focusItem(join(f, c.name))}))), !made && td());
+  const m = [meta('quantity', c => c.name), meta('unit', () => ''), !made && meta('expression', () => '')].filter(Boolean); m.forEach(r => r.classList.add('meta'));
+  return h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, tr(th(), ...cols.map(c => h('th', {class: ui.item === join(f, c.name) && 'on', style: 'min-width:104px'}, link(c.name, focusItem(join(f, c.name))), c.origin && c.origin !== c.name && !made && h('small', {title: 'Its name in the file'}, ` ${c.origin}`))),
+      !made && h('td', {style: 'min-width:120px'}, adder(f, 'newcol:' + f, 'Add a column', false, n => col(n, []))))), h('tbody', {}, ...m,
+    ...Array.from({length: len}, (_, i) => tr(th(String(i + 1)), ...cols.map((c, j) => { const p = join(f, c.name), d = data[j]; if (made || c.expr) return ro(i ? d[i] ? d[i].error ? '—' : fmt(d[i]) : '' : d.error || (d[0] ? fmt(d[0]) : ''), i || !d.error ? '' : 'err');
+      return td(field(`c:${p}:${i}`, c.v[i] ?? '', s => change('change ' + c.name, () => { while (c.v.length < i) c.v.push(''); c.v[i] = s; while (c.v.length && !c.v.at(-1)) c.v.pop(); }), {onfocus: focusItem(p), 'aria-label': `${c.name}, row ${i + 1}`})); }), !made && td())))));
 }
-function colTable(f, cols) {
-  const rows = Math.max(3, ...cols.map(c => S.parts[c].v.length)) + 1;
-  const add = n => { n = n.trim(); if (!n) return; const why = okName(n, f); if (why) { say(why); return later(); } change('add column', () => { S.parts[join(f, n)] = {t: 'd', v: []}; ui.item = join(f, n); }); };
-  const mrow = (w, ph) => h('tr', {class: 'meta'}, h('th', {}, w), ...cols.map(c => h('td', {}, field(`m:${w}:${c}`, meta(c, w), v => setMeta(c, w, v), {onfocus: pickItem(c), placeholder: ph(c), 'aria-label': `${w} of ${leaf(c)}`}))), h('td', {}));
-  return h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), ...cols.map(c => h('th', {class: sel(c) && 'on', style: 'min-width:112px'}, h('button', {class: 'link', onclick: pickItem(c)}, leaf(c)))),
-      h('td', {style: 'min-width:130px'}, field('newcol:' + f, '', add, {placeholder: 'Add a column', 'aria-label': 'Name of a new column'})))), h('tbody', {},
-    mrow('quantity', leaf), mrow('unit', () => ''),
-    ...Array.from({length: rows}, (_, i) => h('tr', {}, h('th', {}, String(i + 1)), ...cols.map(c => h('td', {}, field(`c:${c}:${i}`, S.parts[c].v[i] ?? '', v => { if ((S.parts[c].v[i] ?? '') === v) return;
-      change('change ' + leaf(c), () => { const a = S.parts[c].v; while (a.length < i) a.push(''); a[i] = v; while (a.length && a.at(-1) === '') a.pop(); }); }, {onfocus: pickItem(c), 'aria-label': `${leaf(c)}, row ${i + 1}`}))), h('td', {}))))));
+function fnTable(f, fns, made) {
+  return h('table', {}, h('thead', {}, tr(...['Name', 'Of', 'Expression', 'Parameters', ''].map(t => th(t)))), h('tbody', {}, ...fns.map(n => { const p = join(f, n.name), own = !!n.origin, on = {onfocus: focusItem(p), readonly: own};
+    return tr(nameCell(p), h('td', {style: 'width:54px'}, prop('fo:' + p, n, 'over', n.name + ' variables', on)), h('td', {style: 'width:210px'}, prop('fe:' + p, n, 'expr', n.name + ' expression', on)), h('td', {style: 'width:200px'}, prop('fp:' + p, n, 'params', n.name + ' parameters', on)), own ? td() : del(p)); }),
+    !made && tr(h('td', {colspan: 5}, adder(f, 'newfn:' + f, 'Add a function: type its name', true, n => func(n, 'x', 'x'))))));
+}
+function settings(s) {
+  const L = s.type === 'Fit' ? [['x', 'x'], ['y', 'y'], ['model', 'Model']] : [['each', 'From the folders'], ['values', 'Values']];
+  return h('div', {class: 'kv'}, ...L.flatMap(([k, t]) => [h('span', {}, t), prop('op:' + k, s.set, k, t)]));
+}
+function rulePage(p, n) {
+  const m = matches(n.each, dir(p));
+  return [h('div', {class: 'head'}, h('h2', {}, p), h('span', {class: 'from'}, 'A rule: the same operation in several folders')), n.error && h('p', {class: 'err'}, n.error),
+    h('h3', {}, 'Rule'), h('div', {class: 'kv'}, h('span', {}, 'In each folder'), prop('r:each', n, 'each', 'Folders'), h('span', {}, ''), h('span', {class: m.length ? 'from' : 'err'}, m.length ? m.map(leaf).join(', ') : 'no folder of this name'), h('span', {}, 'do'), h('span', {}, n.type), h('span', {}, 'and put it into'), prop('r:into', n, 'into', 'Folder for the results'), h('span', {}, 'Units'), prop('r:units', n, 'units', 'Units of the results', {placeholder: 'k: s^{-1}'})),
+    h('h3', {}, 'Settings', h('span', {class: 'hint'}, 'Names are looked up in each folder')), settings(n), h('h3', {}, 'Results'),
+    h('table', {}, h('tbody', {}, ...m.map(f => { const r = get(join(f, n.into)); return tr(th(link(join(leaf(f), n.into), () => show(join(f, n.into)))), ro(r?.error || kids(join(f, n.into), 'value').map(i => `${i.name} = ${fmt(value(join(f, n.into + '/' + i.name)))}${i.unit ? ' ' + unitText(i.unit) : ''}`).join(',  '), r?.error && 'err')); })))].filter(Boolean);
 }
 function comparePage(list) {
-  const fs = list.filter(f => f !== 'summary').sort(byName), names = [...new Set(fs.flatMap(f => inFolder(f, 'v').map(leaf)))], anyFit = fs.some(f => fitOf(f));
-  const unit = n => [...new Set(fs.map(f => meta(join(f, n), 'unit')).filter(Boolean))].map(unitText).join(', ');
-  const missing = fs.reduce((s, f) => s + names.filter(n => !has(join(f, n)) || !S.parts[join(f, n)].v.trim()).length, 0);
-  return [h('div', {class: 'head'}, h('h2', {}, `${fs.length} folders`), h('span', {class: 'from'}, missing ? `${missing} value(s) missing` : 'Every folder has every value'),
-      h('button', {onclick: () => change('add plots', () => { let n = 0; for (const f of fs) if (has(f + '/time') && has(f + '/absorbance') && !S.curves.some(c => c.folder === f)) { S.curves.push({folder: f, x: 'time', y: 'absorbance'}); n++; } return `${n} curve(s) added.`; })}, 'Add to graph'),
-      h('button', {onclick: () => collect(fs)}, 'Collect into columns')),
-    h('h3', {}, 'Conditions and results', h('span', {class: 'hint'}, 'Type here to fill in or change; Enter goes down')),
-    h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Folder'), ...names.map(n => h('th', {}, n + (unit(n) ? ` (${unit(n)})` : ''))), anyFit && h('th', {}, `fit/k (${unitText(S.fit.unit)})`),
-        h('td', {style: 'min-width:130px'}, field('newcmp', '', n => { n = n.trim(); if (!n) return; if (!ident(n)) { say('Letters, digits and “_”, starting with a letter: expressions use this name.'); return later(); }
-          change('add value', () => { for (const f of fs) if (!has(join(f, n))) S.parts[join(f, n)] = num('', ''); }); }, {placeholder: 'Add to all', 'aria-label': 'Name of a new value for all'})))),
-      h('tbody', {}, ...fs.map((f, i) => { const r = fitOf(f); return h('tr', {}, h('th', {}, h('button', {class: 'link', onclick: () => pick(f)}, f)),
-        ...names.map(n => { const p = join(f, n), x = S.parts[p]; return h('td', {class: !x?.v.trim() && 'miss', style: 'min-width:110px'}, field(`c:cmp.${n}:${i}`, x?.v ?? '', v => { if ((x?.v ?? '') === v) return;
-          change('change ' + n, () => { const q = S.parts[p] ??= num('', ''); q.v = v; q.kind = guess(p, v, q.kind); if (n !== 'unit' && q.kind === 'number' && !has(p + '/unit')) { const u = fs.map(g => meta(join(g, n), 'unit')).find(Boolean); if (u) S.parts[p + '/unit'] = text(u); } }); }, {onfocus: x && pickItem(p), placeholder: 'missing', 'aria-label': `${n} of ${f}`})); }),
-        anyFit && h('td', {class: 'ro' + (r?.k ? '' : ' miss')}, r?.k ? fmt(r.k) : r?.error || 'not fitted')); })))),
-    h('p', {class: 'hint'}, 'Collect gives datasets with a row for each folder, to plot one condition against a result.')];
+  const fs = list.slice().sort(byName), vals = [...new Set(fs.flatMap(f => kids(f, 'value').map(n => n.name)))], res = [...new Set(fs.flatMap(f => kids(f, 'folder').flatMap(s => s.source && s.source.k !== 'file' ? s.items.filter(i => i.k === 'value').map(i => s.name + '/' + i.name) : [])))];
+  const unit = n => [...new Set(fs.map(f => get(join(f, n))?.unit).filter(Boolean))].map(unitText).join(', '), miss = fs.reduce((s, f) => s + vals.filter(n => !child(f, n)?.v?.trim()).length, 0), same = fs.every(f => dir(f) === dir(fs[0]));
+  return [h('div', {class: 'head'}, h('h2', {}, `${fs.length} folders`), h('span', {class: 'from'}, miss ? `${miss} value(s) missing` : 'Every folder has every value'), h('button', {onclick: () => change('add plots', () => `${fs.reduce((n, f) => n + addPlots(f), 0)} folder(s) added to graph1.`)}, 'Add to graph'),
+      h('button', {disabled: !same, onclick: () => { const d = dir(fs[0]), run = fs.every(f => glob('run*', leaf(f))) && matches('run*', d).length === fs.length; let n = 'summary', i = 2; while (child(d, n)) n = 'summary' + i++;
+        change('collect', () => { get(d).items.push(folder(n, [], {k: 'op', type: 'Collect', set: {each: run ? 'run*' : fs.map(leaf).join(', '), values: [...vals, ...res].join(', ')}})); show(join(d, n)); return `${n} has a row for each folder.` + (run ? ' A new run adds one.' : ''); }); }}, 'Collect into columns')),
+    h('h3', {}, 'Conditions and results', h('span', {class: 'hint'}, 'Type 298.15 ± 0.5, a text or = expression; Enter goes down')),
+    h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, tr(th('Folder'), ...[...vals, ...res].map(n => th(n + (unit(n) ? ` (${unit(n)})` : ''))), h('td', {style: 'min-width:110px'}, field('newcmp', '', s => { const n = s.trim(), why = n && !ident(n) ? badName(n, '', true) : ''; if (why) { say(why); return later(); } if (n) change('add ' + n, () => { for (const f of fs) if (!child(f, n)) get(f).items.push({...val(n, ''), t: 'number'}); }); }, {placeholder: 'Add to all', 'aria-label': 'Name of a new value for all'})))),
+      h('tbody', {}, ...fs.map((f, i) => tr(th(link(f, () => show(f))), ...vals.map(n => { const x = child(f, n), other = x && x.k !== 'value'; return other ? ro('a ' + x.k) : h('td', {class: !x?.v.trim() && 'miss', style: 'min-width:112px'}, field(`c:cmp.${n}:${i}`, x ? shown(x) + (x.e ? ' ± ' + x.e : '') : '', s => change('change ' + n, () => {
+        let y = child(f, n); if (!y) { y = {...val(n, ''), t: 'number'}; get(f).items.push(y); } y.e = ''; typed(y, s); if (y.t !== 'text' && !y.unit) y.unit = fs.map(g => child(g, n)?.unit).find(Boolean) || ''; }), {onfocus: x && focusItem(join(f, n)), placeholder: 'missing', 'aria-label': `${n} of ${f}`})); }),
+        ...res.map(n => { const r = get(join(f, n)) ? value(join(f, n)) : {error: 1}; return ro(r.error ? 'none' : fmt(r), r.error && 'miss'); })))))),
+    h('p', {class: 'hint'}, 'Collect gives columns with a row for each folder, to plot a condition against a result.')];
 }
-function summaryPage() {
-  const c = collected();
-  return [h('div', {class: 'head'}, h('h2', {}, 'summary'), h('span', {class: 'from'}, `Collected from ${S.collect.pattern}`), h('button', {onclick: () => { ui.mode = 'analysis'; render(); }}, 'Open in Analysis')),
-    h('h3', {}, 'Columns', h('span', {class: 'hint'}, 'Made by the operation collect; they follow the folders')),
-    h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), ...c.cols.map(x => h('th', {}, x.name + (colUnit(x.from, c.rows) ? ` (${unitText(colUnit(x.from, c.rows))})` : ''))))),
-      h('tbody', {}, ...c.rows.map((f, i) => h('tr', {}, h('th', {}, h('button', {class: 'link', onclick: () => pick(f)}, f)), ...c.cols.map(x => h('td', {class: 'ro' + (x.vals[i].error ? ' miss' : '')}, x.vals[i].error ? 'missing' : fmt(x.vals[i])))))))),
-    h('p', {class: 'hint'}, 'A folder with a value missing keeps its row, and its point is not drawn.')];
-}
-const colUnit = (from, rows) => from === 'fit/k' ? S.fit.unit : rows.map(f => meta(join(f, from), 'unit')).find(Boolean) || '';
-function functionsPage() {
-  return [h('div', {class: 'head'}, h('h2', {}, 'Functions'), h('span', {class: 'from'}, 'Stays as it is: rules that belong to no measurement')),
-    h('p', {}, h('code', {}, 'decay(t) = A*exp(-k*t)')), h('p', {class: 'hint'}, 'This model is used by the operation fit. Not editable in this sketch.')];
-}
-function analysisPage() {
-  const all = folders().filter(f => f !== 'summary');
-  const matches = pat => { const m = all.filter(f => glob(pat, f)); return h('span', {class: m.length ? 'from' : 'err'}, m.length ? `${m.length} folder(s): ${m.join(', ')}` : 'no folder of this name'); };
-  return [h('div', {class: 'head'}, h('h2', {}, 'Analysis'), h('span', {class: 'from'}, 'Rules; their results are in the folders')),
-    h('h3', {}, 'fit'), h('div', {class: 'kv'},
-      h('span', {}, 'Model'), h('span', {}, h('code', {}, 'decay(t) = A*exp(-k*t)')),
-      h('span', {}, 'Data'), h('span', {}, 'absorbance against time'),
-      h('span', {}, 'For each folder'), field('fitpat', S.fit.pattern, v => v !== S.fit.pattern && change('change fit', () => { S.fit.pattern = v; }), {'aria-label': 'Folders to fit', placeholder: 'run*'}),
-      h('span', {}, ''), matches(S.fit.pattern),
-      h('span', {}, 'Unit of k'), field('fitunit', S.fit.unit, v => v !== S.fit.unit && change('change fit', () => { S.fit.unit = v; }), {'aria-label': 'Unit of k'}),
-      h('span', {}, 'Results'), h('span', {}, h('code', {}, '<folder>/fit/k'), ' and ', h('code', {}, '<folder>/fit/A'))),
-    h('h3', {}, 'collect'), S.collect ? h('div', {class: 'kv'},
-      h('span', {}, 'From each folder'), field('colpat', S.collect.pattern, v => v !== S.collect.pattern && change('change collect', () => { S.collect.pattern = v; }), {'aria-label': 'Folders to collect from'}),
-      h('span', {}, ''), matches(S.collect.pattern),
-      h('span', {}, 'Values'), field('colcols', S.collect.cols.join(', '), v => change('change collect', () => { S.collect.cols = v.split(',').map(x => x.trim()).filter(Boolean); }), {'aria-label': 'Values to collect'}),
-      h('span', {}, 'Results'), h('button', {class: 'link', style: 'justify-self:start', onclick: () => pick('summary')}, 'summary'))
-      : h('p', {class: 'hint'}, 'Not there yet. Select several folders in Data and press “Collect into columns”.')];
-}
-function plotPage() {
-  const g = graphs(560, 380);
-  return [h('div', {class: 'head'}, h('h2', {}, 'Plot'), h('span', {class: 'from'}, 'Stays as it is. Here the page only')), ...g];
-}
+function plotPage() { return [h('div', {class: 'head'}, h('h2', {}, 'page1'), h('span', {class: 'from'}, 'Only a picture of it here. Choose a widget in the tree for its settings')), ...S.fig.map(g => graph(g, 560, S.fig.length > 1 ? 300 : 380))]; }
+function filePage() { return [h('div', {class: 'head'}, h('h2', {}, 'The document as a file'), h('span', {class: 'from'}, 'Python that can be read, but is not run'), h('button', {onclick: () => navigator.clipboard?.writeText(fileText()).then(() => say('Copied.'), () => say('Not copied: select the text instead.'))}, 'Copy')), h('pre', {id: 'file', tabindex: 0}, fileText())]; }
 
 // ------------------------------------------------------- figure and details
 function side() {
-  const card = h('div', {class: 'card', ondragover: e => { if (ui.drag !== null) { e.preventDefault(); card.classList.add('drop'); } }, ondragleave: () => card.classList.remove('drop'),
-    ondrop: e => { e.preventDefault(); const f = ui.drag; ui.drag = null; card.classList.remove('drop'); if (f !== null) addCurve(f); }}, h('h4', {}, 'Page 1'), ...(ui.mode === 'plot' ? [] : graphs(348, 236)),
-    ...S.curves.map((c, i) => h('div', {class: 'curve'}, h('i', {style: 'background:' + COLORS[i % COLORS.length]}),
-      h('select', {'data-fid': 'cur:' + i, 'aria-label': `Folder of curve ${i + 1}`, onchange: e => change('change folder', () => { c.folder = e.target.value; return 'The curve, its key and the axes follow.'; })},
-        ...['', ...folders()].filter(f => f === c.folder || (has(join(f, c.x)) && has(join(f, c.y)))).map(f => h('option', {value: f, selected: f === c.folder}, f || 'Document'))),
-      h('span', {class: 'hint'}, `${c.y} against ${c.x}`), h('button', {class: 'x', 'aria-label': 'Remove curve', onclick: () => change('remove plot', () => { S.curves.splice(i, 1); })}, '×'))),
-    h('div', {class: 'kv', style: 'margin-top:8px'},
-      h('span', {}, 'Key text'), field('key', S.keyText, v => v !== S.keyText && change('key text', () => { S.keyText = v; }), {'aria-label': 'Key text'}),
-      h('span', {}, ''), h('span', {}, ...[['sample', '%{{ sample }}%'], ['T', '%{{ T }}% K'], ['both', '%{{ sample }}%, %{{ T }}% K'], ['none', '']].flatMap(([n, t]) => [h('button', {class: 'link', onclick: () => change('key text', () => { S.keyText = t; })}, n), ' '])),
-      h('span', {}, 'y title'), field('yt', S.yt, v => v !== S.yt && change('axis title', () => { S.yt = v; }), {'aria-label': 'Title of the y axis'})));
-  $('side').replaceChildren(card, h('div', {class: 'card'}, h('h4', {}, 'Details'), ...details()));
+  const card = h('div', {class: 'card', ondragover: e => { if (ui.drag !== null) { e.preventDefault(); card.classList.add('drop'); } }, ondragleave: () => card.classList.remove('drop'), ondrop: e => { e.preventDefault(); const f = ui.drag; ui.drag = null; if (f !== null) plotFolder(f); }},
+    h('h4', {}, 'page1'), ...(ui.mode === 'plot' && !ui.file ? [] : S.fig.map((g, i) => graph(g, 348, i ? 196 : 232))),
+    ...S.fig.flatMap(g => [...new Set(g.plots.map(q => q.folder))].map(f => { const mine = g.plots.filter(q => q.folder === f), q = mine.find(q => q.type === 'xy') || mine[0];
+      return h('div', {class: 'curve'}, h('i', {style: 'background:' + color(g, q)}), h('select', {'data-fid': `cur:${g.name}:${f}`, 'aria-label': 'Folder of ' + mine.map(q => q.name).join(', '), onchange: e => change('change folder', () => { mine.forEach(q => { q.folder = e.target.value; }); return 'The curve, its key and the axes follow.'; })},
+        ...['', ...all('folder')].filter(x => x === f || mine.every(q => { try { return ['x', 'y', 'fn'].every(k => !q[k] || resolve(q[k].split('/'), x)); } catch { return false; } }) && !g.plots.some(q => q.folder === x)).map(x => h('option', {value: x, selected: x === f}, x || 'Document'))),
+        h('span', {class: 'hint'}, mine.map(q => q.name).join(', ')), h('button', {class: 'x', 'aria-label': 'Remove ' + mine.map(q => q.name).join(', '), onclick: () => change('remove plot', () => { g.plots = g.plots.filter(q => !mine.includes(q)); })}, '×')); })));
+  $('side').replaceChildren(card, h('div', {class: 'card'}, h('h4', {}, ui.mode === 'plot' ? 'Settings' : 'Details'), ...(ui.mode === 'plot' ? widgetCard() : details())));
+}
+function widgetCard() {
+  const w = widget(ui.w); if (!w) return [];
+  if (w.plots) return [h('div', {class: 'kv'}, ...row2('Widget', w.name), h('span', {}, 'x title'), prop('g:xt', w, 'xt', 'Title of the x axis'), h('span', {}, 'y title'), prop('g:yt', w, 'yt', 'Title of the y axis'), h('span', {}, 'Key text'), prop('g:key', w, 'key', 'Key text'),
+    ...row2('', ...[['sample', '%{{ sample }}%'], ['T', '%{{ T }}% K'], ['k', 'k = %{{ fit.k }}% %{{ fit.k.unit }}%'], ['none', '']].flatMap(([n, t]) => [link(n, () => change('key text', () => { w.key = t; })), ' '])))];
+  const f = q => h('select', {'aria-label': 'Data folder', onchange: e => change('change folder', () => { w.folder = e.target.value; })}, ...['', ...all('folder')].map(x => h('option', {value: x, selected: x === w.folder}, x || 'Document')));
+  const e = ['x', 'y', 'fn'].filter(k => w[k] !== undefined);
+  return [h('div', {class: 'kv'}, ...row2('Widget', w.name), h('span', {}, 'Data folder'), f(), ...e.flatMap(k => [h('span', {}, {x: 'x data', y: 'y data', fn: 'Function'}[k]), prop('w:' + k, w, k, k)])), ...e.filter(k => !look(w, k)).map(k => h('p', {class: 'err'}, `no “${w[k]}” in ${w.folder || 'the document'}`))];
 }
 function details() {
-  const p = ui.item;
-  if (!p) return [h('p', {class: 'hint'}, 'Click a name to see what it is, how expressions write it and where it is used. Formats and expressions, now in Variables, are edited here.')];
-  const m = p.match(/^(.*)\/fit\/(k|A)$/), x = S.parts[p];
-  if (!m && !x) return [h('p', {class: 'hint'}, 'It is gone.')];
-  const f = m ? m[1] : dir(p), n = m ? 'fit.' + m[2] : leaf(p), uses = usedIn(p, f, m ? 'fit/' + m[2] : leaf(p));
-  const kv = [h('span', {}, 'Name'), h('code', {style: 'justify-self:start'}, p), h('span', {}, 'In expressions'), h('span', {}, h('code', {}, written(p)), f && [', in its folder ', h('code', {}, n)]),
-    h('span', {}, 'What it is'), h('span', {}, m ? 'Result of fit' : x.t === 'd' ? `Column of ${x.v.length} values` : x.kind === 'text' ? 'Text' : /^[-+\d.eE\s]*$/.test(x.v) ? 'Number' : 'Expression')];
-  if (x?.t === 'v') kv.push(h('span', {}, 'Value'), field('dv:' + p, x.v, v => v !== x.v && change('change ' + leaf(p), () => { x.v = v; x.kind = guess(p, v, x.kind); }), {'aria-label': 'Value'}), h('span', {}, 'Shown as'), h('span', {}, value(p).error || fmt(value(p))));
-  kv.push(h('span', {}, 'Used in'), h('span', {}, uses.length ? uses.join('; ') : 'nothing yet'));
-  return [h('div', {class: 'kv'}, ...kv)];
+  const p = ui.item || (ui.sel.length === 1 && ui.sel[0]), n = p && get(p); if (!n) return [h('p', {class: 'hint'}, 'Click a name to see how expressions write it and where it is used.')];
+  const segs = p.split('/'), what = {folder: n.source ? {file: 'Folder from a file', op: 'Results of an operation', rule: 'Results of a rule'}[n.source.k] : 'Folder', rule: 'Rule', function: n.origin ? 'Function found by the operation' : 'Function', column: n.expr ? 'Column, calculated' : `Column of ${n.v?.length} rows`, value: n.origin ? 'Result' : {text: 'Text', number: 'Number', expr: 'Calculated value'}[n.t]}[n.k];
+  const used = usedIn(p), r = n.k === 'value' ? value(p) : null;
+  return [h('div', {class: 'kv'}, ...row2('What it is', what), ...(n.k !== 'rule' ? row2('In expressions', h('code', {}, written(segs)), segs.length > 1 && [', and ', h('code', {}, written([n.name])), n.k === 'column' ? ' in its folder' : ' in and below its folder']) : []),
+    ...(n.origin && !['op', 'rule'].includes(get(dir(p)).source?.k) ? row2('In the file', n.origin) : []), ...(r ? row2('Shown as', r.error || fmt(r) + (n.unit ? ' ' + unitText(n.unit) : '')) : []), ...row2('Used in', used.length ? used.join('; ') : 'nothing yet'))];
 }
-function usedIn(p, f, name) {
-  const out = [], ref = n => new RegExp('(?<![\\w.`])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!\\w)');
-  const own = ref(name.replaceAll('/', '.')), full = ref(written(p));
-  for (const q in S.parts) { const y = S.parts[q]; if (y.t !== 'v' || q === p || isMeta(q)) continue; const t = y.kind === 'number' ? y.v + ' ' + y.e : (y.v.match(/%\{\{.*?\}\}%/g) || []).join(' ');
-    if (full.test(t) || (dir(q) === f && own.test(t)) || (!f && own.test(t))) out.push(q); }
-  const key = (S.keyText.match(/%\{\{.*?\}\}%/g) || []).join(' ');
-  if (S.curves.some(c => c.folder === f && (c.x === name || c.y === name))) out.push('the graph');
-  if (full.test(key) || (own.test(key) && S.curves.some(c => c.folder === f))) out.push('the key');
-  if (glob(S.fit.pattern, f) && ['time', 'absorbance'].includes(name)) out.push('fit');
-  if (S.collect && glob(S.collect.pattern, f) && S.collect.cols.includes(name)) out.push('collect');
-  return out;
+function usedIn(p) {
+  const out = new Set(); eachRef((kind, text, set, scope, own, where) => { if (namesIn(kind, text).some(([s]) => seen(s, scope, own)?.chain.includes(p))) out.add(where); });
+  for (const g of S.fig) for (const q of g.plots) if (q.folder === p) out.add(g.name + '/' + q.name); return [...out];
 }
 const SUP = {'-': '⁻', '+': '⁺', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹'};
 const unitText = t => t.replace(/\^(?:\{([^}]*)\}|(.))/g, (_, a, b) => [...(a ?? b)].map(c => SUP[c] ?? c).join('')).replaceAll('\\Delta', 'Δ').replaceAll('\\mu', 'μ').replaceAll('\\circ', '°');
-function graphs(w, H) {
-  const nums = a => a.map(v => v.trim() === '' ? NaN : Number(v));
-  const cs = S.curves.map((c, i) => ({c, i})).filter(({c}) => has(join(c.folder, c.x)) && has(join(c.folder, c.y)));
-  const qu = (c, w) => { const p = join(c.folder, c[w]); return [meta(p, 'quantity') || c[w], meta(p, 'unit')]; };
-  const title = (t, w) => cs.length ? expand(t, '', 0, {'AXISTITLE()': () => axisTitle(cs.map(({c}) => qu(c, w)))}) : '';
-  const out = [plot(w, H, cs.map(({c, i}) => ({x: nums(S.parts[join(c.folder, c.x)].v), y: nums(S.parts[join(c.folder, c.y)].v), color: COLORS[i % COLORS.length], key: expand(S.keyText, c.folder), fit: c.x === 'time' && c.y === 'absorbance' ? fitOf(c.folder) : null})), title(S.xt, 'x'), title(S.yt, 'y'), 'Graph of the columns')];
-  const s = collected(), T = s?.cols.find(c => c.from === 'T'), k = s?.cols.find(c => c.from === 'fit/k');
-  if (T && k) out.push(plot(w, H - 40, [{x: T.vals.map(r => r.v ?? NaN), y: k.vals.map(r => r.v ?? NaN), ex: T.vals.map(r => r.e), ey: k.vals.map(r => r.e), color: '#222'}], withUnit('T', colUnit('T', s.rows)), withUnit('k', S.fit.unit), 'Graph of the collected values'));
-  return out;
-}
 function ticks(a, b) { const raw = (b - a) / 5, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].find(m => m * p >= raw) * p, out = []; for (let t = Math.ceil(a / s - 1e-9) * s; t <= b + s * 1e-9; t += s) out.push(+t.toPrecision(10)); return out; }
 function plot(w, H, series, xt, yt, name) {
   const N = 'http://www.w3.org/2000/svg', el = (t, a, ...k) => { const e = document.createElementNS(N, t); for (const x in a) e.setAttribute(x, a[x]); e.append(...k); return e; };
   const L = 50, R = 12, T = 10, B = 42, big = w > 400 ? 14 : 12;
-  const ok = series.flatMap(s => s.x.map((x, i) => [x, s.y[i]]).filter(p => isFinite(p[0]) && isFinite(p[1])));
+  const ok = series.flatMap(s => (s.x || []).map((x, i) => [x, s.y[i]]).filter(p => isFinite(p[0]) && isFinite(p[1])));
   const svg = el('svg', {viewBox: `0 0 ${w} ${H}`, width: '100%', role: 'img', 'aria-label': name + (yt ? `: ${unitText(yt)} against ${unitText(xt)}` : '')});
   if (!ok.length) { svg.append(el('rect', {x: L, y: T, width: w - L - R, height: H - T - B, fill: 'none', stroke: '#000'}), el('text', {x: (w + L - R) / 2, y: H / 2, 'text-anchor': 'middle', 'font-size': 13, fill: '#555'}, 'Drag a folder here')); return svg; }
   const range = i => { let a = Math.min(...ok.map(p => p[i])), b = Math.max(...ok.map(p => p[i])); if (a === b) { a -= 1; b += 1; } const m = (b - a) * .07; return [i && a >= 0 ? 0 : a - m, b + m]; };
@@ -591,7 +743,7 @@ function plot(w, H, series, xt, yt, name) {
   for (const t of ticks(y0, y1)) svg.append(el('path', {d: `M${L} ${Y(t)}h6M${w - R} ${Y(t)}h-6`, stroke: '#000'}), el('text', {x: L - 5, y: Y(t) + 4, 'text-anchor': 'end', 'font-size': big}, String(t)));
   svg.append(el('text', {x: (L + w - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': big + 1}, unitText(xt)), el('text', {transform: `translate(14 ${(T + H - B) / 2}) rotate(-90)`, 'text-anchor': 'middle', 'font-size': big + 1}, unitText(yt)));
   for (const s of series) {
-    if (s.fit?.k) { const d = Array.from({length: 41}, (_, i) => x0 + (x1 - x0) * i / 40).map(x => [x, s.fit.A.v * Math.exp(-s.fit.k.v * x)]).filter(p => p[1] <= y1 && p[1] >= y0).map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''); svg.append(el('path', {d, fill: 'none', stroke: s.color, 'stroke-width': 1.3})); }
+    if (s.f) { let d = '', pen = 'M'; for (let i = 0; i <= 60; i++) { const x = x0 + (x1 - x0) * i / 60, y = s.f(x); if (isFinite(y) && y >= y0 && y <= y1) { d += pen + X(x).toFixed(1) + ' ' + Y(y).toFixed(1); pen = 'L'; } else pen = 'M'; } if (d) svg.append(el('path', {d, fill: 'none', stroke: s.color, 'stroke-width': 1.3})); continue; }
     s.x.forEach((x, i) => { const y = s.y[i]; if (!isFinite(x) || !isFinite(y)) return;
       if (s.ey?.[i]) svg.append(el('path', {d: `M${X(x)} ${Y(y - s.ey[i])}V${Y(y + s.ey[i])}`, stroke: s.color})); if (s.ex?.[i]) svg.append(el('path', {d: `M${X(x - s.ex[i])} ${Y(y)}H${X(x + s.ex[i])}`, stroke: s.color}));
       svg.append(el('circle', {cx: X(x), cy: Y(y), r: 3, fill: s.color})); });
@@ -601,6 +753,7 @@ function plot(w, H, series, xt, yt, name) {
   return svg;
 }
 $('scene').addEventListener('change', e => { scene(e.target.value); say(''); render(); });
+$('both').addEventListener('change', e => { ui.both = !!e.target.value; render(); });
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !/INPUT/.test(e.target.tagName) && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); e.key.toLowerCase() === 'y' || e.shiftKey ? step(redo, undo) : step(undo, redo); } });
 scene('runs'); render();
 </script>

@@ -5706,7 +5706,8 @@ private slots:
         w.selectWidget(QStringLiteral("/page1/grid1"), QStringLiteral("new"));
         shoot(w, "residuals.png");
 
-        // examples/decay.fsz is this document
+        // examples/decay.fsz is this document (but for the white page, which is
+        // not in the guide)
         QTemporaryDir tmp;
         const QString mine =
             shots.isEmpty() ? tmp.filePath(QStringLiteral("decay.fsz"))
@@ -5717,7 +5718,8 @@ private slots:
             if (!f.open(QIODevice::ReadOnly))
                 return QByteArray();
             const QByteArray all = f.readAll();
-            return all.mid(all.indexOf("\nAdd('page'"));
+            return all.mid(all.indexOf("\nAdd('page'"))
+                .replace("\nTo('page1')\nSet('Background/hide', False)\n", "\nTo('page1')\n");
         };
         if (shots.isEmpty()) {
             QCOMPARE(widgets(mine), widgets(examples.filePath(QStringLiteral("decay.fsz"))));

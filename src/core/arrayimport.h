@@ -8,6 +8,7 @@
 
 #include "core/dataset.h"
 #include "core/importplugins.h"
+#include "core/importunits.h"
 
 #include <QString>
 #include <QStringList>
@@ -60,14 +61,16 @@ public:
     // read for `dsname`, slice it and keep it. `options` are Veusz'
     // attributes without "vsz_": name, slice, range, xrange, yrange,
     // xcent, ycent, xedge, yedge, twod_as_oned, convert_datetime. Values
-    // equal to `fillValue` become NaN (NetCDF).
+    // equal to `fillValue` become NaN (NetCDF). (Feusz) quantity and unit are
+    // as labels, long_name and units as files have them.
     void add(ImportArray data, const QVariantMap& options, const QString& dsname,
              std::optional<double> fillValue = std::nullopt);
 
     // collectErrorBarDatasets(), then the datasets by name
     // (numericDataToDataset(), textDataToDataset()). Throws feusz::Error
-    // for an invalid date format.
-    ImportedDatasets finish();
+    // for an invalid date format. (Feusz) `attributes`: gets their quantities
+    // and units.
+    ImportedDatasets finish(ImportedAttributes* attributes = nullptr);
 
 private:
     struct DataRead {

@@ -79,6 +79,10 @@ public:
     void duplicateSelected();
     void deleteSelected();
 
+    // the values of the folders compared as columns: an operation "Collect"
+    // beside them, which is opened. Its name; empty if it was refused
+    QString collect();
+
 signals:
     void message(const QString& message);
     void errorMessage(const QString& why);
@@ -130,6 +134,8 @@ private:
     std::vector<std::pair<QTableWidget*, QLabel*>> m_headings;
     QTableWidget *m_conditions, *m_columns, *m_functions, *m_results, *m_compared;
     QPushButton* m_newValue;
+    QPushButton* m_collect;
+    QStringList m_comparedFolders, m_comparedValues;
     // the details
     QWidget* m_side;
     QLabel *m_thingTitle, *m_thingKind, *m_written, *m_worth;

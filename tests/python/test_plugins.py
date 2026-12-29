@@ -368,7 +368,9 @@ class Plugins(unittest.TestCase):
             return {
                 "plain": [1, 2],
                 "masked": np.ma.array([1.0, 2.0], mask=[False, True]),
-                "errors": fp.Dataset([1, 2], perr=[1, 1], nerr=[2, 3]),
+                "errors": fp.Dataset([1, 2], perr=[1, 1], nerr=[2, 3], quantity="Rate",
+                                     unit="s^{-1}"),
+                "run/T": fp.Value(300, error=1, unit="K"),
                 "image": fp.Dataset2D([[1, 2, 3], [4, 5, 6]], xrange=(0, 3), yrange=(1, 2)),
                 "cube": fp.DatasetND(np.zeros((2, 3, 4))),
                 "names": fp.TextDataset(["a", "\u00b5"]),
@@ -376,6 +378,10 @@ class Plugins(unittest.TestCase):
                 "days2": fp.DateDataset(np.array(["2026-12-28"], dtype="M8[D]")),
             }""")
         self.assertEqual(list(doc.GetData("plain")[0]), [1, 2])
+        rate, t = doc.data["errors"], doc.data["run/T"]
+        self.assertEqual((rate.quantity, rate.unit), ("Rate", "s^{-1}"))
+        self.assertEqual((t.value, t.error, t.unit), (300, 1, "K"))
+        self.assertEqual((doc.data["plain"].quantity, doc.data["plain"].unit), ("", ""))
         self.assertTrue(np.isnan(doc.GetData("masked")[0][1]))
         self.assertEqual([list(v) for v in doc.GetData("errors")[2:]], [[-2, -3], [1, 1]])
         self.assertEqual([list(r) for r in doc.GetData("image")[0]], [[1, 2, 3], [4, 5, 6]])
@@ -433,6 +439,7 @@ class Plugins(unittest.TestCase):
                 ("return {'a': [1], 'b': [[1, 2], [3]]}", "'b' cannot be used"),
                 ("return {'a': [1], 'b': [1j]}", "'b' cannot be used: .*complex"),
                 ("return {'a': fp.Dataset([1, 2], serr=[1])}", "2 values but 1 of serr"),
+                ("return {'a': fp.Dataset([1, 2], unit=3)}", "the unit 3 is not a text"),
                 ("return {'a': fp.Dataset2D([[1, 2]], xedge=[1, 2])}", "xedge needs 3"),
                 ("return {'a': [1], 'a/': [2]}", "."),
                 ("return {'a': [1], '/': [2]}", "."),

@@ -2232,12 +2232,15 @@ void MainWindow::showPart(const QString& name) {
         m_dataEditor->selectDatasets({name});
         return;
     }
-    if (m_variables->select(name))
-        setMode(Mode::Variables);
-    else if (m_functions->select(name))
-        setMode(Mode::Functions);
-    else if (m_analysis->select(name))
-        setMode(Mode::Analysis);
+    for (const auto& [pane, mode] :
+         {std::pair<PartsPane*, Mode>{m_variables, Mode::Variables},
+          std::pair<PartsPane*, Mode>{m_functions, Mode::Functions},
+          std::pair<PartsPane*, Mode>{m_analysis, Mode::Analysis}})
+        if (pane->select(name)) {
+            setMode(mode);
+            pane->select(name); // (rather than what is chosen in the other mode)
+            return;
+        }
 }
 
 void MainWindow::plotFunction(const QString& name) {

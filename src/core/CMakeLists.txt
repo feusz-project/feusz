@@ -28,6 +28,7 @@ add_library(feusz_core STATIC
     parts.h parts.cpp
     definitionfile.h definitionfile.cpp
     analysis.h analysis.cpp
+    rules.h rules.cpp
     curves.h curves.cpp
     simpleread.h simpleread.cpp
     capture.h capture.cpp
@@ -36,6 +37,7 @@ add_library(feusz_core STATIC
     preferences.h preferences.cpp
     clipboard.h clipboard.cpp
     importplugins.h importplugins.cpp
+    importunits.cpp
     pluginmark.h pluginmark.cpp
     inflate.h inflate.cpp
     zipfile.h zipfile.cpp

@@ -20,6 +20,7 @@
 #include "core/vszwriter.h"
 #include "databrowser.h"
 #include "putongraph.h"
+#include "ruledialog.h"
 #include "datapane.h"
 #include "datasetpicker.h"
 #include "tabletext.h"
@@ -4297,6 +4298,11 @@ private slots:
         csvTab->findChild<QComboBox*>(QStringLiteral("Delimiter"))
             ->setEditText(QStringLiteral(";"));
         csvTab->findChild<QSpinBox*>(QStringLiteral("RowsIgnore"))->setValue(2);
+        csvTab->findChild<QComboBox*>(QStringLiteral("HeaderRows"))->setCurrentIndex(3);
+        csvTab->findChild<QCheckBox*>(QStringLiteral("SplitHeaders"))->setChecked(true);
+        d->resize(d->sizeHint());
+        if (const QString shots = qEnvironmentVariable("FEUSZ_TEST_SHOTS"); !shots.isEmpty())
+            d->grab().save(shots + QStringLiteral("/csv.png"));
         // help on each way of writing files
         csvTab->findChild<QPushButton*>(QStringLiteral("HelpButton"))->click();
         auto* csvHelp = d->findChild<QDialog*>(QStringLiteral("CsvImportHelp"));
@@ -14014,6 +14020,105 @@ private slots:
         QCOMPARE(pane->results()->rowCount(), 2);
         QVERIFY(!pane->results()->item(1, 2)->text().isEmpty());
         QVERIFY(pane->select({q("run2/bad")}));
+    }
+
+    // (data_structure.md §5.5) An operation done in all runs, and its results
+    // collected
+    void ruleAndCollect() {
+        using Mode = MainWindow::Mode;
+        const auto q = [](const char* t) { return QString::fromUtf8(t); };
+        MainWindow w;
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        doc.setTrusted(true);
+        for (const char* run : {"run1", "run2", "run3"}) {
+            const double s = run[3] - '0';
+            ci.SetData(q(run) + q("/t"), QVariantList{0., 1., 2., 3.});
+            if (s < 3)
+                ci.SetData(q(run) + q("/y"), QVariantList{1., 1. + s, 1. + 2 * s, 1. + 3 * s});
+            ci.SetVariable(q(run) + q("/T"), 300 + s);
+        }
+        ci.SetData(q("other/y"), QVariantList{1.});
+        ci.AddOperation(q("run1/fit"), q("Fit"),
+                        {{q("x"), q("t")}, {q("y"), q("y")}, {q("model"), q("a+b*x")}});
+        w.resize(1200, 760);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.setMode(Mode::Analysis);
+        auto* pane = w.findChild<feusz::app::AnalysisPane*>();
+        QVERIFY(pane->select(q("run1/fit")));
+        auto* repeat = pane->findChild<QPushButton*>(q("AnalysisRepeat"));
+        QVERIFY(repeat->isVisible());
+        bool seen = false;
+        QTimer::singleShot(0, &w, [&] {
+            auto* d = qobject_cast<feusz::app::RuleDialog*>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            QCOMPARE(d->each()->text(), q("run*"));
+            QCOMPARE(d->folders()->topLevelItemCount(), 3);
+            QVERIFY(d->folders()->topLevelItem(2)->text(1).contains(q("y")));
+            auto* ok = d->findChild<QPushButton*>(q("RuleOk"));
+            d->each()->setText(q("run2"));
+            QVERIFY(!ok->isEnabled());
+            d->each()->setText(q("run*"));
+            QVERIFY(ok->isEnabled());
+            seen = true;
+            d->accept();
+        });
+        repeat->click();
+        QVERIFY(seen);
+        const QString rule = q("fit_rule");
+        QCOMPARE(pane->current(), rule);
+        QVERIFY(doc.analysis(rule) && doc.analysis(rule)->isRule());
+        auto* members = pane->findChild<QTableWidget*>(q("AnalysisMembers"));
+        QVERIFY(members->isVisible());
+        QCOMPARE(members->rowCount(), 3);
+        // calculated in all: the one that cannot is told, the others are done
+        QCOMPARE(pane->calculate(), feusz::app::AnalysisPane::Outcome::Failed);
+        QVERIFY(pane->problem().contains(q("run3/fit")));
+        QCOMPARE(doc.variableValue(q("run2/fit/b"))->number, 2.);
+        auto* units = pane->findChild<QLineEdit*>(q("AnalysisUnits"));
+        units->setText(q("b = V s^{-1}"));
+        emit units->editingFinished();
+        QCOMPARE(doc.dataAttributes(q("run2/fit/b")).unit, q("V s^{-1}"));
+        // one that it made is changed in the rule
+        QVERIFY(pane->select(q("run2/fit")));
+        QVERIFY(!pane->nameEdit()->isEnabled());
+        auto* to = pane->findChild<QPushButton*>(q("AnalysisToRule"));
+        QVERIFY(to->isVisible());
+        to->click();
+        QCOMPARE(pane->current(), rule);
+
+        // collected from the table that compares the folders
+        w.setMode(Mode::Data);
+        auto* data = w.findChild<feusz::app::DataPane*>();
+        QVERIFY(data->select({q("run1"), q("run2"), q("run3")}));
+        auto* collect = data->findChild<QPushButton*>(q("CollectValues"));
+        QVERIFY(collect->isVisible());
+        collect->click();
+        QCOMPARE(w.mode(), Mode::Analysis);
+        QCOMPARE(pane->current(), q("summary"));
+        QCOMPARE(doc.analysis(q("summary"))->settings.value(q("folders")).toString(), q("run*"));
+        const auto b = std::dynamic_pointer_cast<const feusz::Dataset1D>(doc.evaluated(q("summary/b")));
+        QVERIFY(b);
+        QCOMPARE(b->data().size(), size_t(3));
+        QCOMPARE(b->data()[1], 2.);
+        QVERIFY(std::isnan(b->data()[2]));
+        QCOMPARE(doc.dataAttributes(q("summary/b")).unit, q("V s^{-1}"));
+        // (the failed one is told where the column is used)
+        QVERIFY(doc.evaluationProblem(q("summary/b")).contains(q("run3")));
+        QVERIFY(doc.evaluationProblem(q("summary/T")).isEmpty());
+        if (const QString shots = qEnvironmentVariable("FEUSZ_TEST_SHOTS"); !shots.isEmpty()) {
+            QTest::qWait(200);
+            w.grab().save(shots + q("/collect.png"));
+            pane->select(rule);
+            QTest::qWait(200);
+            w.grab().save(shots + q("/rule.png"));
+        }
+        while (doc.canUndo())
+            doc.undo();
+        while (doc.canRedo())
+            doc.redo();
+        QCOMPARE(doc.variableValue(q("run2/fit/b"))->number, 2.);
     }
 
     // A folder dragged from the list onto the page

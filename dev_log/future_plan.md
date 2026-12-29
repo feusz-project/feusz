@@ -76,12 +76,9 @@ relevant) and of the 35 pull requests which are open, were closed
 without merging, or were merged after Veusz 4.2.1 (their links have
 `/pull/`). Every open one is listed below.
 
-- **The structure of data: measurements, conditions, quantities and units**
-  (#137/#139/PR #161/PR #164, and parts of #138, #397, #543): proposal in
-  `data_structure.md`, with a sketch to try (`data_mode_prototype.html`). A document becomes two
-  trees, data and figure, with a new `.fsz` and `.fszh5`. A new Data mode shows the tree of
-  data; the present one is called Sheets, and the other modes stay. The form of the file was chosen by the owner (2026-12-30); stages and open questions are in its §9. It also
-  removes present faults, such as variables left behind when a folder is renamed or deleted.
+- **The structure of data** (#137/#139/PR #161/PR #164, #543, and parts of #138 and #397) is
+  built (`data_structure.md`, stages 1 to 6, 2026-12-30). Left: the owner's trial of the new modes;
+  the default of the units' style; `.vst` files (proposed: a `.fsz` with only `figure`).
 - **Bugs left, seen in Feusz too:** #295 (diagonals in the faces of
   translucent 3D cubes), #497 (shared axes always on top).
 - **macOS:** #837 (stay open after the last window), and the unverified #548, #665, #666, #801, #833. Check
@@ -99,7 +96,7 @@ without merging, or were merged after Veusz 4.2.1 (their links have
 | Drawing on the page | #45, #81, #106, #183, #337, #448, #500, #576, #624, #698, #726, #805 |
 | Text | #66, #175, #222/#789/#792/PR #819, #273, #460, #506, #716 |
 | Data import | #19, #146, #200, #203, #303, #321, #349, #398, #403/#802, #543, #557, #704, #828 |
-| Data and analysis | #97, #137/#139/PR #161/PR #164, #138, #195, #225, #265, #290, #296, #402, #411, #579, #647, #717, #718, PR #554, #742/#827 (partly met by folders), #820 |
+| Data and analysis | #97, #138, #195, #225, #265, #290, #296, #402, #411, #579, #647, #717, #718, PR #554, #742/#827 (partly met by folders), #820 |
 | Documents and scripting | #85, #167, #169, #193, #343, #346, #384, #392, #397, #515, #588, #668, #678, #776, #777, #778 |
 | Export and integration | #274, #287, #560, #612, #631, #681, #825 |
 | Plugins | #34, #153, #489, #764 |

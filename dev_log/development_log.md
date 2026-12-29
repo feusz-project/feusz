@@ -2882,3 +2882,32 @@ The style stays; I approved it as the base from here on.
   those, and the Data mode is one key away. A folder put on a graph is a dialog, not a preview on
   the page.
 - Dates to the minute ("2026-12-25T09:30"), which the Variables mode suggested, were not read.
+
+### 2026-12-30: rules, Collect, and units from files (data_structure.md, stage 6)
+
+- **Rules** (`core/rules`): an `Analysis` with `each` (patterns of folders beside it) and `into`.
+  What it makes in the folders are real operations with `rule` set, brought up to date by
+  `syncRules()` in the same undo step as any change (`Document::withRules()`), so that drawing,
+  dependencies, undo and saving needed nothing new. They cannot be edited, moved or deleted
+  alone; a copy of one is an operation of its own. A failure in one folder leaves the others.
+- **Collect**, a kind of operation: a row for each folder in the order of the tree, a text column
+  `folder`, and a column for each value, with errors, on one row axis. Texts and dates too.
+  Values that failed are gaps with their reasons in the log; values of different kinds or units
+  are an error of that column. It is always automatic.
+- Commands `AddRule()` and `RunOperation()` of a rule; `Rule(...)` in `.fsz`.
+- Window: **Do this in other folders…** and the table of folders in Analysis, **Collect into
+  columns** in the comparing table of the Data mode.
+- A thing that depends on itself is told with the way round ("a → b → a").
+- **Quantities and units of files** (`core/importunits`): HDF5 and netCDF-4 (`long_name`, `units`),
+  FITS (`TUNIT`, `BUNIT`), plugins (`quantity=`, `unit=`), CSV and Excel (`headerrows`,
+  `splitheaders`; off by default). Exponents are raised, other characters are as in the file. They
+  are set in the step of the import. A reload never changes them in the document: a new column
+  gets its own, and a file that changed and has another unit is told.
+- **Faults found on the way:** the units of the results of an operation were lost on saving.
+- **Not as designed:** a folder whose name no longer matches loses what the rule made in it. `into`
+  is not edited in the window (delete the rule and make it again). The units that a plugin's
+  *operation* returns are not used: they are given in the document. Comments in CSV files are left
+  out, not kept.
+- The pictures of the guide show the new modes.
+- Tests: `rules`, `collect`, `unitsOfFiles`, `importedUnits` in `test_tree`; FITS and HDF5 in
+  theirs; `Rules` in `test_pymodule`; `ruleAndCollect` in the window.

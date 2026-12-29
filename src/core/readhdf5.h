@@ -30,7 +30,9 @@ bool hdf5Supported();
 // the datasets by name (before prefix, suffix and renames). Throws
 // feusz::Error if the file cannot be read, an item is not in it, or Feusz
 // was built without HDF5.
-ImportedDatasets importHdf5(const QString& filename, const Hdf5ImportParams& params);
+// (Feusz) `attributes`: gets their quantities (attribute long_name) and units.
+ImportedDatasets importHdf5(const QString& filename, const Hdf5ImportParams& params,
+                            ImportedAttributes* attributes = nullptr);
 
 // Veusz dialog_hdf5.constructTree(): the groups, tables and datasets of
 // `filename`. Throws feusz::Error if it cannot be read, or Feusz was

@@ -288,6 +288,7 @@ std::optional<Array> imageData(const QByteArray& file, const Hdu& h) {
 
 struct TableColumn {
     QString name; // as in the file
+    QString unit;
     Array data;
     bool valid = true; // a type Veusz can import
 };
@@ -314,6 +315,7 @@ std::vector<TableColumn> tableColumns(const QByteArray& file, const Hdu& h) {
     for (qsizetype f = 1; f <= fields; ++f) {
         TableColumn col;
         col.name = h.get(QStringLiteral("TTYPE%1").arg(f)).value_or(QVariant()).toString();
+        col.unit = h.get(QStringLiteral("TUNIT%1").arg(f)).value_or(QVariant()).toString();
         const QString form =
             h.get(QStringLiteral("TFORM%1").arg(f)).value_or(QVariant()).toString();
         const double scale = h.number(QStringLiteral("TSCAL%1").arg(f), 1);
@@ -446,7 +448,7 @@ public:
         : m_file(file), m_params(params), m_hdus(readHdus(file)), m_names(hduNames(m_hdus)),
           m_arrayParams{params.namemap, params.slices, params.twodranges, params.twodAsOned} {}
 
-    ImportedDatasets run() {
+    ImportedDatasets run(ImportedAttributes* attributes) {
         for (const QString& item : m_params.items) {
             QStringList parts;
             for (const QString& p : item.split(QLatin1Char('/')))
@@ -469,7 +471,7 @@ public:
             else
                 throw Error(QStringLiteral("Too many parts in FITS dataset name"));
         }
-        return m_import.finish();
+        return m_import.finish(attributes);
     }
 
 private:
@@ -527,6 +529,7 @@ private:
             attr.insert(it->second);
         for (const TableColumn& c : columns)
             if (c.name.toLower() == colname) {
+                attr[QStringLiteral("units")] = c.unit;
                 if (c.valid)
                     m_import.add(c.data, attr, dsname);
                 return;
@@ -540,6 +543,7 @@ private:
             if (!data)
                 return;
             Options attr = hduVeuszAttrs(hdu).first;
+            attr[QStringLiteral("units")] = hdu.get(QStringLiteral("BUNIT")).value_or(QVariant());
             imageWCS(hdu, dsname, attr);
             m_import.add(std::move(*data), attr, dsname);
         } else if (hdu.isTable()) {
@@ -561,9 +565,10 @@ private:
 
 } // namespace
 
-ImportedDatasets importFits(const QString& filename, const FitsImportParams& params) {
+ImportedDatasets importFits(const QString& filename, const FitsImportParams& params,
+                            ImportedAttributes* attributes) {
     const QByteArray file = readFile(filename);
-    return FitsImport(file, params).run();
+    return FitsImport(file, params).run(attributes);
 }
 
 namespace {

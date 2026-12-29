@@ -2,6 +2,7 @@
 #include "core/commandinterface.h"
 
 #include "core/analysis.h"
+#include "core/rules.h"
 #include "core/expression.h"
 
 #include <algorithm>
@@ -913,7 +914,16 @@ QStringList CommandInterface::GetParts(const QString& kind) const {
     return out;
 }
 
+namespace {
+void notMadeByRule(const Document& doc, const QString& name) {
+    if (const Analysis* a = doc.analysis(name); a && !a->rule.isEmpty())
+        throw Error(QStringLiteral("'%1' is made by rule '%2', and changed there")
+                        .arg(datapath::canonical(name), a->rule));
+}
+} // namespace
+
 void CommandInterface::RemovePart(const QString& name) {
+    notMadeByRule(m_doc, name);
     m_doc.applyOperation(OperationPartsSet::one(name, std::nullopt));
 }
 
@@ -928,6 +938,9 @@ void CommandInterface::AddOperation(const QString& name, const QString& kindName
                                     const QVariantMap& inputs) {
     if (!update.isEmpty() && update != QLatin1String("auto") && update != QLatin1String("manual"))
         throw Error(QStringLiteral("update is 'auto' or 'manual'"));
+    notMadeByRule(m_doc, name);
+    if (kindName == kCollectKind && update == QLatin1String("manual"))
+        throw Error(QStringLiteral("'%1' always follows the folders").arg(kindName));
     Analysis a;
     a.kind = kindName;
     a.settings = settings;
@@ -995,9 +1008,52 @@ void CommandInterface::AddOperation(const QString& name, const QString& kindName
     m_doc.applyOperation(std::move(both));
 }
 
+void CommandInterface::AddRule(const QString& name, const QString& kindName,
+                               const QVariantMap& settings, const QString& each,
+                               const QString& into, const QString& update,
+                               const QVariantMap& units, const QVariantMap& formats) {
+    if (!update.isEmpty() && update != QLatin1String("auto") && update != QLatin1String("manual"))
+        throw Error(QStringLiteral("update is 'auto' or 'manual'"));
+    notMadeByRule(m_doc, name);
+    Analysis a;
+    a.kind = kindName;
+    a.each = folderPatterns(each);
+    a.into = into;
+    a.manual = update == QLatin1String("manual");
+    for (const auto& [output, unit] : units.asKeyValueRange())
+        if (!unit.toString().isEmpty())
+            a.units[output] = unit.toString();
+    for (const auto& [output, format] : formats.asKeyValueRange())
+        a.formats[output] = format.toString();
+    const auto kind = analysisKind(kindName, m_doc.isTrusted());
+    if (!kind) {
+        usableAnalysisKind(m_doc, kindName); // (throws why)
+        throw Error(analysisKindProblem(kindName));
+    }
+    a.settings = completeSettings(*kind, settings);
+    checkRule(m_doc, name, a);
+    if (!m_namesAsWritten)
+        qualifyRule(m_doc, name, a);
+    if (kind->complete) {
+        const QStringList in =
+            matchingFolders(m_doc, datapath::folderOf(datapath::canonical(name)), a.each);
+        if (!in.isEmpty()) {
+            const DataScopeGuard folder(in.first());
+            a.settings = kind->complete(m_doc, a.settings, true);
+        }
+    }
+    m_doc.applyOperation(OperationPartsSet::one(name, a, QStringLiteral("set rule")));
+}
+
 QStringList CommandInterface::RunOperation(const QString& name) {
     QStringList names;
-    if (!name.isEmpty()) {
+    const Analysis* rule = name.isEmpty() ? nullptr : m_doc.analysis(name);
+    const bool several = rule && rule->isRule();
+    if (several) {
+        for (const RuleMember& m : ruleMembers(m_doc, name))
+            if (m.problem.isEmpty())
+                names << m.path;
+    } else if (!name.isEmpty()) {
         names << name;
     } else {
         for (const auto& [n, part] : m_doc.parts())
@@ -1023,8 +1079,13 @@ QStringList CommandInterface::RunOperation(const QString& name) {
         }
         const QString n = names.takeAt(next);
         const Document::AnalysisRun run = m_doc.runAnalysis(n);
-        if (!run.result->ok)
-            throw Error(QStringLiteral("Operation '%1': %2").arg(n, run.result->problem()));
+        if (!run.result->ok) {
+            const QString why = QStringLiteral("Operation '%1': %2").arg(n, run.result->problem());
+            if (!several)
+                throw Error(why);
+            warn(why); // (the others do not need it)
+            continue;
+        }
         // (what a plugin gives now, perhaps another version, in place of what
         // was saved)
         if (const Analysis* a = m_doc.analysis(n); a->manual || a->results)
@@ -1194,9 +1255,45 @@ QStringList renamedOrder(QStringList names, const QVariantMap& renames) {
     return names;
 }
 
+std::function<QString(const QString&)> renaming(const QVariantMap& renames, const QString& prefix = {},
+                                                const QString& suffix = {}) {
+    return [=](const QString& name) {
+        const QString n = prefix + name + suffix;
+        return renames.value(n, n).toString();
+    };
+}
+
+// The quantities and units `now`, by the names of the document. What a file
+// does not tell stays as it is.
+std::unique_ptr<Operation> describedOperation(const ImportedAttributes& now) {
+    return std::make_unique<OperationDataTreeSet>(
+        QStringLiteral("change unit"), [now](const Document&, DataTreeState& tree) {
+            for (const auto& [key, a] : now) {
+                DataAttributes& to = tree.attributes[key];
+                to.quantity = a.quantity;
+                to.unit = a.unit;
+            }
+        });
+}
+
 QVariant noneIfEmpty(const QVariantMap& m) { return m.isEmpty() ? QVariant() : QVariant(m); }
 
 } // namespace
+
+QStringList CommandInterface::setImported(std::unique_ptr<OperationDatasetsSet> op,
+                                          const ImportedAttributes& attributes,
+                                          const std::function<QString(const QString&)>& name) {
+    ImportedAttributes now;
+    for (const auto& [n, a] : attributes)
+        now[datapath::canonical(name(n))] = a;
+    if (now.empty())
+        return m_doc.applyOperation(std::move(op)).toStringList();
+    auto both = std::make_unique<OperationMultiple>(op->description());
+    both->tellAs(op->commands());
+    both->add(std::move(op));
+    both->add(describedOperation(now));
+    return m_doc.applyOperation(std::move(both)).toList().value(0).toStringList();
+}
 
 // The link of what an import command read with `params` (its "filename" as
 // found), with what tells whether the file changes
@@ -1242,7 +1339,8 @@ QStringList CommandInterface::ImportFile(const QString& filename, const QString&
 QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvImport& a) {
     const QString realname = findFileOnImportPath(filename);
     QStringList order;
-    auto read = readCsv(readTextFile(realname, a.encoding), a.csv, &order);
+    ImportedAttributes attributes;
+    auto read = readCsv(readTextFile(realname, a.encoding), a.csv, &order, &attributes);
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
@@ -1264,15 +1362,16 @@ QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvIm
             {QStringLiteral("prefix"), c.prefix},
             {QStringLiteral("suffix"), c.suffix},
             {QStringLiteral("renames"), noneIfEmpty(a.renames)},
-            {QStringLiteral("splitcolumn"), c.splitColumn}};
+            {QStringLiteral("splitcolumn"), c.splitColumn},
+                             {QStringLiteral("headerrows"), c.headerRows.join(QStringLiteral(", "))},
+                             {QStringLiteral("splitheaders"), c.splitHeaders}};
         link = linkOf(QStringLiteral("ImportFileCSV"), params);
     }
-    return m_doc
-        .applyOperation(OperationDatasetsSet(renamed(std::move(read), a.renames),
+    return setImported(OperationDatasetsSet(renamed(std::move(read), a.renames),
                                              QStringLiteral("import CSV data"), m_importTags,
                                              std::move(link), a.linked)
-                            .inOrder(renamedOrder(order, a.renames)))
-        .toStringList();
+                            .inOrder(renamedOrder(order, a.renames)),
+                       attributes, renaming(a.renames));
 }
 
 QStringList CommandInterface::ImportFileXLSX(const QString& filename, const XlsxImport& a) {
@@ -1280,7 +1379,8 @@ QStringList CommandInterface::ImportFileXLSX(const QString& filename, const Xlsx
     const CsvOptions& t = a.table;
     XlsxFile file(realname);
     QStringList order;
-    auto read = readRows(file.read(a.sheet), t, &order);
+    ImportedAttributes attributes;
+    auto read = readRows(file.read(a.sheet), t, &order, &attributes);
     const QVariantMap params{{QStringLiteral("filename"), realname},
                              {QStringLiteral("sheet"), a.sheet},
                              {QStringLiteral("readrows"), t.readRows},
@@ -1292,14 +1392,15 @@ QStringList CommandInterface::ImportFileXLSX(const QString& filename, const Xlsx
                              {QStringLiteral("suffix"), t.suffix},
                              {QStringLiteral("renames"), noneIfEmpty(a.renames)},
                              {QStringLiteral("linked"), a.linked},
-                             {QStringLiteral("splitcolumn"), t.splitColumn}};
+                             {QStringLiteral("splitcolumn"), t.splitColumn},
+                             {QStringLiteral("headerrows"), t.headerRows.join(QStringLiteral(", "))},
+                             {QStringLiteral("splitheaders"), t.splitHeaders}};
     auto link = linkOf(QStringLiteral("ImportFileXLSX"), params);
-    return m_doc
-        .applyOperation(OperationDatasetsSet(renamed(std::move(read), a.renames),
+    return setImported(OperationDatasetsSet(renamed(std::move(read), a.renames),
                                              QStringLiteral("import Excel data"), m_importTags,
                                              std::move(link), a.linked)
-                            .inOrder(renamedOrder(order, a.renames)))
-        .toStringList();
+                            .inOrder(renamedOrder(order, a.renames)),
+                       attributes, renaming(a.renames));
 }
 
 QStringList CommandInterface::ImportStringND(const QString& dataset, const QString& dstring,
@@ -1513,6 +1614,11 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
             parts->allowUnlinking();
             op->add(std::move(parts));
         }
+        ImportedAttributes attributes;
+        for (const auto& [name, t] : r.attributes)
+            attributes[datapath::canonical(renaming(a.renames, a.prefix, a.suffix)(name))] = t;
+        if (!attributes.empty())
+            op->add(describedOperation(attributes));
         m_doc.applyOperation(std::move(op));
         return names;
     }
@@ -1557,7 +1663,8 @@ QStringList CommandInterface::ImportFileFITS(const QString& filename, const Fits
         for (const QVariant& i : oned)
             p.twodAsOned << i.toString();
     std::map<QString, std::shared_ptr<const Dataset>> read;
-    for (auto& [name, ds] : importFits(realname, p))
+    ImportedAttributes attributes;
+    for (auto& [name, ds] : importFits(realname, p, &attributes))
         read[a.prefix + name + a.suffix] = std::move(ds);
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
@@ -1575,11 +1682,10 @@ QStringList CommandInterface::ImportFileFITS(const QString& filename, const Fits
                            {QStringLiteral("renames"), noneIfEmpty(a.renames)}};
         link = linkOf(QStringLiteral("ImportFileFITS"), params);
     }
-    return m_doc
-        .applyOperation(std::make_unique<OperationDatasetsSet>(
+    return setImported(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(read), a.renames), QStringLiteral("import FITS file"),
-            m_importTags, std::move(link), a.linked))
-        .toStringList();
+            m_importTags, std::move(link), a.linked),
+        attributes, renaming(a.renames, a.prefix, a.suffix));
 }
 
 // Veusz ImportFITSFile(): the HDU's new name, then ImportFileFITS()
@@ -1643,7 +1749,8 @@ QStringList CommandInterface::ImportFileHDF5(const QString& filename, const Hdf5
     p.array.convertDatetime = a.convertDatetime.toMap();
     p.array.groupFolders = a.groupFolders;
     std::map<QString, std::shared_ptr<const Dataset>> read;
-    for (auto& [name, ds] : importHdf5(realname, p))
+    ImportedAttributes attributes;
+    for (auto& [name, ds] : importHdf5(realname, p, &attributes))
         read[a.prefix + name + a.suffix] = std::move(ds);
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
@@ -1662,11 +1769,10 @@ QStringList CommandInterface::ImportFileHDF5(const QString& filename, const Hdf5
                            {QStringLiteral("renames"), noneIfEmpty(a.renames)}};
         link = linkOf(QStringLiteral("ImportFileHDF5"), params);
     }
-    return m_doc
-        .applyOperation(std::make_unique<OperationDatasetsSet>(
+    return setImported(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(read), a.renames), QStringLiteral("import HDF5 file"),
-            m_importTags, std::move(link), a.linked))
-        .toStringList();
+            m_importTags, std::move(link), a.linked),
+        attributes, renaming(a.renames, a.prefix, a.suffix));
 }
 
 namespace {

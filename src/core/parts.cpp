@@ -362,9 +362,20 @@ QString partSaveText(const QString& name, const Part& part) {
     if (const auto* f = std::get_if<Function>(&part))
         return functionSaveText(name, *f);
     if (const auto* a = std::get_if<Analysis>(&part)) {
-        QString text = QStringLiteral("AddOperation(%1, %2, %3, update=%4")
-                           .arg(pyReprString(name), pyReprString(a->kind), pyRepr(a->settings),
-                                a->manual ? QStringLiteral("'manual'") : QStringLiteral("'auto'"));
+        QString text = QStringLiteral("%1(%2, %3, %4, ")
+                           .arg(a->isRule() ? QStringLiteral("AddRule") : QStringLiteral("AddOperation"),
+                                pyReprString(name), pyReprString(a->kind), pyRepr(a->settings));
+        if (a->isRule())
+            text += QStringLiteral("each=%1, into=%2, ")
+                        .arg(pyReprString(a->each.join(QStringLiteral(", "))), pyReprString(a->into));
+        text += QStringLiteral("update=%1")
+                    .arg(a->manual ? QStringLiteral("'manual'") : QStringLiteral("'auto'"));
+        if (a->isRule() && !a->units.isEmpty()) {
+            QVariantMap units;
+            for (const auto& [output, unit] : a->units.asKeyValueRange())
+                units[output] = unit;
+            text += QStringLiteral(", units=") + pyRepr(units);
+        }
         QVariantMap formats;
         for (const auto& [output, format] : a->formats.asKeyValueRange())
             if (!format.isEmpty())

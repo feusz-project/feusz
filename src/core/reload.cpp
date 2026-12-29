@@ -4,6 +4,7 @@
 #include "dataset.h"
 #include "document.h"
 #include "error.h"
+#include "importunits.h"
 #include "linkedfile.h"
 #include "operations.h"
 #include "parts.h"
@@ -67,6 +68,7 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
     ReloadResult& result = plan.result;
     OperationDatasetEntriesSet::Entries changes;
     OperationPartsSet::New variables;
+    ImportedAttributes described; // (what is new in the document)
     // (names taken by datasets in the document as it will be)
     auto taken = [&](const QString& name) {
         const auto c = changes.find(name);
@@ -197,6 +199,23 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
             changes[name] = e;
             result.read << name;
         }
+        // (Feusz) the unit that a file tells for what it did not give before.
+        // One in the document is kept, and it is told if the file, now
+        // another, has a different one.
+        const bool changed = wasRead->contents().sha256 != link->contents().sha256;
+        const auto describe = [&](const QString& name, bool had) {
+            const DataAttributes is = temp.dataAttributes(name), here = doc.dataAttributes(name);
+            if (!had && !is.isEmpty() && here.isEmpty())
+                described[name] = is;
+            else if (had && changed && !is.unit.isEmpty() && !here.unit.isEmpty() &&
+                     !sameUnit(is.unit, here.unit))
+                result.warnings << QStringLiteral("'%1' gives '%2' in the unit '%3' now, but the "
+                                                  "document has '%4'")
+                                       .arg(file, name, is.unit, here.unit);
+        };
+        for (const auto& [name, entry] : temp.datasets())
+            if (const auto c = changes.find(name); c != changes.end() && c->second)
+                describe(name, doc.datasets().count(name) > 0);
         // (Feusz) ... and the variables, in the format chosen for them
         for (const auto& [name, v] : given) {
             const auto old = had.find(name);
@@ -212,6 +231,7 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
                 read.format = old->second.format;
             variables[name] = read;
             result.read << name;
+            describe(name, old != had.end());
         }
         for (auto it = invalids.cbegin(); it != invalids.cend(); ++it)
             result.errors[it.key()] = it.value();
@@ -223,7 +243,7 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
         filenames && linkedFiles(doc).size() != linkedFiles(doc, filenames).size()
             ? QStringList()
             : QStringList{QStringLiteral("ReloadData()")};
-    if (variables.empty()) {
+    if (variables.empty() && described.empty()) {
         if (!changes.empty())
             plan.m_op =
                 std::make_unique<OperationDatasetEntriesSet>(std::move(changes), descr, told);
@@ -234,7 +254,14 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
     op->tellAs(told.isEmpty() ? QStringList{QStringLiteral("# ") + descr} : told);
     if (!changes.empty())
         op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(changes), descr, told));
-    op->add(std::make_unique<OperationPartsSet>(std::move(variables), descr));
+    if (!variables.empty())
+        op->add(std::make_unique<OperationPartsSet>(std::move(variables), descr));
+    if (!described.empty())
+        op->add(std::make_unique<OperationDataTreeSet>(
+            descr, [described](const Document&, DataTreeState& tree) {
+                for (const auto& [key, a] : described)
+                    tree.attributes[key] = a;
+            }));
     plan.m_op = std::move(op);
     return plan;
 }

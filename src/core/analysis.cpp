@@ -9,6 +9,7 @@
 #include "core/error.h"
 #include "core/operations.h"
 #include "core/pyrepr.h"
+#include "core/rules.h"
 #include "core/simpleread.h"
 
 #include <QCryptographicHash>
@@ -479,6 +480,7 @@ std::vector<std::shared_ptr<const AnalysisKind>>& registry() {
         h.run = histogram;
         h.picture = AnalysisKind::Picture::Bars;
         out.push_back(std::make_shared<AnalysisKind>(std::move(h)));
+        out.push_back(std::make_shared<AnalysisKind>(collectKind()));
         for (AnalysisKind& k : curveKinds())
             out.push_back(std::make_shared<AnalysisKind>(std::move(k)));
         return out;
@@ -580,6 +582,8 @@ QString analysisKindProblem(const QString& name) {
 }
 
 std::vector<AnalysisOutput> outputsOf(const Document& doc, const Analysis& a, const QString& scope) {
+    if (a.isRule())
+        return {}; // (what it makes does)
     // (without need its plugin is not loaded)
     auto kind = analysisKind(a.kind);
     const bool saved = a.results && !a.results->made.isEmpty() && (!kind || kind->keeps);
@@ -684,6 +688,8 @@ std::shared_ptr<const Dataset> DatasetAnalysisOutput::compute(const Document& do
         if (it != result->datasets.end() && (result->ok || it->second->size() > 0)) {
             if (!result->ok)
                 log << result->log;
+            else if (const auto told = result->outputLog.find(m_output); told != result->outputLog.end())
+                log << told->second;
             return it->second;
         }
     }

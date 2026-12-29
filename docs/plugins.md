@@ -107,7 +107,11 @@ A dict with a name for each thing read. A name can have a folder: `"ch1/counts"`
 | `fp.DatasetND(a)` | A dataset with more dimensions |
 | `fp.TextDataset(["a", "b"])` | Texts |
 | `fp.DateDataset(times)` | Dates, from `datetime` objects or an array of `datetime64`. They have no time zone |
-| `fp.Value(295.3, error=0.1)` | A variable: a number, a text or a `datetime` |
+| `fp.Value(295.3, error=0.1, unit="K")` | A variable: a number, a text or a `datetime` |
+
+The datasets take `quantity="Temperature"` and, if they are numbers, `unit="K"`,
+which titles of axes can show. Write them as labels: `"s^{-1}"`, `"\\mu m"`. They are
+for readers; the results of an operation get their units in the document.
 
 Everything is checked before the document changes. If something is wrong, nothing is
 imported.

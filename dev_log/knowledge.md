@@ -231,7 +231,9 @@ The plan is `project_plan.md`; what was built when is in
 
 ## 3. Designs in use
 
-### 3.1 Data mode and dataset editor (E1–E12, 2026-12-09)
+### 3.1 Sheets mode and dataset editor (E1–E12, 2026-12-09)
+
+This mode was called Data until 2026-12-30. Data is now the mode for the whole tree (§3.2).
 
 | # | Decision |
 |---|---|
@@ -344,55 +346,30 @@ dev_log/UI_plan.md`.)
 - **What is told as a command is exact**, or a comment.
 - **Back and Forward** change what is looked at, never the document.
 
-### 3.2 Dataset folders and data scopes (H1–H5, 2026-12-22)
+### 3.2 The tree of data (2026-12-30)
 
-Owner's decisions:
-- H-D1: hierarchy and import first;
-- H-D2: `/` as the separator;
-- H-D3: the import Folder defaults to `$BASENAME`;
-- H-D4: the data browser groups by folder by default;
-- H-D5: data scopes, which also narrow the dataset choices.
+The design and its reasons are in `data_structure.md`. It replaced the virtual folders of
+2026-12-22 (H1–H5). What to keep in mind when changing code:
 
-How it works:
-- **Folders are virtual**, derived from names. `run1/x` makes a folder
-  `run1`. The file format is unchanged, and Veusz sees a dataset named
-  `run1/x`.
-- **Names** (`src/core/datapath.*`) are canonical:
-  - no leading `/`, no empty parts, no `.` or `..`;
-  - `/a` and `a` are the same dataset;
-  - a dataset `a` and a dataset `a/b` may both exist.
-- **References** follow file-system rules: `/` is absolute, anything
-  else is relative to the scope, and `..` goes up.
-- **Scopes are strict.** A relative name is looked up only inside the
-  scope, never in its parents, because silently using the root's `y` for
-  a missing `run2/y` would plot wrong data.
-- **`dataScope`** is a setting first in the Properties of containers and
-  plotters, not of axes, keys or colour bars. Scopes compose down the
-  tree: empty means inherit, `/a` is absolute, `b` and `..` are relative
-  to the parent. Going above the root finds nothing.
-- **Derived datasets** (expressions, filters, histograms) and the Python
-  API resolve from the root, so their commands mean the same as in
-  Veusz.
-- **In expressions**, write names with `/` in backquotes, or use the
-  attribute notation `run1.x`. A dataset wins over a folder of the same
-  name, so `x.mean()` still works. Reference scans and renames follow
-  the dataset prefix of a dotted chain, leaving later attributes intact.
-  Names that cannot be written as identifiers need backticks. A
-  backtick-quoted reference cannot carry an error suffix like `_serr`.
-- **The import dialog** passes the Folder as part of `prefix`, so commands
-  and links stay Veusz'. Other options:
-  - `blockfolders` (Standard), `groupfolders` (HDF5) and `splitcolumn`
-    (CSV) are Feusz' arguments, False by default, and kept in links;
-  - several files at once need a variable in the Folder.
-- **Renaming** a dataset or folder updates settings, expressions,
-  derived datasets and `dataScope`s in one undo step. A name is written
-  relative if it is inside the scope, otherwise absolute.
-- **Commands:**
-  - `GetDatasets(folder, recursive)`, `GetFolders`, `RenameFolder`,
-    `MoveDatasets`, `DeleteFolder`;
-  - `DatasetReference(name, widget)` gives the name as written in a
-    widget's scope (used by plugins);
-  - Export as HDF5 writes folders as groups.
+- **One tree** (`core/datatree`): columns and grids are in `Document::datasets()`, values, functions
+  and operations in `parts()`, by their paths. No path is in both, and nothing but the results of
+  an operation is under one. `DataTreeState` has the order, empty folders, quantities and units.
+- **Names** (`core/datapath`) are canonical: no leading `/`, no empty parts, no `.` or `..`.
+- **References** are relative or fixed (`/calibration/k`) and follow file-system rules.
+  Names are looked up strictly in the scope: `y` in `run2` is never the `y` of the top level,
+  which would plot wrong data. What is shared is written `/k`.
+- **Definitions are read in their own folder**, plots in their `dataScope` (inherited down the
+  figure; not on axes, keys or colour bars).
+- **While a document of Veusz is read**, names are from the top level
+  (`Document::namesAtTop()`), and are written as their folders need when it ends.
+- **Renaming, moving and copying** (`core/datasetrename`) take along what is inside and all
+  references to it in one step. Copies point into the copy, and out of it as before.
+- **Rules** (`core/rules`) make real operations in folders, in the same undo step as the change
+  that calls for them. Change the rule, never what it made.
+- **Units are for display.** Nothing converts them, and a reload does not change them.
+- **The import dialog** passes the Folder as part of `prefix`. `blockfolders`, `groupfolders`,
+  `splitcolumn`, `headerrows` and `splitheaders` are Feusz' own arguments, off by default.
+- `DatasetReference(name, widget)` gives a name as a widget's scope needs it.
 
 ### 3.3 Colours (2026-12-22 and 12-23)
 

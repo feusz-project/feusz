@@ -15,6 +15,9 @@
 #include <utility>
 
 class QCheckBox;
+class QLabel;
+class QLineEdit;
+class QPushButton;
 class QTableWidget;
 class QTimer;
 
@@ -46,6 +49,9 @@ public:
     // the parts the function is a sum of, as expressions of x: the peaks of a
     // fit, on its baseline
     QStringList components() const;
+    // the operation shown done in other folders too: asked for which (core/
+    // rules.h). Whether it was
+    bool repeatInFolders();
     // the points of the lines of peaks, which may be narrow
     static constexpr int kPeakSteps = 500;
     // the widget that draws the curve or the bars it gives, if it does
@@ -94,11 +100,14 @@ protected:
     void copy(const QString& name, const QString& copy) override;
     void remove(const QString& name) override;
     void rename(const QString& from, const QString& to) override;
+    bool canChange(const QString& name) const override; // (not what a rule made)
     void resizeEvent(QResizeEvent* event) override;
 
 private:
     void commit();
     void commitFormat(int row);
+    void loadRule(const QString& name);
+    void commitRule();
     void fillNewMenu();
     // kind `name` of a plugin is loaded, then shown
     void loadKind(const QString& name);
@@ -115,6 +124,12 @@ private:
     QTableWidget *m_params, *m_outputs;
     QCheckBox* m_auto;
     QPushButton* m_edit;
+    // of a rule, and of what one made
+    QWidget* m_rule;
+    QLineEdit *m_each, *m_units;
+    QLabel* m_into;
+    QTableWidget* m_members;
+    QPushButton *m_repeat, *m_toRule;
     QPushButton* m_stop;
     OperationRunner* m_runner = nullptr;
     QStringList m_tried; // (kinds loaded, or not to be: loadKind())

@@ -8,6 +8,7 @@
 #include "uicolors.h"
 
 #include "core/analysis.h"
+#include "core/commandinterface.h"
 #include "core/datafolder.h"
 #include "core/datapath.h"
 #include "core/dataset.h"
@@ -21,6 +22,7 @@
 #include "core/expression.h"
 #include "core/linkedfile.h"
 #include "core/operations.h"
+#include "core/rules.h"
 #include "core/rowaxis.h"
 #include "core/widget.h"
 #include "render/axistitle.h"
@@ -422,6 +424,12 @@ DataPane::DataPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(doc)
         pl->addWidget(table);
     };
     section(m_compared, "ComparedFolders", tr("Folders"), {});
+    m_collect = new QPushButton(tr("Collect into columns"), page);
+    m_collect->setObjectName(QStringLiteral("CollectValues"));
+    m_collect->setToolTip(tr("Datasets of these values, with a row for each folder, that can be "
+                             "plotted and fitted. They follow the folders"));
+    connect(m_collect, &QPushButton::clicked, this, &DataPane::collect);
+    pl->addWidget(m_collect, 0, Qt::AlignLeft);
     section(m_conditions, "FolderValues", tr("Values"), {tr("Name"), tr("Value"), tr("Unit")});
     m_newValue = new QPushButton(tr("New value"), page);
     m_newValue->setObjectName(QStringLiteral("AddValue"));
@@ -839,7 +847,8 @@ void DataPane::rebuildTree() {
     const std::set<QString> used = referencedDatasets(*m_doc);
     for (const DataNode& n : dataDescendants(*m_doc, {})) {
         QTreeWidgetItem* i = add(parents.at(datapath::folderOf(n.path)), n.path, n.kind);
-        const bool made = !madeBy(*m_doc, n.path).isEmpty();
+        const Analysis* byRule = m_doc->analysis(n.path);
+        const bool made = !madeBy(*m_doc, n.path).isEmpty() || (byRule && !byRule->rule.isEmpty());
         i->setData(0, kMade, made);
         Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
         if (!made)
@@ -854,7 +863,12 @@ void DataPane::rebuildTree() {
             break;
         case Kind::Operation: {
             i->setIcon(0, icon(QStringLiteral("feusz-mode-analysis")));
-            text = m_doc->analysis(n.path)->kind;
+            const Analysis* op = m_doc->analysis(n.path);
+            text = op->kind;
+            if (op->isRule()) {
+                text = tr("Rule: %1 in %2").arg(op->kind, op->each.join(QStringLiteral(", ")));
+                break;
+            }
             const auto result = m_doc->analysisResult(n.path);
             if (result && !result->ok && !result->waits) {
                 text = result->problem();
@@ -980,6 +994,7 @@ void DataPane::rebuildPage() {
             if (any)
                 fitTable(table);
         }
+        m_collect->setVisible(m_compared->rowCount() > 0 && !m_comparedValues.isEmpty());
         if (focused && row >= 0 && focused->rowCount() > 0)
             focused->setCurrentCell(std::min(row, focused->rowCount() - 1),
                                     std::min(column, focused->columnCount() - 1));
@@ -1049,6 +1064,13 @@ void DataPane::fillFolder(const QString& folder) {
             const int r = row(m_results);
             const Analysis* op = m_doc->analysis(p);
             m_results->setItem(r, 1, cellItem(op->kind, p));
+            if (op->isRule()) {
+                m_results->setItem(
+                    r, 2, cellItem(tr("Rule: makes “%1” in %2")
+                                       .arg(op->into, op->each.join(QStringLiteral(", "))),
+                                   p));
+                break;
+            }
             const auto result = m_doc->analysisResult(p);
             QString told = summaryText(*m_doc, p, QStringLiteral(", "));
             const bool stale = op->manual ? m_doc->outOfDate(p) : m_doc->waitsForRun(p);
@@ -1107,6 +1129,8 @@ void DataPane::fillCompared(const QStringList& given, const QString& base) {
     QStringList headers{tr("Folder")};
     for (const QString& n : names)
         headers << render::withUnit(*m_doc, n, units[n]);
+    m_comparedFolders = given;
+    m_comparedValues = names;
     m_compared->setColumnCount(int(headers.size()));
     m_compared->setHorizontalHeaderLabels(headers);
     m_compared->setRowCount(int(folders.size()));
@@ -1137,6 +1161,28 @@ void DataPane::fillCompared(const QStringList& given, const QString& base) {
             m_compared->setItem(r, c + 1, cell);
         }
     }
+}
+
+QString DataPane::collect() {
+    const QStringList folders = m_comparedFolders, values = m_comparedValues;
+    if (folders.isEmpty() || values.isEmpty())
+        return {};
+    const QString base = datapath::folderOf(folders.first());
+    const QString path = uniqueDataPath(*m_doc, datapath::joined(base, QStringLiteral("summary")));
+    try {
+        for (const QString& f : folders)
+            if (datapath::folderOf(f) != base)
+                throw Error(tr("These folders are not in the same folder"));
+        CommandInterface(*m_doc).AddOperation(
+            path, kCollectKind,
+            {{QStringLiteral("folders"), patternFor(*m_doc, folders)},
+             {QStringLiteral("values"), values.join(QStringLiteral(", "))}});
+    } catch (const Error& e) {
+        emit errorMessage(e.message());
+        return {};
+    }
+    emit openRequested(path);
+    return path;
 }
 
 int DataPane::fileState(const LinkedFile& link) {

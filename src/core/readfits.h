@@ -7,6 +7,7 @@
 
 #include "core/importplugins.h"
 #include "core/importtree.h"
+#include "core/importunits.h"
 
 #include <QString>
 #include <QStringList>
@@ -27,7 +28,9 @@ struct FitsImportParams {
 // Veusz OperationDataImportFITS.doImport() for `filename` (found already):
 // the datasets by name (before prefix, suffix and renames). Throws
 // feusz::Error if the file cannot be read or an item is not in it.
-ImportedDatasets importFits(const QString& filename, const FitsImportParams& params);
+// (Feusz) `attributes`: gets their units (TUNITn and BUNIT).
+ImportedDatasets importFits(const QString& filename, const FitsImportParams& params,
+                            ImportedAttributes* attributes = nullptr);
 
 // Veusz dialog_fits.constructTree(): the HDUs of `filename`, images as
 // datasets and tables with their columns. Throws feusz::Error if the file

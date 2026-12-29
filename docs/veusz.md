@@ -272,6 +272,8 @@ You can change the keys in Feusz.
 - The commands for a dataset are also in the right-click menus of the table's cells
   and column headers.
 - A CSV file can be split into folders by the values of a column.
+- Imports read quantities and units from HDF5, netCDF-4 and FITS files, and from
+  rows after the header or from headers such as `Time (s)` of CSV files and workbooks.
 - In CSV files, `None` and `null` are missing values, blank cells at the top of
   a column without a header are kept, and a repeated header gets the name
   `name_2`.
@@ -295,6 +297,8 @@ You can change the keys in Feusz.
 - **Functions** have a name, parameters and a domain, and can be used in plots,
   expressions and fits. Constants and functions in the custom definitions of a
   Veusz document are shown as variables and functions where possible.
+- **Rules** repeat an operation in every folder of a pattern, such as `run*`, and
+  **Collect** puts one value of each folder into a column.
 - **Fits are operations.** **Insert → Fit** creates a fit in Analysis. It gives
   variables, a function and the residuals, all saved with the document. The fit
   widgets of existing documents still work, and can be converted.
@@ -413,7 +417,7 @@ doc.Export("figure.pdf", strict=True)
   names are saved as text, but `.vsz` and `.vszh5` are refused.
 - Jupyter shows a document as a figure.
 - New commands include `MoveWidget`, `SetVariable`, `SetFunction`,
-  `AddOperation`, `RunOperation`, `SetToExpression`, `GetFolders`,
+  `AddOperation`, `AddRule`, `RunOperation`, `SetToExpression`, `GetFolders`,
   `AddFolder`, `MoveData`, `CopyData`, `RemoveData`, `OrderData`,
   `SetDataAttributes`, `SetToDefault`, `RenameDataset`, `RemoveDatasets`,
   `UnlinkDatasets` and `UntagDatasets`. `MoveWidget` takes `newname`, and

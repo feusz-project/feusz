@@ -379,7 +379,7 @@ class Folder(MutableMapping):
 
     @property
     def kind(self):
-        """'folder' or 'operation'"""
+        """'folder', 'operation' or 'rule' (which makes operations in folders)"""
         return self._document._doc.entry(self.path)["kind"] if self.path else "folder"
 
     def __getitem__(self, name):
@@ -387,7 +387,7 @@ class Folder(MutableMapping):
         entry = self._document._doc.entry(path)
         if entry is None:
             raise KeyError(name)
-        return (Folder if entry["kind"] in ("folder", "operation") else Item)(self._document, path)
+        return (Folder if entry["kind"] in ("folder", "operation", "rule") else Item)(self._document, path)
 
     def __contains__(self, name):
         try:

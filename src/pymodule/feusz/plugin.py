@@ -314,11 +314,29 @@ def _column(values, what):
     return a
 
 
-class Dataset:
-    """Numbers in one dimension, with the sizes of their errors: `serr` for
-    both sides, or `perr` and `nerr` for those above and below."""
+def _label(text, what):
+    if text is None:
+        return ""
+    if not isinstance(text, str):
+        raise ValueError("the %s %r is not a text" % (what, text))
+    return " ".join(text.split())
 
-    def __init__(self, data, serr=None, perr=None, nerr=None):
+
+class _Described:
+    """What has a quantity and a unit, for titles of axes and keys: text as in
+    labels, such as "s^{-1}"."""
+
+    def _describe(self, quantity, unit):
+        self.quantity, self.unit = _label(quantity, "quantity"), _label(unit, "unit")
+
+
+class Dataset(_Described):
+    """Numbers in one dimension, with the sizes of their errors: `serr` for
+    both sides, or `perr` and `nerr` for those above and below. `quantity`
+    and `unit` tell what they are ("Temperature", "K")."""
+
+    def __init__(self, data, serr=None, perr=None, nerr=None, *, quantity=None, unit=None):
+        self._describe(quantity, unit)
         self.data = _column(data, "the values")
 
         def error(values, what):
@@ -342,13 +360,14 @@ class Dataset:
         return "1d", tuple(map(_packed, (self.data, self.serr, self.perr, self.nerr)))
 
 
-class Dataset2D:
+class Dataset2D(_Described):
     """An image: `data[row][column]`, whose first row is the lowest. Where it
     is: `xrange` and `yrange` as (from, to), or the edges of the pixels
     (`xedge`, `yedge`) or their middles (`xcent`, `ycent`)."""
 
     def __init__(self, data, xrange=None, yrange=None, xedge=None, yedge=None, xcent=None,
-                 ycent=None):
+                 ycent=None, *, quantity=None, unit=None):
+        self._describe(quantity, unit)
         self.data = _floats(data, "the values")
         if self.data.ndim != 2 or not self.data.size:
             raise ValueError("the values have the shape %r, not rows and columns" %
@@ -382,10 +401,11 @@ class Dataset2D:
                       _packed(self.yedge), _packed(self.xcent), _packed(self.ycent))
 
 
-class DatasetND:
+class DatasetND(_Described):
     """Numbers in any number of dimensions."""
 
-    def __init__(self, data):
+    def __init__(self, data, *, quantity=None, unit=None):
+        self._describe(quantity, unit)
         self.data = _floats(data, "the values")
         if not self.data.ndim:
             raise ValueError("a single number is a fp.Value, not a dataset")
@@ -394,10 +414,11 @@ class DatasetND:
         return "nd", _packed(self.data)
 
 
-class TextDataset:
+class TextDataset(_Described):
     """A list of texts."""
 
-    def __init__(self, data):
+    def __init__(self, data, *, quantity=None):
+        self._describe(quantity, None)
         if isinstance(data, str):
             raise ValueError("a single text is a fp.Value, not a dataset")
         self.data = [str(v) for v in data]
@@ -419,11 +440,12 @@ def _seconds(value):
     raise ValueError("%r is not a date" % (value,))
 
 
-class DateDataset:
+class DateDataset(_Described):
     """A list of dates and times: datetime objects (None for a missing one)
     or an array of numpy's datetime64."""
 
-    def __init__(self, data):
+    def __init__(self, data, *, quantity=None):
+        self._describe(quantity, None)
         import numpy as np
         if isinstance(data, str):
             raise ValueError("%r is not a list of dates" % (data,))
@@ -435,11 +457,12 @@ class DateDataset:
         return "date", _packed(self.data)
 
 
-class Value:
+class Value(_Described):
     """A single value of the file, such as a temperature: a number, with the
-    size of its error, a text or a datetime."""
+    size of its error and its `unit`, a text or a datetime."""
 
-    def __init__(self, value, error=None):
+    def __init__(self, value, error=None, *, unit=None):
+        self._describe(None, unit)
         if getattr(getattr(value, "dtype", None), "kind", "") == "M":
             value = value.astype("datetime64[us]").item()
         if isinstance(value, datetime.date):
@@ -587,7 +610,7 @@ class _Function:
         return out
 
     def results(self, found):
-        """[(name, kind, values)] of what the function returned."""
+        """[(name, kind, values, quantity, unit)] of what the function returned."""
         if not isinstance(found, dict):
             raise Error("%s() returned %s, not a dict of names and values" %
                         (self.name, "nothing" if found is None else type(found).__name__))
@@ -599,7 +622,8 @@ class _Function:
                 kind, values = _result(value)
             except (TypeError, ValueError) as e:
                 raise Error("'%s' cannot be used: %s" % (name, e)) from None
-            out.append((name, kind, values))
+            out.append((name, kind, values, getattr(value, "quantity", ""),
+                        getattr(value, "unit", "")))
         return out
 
 
@@ -617,7 +641,7 @@ class Reader(_Function):
                                 "get" % (self.name, name))
 
     def read(self, path, encoding, settings):
-        """[(name, kind, values)] of what the function returns."""
+        """[(name, kind, values, quantity, unit)] of what the function returns."""
         out = self.results(self.function(File(path, encoding), **settings))
         if not out:
             raise Error("There are no data in the file")
@@ -659,7 +683,7 @@ class Operation(_Function):
         return _outputs(self.declared(settings))
 
     def run(self, settings, data):
-        """[(name, kind, values)] of what the function returns. `data`:
+        """[(name, kind, values, quantity, unit)] of what the function returns. `data`:
         (kind, values) by setting."""
         given = dict(settings)
         for name, (setting, _) in self.settings.items():
@@ -669,7 +693,7 @@ class Operation(_Function):
                     raise Error("choose data for \"%s\"" % setting.label)
         found = self.results(self.function(**given))
         want = dict(self.outputs(settings))
-        for name, kind, values in found:
+        for name, kind, values, *_ in found:
             if name not in want:
                 raise Error("%s() returned '%s', which is not among its outputs" %
                             (self.name, name))

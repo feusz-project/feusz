@@ -2,6 +2,7 @@
 #include "core/fszreader.h"
 
 #include "core/analysis.h"
+#include "core/rules.h"
 #include "core/commandinterface.h"
 #include "core/datapath.h"
 #include "core/dates.h"
@@ -242,6 +243,7 @@ public:
         if (!m_datasets.empty())
             doc.applyOperation(std::make_unique<OperationDatasetEntriesSet>(
                 std::move(m_datasets), QStringLiteral("load datasets")));
+        applyRules();
         for (auto& [name, part] : m_parts)
             if (auto* a = std::get_if<Analysis>(&*part)) {
                 m_line = m_lines.value(name);
@@ -360,7 +362,7 @@ private:
         const Args args(node, "|source sources items others");
         const PyNode* source = args.get("source");
         const PyNode* items = args.get("items");
-        if (source && source->isCall("Operation")) {
+        if (source && (source->isCall("Operation") || source->isCall("From"))) {
             if (path.isEmpty())
                 fail(node, QStringLiteral("an operation needs a name"));
             readOperation(*source, items, path);
@@ -556,6 +558,8 @@ private:
             readOrigin(args, path);
         } else if (node.name == QLatin1String("Function")) {
             m_parts[path] = readFunction(node);
+        } else if (node.name == QLatin1String("Rule")) {
+            readRule(node, path);
         } else if (node.name == QLatin1String("Made")) {
             readMade(node, path);
         } else {
@@ -933,20 +937,77 @@ private:
     }
 
     // --- operations
-    void readOperation(const PyNode& node, const PyNode* items, const QString& path) {
-        addName(node, path);
-        const Args args(node, "kind settings|update formats inputs extra");
-        Analysis a;
-        args.need("kind");
+    static void readKind(const Args& args, Analysis& a) {
+        const PyNode& kind = args.need("kind");
         a.kind = args.text("kind");
         a.settings = args.dict("settings");
         const QString update = args.text("update", QStringLiteral("auto"));
         if (update != QLatin1String("auto") && update != QLatin1String("manual"))
-            fail(node, QStringLiteral("update is 'auto' or 'manual'"));
+            fail(kind, QStringLiteral("update is 'auto' or 'manual'"));
         a.manual = update == QLatin1String("manual");
         for (const auto& [output, format] : args.dict("formats").asKeyValueRange())
             a.formats[output] = format.toString();
+    }
+
+    void readRule(const PyNode& node, const QString& path) {
+        const Args args(node, "kind settings|each into update formats units");
+        Analysis a;
+        readKind(args, a);
+        const PyNode& each = args.need("each");
+        a.each = isText(each) ? QStringList{args.text("each")} : texts(each);
+        args.need("into");
+        a.into = args.text("into");
+        for (const auto& [output, unit] : args.dict("units").asKeyValueRange())
+            a.units[output] = unit.toString();
+        if (const QString why = patternProblem(a.each); !why.isEmpty())
+            fail(each, QStringLiteral("Rule(): %1").arg(why));
+        if (a.into.isEmpty() || a.into.contains(datapath::kSeparator) ||
+            datapath::canonical(a.into) != a.into)
+            fail(node, QStringLiteral("Rule(): '%1' cannot be a name").arg(a.into));
+        m_parts[path] = a;
+    }
+
+    // What rules made, as they say
+    void applyRules() {
+        for (auto& [name, part] : m_parts) {
+            auto* a = std::get_if<Analysis>(&*part);
+            if (!a || a->rule.isEmpty())
+                continue;
+            const auto it = m_parts.find(a->rule);
+            const auto* rule = it == m_parts.end() ? nullptr : std::get_if<Analysis>(&*it->second);
+            if (!rule || !rule->isRule()) {
+                m_line = m_lines.value(name);
+                throw Error(QStringLiteral("there is no rule '%1'").arg(a->rule));
+            }
+            a->kind = rule->kind;
+            a->settings = rule->settings;
+            a->manual = rule->manual;
+            a->formats = rule->formats;
+            a->units = rule->units;
+        }
+    }
+
+    void readOperation(const PyNode& node, const PyNode* items, const QString& path) {
+        addName(node, path);
+        const bool made = node.isCall("From");
+        const Args args(node, made ? "rule|inputs extra units quantities"
+                                   : "kind settings|update formats inputs extra units quantities");
+        Analysis a;
+        if (made) {
+            args.need("rule");
+            // (its kind and settings when all are read: applyRules())
+            const auto rule = datapath::resolve(args.text("rule"), datapath::folderOf(path));
+            if (!rule || rule->isEmpty())
+                fail(node, QStringLiteral("From() needs the path of a rule"));
+            a.rule = *rule;
+        } else {
+            readKind(args, a);
+        }
         a.inputs = args.dict("inputs");
+        for (const auto& [output, unit] : args.dict("units").asKeyValueRange())
+            m_tree.attributes[datapath::joined(path, output)].unit = unit.toString();
+        for (const auto& [output, quantity] : args.dict("quantities").asKeyValueRange())
+            m_tree.attributes[datapath::joined(path, output)].quantity = quantity.toString();
         if (items) {
             auto results = std::make_shared<AnalysisResult>();
             results->ok = true;

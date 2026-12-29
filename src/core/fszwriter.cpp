@@ -425,24 +425,52 @@ private:
         const QString& name = node.path;
         const Analysis a = analysisToSave(m_doc, name);
         const auto kind = analysisKind(a.kind);
-        const int inner = indent + 1;
+        const int inner = a.isRule() ? indent : indent + 1;
         Text op(inner);
-        op.add(quoted(a.kind));
-        op.add(valueText(a.settings, op.inner()));
-        op.add("update", quoted(a.manual ? QStringLiteral("manual") : QStringLiteral("auto")));
-        QVariantMap formats;
-        for (const auto& [output, format] : a.formats.asKeyValueRange())
-            if (!format.isEmpty())
-                formats[output] = format;
-        if (!formats.isEmpty())
-            op.add("formats", valueText(formats, op.inner()));
+        // (what a rule made is told by the rule)
+        const auto texts = [&](const char* key, const QMap<QString, QString>& all) {
+            QVariantMap given;
+            for (const auto& [output, text] : all.asKeyValueRange())
+                if (!text.isEmpty())
+                    given[output] = text;
+            if (!given.isEmpty())
+                op.add(key, valueText(given, op.inner()));
+        };
+        if (a.rule.isEmpty()) {
+            op.add(quoted(a.kind));
+            op.add(valueText(a.settings, op.inner()));
+            if (a.isRule()) {
+                op.add("each", a.each.size() == 1 ? quoted(a.each.first()) : pyRepr(a.each));
+                op.add("into", quoted(a.into));
+            }
+            op.add("update", quoted(a.manual ? QStringLiteral("manual") : QStringLiteral("auto")));
+            texts("formats", a.formats);
+        } else {
+            op.add(quoted(datapath::kSeparator + a.rule));
+        }
+        if (a.isRule()) {
+            texts("units", a.units);
+            return op.fit(QStringLiteral("Rule("), QStringLiteral(")"));
+        }
+        // the units and quantities given to its results
+        QMap<QString, QString> units, quantities;
+        for (const QString& output : m_outputs.value(name)) {
+            const DataAttributes own =
+                m_doc.dataTree().attributes.value(datapath::joined(name, output));
+            units[output] = own.unit;
+            quantities[output] = own.quantity;
+        }
+        texts("units", units);
+        texts("quantities", quantities);
         if (a.results) {
             op.add("inputs", valueText(a.inputs, op.inner()));
             if (!a.results->extra.isEmpty())
                 op.add("extra", valueText(a.results->extra, op.inner()));
         }
         Text folder(indent);
-        folder.add("source", op.fit(QStringLiteral("Operation("), QStringLiteral(")")));
+        folder.add("source", op.fit(a.rule.isEmpty() ? QStringLiteral("Operation(")
+                                                  : QStringLiteral("From("),
+                                 QStringLiteral(")")));
         if (a.results) {
             Text items(inner);
             for (const QString& output : resultNames(name, *a.results)) {

@@ -328,6 +328,11 @@ public:
     // Veusz findFileOnImportPath(): the first readable file
     // <dir>/<filename>, or `filename` unchanged.
     QString findFileOnImportPath(const QString& filename) const;
+    // what an import read, with the quantities and units its file tells (by
+    // the names in the file, that `name` makes those of the document)
+    QStringList setImported(std::unique_ptr<OperationDatasetsSet> op,
+                            const ImportedAttributes& attributes,
+                            const std::function<QString(const QString&)>& name);
     // (Feusz, dataset hierarchy H5) the datasets in `folder` ("" the top
     // level; all, as Veusz, by default), in its subfolders too if
     // `recursive`; their full names
@@ -384,8 +389,17 @@ public:
                       const QString& update = {}, const QVariantMap& formats = {},
                       const std::optional<QVariantMap>& results = std::nullopt,
                       const QVariantMap& inputs = {});
+    // AddRule(name, kind, settings={}, each='', into='', update='', units={},
+    // formats={}): a rule (core/rules.h), the operation done in each folder
+    // beside it that `each` matches ("run*"), named `into` there. `update`:
+    // 'auto' (so that new folders are done too) or 'manual'; `units` of its
+    // outputs.
+    void AddRule(const QString& name, const QString& kind, const QVariantMap& settings,
+                 const QString& each, const QString& into, const QString& update = {},
+                 const QVariantMap& units = {}, const QVariantMap& formats = {});
     // RunOperation(name=''): calculates a manual operation, or all that
-    // are out of date; those calculated
+    // are out of date; those calculated. Of a rule: in all its folders, those
+    // that cannot be left as they are (a warning tells)
     QStringList RunOperation(const QString& name = {});
 
     // For the import dialog (not commands): tags the datasets imported

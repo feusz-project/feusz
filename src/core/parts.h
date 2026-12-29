@@ -91,6 +91,16 @@ struct Analysis {
     QVariantMap settings; // all its kind has
     bool manual = false;  // calculated only when asked
     QMap<QString, QString> formats; // of the variables it makes, by output
+    // (core/rules.h) A rule: done in each folder that one of these patterns
+    // matches, as the operation `into` there. It gives nothing itself.
+    QStringList each = {};
+    QString into = {};
+    // of a rule and of what it made: the units of its outputs, unless they
+    // have others
+    QMap<QString, QString> units = {};
+    // the rule that made it, and with which it changes; empty: none
+    QString rule = {};
+    bool isRule() const { return !each.isEmpty(); }
     // of a manual one: what its last run gave (nullptr: it has not run) and
     // what that used, with a digest of each (Document::inputDigests()). Of an
     // automatic one: what was saved with the document, if its kind is not

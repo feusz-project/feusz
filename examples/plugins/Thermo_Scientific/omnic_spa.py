@@ -63,6 +63,12 @@ Y_KINDS = {
 }
 
 
+def told(label):
+    """The quantity and unit in a label, for a dataset."""
+    quantity, _, unit = label.partition(" (")
+    return {"quantity": quantity, "unit": unit.removesuffix(")")}
+
+
 class Spa:
     """The sections of a file."""
 
@@ -175,8 +181,8 @@ def _read(spa, file, folder, conditions, history, interferograms):
     if x_code not in X_KINDS or y_code not in Y_KINDS:
         fp.warn(f"The units of this file are not known (codes {x_code} and {y_code})")
     out = {
-        x_name: np.linspace(first, last, points, dtype=np.float64),
-        y_name: spa.floats(VALUES, points),
+        x_name: fp.Dataset(np.linspace(first, last, points, dtype=np.float64), **told(x_label)),
+        y_name: fp.Dataset(spa.floats(VALUES, points), **told(y_label)),
         "x_label": fp.Value(x_label),
         "y_label": fp.Value(y_label),
     }

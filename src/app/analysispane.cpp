@@ -7,6 +7,7 @@
 #include "operationrunner.h"
 #include "plugindialog.h"
 #include "pluginfields.h"
+#include "ruledialog.h"
 #include "teardown.h"
 #include "uicolors.h"
 #include "userplugins.h"
@@ -21,6 +22,7 @@
 #include "core/expression.h"
 #include "core/operations.h"
 #include "core/pyrepr.h"
+#include "core/rules.h"
 #include "render/export.h"
 #include "render/renderer.h"
 
@@ -163,6 +165,38 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
     editorLayout()->addWidget(m_edit, 0, Qt::AlignLeft);
     connect(m_edit, &QPushButton::clicked, this, [this] { emit editDatasetRequested(current()); });
 
+    m_repeat = new QPushButton(tr("Do this in other folders…"), this);
+    m_repeat->setObjectName(QStringLiteral("AnalysisRepeat"));
+    m_repeat->setToolTip(tr("The same operation in each folder like this one, also in those that "
+                            "come later"));
+    editorLayout()->addWidget(m_repeat, 0, Qt::AlignLeft);
+    connect(m_repeat, &QPushButton::clicked, this, &AnalysisPane::repeatInFolders);
+    m_toRule = new QPushButton(tr("Open the rule"), this);
+    m_toRule->setObjectName(QStringLiteral("AnalysisToRule"));
+    editorLayout()->addWidget(m_toRule, 0, Qt::AlignLeft);
+    connect(m_toRule, &QPushButton::clicked, this, [this] {
+        if (const Analysis* a = document()->analysis(current()); a && !a->rule.isEmpty())
+            emit nameRequested(a->rule);
+    });
+    m_rule = new QWidget(this);
+    auto* rule = new QFormLayout(m_rule);
+    rule->setContentsMargins(0, 0, 0, 0);
+    m_each = new QLineEdit(m_rule);
+    m_each->setObjectName(QStringLiteral("AnalysisEach"));
+    m_each->setToolTip(tr("The folders beside the rule that it works in: “*” stands for any letters, "
+                          "as in run*. Several with commas between them"));
+    rule->addRow(tr("In each folder"), m_each);
+    m_into = new QLabel(m_rule);
+    rule->addRow(tr("Makes there"), m_into);
+    m_units = new QLineEdit(m_rule);
+    m_units->setObjectName(QStringLiteral("AnalysisUnits"));
+    m_units->setPlaceholderText(tr("k = s^{-1}; A = V"));
+    m_units->setToolTip(tr("The units of what it gives, by name"));
+    rule->addRow(tr("Units"), m_units);
+    for (QLineEdit* e : {m_each, m_units})
+        connect(e, &QLineEdit::editingFinished, this, &AnalysisPane::commitRule);
+    editorLayout()->addWidget(m_rule);
+
     m_picture = new QLabel(this);
     m_picture->setObjectName(QStringLiteral("AnalysisPreview"));
     m_picture->setAlignment(Qt::AlignCenter);
@@ -175,6 +209,16 @@ AnalysisPane::AnalysisPane(Document* doc, QWidget* parent) : PartsPane(doc, pare
     m_outputs->verticalHeader()->hide();
     m_outputs->horizontalHeader()->setStretchLastSection(true);
     previewLayout()->addWidget(m_outputs, 1);
+    m_members = new QTableWidget(0, 2, this);
+    m_members->setObjectName(QStringLiteral("AnalysisMembers"));
+    m_members->setHorizontalHeaderLabels({tr("Folder"), tr("Result")});
+    m_members->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_members->verticalHeader()->hide();
+    m_members->horizontalHeader()->setStretchLastSection(true);
+    previewLayout()->addWidget(m_members, 1);
+    connect(m_members, &QTableWidget::itemDoubleClicked, this, [this](QTableWidgetItem* item) {
+        emit nameRequested(item->data(Qt::UserRole).toString());
+    });
     connect(m_outputs, &QTableWidget::itemChanged, this,
             [this](QTableWidgetItem* item) { commitFormat(item->row()); });
     connect(m_outputs, &QTableWidget::itemDoubleClicked, this, [this](QTableWidgetItem* item) {
@@ -378,6 +422,30 @@ void AnalysisPane::addOtherKinds(QMenu* menu) {
     ownActions(menu, first);
 }
 
+namespace {
+
+// Why a rule does not give anything in folder `m` (empty: it does, or is to be
+// calculated)
+QString memberProblem(const Document& doc, const Analysis& rule, const RuleMember& m) {
+    if (!m.problem.isEmpty())
+        return m.problem;
+    const Analysis* a = doc.analysis(m.path);
+    if (!a)
+        return QObject::tr("it could not be made there");
+    const auto result = doc.analysisResult(m.path);
+    return result->ok || result->waits || (rule.manual && !a->results) ? QString()
+                                                                        : result->problem();
+}
+
+QString unitsText(const QMap<QString, QString>& units) {
+    QStringList out;
+    for (const auto& [output, unit] : units.asKeyValueRange())
+        out << QStringLiteral("%1 = %2").arg(output, unit);
+    return out.join(QStringLiteral("; "));
+}
+
+} // namespace
+
 QList<PartsPane::Row> AnalysisPane::rows() const {
     const Document& doc = *document();
     QList<Row> out;
@@ -387,6 +455,18 @@ QList<PartsPane::Row> AnalysisPane::rows() const {
             continue;
         const QString kind = shownKind(a->kind);
         Row r{name, kind};
+        if (a->isRule()) {
+            const auto members = ruleMembers(doc, name);
+            QStringList bad;
+            for (const RuleMember& m : members)
+                if (const QString why = memberProblem(doc, *a, m); !why.isEmpty())
+                    bad << QStringLiteral("%1: %2").arg(m.folder, why);
+            r.value = tr("Rule: %1 in %2 (%n folder(s))", nullptr, int(members.size()))
+                          .arg(kind, a->each.join(QStringLiteral(", ")));
+            r.problem = bad.join(QLatin1Char('\n'));
+            out << r;
+            continue;
+        }
         const auto result = doc.analysisResult(name);
         if (a->manual && !a->results)
             r.value = tr("%1 (not calculated yet)").arg(kind);
@@ -419,6 +499,20 @@ void AnalysisPane::load(const QString& name) {
     for (QWidget* w : {static_cast<QWidget*>(m_auto), static_cast<QWidget*>(m_state),
                        static_cast<QWidget*>(m_outputs), static_cast<QWidget*>(m_log)})
         w->setVisible(a);
+    const bool rule = a && a->isRule(), made = a && !a->rule.isEmpty();
+    m_rule->setVisible(rule);
+    m_members->setVisible(rule);
+    if (rule) {
+        m_outputs->hide();
+        m_log->hide();
+        m_state->hide();
+    }
+    m_toRule->setVisible(made);
+    m_repeat->setVisible(a && !rule && !made && !datapath::folderOf(name).isEmpty() &&
+                         a->kind != kCollectKind);
+    nameEdit()->setEnabled(!older && !made);
+    m_auto->setEnabled(!made);
+    m_params->setEnabled(!made);
     const auto kind = a ? analysisKind(a->kind) : nullptr;
     const bool user = a && isUserKind(a->kind);
     if (user && !kind)
@@ -461,12 +555,25 @@ void AnalysisPane::load(const QString& name) {
     }
     if (m_fields)
         m_fields->setValues(a->settings);
+    if (m_fields)
+        m_fields->setEnabled(!made);
+    m_auto->setVisible(a->kind != kCollectKind);
     m_auto->setChecked(!a->manual);
+    if (rule) {
+        loadRule(name);
+        if (!fit) {
+            m_timer->start();
+            loadOutputs({});
+            return;
+        }
+    }
     const auto result = doc.analysisResult(name);
     const bool old = doc.outOfDate(name);
     const QString other = user ? otherVersion(*a) : QString();
     m_stop->setVisible(result->waits && !doc.waitsForRun(name));
-    m_state->setText(result->waits
+    m_state->setText(rule ? QString()
+                     : made && !old && result->ok ? tr("Made by the rule “%1”").arg(a->rule)
+                     : result->waits
                          ? doc.waitsForRun(name)
                                ? tr("Out of date. It takes long, so it is calculated again only by "
                                     "“Calculate”")
@@ -480,7 +587,7 @@ void AnalysisPane::load(const QString& name) {
                      : old         ? tr("Out of date: something it uses has changed")
                                    : tr("Up to date"));
     m_log->setText(result->ok ? result->log.join(QLatin1Char('\n')) : QString());
-    if (!result->ok && !result->waits && !(a->manual && !a->results))
+    if (!rule && !result->ok && !result->waits && !(a->manual && !a->results))
         showProblem(result->problem());
 
     if (fit) {
@@ -525,6 +632,88 @@ void AnalysisPane::load(const QString& name) {
     }
     m_timer->start();
     loadOutputs(name);
+}
+
+void AnalysisPane::loadRule(const QString& name) {
+    const Document& doc = *document();
+    const Analysis& a = *doc.analysis(name);
+    m_each->setText(a.each.join(QStringLiteral(", ")));
+    m_into->setText(a.into);
+    m_units->setText(unitsText(a.units));
+    const std::vector<RuleMember> members = ruleMembers(doc, name);
+    m_members->setRowCount(int(members.size()));
+    for (int r = 0; r < int(members.size()); ++r) {
+        const RuleMember& m = members[size_t(r)];
+        const QString why = memberProblem(doc, a, m);
+        const Analysis* there = doc.analysis(m.path);
+        const auto result = there ? doc.analysisResult(m.path) : nullptr;
+        QString text = why;
+        if (why.isEmpty() && result && result->ok)
+            text = (doc.outOfDate(m.path) ? tr("(out of date) ") : QString()) +
+                   analysisSummary(doc, m.path)
+                       .replace(QLatin1String("\\\\"), QLatin1String(", "))
+                       .simplified();
+        else if (why.isEmpty())
+            text = tr("Not calculated yet");
+        for (int col : {0, 1}) {
+            auto* item = new QTableWidgetItem(col ? text : m.folder);
+            item->setToolTip(col ? text : m.path);
+            item->setData(Qt::UserRole, there ? m.path : m.folder);
+            if (col && !why.isEmpty())
+                item->setForeground(errorTextColor());
+            m_members->setItem(r, col, item);
+        }
+    }
+    m_members->resizeColumnToContents(0);
+    m_members->verticalHeader()->setDefaultSectionSize(m_members->fontMetrics().height() + 6);
+    m_members->setFixedHeight(m_members->horizontalHeader()->sizeHint().height() + 4 +
+                              std::clamp(m_members->rowCount(), 1, 20) *
+                                  m_members->verticalHeader()->defaultSectionSize());
+}
+
+void AnalysisPane::commitRule() {
+    const QString name = current();
+    const Analysis* old = document()->analysis(name);
+    if (!old || !old->isRule())
+        return;
+    if (!attempt([&] {
+            Analysis a = *old;
+            a.each = folderPatterns(m_each->text());
+            a.units.clear();
+            for (const QString& one : m_units->text().split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+                const QString output = one.section(QLatin1Char('='), 0, 0).trimmed();
+                const QString unit = one.section(QLatin1Char('='), 1).trimmed();
+                if (output.isEmpty() || !one.contains(QLatin1Char('=')))
+                    throw Error(tr("Write units as “k = s^{-1}; A = V”"));
+                if (!unit.isEmpty())
+                    a.units[output] = unit;
+            }
+            a.settings = settingsShown();
+            a.manual = !m_auto->isChecked();
+            checkRule(*document(), name, a);
+            qualifyRule(*document(), name, a);
+            const QStringList in = matchingFolders(*document(), datapath::folderOf(name), a.each);
+            if (const auto kind = analysisKind(a.kind); kind && kind->complete && !in.isEmpty()) {
+                const DataScopeGuard folder(in.first());
+                a.settings = kind->complete(*document(), a.settings, false);
+            }
+            if (!(a == *old))
+                document()->applyOperation(OperationPartsSet::one(name, a, tr("change rule")));
+        }))
+        load(name);
+}
+
+bool AnalysisPane::repeatInFolders() {
+    finishTyping();
+    const Analysis* a = document()->analysis(current());
+    if (!a || a->isRule() || !a->rule.isEmpty())
+        return false;
+    RuleDialog dialog(document(), current(), this);
+    QString made;
+    if (dialog.exec() != QDialog::Accepted || !attempt([&] { made = dialog.apply(); }))
+        return false;
+    select(made);
+    return true;
 }
 
 void AnalysisPane::loadOutputs(const QString& name) {
@@ -575,7 +764,7 @@ void AnalysisPane::loadOutputs(const QString& name) {
 
 bool AnalysisPane::hasPicture() const {
     const Analysis* a = document()->analysis(current());
-    const auto kind = a ? analysisKind(a->kind) : nullptr;
+    const auto kind = a && !a->isRule() ? analysisKind(a->kind) : nullptr;
     return kind && (kind->picture != AnalysisKind::Picture::None ||
                     kind->field(QStringLiteral("start")));
 }
@@ -695,8 +884,10 @@ QVariantMap AnalysisPane::settingsShown() const {
 void AnalysisPane::commit() {
     const QString name = current();
     const Analysis* old = document()->analysis(name);
-    if (!old)
+    if (!old || !old->rule.isEmpty())
         return;
+    if (old->isRule())
+        return commitRule();
     if (!attempt([&] {
             Analysis a = *old;
             a.settings = settingsShown();
@@ -736,6 +927,11 @@ void AnalysisPane::commitFormat(int row) {
     const Analysis* old = document()->analysis(name);
     if (!old || !m_outputs->item(row, 2))
         return;
+    // (of what a rule made: for all of them)
+    const QString owner = old->rule.isEmpty() ? name : old->rule;
+    old = document()->analysis(owner);
+    if (!old)
+        return;
     const QString n = m_outputs->item(row, 2)->data(Qt::UserRole).toString();
     const QString format = m_outputs->item(row, 2)->text().trimmed();
     if (!document()->variable(n))
@@ -748,9 +944,24 @@ void AnalysisPane::commitFormat(int row) {
         else
             a.formats[output] = format;
         if (!(a == *old))
-            document()->applyOperation(OperationPartsSet::one(name, a));
+            document()->applyOperation(OperationPartsSet::one(owner, a));
     });
 }
+
+namespace {
+
+// Operation `name`, or those a rule made
+QStringList operationsOf(const Document& doc, const QString& name) {
+    if (!doc.analysis(name)->isRule())
+        return {name};
+    QStringList out;
+    for (const RuleMember& m : ruleMembers(doc, name))
+        if (m.problem.isEmpty() && doc.analysis(m.path))
+            out << m.path;
+    return out;
+}
+
+} // namespace
 
 bool AnalysisPane::maySelfCalculate() {
     // (then the window waits for it after each change: tried first, where it
@@ -758,13 +969,15 @@ bool AnalysisPane::maySelfCalculate() {
     const QString name = current();
     if (!document()->analysis(name))
         return false;
+    const QStringList runs = operationsOf(*document(), name);
     const std::unique_ptr<Document> copy = document()->snapshot();
     qint64 took = 0;
     if (!runInBackground(this, tr("Calculating %1…").arg(name), 0,
                          [&](const std::atomic<bool>&, std::atomic<int>&) {
                              QElapsedTimer time;
                              time.start();
-                             copy->runAnalysis(name);
+                             for (const QString& n : runs)
+                                 copy->runAnalysis(n);
                              took = time.elapsed();
                          }))
         return false;
@@ -782,27 +995,48 @@ AnalysisPane::Outcome AnalysisPane::calculate() {
     const QString name = current();
     if (!document()->analysis(name))
         return Outcome::Failed;
-    Document::AnalysisRun run;
+    const QStringList names = operationsOf(*document(), name);
+    const bool rule = document()->analysis(name)->isRule();
+    std::vector<Document::AnalysisRun> runs(size_t(names.size()));
     const std::unique_ptr<Document> copy = document()->snapshot();
     copy->letPluginsRun();
     QElapsedTimer time;
     time.start();
     const quint64 changeset = document()->changeset();
-    if (!runInBackground(this, tr("Calculating %1…").arg(name), 0,
-                         [&](const std::atomic<bool>&, std::atomic<int>&) {
-                             run = copy->runAnalysis(name);
+    if (!runInBackground(this, tr("Calculating %1…").arg(name), rule ? int(names.size()) : 0,
+                         [&](const std::atomic<bool>& stop, std::atomic<int>& done) {
+                             for (qsizetype i = 0; i < names.size() && !stop; ++i) {
+                                 runs[size_t(i)] = copy->runAnalysis(names[i]);
+                                 ++done;
+                             }
                          }))
         return Outcome::Cancelled;
+    QStringList failed;
     const bool done = attempt([&] {
         // (the window is responsive meanwhile, but not to be edited)
         if (document()->changeset() != changeset)
             throw Error(tr("The document was changed meanwhile: calculate again"));
-        if (!run.result->ok)
-            throw Error(run.result->problem());
+        if (!rule && !runs.front().result->ok)
+            throw Error(runs.front().result->problem());
         if (m_runner && time.elapsed() <= m_runner->longest())
-            document()->setWaitsForRun(name, false);
-        document()->applyOperation(analysisResultOperation(*document(), name, run));
+            for (const QString& n : names)
+                document()->setWaitsForRun(n, false);
+        document()->applyBatch(tr("calculate"), [&] {
+            for (qsizetype i = 0; i < names.size(); ++i) {
+                const Document::AnalysisRun& run = runs[size_t(i)];
+                if (!run.result || !run.result->ok)
+                    failed << QStringLiteral("%1: %2").arg(
+                        names[i], run.result ? run.result->problem() : QString());
+                // (one that fails is left as it was; the others do not need it)
+                else
+                    document()->applyOperation(analysisResultOperation(*document(), names[i], run));
+            }
+        });
     });
+    if (done && !failed.isEmpty()) {
+        showProblem(failed.join(QLatin1Char('\n')));
+        return Outcome::Failed;
+    }
     return done ? Outcome::Done : Outcome::Failed;
 }
 
@@ -854,9 +1088,14 @@ void AnalysisPane::copy(const QString& name, const QString& copy) {
 
 void AnalysisPane::remove(const QString& name) {
     if (document()->analysis(name))
-        document()->applyOperation(OperationPartsSet::one(name, std::nullopt));
+        document()->applyOperation(removeDataOperation(*document(), {name}));
     else
         throw Error(tr("Its datasets are deleted in the Sheets mode"));
+}
+
+bool AnalysisPane::canChange(const QString& name) const {
+    const Analysis* a = document()->analysis(name);
+    return !a || a->rule.isEmpty();
 }
 
 void AnalysisPane::rename(const QString& from, const QString& to) {

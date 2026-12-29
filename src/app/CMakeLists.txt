@@ -30,6 +30,7 @@ add_library(feusz_gui STATIC
     colorspane.h colorspane.cpp
     datapane.h datapane.cpp
     putongraph.h putongraph.cpp
+    ruledialog.h ruledialog.cpp
     recentfilesbutton.h recentfilesbutton.cpp
     exportdialog.h exportdialog.cpp
     backgroundwork.h backgroundwork.cpp

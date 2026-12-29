@@ -2,6 +2,7 @@
 #include "core/document.h"
 
 #include "core/analysis.h"
+#include "core/rules.h"
 #include "core/binding.h"
 #include "core/datapath.h"
 #include "core/error.h"
@@ -374,6 +375,7 @@ void Document::aboutToChangeTree() {
 }
 
 void Document::treeNameSet(const QString& name, bool there) {
+    m_rulesStale = true;
     if (m_treeFixed)
         return;
     if (there)
@@ -424,14 +426,51 @@ std::unique_ptr<Operation> Document::withTreeChange(std::unique_ptr<Operation> o
     return joined;
 }
 
+std::unique_ptr<Operation> Document::withRules(std::unique_ptr<Operation> op) {
+    // (the names of a document of Veusz are not in their folders yet)
+    if (!std::exchange(m_rulesStale, false) || m_namesAtTop)
+        return op;
+    std::unique_ptr<Operation> synced;
+    try {
+        synced = syncRules(*this);
+    } catch (const Error&) {
+    }
+    m_rulesStale = false;
+    if (!synced)
+        return op;
+    auto joined = std::make_unique<OperationMultiple>(op->description());
+    joined->addApplied(std::move(op));
+    joined->addApplied(std::move(synced));
+    return joined;
+}
+
 DataAttributes Document::dataAttributes(const QString& name) const {
     noteUse(datasetUse(name));
-    return m_tree.attributes.value(name);
+    if (const auto it = m_tree.attributes.constFind(name); it != m_tree.attributes.constEnd())
+        return *it;
+    // (of what an operation makes)
+    if (const Analysis* a = analysis(datapath::folderOf(name)); a) {
+        const QString op = datapath::folderOf(name);
+        const QString output = datapath::leafOf(name);
+        if (const auto unit = a->units.constFind(output);
+            unit != a->units.constEnd() && madeBy(*this, name) == op) {
+            DataAttributes out;
+            out.unit = *unit;
+            return out;
+        }
+        if (a->kind == kCollectKind && madeBy(*this, name) == op)
+            return collectedAttributes(*this, *a, op, output);
+    }
+    return {};
 }
 
 void Document::replaceDataTree(DataTreeState state) {
     aboutToChangeTree();
     Uses changed;
+    m_rulesStale = true;
+    // (the rows of what is collected are in this order)
+    if (state.order != m_tree.order)
+        changed.insert(kUsesNames);
     if (state.attributes != m_tree.attributes) {
         const auto compare = [&](const auto& one, const auto& other) {
             for (const auto& [name, a] : one.asKeyValueRange())
@@ -471,7 +510,7 @@ QVariant Document::applyOperation(std::unique_ptr<Operation> op) {
         throw;
     }
     const Operation* told = op.get();
-    recordStep(withBindings(*this, withTreeChange(std::move(op))), told);
+    recordStep(withBindings(*this, withTreeChange(withRules(std::move(op)))), told);
     return result;
 }
 
@@ -523,7 +562,7 @@ QVariant Document::applyOperationJoined(std::unique_ptr<Operation> op) {
     auto joined = std::make_unique<OperationMultiple>(last->description());
     joined->addApplied(std::move(last));
     const Operation* told = op.get();
-    joined->addApplied(withBindings(*this, withTreeChange(std::move(op))));
+    joined->addApplied(withBindings(*this, withTreeChange(withRules(std::move(op)))));
     m_undo.push_back(std::move(joined));
     m_redo.clear();
     emit stepRecorded(*told, true);
@@ -553,6 +592,14 @@ void Document::endBatch() {
     if (batch->isEmpty()) {
         emit changeAborted();
         return;
+    }
+    if (std::exchange(m_rulesStale, false) && !m_namesAtTop) {
+        try {
+            if (auto synced = syncRules(*this))
+                batch->addApplied(std::move(synced));
+        } catch (const Error&) {
+        }
+        m_rulesStale = false;
     }
     if (auto change = treeChange())
         batch->addApplied(std::move(change));
@@ -853,12 +900,14 @@ std::shared_ptr<const Dataset> Document::evaluated(const QString& spelt) const {
         // a dataset that depends on itself (Veusz returns its values so
         // far, which are empty)
         if (!it->second.log.contains(QLatin1String("circular")))
-            it->second.log << QStringLiteral("circular");
+            it->second.log << QStringLiteral("circular") << loopText(name).mid(2);
         return Dataset1D::raw({}, {}, {}, {});
     }
     m_evaluations[name] = {};
     // (not left as being computed, if computing throws)
     auto forget = qScopeGuard([&] { m_evaluations.erase(name); });
+    m_computing << name;
+    const auto done = qScopeGuard([&] { m_computing.removeLast(); });
     QStringList log;
     // ((Feusz, data_structure.md §5.3) its names in its folder, whichever
     // widget needs it)
@@ -873,13 +922,24 @@ std::shared_ptr<const Dataset> Document::evaluated(const QString& spelt) const {
     forget.dismiss();
     Evaluation& e = m_evaluations[name];
     if (e.log.contains(QLatin1String("circular"))) {
-        log.prepend(QStringLiteral("Dataset '%1' depends on itself").arg(name));
+        log.prepend(QStringLiteral("Dataset '%1'%2").arg(name, e.log.value(1)));
     }
     e.values = values;
     e.log = log;
     e.uses = std::move(uses);
     report(name, log);
     return values;
+}
+
+QString Document::loopText(const QString& key) const {
+    QStringList through;
+    for (qsizetype i = std::max(qsizetype(0), m_computing.lastIndexOf(key)); i < m_computing.size(); ++i)
+        if (!m_computing[i].startsWith(QLatin1Char('=')) && !through.contains(m_computing[i]))
+            through << m_computing[i];
+    const QString text = QStringLiteral("it depends on itself");
+    return through.size() < 2
+               ? text
+               : text + QStringLiteral(" (%1)").arg((through << key).join(QStringLiteral(" → ")));
 }
 
 QStringList Document::evaluationLog(const QString& name) const {
@@ -947,6 +1007,7 @@ void Document::replacePart(QString name, std::optional<Part> part) {
     if (it == m_parts.end() ? !part : part && it->second == *part)
         return;
     Uses changed{datasetUse(name)};
+    m_rulesStale = true;
     if (it == m_parts.end() || !part || it->second.index() != part->index())
         changed.insert(kUsesNames);
     if (bool(part) != (it != m_parts.end()))
@@ -1042,17 +1103,22 @@ std::shared_ptr<const AnalysisResult> Document::analysisResult(const QString& na
         return r;
     };
     const QString key = m_parts.count(name) ? name : datapath::canonical(name);
+    if (a->isRule())
+        return failed(QStringLiteral("'%1' is a rule: what it makes is in the folders it works on")
+                          .arg(key));
     if (a->manual)
         return a->results ? a->results
                           : failed(QStringLiteral("operation '%1' has not been calculated yet").arg(key));
     if (auto it = m_analysisResults.find(key); it != m_analysisResults.end()) {
         if (!it->second.result)
-            return failed(QStringLiteral("it depends on itself"));
+            return failed(loopText(key));
         addUses(it->second.uses);
         return it->second.result;
     }
     m_analysisResults[key] = {};
     auto forget = qScopeGuard([&] { m_analysisResults.erase(key); });
+    m_computing << key;
+    const auto done = qScopeGuard([&] { m_computing.removeLast(); });
     Uses uses;
     std::shared_ptr<const AnalysisResult> result;
     if (a->results) {
@@ -1221,7 +1287,8 @@ QStringList Document::waitingOperations() const {
         return out;
     for (const auto& [name, part] : m_parts)
         if (const auto* a = std::get_if<Analysis>(&part);
-            a && !a->manual && isUserKind(a->kind) && !m_waitForRun.contains(name) &&
+            a && !a->isRule() && !a->manual && isUserKind(a->kind) &&
+            !m_waitForRun.contains(name) &&
             analysisResult(name)->waits)
             out << name;
     return out;
@@ -1278,7 +1345,7 @@ void Document::tellResults() {
 
 bool Document::outOfDate(const QString& name) const {
     const Analysis* a = analysis(name);
-    if (!a)
+    if (!a || a->isRule())
         return false;
     const QString key = datapath::canonical(name);
     if (const auto it = m_freshness.find(key); it != m_freshness.end()) {
@@ -1399,12 +1466,14 @@ Document::computed(const QString& key, const QString& folder,
             return it->second.value;
         }
         auto circular = std::make_shared<VariableValue>();
-        circular->log << QStringLiteral("it depends on itself");
+        circular->log << loopText(key);
         return circular;
     }
     m_variableValues[key] = {};
     // (not left as being computed, if computing throws)
     auto forget = qScopeGuard([&] { m_variableValues.erase(key); });
+    m_computing << key;
+    const auto done = qScopeGuard([&] { m_computing.removeLast(); });
     // (its names in its folder, whichever widget needs it)
     const DataScopeGuard in(folder);
     std::shared_ptr<const VariableValue> value;

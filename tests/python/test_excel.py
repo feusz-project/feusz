@@ -132,6 +132,9 @@ class TestExcel(unittest.TestCase):
         table = [text("v"), text("w")], [1, 5], [None, 6], [3, 7]
         self.assertEqual(len(self.read(*table).GetData("v")[0]), 2)
         self.assertEqual(len(self.read(*table, blanksaredata=True).GetData("v")[0]), 3)
+        doc = self.read([text("t (s)"), text("v")], [text("min"), text("mV")], [1, 2],
+                        headerrows="unit", splitheaders=True)
+        self.assertEqual([(d.name, d.unit) for d in doc.data.values()], [("t", "min"), ("v", "mV")])
         doc = self.read([1, 2], [3, 4], headermode="none")
         self.assertEqual(sorted(doc.GetDatasets()), ["col1", "col2"])
 

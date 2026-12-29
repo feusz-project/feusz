@@ -120,8 +120,14 @@ QVariantMap dataEntry(const Document& doc, const QString& path) {
         out[text("implicit")] = f->implicit;
         out[text("format")] = f->format;
     } else {
-        out[text("kind")] = text("operation");
-        out[text("type")] = std::get<Analysis>(part->second).kind;
+        const auto& a = std::get<Analysis>(part->second);
+        out[text("kind")] = a.isRule() ? text("rule") : text("operation");
+        out[text("type")] = a.kind;
+        if (a.isRule()) {
+            out[text("each")] = a.each.join(text(", "));
+            out[text("into")] = a.into;
+        }
+        out[text("rule")] = a.rule;
     }
     const DataAttributes a = doc.dataAttributes(path);
     out[text("quantity")] = a.quantity;
@@ -304,6 +310,15 @@ std::unique_ptr<Operation> removeDataOperation(const Document& doc, const QStrin
         const bool thing = doc.nameTaken(key), folder = !key.isEmpty() && isDataFolder(doc, key);
         if (key.isEmpty() || (!thing && !folder))
             throw Error(titled("There is no '%1' in the data", path));
+        if (const Analysis* a = doc.analysis(key);
+            a && !a->rule.isEmpty() &&
+            std::none_of(paths.begin(), paths.end(), [&](const QString& p) {
+                return datapath::isWithin(a->rule, datapath::canonical(p)) ||
+                       datapath::canonical(p) == a->rule ||
+                       (datapath::canonical(p) != key && datapath::isWithin(key, datapath::canonical(p)));
+            }))
+            throw Error(QStringLiteral("'%1' is made by rule '%2', and goes with it")
+                            .arg(key, a->rule));
         keys << key;
         if (thing)
             gone.insert(key);

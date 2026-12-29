@@ -836,8 +836,17 @@ Part Renamer::part(const QString& name, const QString& from, const QString& to) 
     if (const auto* a = std::get_if<Analysis>(&was); a && m_doc.isTrusted())
         analysisKind(a->kind, true);
     Part out = was;
+    // (what a rule names without a "/" is in each of its folders, and is not
+    // one thing: a folder beside it that is not there stands for them)
+    const auto* rule = std::get_if<Analysis>(&was);
+    const bool each = rule && (rule->isRule() || !rule->rule.isEmpty());
+    const QString kEach = QStringLiteral("\x01");
+    const QString in = each ? datapath::joined(rule->isRule() ? from : datapath::folderOf(from), kEach)
+                            : from;
+    const QString now = each ? datapath::joined(rule->isRule() ? to : datapath::folderOf(to), kEach)
+                             : to;
     forEachPartText(out, [&](const char*, QString& t, TextKind kind, const QStringList& own) {
-        const QString n = text(t, kind, from, to, own);
+        const QString n = text(t, kind, in, now, own);
         if (n != t)
             t = n;
     });
@@ -872,7 +881,7 @@ Part Renamer::part(const QString& name, const QString& from, const QString& to) 
     }
     QVariantMap inputs;
     for (const auto& [input, digest] : a->inputs.asKeyValueRange())
-        inputs[input.startsWith(use) ? use + now(input.mid(2)) : input] = digest;
+        inputs[input.startsWith(use) ? use + this->now(input.mid(2)) : input] = digest;
     a->inputs = inputs;
     return out;
 }
@@ -1039,6 +1048,9 @@ Moved movedThings(const Document& doc, const std::vector<std::pair<QString, QStr
             if (const QString op = madeBy(doc, from); !op.isEmpty())
                 throw Error(QStringLiteral("'%1' is made by operation '%2', and named by it")
                                 .arg(from, op));
+            if (const Analysis* a = doc.analysis(from); a && !a->rule.isEmpty() && !copies)
+                throw Error(QStringLiteral("'%1' is made by rule '%2', and named by it")
+                                .arg(from, a->rule));
             add(from, to);
         }
         if (!folder)
@@ -1338,6 +1350,10 @@ std::unique_ptr<Operation> copyDataOperation(const Document& doc, const QString&
             Part now = r.part(from, datapath::folderOf(from), datapath::folderOf(to));
             if (auto* v = std::get_if<Variable>(&now))
                 v->link = linked(v->link);
+            // (copied alone, one that a rule made is not the rule's)
+            if (auto* a = std::get_if<Analysis>(&now);
+                a && !a->rule.isEmpty() && from == datapath::canonical(fromName))
+                a->rule.clear();
             parts[to] = std::move(now);
             continue;
         }

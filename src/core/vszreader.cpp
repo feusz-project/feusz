@@ -587,6 +587,7 @@ CommandClass classify(const QString& f) {
         QStringLiteral("SetVariable"),    QStringLiteral("RemovePart"),
         QStringLiteral("SetToExpression"),
         QStringLiteral("SetFunction"),    QStringLiteral("AddOperation"),
+        QStringLiteral("AddRule"),
         QStringLiteral("RenamePart"),
         // (Feusz, knowledge.md §3.1) what is done in the window
         QStringLiteral("SetToDefault"),   QStringLiteral("RenameDataset"),
@@ -994,7 +995,8 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
                     QStringLiteral("prefix"), QStringLiteral("renames"),
                     QStringLiteral("linked"),
                     // (Feusz, dataset hierarchy H5)
-                    QStringLiteral("splitcolumn")});
+                    QStringLiteral("splitcolumn"),
+                    QStringLiteral("headerrows"), QStringLiteral("splitheaders")});
         strict(a);
         CommandInterface::CsvImport c;
         CsvOptions& o = c.csv;
@@ -1019,6 +1021,8 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
         c.renames = a.optionalDict(QStringLiteral("renames"));
         c.linked = a.optionalBool(QStringLiteral("linked"), false);
         o.splitColumn = a.optionalString(QStringLiteral("splitcolumn"));
+        o.headerRows = headerRowsOf(a.optionalString(QStringLiteral("headerrows")));
+        o.splitHeaders = a.optionalBool(QStringLiteral("splitheaders"), false);
         ci.ImportFileCSV(a.requiredString(QStringLiteral("filename")), c);
     } else if (f == QLatin1String("ImportFileXLSX")) {
         Args a(st, {QStringLiteral("filename"), QStringLiteral("sheet"),
@@ -1026,7 +1030,8 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
                     QStringLiteral("rowsignore"), QStringLiteral("blanksaredata"),
                     QStringLiteral("headermode"), QStringLiteral("prefix"),
                     QStringLiteral("suffix"), QStringLiteral("renames"),
-                    QStringLiteral("linked"), QStringLiteral("splitcolumn")});
+                    QStringLiteral("linked"), QStringLiteral("splitcolumn"),
+                    QStringLiteral("headerrows"), QStringLiteral("splitheaders")});
         strict(a);
         CommandInterface::XlsxImport x;
         x.sheet = a.optionalString(QStringLiteral("sheet"));
@@ -1041,6 +1046,8 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
         x.renames = a.optionalDict(QStringLiteral("renames"));
         x.linked = a.optionalBool(QStringLiteral("linked"), false);
         o.splitColumn = a.optionalString(QStringLiteral("splitcolumn"));
+        o.headerRows = headerRowsOf(a.optionalString(QStringLiteral("headerrows")));
+        o.splitHeaders = a.optionalBool(QStringLiteral("splitheaders"), false);
         ci.ImportFileXLSX(a.requiredString(QStringLiteral("filename")), x);
     } else if (f == QLatin1String("ImportStringND")) {
         Args a(st, {QStringLiteral("dataset"), QStringLiteral("dstring"), QStringLiteral("shape"),
@@ -1275,6 +1282,19 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
                         a.optionalDict(QStringLiteral("formats")),
                         results.isNull() ? std::nullopt : std::optional(results.toMap()),
                         a.optionalDict(QStringLiteral("inputs")));
+    } else if (f == QLatin1String("AddRule")) {
+        Args a(st, {QStringLiteral("name"), QStringLiteral("kind"), QStringLiteral("settings"),
+                    QStringLiteral("each"), QStringLiteral("into"), QStringLiteral("update"),
+                    QStringLiteral("units"), QStringLiteral("formats")});
+        strict(a);
+        ci.AddRule(a.requiredString(QStringLiteral("name")),
+                   a.requiredString(QStringLiteral("kind")),
+                   a.optionalDict(QStringLiteral("settings")),
+                   a.requiredString(QStringLiteral("each")),
+                   a.requiredString(QStringLiteral("into")),
+                   a.optionalString(QStringLiteral("update")),
+                   a.optionalDict(QStringLiteral("units")),
+                   a.optionalDict(QStringLiteral("formats")));
     } else if (f == QLatin1String("RemovePart")) {
         Args a(st, {QStringLiteral("name")});
         strict(a);
@@ -1959,7 +1979,7 @@ QStringList ScriptRunner::knownCommands() {
           "SetDataAttributes", "DatasetReference",
           // (Feusz, plan §7.6)
           "SetVariable", "SetFunction", "GetVariable", "GetParts", "RemovePart", "RenamePart",
-          "AddOperation", "RunOperation", "SetToExpression",
+          "AddOperation", "AddRule", "RunOperation", "SetToExpression",
           // (Feusz, knowledge.md §3.1)
           "SetToDefault", "RenameDataset", "RemoveDatasets", "UnlinkDatasets", "UntagDatasets",
           "ImportFileXLSX"})

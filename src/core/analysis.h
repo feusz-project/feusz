@@ -37,6 +37,9 @@ struct AnalysisResult {
     // kind is not there; else empty.
     QMap<QString, QString> made;
     QStringList log;   // why it failed, and what it tells
+    // what is to be told wherever a dataset of it is used, also on export: by
+    // the names of the outputs
+    std::map<QString, QStringList> outputLog;
     bool waits = false; // (not ok) it was not calculated: Document::setPluginsWait()
     QString problem() const { return log.join(QStringLiteral("; ")); }
 };

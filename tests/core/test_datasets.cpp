@@ -2012,6 +2012,7 @@ private slots:
                                   card("NAXIS1", QStringLiteral("3")),
                                   card("BSCALE", QStringLiteral("0.5")),
                                   card("BZERO", QStringLiteral("1.0D1")),
+                                  card("BUNIT", QStringLiteral("'erg/s/cm**2'")),
                                   card("VEUSZ", QStringLiteral("'name=scaled'"))});
         QByteArray image;
         for (qint16 v : {2, 4, -2}) {
@@ -2030,6 +2031,7 @@ private slots:
                         card("TFIELDS", QStringLiteral("2")),
                         card("TTYPE1", QStringLiteral("'a'")),
                         card("TFORM1", QStringLiteral("'I3'")),
+                        card("TUNIT1", QStringLiteral("'km s-1'")),
                         card("TBCOL1", QStringLiteral("1")),
                         card("TTYPE2", QStringLiteral("'b'")),
                         card("TFORM2", QStringLiteral("'A5'")),
@@ -2048,6 +2050,11 @@ private slots:
                  qPrintable(r.error + r.warnings.join(QLatin1Char(' '))));
         QCOMPARE(oneD(made, QStringLiteral("scaled"))->data(), (Column{11, 12, 9}));
         QCOMPARE(oneD(made, QStringLiteral("a"))->data(), (Column{1, 22}));
+        // (Feusz, data_structure.md §5.10) their units
+        QCOMPARE(made.dataAttributes(QStringLiteral("scaled")).unit,
+                 QStringLiteral("erg/s/cm^{2}"));
+        QCOMPARE(made.dataAttributes(QStringLiteral("a")).unit, QStringLiteral("km s^{-1}"));
+        QVERIFY(made.dataAttributes(QStringLiteral("b")).isEmpty());
         const auto* b = dynamic_cast<const DatasetText*>(made.dataset(QStringLiteral("b")).get());
         QVERIFY(b);
         QCOMPARE(b->data(), (QStringList{QStringLiteral("hello"), QStringLiteral("x")}));

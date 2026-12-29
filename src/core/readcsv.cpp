@@ -207,6 +207,7 @@ public:
     }
 
     const QStringList& order() const { return m_order; }
+    const ImportedAttributes& attributes() const { return m_attributes; }
 
     // Veusz setData()
     std::map<QString, std::shared_ptr<const Dataset>> datasets() const {
@@ -307,10 +308,17 @@ private:
                 break;
             }
         }
+        m_unit.clear();
+        if (m_p.splitHeaders)
+            if (const auto split = splitHeader(name)) {
+                name = split->name;
+                m_unit = split->unit;
+            }
         return {dtype, m_p.prefix + name + m_p.suffix};
     }
 
-    void setNameAndType(int colnum, const QString& name, QString coltype) {
+    // `described`: rows that describe the column follow
+    void setNameAndType(int colnum, const QString& name, QString coltype, bool described = true) {
         // (Veusz gives columns with the same header one dataset, mixing
         // their values: Veusz #427. Feusz names a second one name_2, but a
         // header naming its own column again, as in files of repeated
@@ -336,7 +344,25 @@ private:
             m_order << its;
         m_colignore.insert(colnum, m_p.headerIgnore);
         m_colblanks.insert(colnum, 0);
+        m_described[colnum] = described ? 0 : m_p.headerRows.size();
+        if (!m_unit.isEmpty())
+            describe(colname, {}, m_unit);
+        m_unit.clear();
         m_data.try_emplace(colname);
+    }
+
+    // (not columns of errors)
+    void describe(const QString& column, const QString& quantity, const QString& unit) {
+        if (column.contains(QChar(0)))
+            return;
+        const DataAttributes a = attributesOfFile(quantity, unit);
+        if (a.isEmpty())
+            return;
+        DataAttributes& to = m_attributes[column];
+        if (!a.quantity.isEmpty())
+            to.quantity = a.quantity;
+        if (!a.unit.isEmpty())
+            to.unit = a.unit;
     }
 
     std::optional<double> toDate(const QString& val) const {
@@ -359,7 +385,10 @@ private:
         }
         if (m_p.headerMode == QLatin1String("none") || isMissingWord(col)) {
             setNameAndType(colnum, generateName(colnum),
-                           isMissingWord(col) ? QStringLiteral("unknown") : guessType(col));
+                           isMissingWord(col) || !m_p.headerRows.isEmpty()
+                               ? QStringLiteral("unknown")
+                               : guessType(col),
+                           m_p.headerMode == QLatin1String("none"));
             return;
         }
         const QString dtype = guessType(col);
@@ -368,7 +397,7 @@ private:
             setNameAndType(colnum, pyStrip(name), type);
             throw NextValue();
         }
-        setNameAndType(colnum, generateName(colnum), dtype);
+        setNameAndType(colnum, generateName(colnum), dtype, false);
     }
 
     void newUnknownDataValue(int colnum, const QString& col) {
@@ -429,6 +458,14 @@ private:
                 newValueInBlankColumn(colnum, col);
             }
         }
+        if (qsizetype& row = m_described[colnum]; row < m_p.headerRows.size()) {
+            const QString& what = m_p.headerRows[row++];
+            if (what == QLatin1String("quantity"))
+                describe(m_colnames.value(colnum), col, {});
+            else if (what == QLatin1String("unit"))
+                describe(m_colnames.value(colnum), {}, col);
+            return;
+        }
         if (m_colignore.value(colnum) > 0) {
             --m_colignore[colnum];
             return;
@@ -464,6 +501,9 @@ private:
     QRegularExpression m_datere;
     QHash<int, QString> m_colnames;
     QStringList m_order; // (Feusz) the names, as the columns are
+    ImportedAttributes m_attributes;
+    QString m_unit; // in the header read last
+    QHash<int, qsizetype> m_described; // the rows after the header read
     std::vector<QString> m_coltypes;
     QHash<QString, QString> m_nametypes;
     QHash<int, int> m_colignore, m_colblanks;
@@ -514,7 +554,7 @@ std::shared_ptr<const Dataset> selectRows(const Dataset& ds, const std::vector<s
 
 std::map<QString, std::shared_ptr<const Dataset>>
 splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QString& keyName,
-              QStringList* names) {
+              QStringList* names, ImportedAttributes* attributes) {
     const auto it = read.find(keyName);
     if (it == read.end())
         throw Error(QStringLiteral("No column '%1' to split by").arg(keyName));
@@ -554,6 +594,18 @@ splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QStr
                 now << split(name, v);
         *names = now;
     }
+    if (attributes) {
+        ImportedAttributes now;
+        for (const auto& [name, a] : *attributes)
+            if (const auto ds = read.find(name); ds != read.end()) {
+                if (!selectRows(*ds->second, {}))
+                    now[name] = a;
+                else
+                    for (const QString& v : order)
+                        now[split(name, v)] = a;
+            }
+        *attributes = std::move(now);
+    }
     std::map<QString, std::shared_ptr<const Dataset>> out;
     for (const auto& [name, ds] : read) {
         if (!selectRows(*ds, {})) { // (not 1D: as it is)
@@ -568,9 +620,24 @@ splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QStr
 
 } // namespace
 
+QStringList headerRowsOf(const QString& text) {
+    QStringList out;
+    for (const QString& word : text.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+        const QString w = word.trimmed().toLower();
+        if (w != QLatin1String("quantity") && w != QLatin1String("unit") &&
+            w != QLatin1String("comment"))
+            throw Error(QStringLiteral("headerrows has '%1': the rows after a header are "
+                                       "'quantity', 'unit' or 'comment'")
+                            .arg(word.trimmed()));
+        out << w;
+    }
+    return out;
+}
+
 std::map<QString, std::shared_ptr<const Dataset>> readRows(const std::vector<QStringList>& rows,
                                                            const CsvOptions& options,
-                                                           QStringList* order) {
+                                                           QStringList* order,
+                                                           ImportedAttributes* attributes) {
     if (options.headerMode != QLatin1String("multi") && options.headerMode != QLatin1String("1st") &&
         options.headerMode != QLatin1String("none"))
         throw Error(QStringLiteral("Invalid headermode"));
@@ -579,15 +646,18 @@ std::map<QString, std::shared_ptr<const Dataset>> readRows(const std::vector<QSt
     r.finish();
     if (order)
         *order = r.order();
+    if (attributes)
+        *attributes = r.attributes();
     if (options.splitColumn.trimmed().isEmpty())
         return r.datasets();
     return splitByColumn(r.datasets(), options.prefix + options.splitColumn.trimmed() +
-                                           options.suffix, order);
+                                           options.suffix, order, attributes);
 }
 
 std::map<QString, std::shared_ptr<const Dataset>> readCsv(const QString& text, const CsvOptions& options,
-                                                          QStringList* order) {
-    return readRows(CsvReader::split(text, options), options, order);
+                                                          QStringList* order,
+                                                          ImportedAttributes* attributes) {
+    return readRows(CsvReader::split(text, options), options, order, attributes);
 }
 
 } // namespace feusz

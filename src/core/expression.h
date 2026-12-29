@@ -6,6 +6,7 @@
 #include "core/dataset.h"
 #include "core/error.h"
 #include "core/importplugins.h"
+#include "core/importunits.h"
 
 #include <QString>
 #include <QStringList>
@@ -315,6 +316,7 @@ public:
             QString kind, value, error;
         };
         std::map<QString, Value> values;
+        std::map<QString, DataAttributes> attributes; // (quantities and units given)
         QVariantMap settings;
         QStringList warnings;
         QString version, sha256; // of the plugin

@@ -1313,5 +1313,35 @@ class TestReadme(unittest.TestCase):
                 os.chdir(before)
 
 
+class Rules(unittest.TestCase):
+    """(Feusz) One operation in several folders, and their values as columns"""
+
+    def test_rule_and_collect(self):
+        doc = feusz.Document()
+        for run, slope in (("run1", 2), ("run2", 3)):
+            doc.SetData(run + "/x", [0, 1, 2])
+            doc.SetData(run + "/y", [slope * x for x in (0, 1, 2)])
+            doc.SetVariable(run + "/T", 100 * slope)
+        doc.AddRule("fits", "Fit", {"x": "x", "y": "y", "model": "a + b*x"},
+                    each="run*", into="fit", units={"b": "V"})
+        self.assertEqual(doc.data["fits"].kind, "rule")
+        self.assertEqual(len(doc.data["fits"]), 0)
+        self.assertEqual(sorted(doc.RunOperation("fits")), ["run1/fit", "run2/fit"])
+        doc.AddOperation("all", "Collect", {"folders": "run*", "values": "T, fit/b"})
+        found = doc.data["all"]
+        self.assertEqual(list(doc.GetData("all/folder")), ["run1", "run2"])
+        self.assertEqual(list(doc.GetData("all/T")[0]), [200, 300])
+        self.assertEqual([round(v, 6) for v in doc.GetData("all/b")[0]], [2, 3])
+        self.assertEqual(found["b"].unit, "V")
+        with tempfile.TemporaryDirectory() as d:
+            file = os.path.join(d, "r.fsz")
+            doc.Save(file)
+            with open(file, encoding="utf-8") as f:
+                self.assertIn("Rule(", f.read())
+            back = feusz.Document()
+            back.Load(file)
+            self.assertEqual([round(v, 6) for v in back.GetData("all/b")[0]], [2, 3])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2, exit=True)

@@ -37,6 +37,48 @@ drag the folder from the Data pane onto the graph. Add it beside what is there, 
 show it instead. A table lists what each plot finds in the folder, what is missing,
 and where the quantity or unit differs.
 
+### The same analysis in every folder
+
+1. Make the analysis in one folder, such as a fit in `run1`.
+2. Choose it and press **Do this in other folders…** in the Analysis mode. Give the
+   folders by a pattern: `run*` is every folder beside it whose name begins with `run`.
+   Feusz lists the folders and what is missing in them.
+
+This makes a *rule*, which is in the lists beside your folders. Change its settings
+there and they change in all the folders. A folder that you add later gets the
+analysis too, if its name fits the pattern. If it fails in one folder, the others
+keep their results. A result cannot be edited in its folder; copy it to have one of
+your own.
+
+**To plot the results against a condition**, choose the document or the folders in the
+Data mode and press **Collect into columns** above the table. This makes columns
+with a row for each folder, such as `T` and `b` with its errors, and `folder` with the
+names. They follow the folders. A missing or failed value is a gap, and the operation
+lists the reasons. Values of different units are not put into one column: Feusz tells
+which folder differs.
+
+In a script:
+
+```python
+doc.AddRule("fits", "Fit", {"x": "time", "y": "rate", "model": "a*exp(-k*x)"},
+            each="run*", into="fit", units={"k": "s^{-1}"})
+doc.RunOperation("fits")
+doc.AddOperation("summary", "Collect", {"folders": "run*", "values": "T, fit/k"})
+```
+
+### Quantities and units from files
+
+| File | Where they are read from |
+|---|---|
+| HDF5, netCDF-4 | The attributes `long_name` and `units` |
+| FITS | `TUNIT` of a column, `BUNIT` of an image |
+| CSV, Excel | Rows after the header, if you say what they are: **Rows after headers are**. Also headers such as `Time (s)`, `Time [s]` or `Time / s`, with **Units in headers** |
+| Plugins | What the plugin gives |
+
+Exponents are raised: `m s-1` becomes "m s^{-1}". They are for display: Feusz does not
+convert units or calculate with them. Reloading a file keeps what you changed. If the
+file has another unit than before, Feusz says so and leaves yours, so check it.
+
 ## Variables, functions and analysis
 
 The bar on the left (Alt+1 to Alt+7) switches between Plot, Data, Sheets,
@@ -238,6 +280,8 @@ figure = Widget('document', items={
 - `document` has the format, named colours, colour maps and imports; `data` the
   folders with what is in them, in their order; `figure` the widgets, with
   those settings that differ from their defaults.
+- `Rule('Fit', {…}, each='run*', into='fit')` makes an operation in each folder. What it
+  made has `source=From('/fits')`, with the results.
 - `source` says where the data in a folder come from: a `File` with its
   options, or an `Operation`. `origin` is the name in the file. The values are
   there too, so the document opens without the file. When the file has

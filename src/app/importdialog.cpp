@@ -434,6 +434,16 @@ public:
         m_split->setToolTip(tr("The rows are split into folders by the values of this "
                                "column: \"x\" read into \"<value>/x\" (empty: not "
                                "split)"));
+        // (Feusz, #543)
+        m_headerRows = choiceCombo({tr("Data"), tr("Unit"), tr("Comment"), tr("Quantity, unit"),
+                                    tr("Unit, comment"), tr("Quantity, unit, comment")},
+                                   QStringLiteral("HeaderRows"), this);
+        m_headerRows->setToolTip(tr("What the rows after a header are: their quantities and units "
+                                    "become those of the columns, and comments are left out"));
+        m_splitHeaders = new QCheckBox(tr("&Units in headers, as \"Time (s)\""), this);
+        m_splitHeaders->setObjectName(QStringLiteral("SplitHeaders"));
+        m_splitHeaders->setToolTip(tr("\"Time (s)\", \"Time [s]\" and \"Time / s\" are the column "
+                                      "Time with the unit s"));
         m_preview = new QTableWidget(this);
         m_preview->setObjectName(QStringLiteral("CsvPreview"));
         m_preview->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -475,9 +485,10 @@ public:
         row(bg, 1, tr("Di&rection"), m_direction);
         row(bg, 2, tr("Ignore rows at t&op"), m_rowsIgnore);
         row(bg, 3, tr("Ignore rows after h&eaders"), m_headerIgnore);
-        bg->addWidget(m_blanks, 4, 0);
-        bg->addWidget(help, 4, 1);
+        row(bg, 4, tr("Ro&ws after headers are"), m_headerRows);
         row(bg, 5, tr("S&plit by column"), m_split);
+        bg->addWidget(m_blanks, 6, 0);
+        bg->addWidget(m_splitHeaders, 6, 1);
         auto* locale = new QGroupBox(tr("Locale"), this);
         auto* lg = new QGridLayout(locale);
         row(lg, 0, tr("&Numerics"), m_locale);
@@ -494,7 +505,10 @@ public:
         auto* layout = new QVBoxLayout(this);
         auto* previewLabel = new QLabel(tr("File preview:"), this);
         previewLabel->setBuddy(m_preview);
-        layout->addWidget(previewLabel);
+        auto* top = new QHBoxLayout; // (little height for small screens)
+        top->addWidget(previewLabel, 1);
+        top->addWidget(help);
+        layout->addLayout(top);
         m_previewRow = new QHBoxLayout;
         m_previewRow->addWidget(m_preview, 1);
         layout->addLayout(m_previewRow, 1);
@@ -523,6 +537,8 @@ public:
         m_dateFormat->setEditText(QStringLiteral("YYYY-MM-DD|T|hh:mm:ss"));
         m_headerMode->setCurrentIndex(0);
         m_split->setEditText(QString());
+        m_headerRows->setCurrentIndex(0);
+        m_splitHeaders->setChecked(false);
     }
     // Veusz getCSVDelimiter(): with friendly names
     QString delimiter() const { return csvDelimiter(m_delimiter->currentText()); }
@@ -592,6 +608,14 @@ protected:
         o.prefix = a.prefix;
         o.suffix = a.suffix;
         o.splitColumn = m_split->currentText().trimmed();
+        const char* described[6] = {"",
+                                    "unit",
+                                    "comment",
+                                    "quantity, unit",
+                                    "unit, comment",
+                                    "quantity, unit, comment"};
+        o.headerRows = headerRowsOf(QLatin1String(described[m_headerRows->currentIndex()]));
+        o.splitHeaders = m_splitHeaders->isChecked();
         return o;
     }
 
@@ -638,6 +662,8 @@ private:
     QComboBox* m_dateFormat;
     QComboBox* m_headerMode;
     QComboBox* m_split;
+    QComboBox* m_headerRows;
+    QCheckBox* m_splitHeaders;
     QTableWidget* m_preview;
 };
 

@@ -242,13 +242,36 @@ void ArrayImport::collectErrorBarDatasets() {
     }
 }
 
-ImportedDatasets ArrayImport::finish() {
+namespace {
+
+DataAttributes attributesOf(const QVariantMap& options, const Dataset& ds) {
+    const auto text = [&](const char* key) {
+        const QVariant v = options.value(QLatin1String(key));
+        return v.metaType().id() == QMetaType::QString ? v.toString() : QString();
+    };
+    DataAttributes a = attributesOfFile(text("long_name"), text("units"));
+    if (dynamic_cast<const DatasetDateTime*>(&ds))
+        a.unit.clear(); // ("days since 2000-01-01" are dates now)
+    if (const QString given = text("quantity"); !given.isEmpty())
+        a.quantity = given;
+    if (const QString given = text("unit"); !given.isEmpty())
+        a.unit = given;
+    return a;
+}
+
+} // namespace
+
+ImportedDatasets ArrayImport::finish(ImportedAttributes* attributes) {
     collectErrorBarDatasets();
     ImportedDatasets out;
     for (const auto& [name, dr] : m_read) {
         auto ds = dr.data.texts ? textDataToDataset(dr) : numericDataToDataset(name, dr);
-        if (ds)
-            out[name] = std::move(ds);
+        if (!ds)
+            continue;
+        if (attributes)
+            if (const DataAttributes a = attributesOf(dr.options, *ds); !a.isEmpty())
+                (*attributes)[name] = a;
+        out[name] = std::move(ds);
     }
     return out;
 }

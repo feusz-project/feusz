@@ -285,17 +285,22 @@ class Commands:
                       textdelimiter='"', encoding='utf_8', headerignore=0, rowsignore=0,
                       blanksaredata=False, numericlocale='en_US',
                       dateformat='YYYY-MM-DD|T|hh:mm:ss', headermode='multi', dsprefix='',
-                      dssuffix='', prefix='', renames=None, linked=False, splitcolumn=''):
+                      dssuffix='', prefix='', renames=None, linked=False, splitcolumn='',
+                      headerrows='', splitheaders=False):
         """Import a CSV file. `readrows`: a dataset is a row, not a column.
         `headermode`: 'multi', '1st' or 'none' (no names in the file).
         `rowsignore`: lines left out at the start; `headerignore`: after
         each header. `splitcolumn` (Feusz): a folder for each value in this
-        column. `linked` and `renames` as for ImportFile."""
+        column. `headerrows` (Feusz): what the rows after each header are,
+        such as 'unit' or 'quantity, unit, comment'; `splitheaders`: a header
+        'Time (s)' is the name Time with the unit s. `linked` and `renames` as
+        for ImportFile."""
 
     @_command
     def ImportFileXLSX(self, filename, sheet='', readrows=False, headerignore=0, rowsignore=0,
                        blanksaredata=False, headermode='multi', prefix='', suffix='',
-                       renames=None, linked=False, splitcolumn=''):
+                       renames=None, linked=False, splitcolumn='', headerrows='',
+                       splitheaders=False):
         """(Feusz) Import a sheet of an Excel workbook (.xlsx), the first
         if `sheet` is not given. The other arguments are as for
         ImportFileCSV and ImportFile. The values saved in the workbook are
@@ -377,6 +382,15 @@ class Commands:
         settings, or one of a plugin loaded by feusz.load_plugin(), such as
         'someone.spectra:baseline'. `update`: 'auto', or 'manual' for RunOperation. `results`
         and `inputs` are written by saving."""
+
+    @_command
+    def AddRule(self, name, kind, settings=None, each='', into='', update='', units=None,
+                formats=None):
+        """(Feusz) Do an operation in each folder beside `name` that `each`
+        matches: AddRule('fits', 'Fit', {...}, each='run*', into='fit') makes
+        'run1/fit', 'run2/fit' and so on, also in folders that come later. Names
+        in the settings are those in each folder. `units` of its results:
+        {'k': 's^{-1}'}."""
 
     @_command
     def RunOperation(self, name=''):

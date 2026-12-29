@@ -1663,6 +1663,8 @@ private:
             } else {
                 out.datasets[key] = pluginValues(kind, t[2]);
             }
+            if (DataAttributes a{toQString(t[3]), toQString(t[4]), {}}; !a.isEmpty())
+                out.attributes[key] = a;
         }
         out.settings = toVariant(r[2]).toMap();
         for (nb::handle h : nb::borrow<nb::list>(r[3]))

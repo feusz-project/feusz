@@ -230,6 +230,17 @@ private slots:
         writeAttr(fds, "_FillValue", H5T_NATIVE_DOUBLE, &fill);
         H5Dclose(fds);
 
+        // (Feusz) what netCDF files tell of their variables
+        const auto writeText = [&](const char* ds, const char* name, const char* text) {
+            const hid_t type = H5Tcopy(H5T_C_S1), at = H5Dopen2(f, ds, H5P_DEFAULT);
+            H5Tset_size(type, strlen(text));
+            writeAttr(at, name, type, text);
+            H5Dclose(at);
+            H5Tclose(type);
+        };
+        writeText("f", "long_name", "wind_speed at 10 m");
+        writeText("f", "units", "m s-1");
+
         // variable length UTF-8 text
         const hid_t vstr = H5Tcopy(H5T_C_S1);
         H5Tset_size(vstr, H5T_VARIABLE);
@@ -325,6 +336,9 @@ private slots:
                                      QStringLiteral("s"), QStringLiteral("t"),
                                      QStringLiteral("vee"), QStringLiteral("x")}));
         QVERIFY(std::isnan(oneD(doc, QStringLiteral("f"))->data()[1]));
+        QCOMPARE(doc.dataAttributes(QStringLiteral("f")).quantity,
+                 QStringLiteral("wind\\_speed at 10 m"));
+        QCOMPARE(doc.dataAttributes(QStringLiteral("f")).unit, QStringLiteral("m s^{-1}"));
         QCOMPARE(data<DatasetText>(doc, QStringLiteral("s"))->data(),
                  (QStringList{QString(QChar(0x3b1)), QStringLiteral("b")}));
         QCOMPARE(oneD(doc, QStringLiteral("flags"))->data(), (Column{1, 0, 1}));

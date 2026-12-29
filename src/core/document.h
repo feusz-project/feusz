@@ -322,8 +322,7 @@ public:
     // Low-level replacement used by OperationDataTreeSet
     void replaceDataTree(DataTreeState state);
     // The key of the part that reference `ref` names in the data scope of
-    // this thread's expressions: one in it, else that of the name at the
-    // top level. Empty if none.
+    // this thread's expressions, and nowhere else. Empty if none.
     QString partKey(const QString& ref) const;
     // The names expressions in that scope can use for parts (not those of
     // operations, which have no value)
@@ -445,6 +444,9 @@ private:
     // the change of the step, or nullptr
     std::unique_ptr<Operation> treeChange();
     void restoreTree();
+    // (core/rules.h) what rules make brought up to date in the same step
+    bool m_rulesStale = false; // (the data or what there is of them changed)
+    std::unique_ptr<Operation> withRules(std::unique_ptr<Operation> op);
     std::unique_ptr<Operation> withTreeChange(std::unique_ptr<Operation> op);
     CustomList m_customs[kCustomKinds];
     bool m_trusted = false;
@@ -502,6 +504,10 @@ private:
     };
     mutable std::map<QString, VariableEvaluation> m_variableValues;
     mutable std::map<QString, AnalysisEvaluation> m_analysisResults; // (automatic ones)
+    // what is being computed, each for the one before it
+    mutable QStringList m_computing;
+    // "it depends on itself", and through what
+    QString loopText(const QString& key) const;
     mutable std::map<QString, Freshness> m_freshness;
     bool m_pluginsWait = false;
     QSet<QString> m_waitForRun;

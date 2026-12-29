@@ -476,7 +476,7 @@ public:
     explicit Hdf5Import(const Hdf5ImportParams& params)
         : m_params(params), m_import(params.array) {}
 
-    ImportedDatasets run(const QString& filename) {
+    ImportedDatasets run(const QString& filename, ImportedAttributes* attributes) {
         const Id file = openFile(filename);
         for (const QString& item : m_params.items) {
             QStringList names;
@@ -495,7 +495,7 @@ public:
             }
             walkFile(node.get(), names);
         }
-        return m_import.finish();
+        return m_import.finish(attributes);
     }
 
 private:
@@ -509,6 +509,8 @@ private:
         for (const auto& [key, attrName] : attrs) {
             if (key.startsWith(QLatin1String("vsz_"))) {
                 options[key.mid(4)] = attributeValue(attrObj, attrName);
+            } else if (key == QLatin1String("long_name") || key == QLatin1String("units")) {
+                options[key] = attributeValue(attrObj, attrName);
             } else if (key == QLatin1String("_FillValue") ||
                        key == QLatin1String("missing_data")) {
                 if (const auto f = pyFloat(attributeValue(attrObj, attrName)))
@@ -732,8 +734,9 @@ ImportTreeNode hdf5Tree(const QString& filename) {
     return tree;
 }
 
-ImportedDatasets importHdf5(const QString& filename, const Hdf5ImportParams& params) {
-    return Hdf5Import(params).run(filename);
+ImportedDatasets importHdf5(const QString& filename, const Hdf5ImportParams& params,
+                            ImportedAttributes* attributes) {
+    return Hdf5Import(params).run(filename, attributes);
 }
 
 std::optional<QString> readFszh5Text(const QString& filename, StoredArrays* arrays) {
@@ -925,7 +928,7 @@ ImportTreeNode hdf5Tree(const QString&) {
     throw Error(QStringLiteral("Feusz was built without HDF5 support"));
 }
 
-ImportedDatasets importHdf5(const QString&, const Hdf5ImportParams&) {
+ImportedDatasets importHdf5(const QString&, const Hdf5ImportParams&, ImportedAttributes*) {
     throw Error(QStringLiteral("Feusz was built without HDF5 support"));
 }
 

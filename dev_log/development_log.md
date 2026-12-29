@@ -2649,3 +2649,23 @@ The style stays; I approved it as the base from here on.
   that column wherever the current cell is.
 - A new dataset made from the list shows the Data mode.
 - Test: `dataModeMenus`.
+
+## 2026-12-29: import of Excel workbooks
+
+- `readxlsx.{h,cpp}` reads `.xlsx` and `.xlsm` with `QXmlStreamReader`. The ZIP reader of
+  NPZ files is now `zipfile.{h,cpp}`, with its limit of growth, for both.
+- A sheet becomes rows of texts, read by the rules of CSV files: `readRows()` is what
+  `readCsv()` does after splitting its text.
+- One `ImportFileXLSX` command, and so one link, for each sheet. Several sheets in the
+  dialog are one undo step; `$SHEETNAME` is added to the folder if it is nowhere.
+- `.vsz` has the values, and the command in a comment for Feusz.
+- Elements in `extLst` are skipped: Excel writes a second `workbookPr` there, without
+  `date1904`, which a file saved by Excel showed.
+- Not dates: times of day and elapsed times. They are the numbers Excel keeps.
+- Refused: more than 32 million cells between the first and the last, for a sheet with
+  cells at its far corners.
+- Seconds with a fraction in dates are rounded to microseconds, no longer cut (12.345 was
+  .344999).
+- Tests: `test_excel.py` (files written as Excel does), `importExcel` (the dialog),
+  `book.xlsx` in the fuzzer. Files saved by Excel were read too: the usual and the
+  strict format, dates from 1904, a password and `.xls`.

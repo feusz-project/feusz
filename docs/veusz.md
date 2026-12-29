@@ -256,10 +256,14 @@ You can change the keys in Feusz.
   `run1`. A page, graph or plot can have a **Data scope**, so that `x` means
   `run1/x` there. In expressions, write `run1.x` or `` `run1/x` ``.
 - **Several files in one import**, each into its own folder.
+- **Excel workbooks** (`.xlsx`) are imported sheet by sheet, with links. Veusz has
+  no such command (`ImportFileXLSX`): a `.vsz` file has the values for it.
 
 ### Minor
 
 - Renaming a dataset or folder updates what uses it.
+- The commands for a dataset are also in the right-click menus of the table's cells
+  and column headers.
 - A CSV file can be split into folders by the values of a column.
 - In CSV files, `None` and `null` are missing values, blank cells at the top of
   a column without a header are kept, and a repeated header gets the name

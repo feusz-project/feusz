@@ -43,4 +43,9 @@ std::vector<QStringList> parsePythonCsv(const QString& text, QChar delimiter, QC
 std::map<QString, std::shared_ptr<const Dataset>> readCsv(const QString& text,
                                                           const CsvOptions& options);
 
+// (Feusz) ... from the rows of a table already split into cells, by the
+// same rules (the options of how a text is split are not used)
+std::map<QString, std::shared_ptr<const Dataset>> readRows(const std::vector<QStringList>& rows,
+                                                           const CsvOptions& options);
+
 } // namespace feusz

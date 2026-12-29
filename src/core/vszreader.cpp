@@ -604,7 +604,7 @@ CommandClass classify(const QString& f) {
         QStringLiteral("CreateHistogram"), QStringLiteral("FilterDatasets"),
         QStringLiteral("DatasetPlugin"), QStringLiteral("ImportFilePlugin"),
         QStringLiteral("ImportFileFITS"), QStringLiteral("ImportFITSFile"),
-        QStringLiteral("ImportFileHDF5")};
+        QStringLiteral("ImportFileHDF5"), QStringLiteral("ImportFileXLSX")};
     // Data commands not modelled yet, kept verbatim for saving.
     static const QStringList preserve = {
         QStringLiteral("AddCustom"),     QStringLiteral("RemoveCustom"),
@@ -1018,6 +1018,28 @@ QVariant apply(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
         c.linked = a.optionalBool(QStringLiteral("linked"), false);
         o.splitColumn = a.optionalString(QStringLiteral("splitcolumn"));
         ci.ImportFileCSV(a.requiredString(QStringLiteral("filename")), c);
+    } else if (f == QLatin1String("ImportFileXLSX")) {
+        Args a(st, {QStringLiteral("filename"), QStringLiteral("sheet"),
+                    QStringLiteral("readrows"), QStringLiteral("headerignore"),
+                    QStringLiteral("rowsignore"), QStringLiteral("blanksaredata"),
+                    QStringLiteral("headermode"), QStringLiteral("prefix"),
+                    QStringLiteral("suffix"), QStringLiteral("renames"),
+                    QStringLiteral("linked"), QStringLiteral("splitcolumn")});
+        strict(a);
+        CommandInterface::XlsxImport x;
+        x.sheet = a.optionalString(QStringLiteral("sheet"));
+        CsvOptions& o = x.table;
+        o.readRows = a.optionalBool(QStringLiteral("readrows"), false);
+        o.headerIgnore = a.optionalInt(QStringLiteral("headerignore"), 0);
+        o.rowsIgnore = a.optionalInt(QStringLiteral("rowsignore"), 0);
+        o.blanksAreData = a.optionalBool(QStringLiteral("blanksaredata"), false);
+        o.headerMode = a.optionalString(QStringLiteral("headermode"), QStringLiteral("multi"));
+        o.prefix = a.optionalString(QStringLiteral("prefix"));
+        o.suffix = a.optionalString(QStringLiteral("suffix"));
+        x.renames = a.optionalDict(QStringLiteral("renames"));
+        x.linked = a.optionalBool(QStringLiteral("linked"), false);
+        o.splitColumn = a.optionalString(QStringLiteral("splitcolumn"));
+        ci.ImportFileXLSX(a.requiredString(QStringLiteral("filename")), x);
     } else if (f == QLatin1String("ImportStringND")) {
         Args a(st, {QStringLiteral("dataset"), QStringLiteral("dstring"), QStringLiteral("shape"),
                     QStringLiteral("transpose")});
@@ -1916,7 +1938,8 @@ QStringList ScriptRunner::knownCommands() {
           "SetVariable", "SetFunction", "GetVariable", "GetParts", "RemovePart", "RenamePart",
           "AddOperation", "RunOperation", "SetToExpression",
           // (Feusz, knowledge.md §3.1)
-          "SetToDefault", "RenameDataset", "RemoveDatasets", "UnlinkDatasets", "UntagDatasets"})
+          "SetToDefault", "RenameDataset", "RemoveDatasets", "UnlinkDatasets", "UntagDatasets",
+          "ImportFileXLSX"})
         out << QString::fromLatin1(c);
     return out;
 }

@@ -276,6 +276,15 @@ class Commands:
         column. `linked` and `renames` as for ImportFile."""
 
     @_command
+    def ImportFileXLSX(self, filename, sheet='', readrows=False, headerignore=0, rowsignore=0,
+                       blanksaredata=False, headermode='multi', prefix='', suffix='',
+                       renames=None, linked=False, splitcolumn=''):
+        """(Feusz) Import a sheet of an Excel workbook (.xlsx), the first
+        if `sheet` is not given. The other arguments are as for
+        ImportFileCSV and ImportFile. The values saved in the workbook are
+        read; formulas are not calculated."""
+
+    @_command
     def ImportString2D(self, datasetnames, dstring, xrange=None, yrange=None, invertrows=False,
                        invertcols=False, transpose=False):
         """Import 2D data from a text."""

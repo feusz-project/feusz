@@ -11,6 +11,7 @@
 #include "core/preferences.h"
 #include "core/pyrepr.h"
 #include "core/readcsv.h"
+#include "core/readxlsx.h"
 #include "core/readfits.h"
 #include "core/readhdf5.h"
 #include "dialoghistory.h"
@@ -39,6 +40,9 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QHash>
+#include <QListWidget>
+#include <QDateTime>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -60,6 +64,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <tuple>
 
 namespace feusz::app {
 
@@ -143,14 +148,15 @@ QString localeTip() {
                        " European - format 123.456,78");
 }
 
-enum class ImportHelp { Standard, Csv };
+enum class ImportHelp { Standard, Csv, Excel };
 
 // Veusz importhelp.ui and importhelpcsv.ui: how files should be written,
 // beside the import dialog (one of each at a time)
 void showImportHelp(QWidget* from, ImportHelp which) {
     QWidget* dialog = from->window();
     const QString name = which == ImportHelp::Standard ? QStringLiteral("ImportHelp")
-                                                       : QStringLiteral("CsvImportHelp");
+                         : which == ImportHelp::Csv    ? QStringLiteral("CsvImportHelp")
+                                                       : QStringLiteral("ExcelImportHelp");
     if (auto* open = dialog->findChild<QDialog*>(name)) {
         open->raise();
         open->activateWindow();
@@ -208,6 +214,24 @@ void showImportHelp(QWidget* from, ImportHelp which) {
             "line <b>descriptor XXX</b> before the data. Leave the descriptor blank in the "
             "import dialog if you do this. Multiple descriptors can be placed in the file to "
             "store multiple sets of data.</li></ol>"));
+    } else if (which == ImportHelp::Excel) {
+        help->setWindowTitle(QObject::tr("Excel import help"));
+        text->setHtml(QObject::tr(
+            "<p><b>Excel workbooks (.xlsx, .xlsm)</b></p>"
+            "<p>The sheets selected in the list are imported: hold Ctrl or Shift to select "
+            "several. Each of several sheets goes to a folder of its own. <tt>$SHEETNAME</tt> in "
+            "the folder, prefix or suffix is the name of the sheet.</p>"
+            "<p>The names, types and error bars of the columns are given as in a CSV file: a name "
+            "at the top of each column, \"+-\", \"+\" and \"-\" for the columns of error bars "
+            "to the right of their dataset, and (text), (date) or (float) after a name for its "
+            "type.</p>"
+            "<p>Feusz reads the values saved in the workbook. Formulas are not calculated: open "
+            "and save a workbook in Excel if it was written by a program that does not calculate "
+            "them. Errors such as #N/A are missing values.</p>"
+            "<p>A cell is a date if its number format has a day, month or year. A time of day "
+            "without a date is read as Excel keeps it: a number, the part of the day.</p>"
+            "<p>Old workbooks (.xls) and those with a password cannot be read. Save them in Excel "
+            "as .xlsx without a password.</p>"));
     } else {
         help->setWindowTitle(QObject::tr("CSV import help"));
         text->setHtml(QObject::tr(
@@ -375,7 +399,7 @@ private:
 };
 
 // Veusz dialog_csv.ImportTabCSV
-class CsvTab final : public ImportTab {
+class CsvTab : public ImportTab {
     Q_OBJECT
 
 public:
@@ -437,7 +461,7 @@ public:
         help->setObjectName(QStringLiteral("HelpButton"));
         help->setToolTip(tr("Help on how CSV files should be formatted"));
         connect(help, &QPushButton::clicked, this,
-                [this] { showImportHelp(this, ImportHelp::Csv); });
+                [this] { showImportHelp(this, m_help); });
 
         const auto row = [this](QGridLayout* g, int r, const QString& label, QWidget* w) {
             auto* l = new QLabel(label, this);
@@ -471,8 +495,11 @@ public:
         auto* previewLabel = new QLabel(tr("File preview:"), this);
         previewLabel->setBuddy(m_preview);
         layout->addWidget(previewLabel);
-        layout->addWidget(m_preview, 1);
+        m_previewRow = new QHBoxLayout;
+        m_previewRow->addWidget(m_preview, 1);
+        layout->addLayout(m_previewRow, 1);
         layout->addLayout(groups);
+        m_textOptions = {locale, delimiters};
 
         connect(m_delimiter, &QComboBox::editTextChanged, this, &ImportTab::previewChanged);
         connect(m_textDelimiter, &QComboBox::editTextChanged, this, &ImportTab::previewChanged);
@@ -501,13 +528,7 @@ public:
     QString delimiter() const { return csvDelimiter(m_delimiter->currentText()); }
     bool preview(const QString& filename, const QString& encoding) override {
         // Veusz doPreview(): the first ten rows, as read
-        QTableWidget* t = m_preview;
-        t->verticalHeader()->show(); // (after a result)
-        t->horizontalHeader()->show();
-        t->horizontalHeader()->setStretchLastSection(false);
-        t->clear();
-        t->setColumnCount(0);
-        t->setRowCount(0);
+        showRows({});
         const QString delim = delimiter(), quote = m_textDelimiter->currentText();
         if (delim.size() != 1 || quote.size() != 1)
             return false;
@@ -526,6 +547,21 @@ public:
         } catch (const Error&) {
             return false;
         }
+        showRows(rows);
+        return true;
+    }
+
+protected:
+    void showRows(const std::vector<QStringList>& rows) {
+        QTableWidget* t = m_preview;
+        t->verticalHeader()->show(); // (after a result)
+        t->horizontalHeader()->show();
+        t->horizontalHeader()->setStretchLastSection(false);
+        t->clear();
+        t->setColumnCount(0);
+        t->setRowCount(0);
+        if (rows.empty())
+            return;
         int columns = 0;
         for (const QStringList& r : rows)
             columns = std::max(columns, int(r.size()));
@@ -543,25 +579,32 @@ public:
                 if (!h.trimmed().isEmpty())
                     m_split->addItem(h.trimmed());
         m_split->setEditText(split);
-        return true;
     }
-    QStringList import(CommandInterface& ci, const Args& a) override {
-        CommandInterface::CsvImport args;
-        CsvOptions& o = args.csv;
+    // the options of how the table is read, not of the text it is in
+    CsvOptions tableOptions(const Args& a) const {
+        CsvOptions o;
         o.readRows = m_direction->currentIndex() == 1;
-        o.delimiter = delimiter();
-        o.skipWhitespace = m_skipWhitespace->isChecked();
-        o.textDelimiter = m_textDelimiter->currentText();
         o.headerIgnore = m_headerIgnore->value();
         o.rowsIgnore = m_rowsIgnore->value();
         o.blanksAreData = m_blanks->isChecked();
-        o.numericLocale = csvLocale(m_locale->currentIndex());
-        o.dateFormat = m_dateFormat->currentText();
         const char* modes[3] = {"multi", "1st", "none"};
         o.headerMode = QLatin1String(modes[m_headerMode->currentIndex()]);
         o.prefix = a.prefix;
         o.suffix = a.suffix;
         o.splitColumn = m_split->currentText().trimmed();
+        return o;
+    }
+
+public:
+    QStringList import(CommandInterface& ci, const Args& a) override {
+        CommandInterface::CsvImport args;
+        args.csv = tableOptions(a);
+        CsvOptions& o = args.csv;
+        o.delimiter = delimiter();
+        o.skipWhitespace = m_skipWhitespace->isChecked();
+        o.textDelimiter = m_textDelimiter->currentText();
+        o.numericLocale = csvLocale(m_locale->currentIndex());
+        o.dateFormat = m_dateFormat->currentText();
         args.encoding = a.encoding;
         args.linked = a.linked;
         return datasetInfo(ci.document(), ci.ImportFileCSV(a.filename, args), a);
@@ -578,6 +621,11 @@ public:
             t->setItem(i, 0, new QTableWidgetItem(lines[i]));
     }
 
+protected:
+    ImportHelp m_help = ImportHelp::Csv;
+    QHBoxLayout* m_previewRow;     // (the table)
+    QList<QWidget*> m_textOptions; // (the groups for a text only)
+
 private:
     QComboBox* m_delimiter;
     QComboBox* m_textDelimiter;
@@ -591,6 +639,129 @@ private:
     QComboBox* m_headerMode;
     QComboBox* m_split;
     QTableWidget* m_preview;
+};
+
+// (Feusz) Excel workbooks: the sheets selected, read as a CSV file is
+class ExcelTab final : public CsvTab {
+    Q_OBJECT
+
+public:
+    explicit ExcelTab(QWidget* parent) : CsvTab(parent) {
+        setObjectName(QStringLiteral("ExcelTab"));
+        // (not the CSV tab's names)
+        for (QWidget* w : findChildren<QWidget*>())
+            if (!w->objectName().isEmpty() && !w->objectName().startsWith(QLatin1String("qt_")))
+                w->setObjectName(QStringLiteral("Excel") + w->objectName());
+        m_help = ImportHelp::Excel;
+        for (QWidget* w : m_textOptions)
+            w->hide();
+        m_sheets = new QListWidget(this);
+        m_sheets->setObjectName(QStringLiteral("SheetList"));
+        m_sheets->setSelectionMode(QAbstractItemView::ExtendedSelection);
+        m_sheets->setMaximumWidth(180);
+        m_sheets->setToolTip(tr("The sheets to import: click one to see it, and hold Ctrl or "
+                                "Shift to select several"));
+        m_previewRow->insertWidget(0, m_sheets);
+        connect(m_sheets, &QListWidget::itemSelectionChanged, this, &ImportTab::previewChanged);
+        connect(m_sheets, &QListWidget::currentRowChanged, this, &ImportTab::previewChanged);
+    }
+
+    QStringList fileTypes() const override {
+        return {QStringLiteral(".xlsx"), QStringLiteral(".xlsm")};
+    }
+    QString fileFilter() const override { return tr("Excel workbooks"); }
+    bool preview(const QString& filename, const QString&) override {
+        if (filename == clipboardFileName()) {
+            setSheets({});
+            showResult({tr("Excel workbooks are not read from the clipboard")});
+            return false;
+        }
+        try {
+            // (asked at each change of the folder's name too: the file is
+            // read again only if it changed)
+            const QFileInfo info(filename);
+            const auto key = std::make_tuple(info.absoluteFilePath(), info.lastModified(),
+                                             info.size());
+            if (!m_file || key != m_read) {
+                m_file.reset();
+                m_rows.clear();
+                m_file = std::make_unique<XlsxFile>(filename);
+                m_read = key;
+            }
+            setSheets(m_file->sheets());
+            const QString sheet =
+                m_sheets->currentItem() ? m_sheets->currentItem()->text() : QString();
+            if (!m_rows.contains(sheet)) {
+                std::vector<QStringList> rows = m_file->read(sheet, kPreviewRows + 1);
+                if (rows.size() > kPreviewRows)
+                    rows[kPreviewRows] = {QStringLiteral("…")};
+                m_rows.insert(sheet, std::move(rows));
+            }
+            showRows(m_rows.value(sheet));
+            return !parts(filename).isEmpty();
+        } catch (const Error& e) {
+            m_file.reset();
+            setSheets({});
+            // (nothing yet, while its name is typed)
+            showResult(QFileInfo(filename).isFile() ? QStringList{e.message()} : QStringList());
+            return false;
+        }
+    }
+    // the sheets selected; those of a file not the one shown by the same
+    // names, or its first if only the first is
+    QStringList parts(const QString& filename) const override {
+        QStringList out;
+        for (int i = 0; i < m_sheets->count(); ++i)
+            if (m_sheets->item(i)->isSelected())
+                out << m_sheets->item(i)->text();
+        if (out.size() != 1 || !m_sheets->item(0)->isSelected() || !m_file ||
+            QFileInfo(filename).absoluteFilePath() == std::get<0>(m_read))
+            return out;
+        try {
+            const QStringList there = XlsxFile(filename).sheets();
+            return there.contains(out.front()) ? out : there.mid(0, 1);
+        } catch (const Error&) {
+            return out; // (said when it is imported)
+        }
+    }
+    QStringList import(CommandInterface& ci, const Args& a) override {
+        CommandInterface::XlsxImport args;
+        args.sheet = a.part;
+        args.table = tableOptions(a);
+        args.linked = a.linked;
+        return datasetInfo(ci.document(), ci.ImportFileXLSX(a.filename, args), a);
+    }
+
+private:
+    static constexpr int kPreviewRows = 10;
+
+    // the list of sheets, those selected kept (the first if none is)
+    void setSheets(const QStringList& names) {
+        QStringList now, selected;
+        for (int i = 0; i < m_sheets->count(); ++i) {
+            now << m_sheets->item(i)->text();
+            if (m_sheets->item(i)->isSelected())
+                selected << now.back();
+        }
+        if (now == names)
+            return;
+        const QSignalBlocker block(m_sheets);
+        const QString current = m_sheets->currentItem() ? m_sheets->currentItem()->text()
+                                                        : QString();
+        m_sheets->clear();
+        m_sheets->addItems(names);
+        if (names.isEmpty())
+            return;
+        m_sheets->setCurrentRow(std::max(0, int(names.indexOf(current))));
+        for (int i = 0; i < m_sheets->count(); ++i)
+            if (selected.contains(names[i]))
+                m_sheets->item(i)->setSelected(true);
+    }
+
+    QListWidget* m_sheets;
+    std::unique_ptr<XlsxFile> m_file; // (the one shown)
+    std::tuple<QString, QDateTime, qint64> m_read;
+    QHash<QString, std::vector<QStringList>> m_rows; // (its sheets' first)
 };
 
 // What the 2D and ND tabs share: a text preview, the mode (text or CSV)
@@ -1419,6 +1590,7 @@ ImportDialog::ImportDialog(Document* doc, QWidget* parent)
     m_tabs = new QTabWidget(this);
     m_tabs->addTab(new StandardTab(m_tabs), tr("&Standard"));
     m_tabs->addTab(new CsvTab(m_tabs), tr("CS&V"));
+    m_tabs->addTab(new ExcelTab(m_tabs), tr("&Excel"));
     m_tabs->addTab(new TwoDTab(m_tabs), tr("&2D"));
     m_tabs->addTab(new NDTab(m_tabs), tr("&ND"));
     m_tabs->addTab(new Hdf5Tab(m_tabs), tr("HDF&5"));
@@ -1431,24 +1603,25 @@ ImportDialog::ImportDialog(Document* doc, QWidget* parent)
                             "reloaded each time it is opened, or Data → Reload is selected on "
                             "the menu. (Those read by a plugin of yours are stored as well, for "
                             "when the plugin is missing.)"));
-    m_prefix = editableCombo({QString(), QStringLiteral("$FILENAME")}, QStringLiteral("Prefix"),
-                             this);
-    m_suffix = editableCombo({QString(), QStringLiteral("$FILENAME")}, QStringLiteral("Suffix"),
-                             this);
+    const QStringList affixes{QString(), QStringLiteral("$FILENAME"),
+                              QStringLiteral("$SHEETNAME")};
+    m_prefix = editableCombo(affixes, QStringLiteral("Prefix"), this);
+    m_suffix = editableCombo(affixes, QStringLiteral("Suffix"), this);
     m_tags = editableCombo({}, QStringLiteral("Tags"), this);
     m_prefix->setToolTip(tr("Prefix to prepend to each dataset name imported,\n"
-                            "or enter $FILENAME to have filename prepended"));
+                            "or enter $FILENAME to have filename prepended,\n"
+                            "or $SHEETNAME the name of the sheet of an Excel file"));
     m_suffix->setToolTip(tr("Suffix to append to each dataset name imported,\n"
-                            "or enter $FILENAME to have filename appended"));
+                            "or enter $FILENAME to have filename appended,\n"
+                            "or $SHEETNAME the name of the sheet of an Excel file"));
     m_tags->setToolTip(tr("Enter a list of tags to apply to the imported datasets"));
     // (Feusz, dataset hierarchy H2) the folder the datasets go to
-    m_folder = editableCombo({QStringLiteral("$BASENAME"), QString(), QStringLiteral("$FILENAME"),
-                              QStringLiteral("$DIRNAME"), QStringLiteral("$DIRNAME/$BASENAME")},
-                             QStringLiteral("Folder"), this);
+    m_folder = editableCombo(folderVariables(), QStringLiteral("Folder"), this);
     m_folder->setToolTip(tr("The folder the datasets go to (empty for the top level, \"/\" "
                             "between folders in folders):\n$BASENAME is the file's name without "
                             "its extension, $FILENAME with it,\n$DIRNAME the name of the folder "
-                            "the file is in"));
+                            "the file is in, $SHEETNAME the name of the sheet of an Excel "
+                            "file"));
     m_fileCount = new QLabel(this);
     m_fileCount->setObjectName(QStringLiteral("FileCount"));
     m_fileCount->hide();
@@ -1504,7 +1677,7 @@ ImportDialog::ImportDialog(Document* doc, QWidget* parent)
     m_history->add(m_linked);
     // (its text only: its entries come from the document)
     m_history->addText(m_folder);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         m_history->addAll(m_tabs->widget(i), m_tabs->widget(i)->objectName());
     // Veusz import_lasttab
     m_tabs->setCurrentIndex(std::clamp(
@@ -1595,7 +1768,19 @@ void ImportDialog::setFolder(const QString& folder) {
 }
 
 QString ImportDialog::folderFor(const QString& file, QString* problem) const {
-    QString text = substituted(folder(), file).trimmed();
+    const QStringList parts = static_cast<ImportTab*>(m_tabs->currentWidget())->parts(file);
+    return folderFor(file, parts.value(0), parts.size(), problem);
+}
+
+QString ImportDialog::folderFor(const QString& file, const QString& part, qsizetype parts,
+                                QString* problem) const {
+    QString text = folder().trimmed();
+    // (several sheets, which would replace each other's datasets)
+    const QString sheet = QStringLiteral("$SHEETNAME");
+    if (parts > 1 && !text.contains(sheet) && !m_prefix->currentText().contains(sheet) &&
+        !m_suffix->currentText().contains(sheet))
+        text += (text.isEmpty() ? QString() : QString(datapath::kSeparator)) + sheet;
+    text = substituted(text, file, part).trimmed();
     // (a folder may be written "runs/")
     while (text.endsWith(datapath::kSeparator))
         text.chop(1);
@@ -1609,13 +1794,19 @@ QString ImportDialog::folderFor(const QString& file, QString* problem) const {
     return datapath::canonical(text);
 }
 
+QStringList ImportDialog::folderVariables() {
+    return {QStringLiteral("$BASENAME"),          QString(),
+            QStringLiteral("$FILENAME"),          QStringLiteral("$DIRNAME"),
+            QStringLiteral("$DIRNAME/$BASENAME"), QStringLiteral("$SHEETNAME"),
+            QStringLiteral("$BASENAME/$SHEETNAME")};
+}
+
 void ImportDialog::updateFolders() {
     // the variables, then the document's folders
     QStringList names;
     for (const auto& kv : m_ci->document().datasets())
         names << kv.first;
-    QStringList items{QStringLiteral("$BASENAME"), QString(), QStringLiteral("$FILENAME"),
-                      QStringLiteral("$DIRNAME"), QStringLiteral("$DIRNAME/$BASENAME")};
+    QStringList items = folderVariables();
     items << datapath::folders(names);
     QStringList now;
     for (int i = 0; i < m_folder->count(); ++i)
@@ -1772,7 +1963,7 @@ bool ImportDialog::isDataFile(const QString& name) {
         QStringList t{QStringLiteral(".dat"),  QStringLiteral(".txt"), QStringLiteral(".csv"),
                       QStringLiteral(".tsv"),  QStringLiteral(".hdf"), QStringLiteral(".hdf5"),
                       QStringLiteral(".h5"),   QStringLiteral(".he5"), QStringLiteral(".fits"),
-                      QStringLiteral(".fit")};
+                      QStringLiteral(".fit"),  QStringLiteral(".xlsx"), QStringLiteral(".xlsm")};
         for (const ImportPluginInfo& p : importPlugins())
             t << p.extensions;
         return t;
@@ -1844,6 +2035,16 @@ void ImportDialog::updateTarget() {
     } else if (const auto issue = batchFolderProblem(files); !issue.isEmpty()) {
         ok = false;
         target = issue;
+    } else if (const QStringList parts =
+                   static_cast<ImportTab*>(m_tabs->currentWidget())->parts(first);
+               files.size() == 1 && parts.size() > 1) {
+        const QString second = folderFor(first, parts[1], parts.size(), nullptr);
+        target = second == to
+                     ? tr("The datasets of %n sheet(s) go to the folder '%1'", nullptr,
+                          int(parts.size()))
+                           .arg(to)
+                     : tr("The datasets of each sheet go to a folder of its own, such as '%1'")
+                           .arg(to);
     } else if (files.size() > 1) {
         target = tr("The datasets of each file go to a folder of its own, such as '%1'").arg(to);
         const QString firstType = importExtension(first);
@@ -1872,7 +2073,8 @@ void ImportDialog::updateTarget() {
     m_import->setEnabled(m_previewed && ok);
 }
 
-QString ImportDialog::substituted(const QString& text, const QString& file) const {
+QString ImportDialog::substituted(const QString& text, const QString& file,
+                                  const QString& part) const {
     // Veusz cleanDatasetName() of the file's name
     const auto clean = [](QString n) { return n.replace(QLatin1Char('`'), QLatin1Char('_')).trimmed(); };
     // ((Feusz) the clipboard: "clipboard")
@@ -1884,7 +2086,8 @@ QString ImportDialog::substituted(const QString& text, const QString& file) cons
     return QString(text)
         .replace(QStringLiteral("$FILENAME"), name)
         .replace(QStringLiteral("$BASENAME"), base)
-        .replace(QStringLiteral("$DIRNAME"), dir);
+        .replace(QStringLiteral("$DIRNAME"), dir)
+        .replace(QStringLiteral("$SHEETNAME"), clean(part));
 }
 
 void ImportDialog::doImport() {
@@ -1906,25 +2109,43 @@ void ImportDialog::doImport() {
     m_ci->setImportTags(m_tags->currentText().split(QLatin1Char(' '), Qt::SkipEmptyParts));
     Document& doc = m_ci->document();
     QStringList lines;
+    // (Feusz: each sheet chosen of a workbook, else the file)
+    struct Source {
+        QString file, part;
+        qsizetype parts;
+    };
+    QList<Source> sources;
+    for (const QString& file : files) {
+        const QStringList parts = tab->parts(file);
+        for (const QString& part : parts.isEmpty() ? QStringList{QString()} : parts)
+            sources.append({file, part, parts.size()});
+    }
     // (one: its command's own undo step, "import CSV data"...)
-    const bool batch = files.size() > 1;
+    const bool batch = sources.size() > 1;
     if (batch)
-        doc.beginBatch(tr("import %n file(s)", nullptr, int(files.size())));
+        doc.beginBatch(files.size() > 1
+                           ? tr("import %n file(s)", nullptr, int(files.size()))
+                           : tr("import %n sheet(s)", nullptr, int(sources.size())));
     try {
-        for (const QString& file : files) {
+        for (const auto& [file, part, parts] : sources) {
             ImportTab::Args a;
+            a.part = part;
             a.filename = fromClipboard ? file : QFileInfo(file).absoluteFilePath();
             a.linked = !fromClipboard && m_linked->isChecked();
             a.encoding = m_encoding->currentText();
             QString problem;
-            const QString to = folderFor(file, &problem);
+            const QString to = folderFor(file, part, parts, &problem);
             if (!problem.isEmpty())
                 throw Error(tr("The folder cannot be used: %1").arg(problem));
             a.prefix = (to.isEmpty() ? QString() : to + datapath::kSeparator) +
-                       substituted(m_prefix->currentText(), file);
-            a.suffix = substituted(m_suffix->currentText(), file);
+                       substituted(m_prefix->currentText(), file, part);
+            a.suffix = substituted(m_suffix->currentText(), file, part);
             const QStringList read = tab->import(*m_ci, a);
-            if (files.size() > 1)
+            if (parts > 1)
+                lines << (files.size() > 1 ? QFileInfo(file).fileName() + QStringLiteral(", ")
+                                           : QString()) +
+                             part + QLatin1Char(':');
+            else if (files.size() > 1)
                 lines << QFileInfo(file).fileName() + QLatin1Char(':');
             lines << read;
         }

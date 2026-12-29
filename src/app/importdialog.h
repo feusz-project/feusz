@@ -45,6 +45,7 @@ public:
         bool linked = true;
         QString encoding;
         QString prefix, suffix; // ($FILENAME replaced)
+        QString part;           // (Feusz) which of parts() (a sheet)
     };
 
     // the file extensions (lower case, with the dot) it reads
@@ -63,6 +64,12 @@ public:
         Q_UNUSED(files);
         Q_UNUSED(encoding);
         return true;
+    }
+    // (Feusz) the parts of file `file` chosen to be imported, each by its
+    // own import(): the sheets of a workbook. None: a file has no parts.
+    virtual QStringList parts(const QString& file) const {
+        Q_UNUSED(file);
+        return {};
     }
     // Veusz doImport(): imports, returning the lines to show (throws
     // feusz::Error)
@@ -130,6 +137,10 @@ protected:
     void dropEvent(QDropEvent* event) override;
 
 private:
+    // ... for one of its `parts` sheets, of a workbook
+    QString folderFor(const QString& file, const QString& part, qsizetype parts,
+                      QString* problem) const;
+    static QStringList folderVariables(); // (offered in the Folder box)
     QString batchFolderProblem(const QStringList& files) const;
     void updatePreview();
     // where the datasets go, and whether they can be imported
@@ -141,8 +152,8 @@ private:
     void useClipboard();
     bool readsClipboard() const;
     // Veusz getPrefixSuffix(): $FILENAME (and, Feusz, $BASENAME and
-    // $DIRNAME) of `file`
-    QString substituted(const QString& text, const QString& file) const;
+    // $DIRNAME) of `file`, and $SHEETNAME, its sheet `part`
+    QString substituted(const QString& text, const QString& file, const QString& part) const;
     // (Feusz) the document's folders offered in the Folder box
     void updateFolders();
 

@@ -33,12 +33,14 @@ add_library(feusz_core STATIC
     importplugins.h importplugins.cpp
     pluginmark.h pluginmark.cpp
     inflate.h inflate.cpp
+    zipfile.h zipfile.cpp
     arrayshape.h
     arrayimport.h arrayimport.cpp
     readfits.h readfits.cpp
     readhdf5.h readhdf5.cpp writehdf5.cpp hdf5util.h
     importtree.h
     readcsv.h readcsv.cpp
+    readxlsx.h readxlsx.cpp
     derived.h derived.cpp
     expression.h expression.cpp
     customs.h

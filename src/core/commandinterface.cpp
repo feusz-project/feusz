@@ -22,6 +22,7 @@
 #include "core/readfits.h"
 #include "core/readhdf5.h"
 #include "core/pyrepr.h"
+#include "core/readxlsx.h"
 #include "core/simpleread.h"
 #include "core/widget.h"
 
@@ -1245,6 +1246,45 @@ QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvIm
         .applyOperation(std::make_unique<OperationDatasetsSet>(
             renamed(std::move(read), a.renames), QStringLiteral("import CSV data"), m_importTags,
             std::move(link), a.linked))
+        .toStringList();
+}
+
+QStringList CommandInterface::ImportFileXLSX(const QString& filename, const XlsxImport& a) {
+    const QString realname = findFileOnImportPath(filename);
+    const CsvOptions& t = a.table;
+    XlsxFile file(realname);
+    auto read = readRows(file.read(a.sheet), t);
+    const QVariantMap defaults{{QStringLiteral("filename"), QVariant()},
+                               {QStringLiteral("sheet"), QString()},
+                               {QStringLiteral("readrows"), false},
+                               {QStringLiteral("headerignore"), qlonglong(0)},
+                               {QStringLiteral("rowsignore"), qlonglong(0)},
+                               {QStringLiteral("blanksaredata"), false},
+                               {QStringLiteral("headermode"), QStringLiteral("multi")},
+                               {QStringLiteral("prefix"), QString()},
+                               {QStringLiteral("suffix"), QString()},
+                               {QStringLiteral("renames"), QVariant()},
+                               {QStringLiteral("linked"), false},
+                               {QStringLiteral("splitcolumn"), QString()}};
+    const QVariantMap params{{QStringLiteral("filename"), realname},
+                             {QStringLiteral("sheet"), a.sheet},
+                             {QStringLiteral("readrows"), t.readRows},
+                             {QStringLiteral("headerignore"), qlonglong(t.headerIgnore)},
+                             {QStringLiteral("rowsignore"), qlonglong(t.rowsIgnore)},
+                             {QStringLiteral("blanksaredata"), t.blanksAreData},
+                             {QStringLiteral("headermode"), t.headerMode},
+                             {QStringLiteral("prefix"), t.prefix},
+                             {QStringLiteral("suffix"), t.suffix},
+                             {QStringLiteral("renames"), noneIfEmpty(a.renames)},
+                             {QStringLiteral("linked"), a.linked},
+                             {QStringLiteral("splitcolumn"), t.splitColumn}};
+    auto link = std::make_shared<LinkedFile>(LinkedFile::excelCommand(),
+                                             QStringList{QStringLiteral("filename")}, defaults,
+                                             params);
+    return m_doc
+        .applyOperation(std::make_unique<OperationDatasetsSet>(
+            renamed(std::move(read), a.renames), QStringLiteral("import Excel data"),
+            m_importTags, std::move(link), a.linked))
         .toStringList();
 }
 

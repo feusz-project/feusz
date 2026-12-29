@@ -98,6 +98,8 @@ const QStringList& LinkedFile::feuszArguments() {
 
 QStringList LinkedFile::feuszArgumentsUsed() const {
     QStringList out;
+    if (m_command == excelCommand())
+        out << QStringLiteral("filename");
     // (a plugin's own parameters may have any names)
     if (m_command != QLatin1String("ImportFilePlugin"))
         for (const QString& par : feuszArguments())

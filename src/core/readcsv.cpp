@@ -163,14 +163,15 @@ public:
             throw Error(QStringLiteral("Invalid date regular expression"));
     }
 
-    void readData(const QString& text) {
-        if (m_p.delimiter.size() != 1)
+    static std::vector<QStringList> split(const QString& text, const CsvOptions& p) {
+        if (p.delimiter.size() != 1)
             throw Error(QStringLiteral("\"delimiter\" must be a 1-character string"));
-        if (m_p.textDelimiter.size() != 1)
+        if (p.textDelimiter.size() != 1)
             throw Error(QStringLiteral("\"quotechar\" must be a 1-character string"));
-        const std::vector<QStringList> rows =
-            parsePythonCsv(text, m_p.delimiter[0], m_p.textDelimiter[0], m_p.skipWhitespace);
+        return parsePythonCsv(text, p.delimiter[0], p.textDelimiter[0], p.skipWhitespace);
+    }
 
+    void readData(const std::vector<QStringList>& rows) {
         std::vector<QStringList> lines;
         if (m_p.readRows) {
             // _FileReaderRows: columns of the whole file
@@ -551,18 +552,23 @@ splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QStr
 
 } // namespace
 
-std::map<QString, std::shared_ptr<const Dataset>> readCsv(const QString& text,
-                                                          const CsvOptions& options) {
+std::map<QString, std::shared_ptr<const Dataset>> readRows(const std::vector<QStringList>& rows,
+                                                           const CsvOptions& options) {
     if (options.headerMode != QLatin1String("multi") && options.headerMode != QLatin1String("1st") &&
         options.headerMode != QLatin1String("none"))
         throw Error(QStringLiteral("Invalid headermode"));
     CsvReader r(options);
-    r.readData(text);
+    r.readData(rows);
     r.finish();
     if (options.splitColumn.trimmed().isEmpty())
         return r.datasets();
     return splitByColumn(r.datasets(), options.prefix + options.splitColumn.trimmed() +
                                            options.suffix);
+}
+
+std::map<QString, std::shared_ptr<const Dataset>> readCsv(const QString& text,
+                                                          const CsvOptions& options) {
+    return readRows(CsvReader::split(text, options), options);
 }
 
 } // namespace feusz

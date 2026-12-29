@@ -202,7 +202,7 @@ std::optional<double> dateFromFormatMatch(const QRegularExpressionMatch& m) {
         bool ok = false;
         const double s = QLocale::c().toDouble(m.captured(QLatin1String("ss")), &ok);
         sec = int(s);
-        usec = int(1e6 * (s - sec));
+        usec = std::min(999999, int(std::lround(1e6 * (s - sec)))); // (12.345 is .345000)
     }
     return makeDate(year, month, day, hour, minute, sec, usec);
 }

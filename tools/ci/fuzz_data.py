@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Mutation fuzzing of the data readers.
 
-Takes the data files of the tests (FITS, HDF5, NPY, NPZ, QDP, CSV, text and
-raw binary), changes a few bytes of copies, and has Feusz import them. A
+Takes the data files of the tests (FITS, HDF5, NPY, NPZ, QDP, CSV, Excel,
+text and raw binary), changes a few bytes of copies, and has Feusz import them. A
 document imports several files; if it fails, each file is tried alone.
 Before that, fixed cases with deep nesting and extreme sizes are run. A
 crash, a sanitizer's report, a run past the time limit or one using too
@@ -56,6 +56,9 @@ SOURCES = {
                        "ImportFileCSV(FILE, readrows=True)"],
     'csv_locale.csv': ["ImportFileCSV(FILE, delimiter='\\t', numericlocale='de_DE')",
                        "ImportFile2D(FILE, ['a'], mode='csv')"],
+    'book.xlsx': ["ImportFileXLSX(FILE, linked=True)",
+                  "ImportFileXLSX(FILE, sheet='Run 2', readrows=True, blanksaredata=True)",
+                  "ImportFileXLSX(FILE, headermode='1st', splitcolumn='t')"],
     'testcsverr.csv': ["ImportFileCSV(FILE, linked=True, blanksaredata=True)",
                        "ImportFileND(FILE, 'n', mode='csv')"],
 }
@@ -102,13 +105,13 @@ def mutate(rng, data, text):
 
 
 def mutate_file(rng, name, data):
-    if name.endswith('.npz') and rng.random() < 0.7:
+    if name.endswith(('.npz', '.xlsx')) and rng.random() < 0.7:
         # (inside the archive: otherwise its checksums refuse nearly all)
         out = io.BytesIO()
         with zipfile.ZipFile(io.BytesIO(data)) as old, zipfile.ZipFile(out, 'w') as new:
             for m in old.namelist():
                 part = old.read(m)
-                new.writestr(m, mutate(rng, part, False) if rng.random() < 0.5 else part,
+                new.writestr(m, mutate(rng, part, m.endswith('.xml')) if rng.random() < 0.5 else part,
                              rng.choice([zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED]))
         return out.getvalue()
     return mutate(rng, data, name.endswith(TEXT))
@@ -164,6 +167,20 @@ def fixed_cases():
                 setattr(info, key, getattr(first, key))
             z.filelist.append(info)
     yield 'npz_shared', npz, out.getvalue()
+    # a workbook with cells at far corners, and elements in elements
+    with zipfile.ZipFile(os.path.join(DATA, 'book.xlsx')) as z:
+        parts = {n: z.read(n) for n in z.namelist()}
+    for name, cells in (
+            ('corners', '<row r="1"><c r="XFD1"><v>1</v></c></row>'
+                        '<row r="1048576"><c r="A1048576"><v>1</v></c></row>'),
+            ('nested', '<row r="1"><c r="A1" t="inlineStr"><is>' + '<r>' * deep + 'x')):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+            for n, data in parts.items():
+                if n.endswith('sheet1.xml'):
+                    data = ('<worksheet><sheetData>%s</sheetData></worksheet>' % cells).encode()
+                z.writestr(n, data)
+        yield 'xlsx_' + name, "ImportFileXLSX(FILE)", out.getvalue()
     try:
         import h5py
     except ImportError:

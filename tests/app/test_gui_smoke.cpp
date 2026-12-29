@@ -9,6 +9,7 @@
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
+#include "core/linkedfile.h"
 #include "core/operations.h"
 #include "core/pngembed.h"
 #include "core/preferences.h"
@@ -4159,6 +4160,96 @@ private slots:
         QCOMPARE(d->folder(), QStringLiteral("$DIRNAME"));
         d->reset();
         QCOMPARE(d->folder(), QStringLiteral("$BASENAME"));
+    }
+
+    // (Feusz) an Excel workbook: its sheets listed, one shown and imported,
+    // or several, each into a folder of its own, one undo step
+    void importExcel() {
+        const QString book = QDir(QStringLiteral(FEUSZ_SELFTEST_DIR))
+                                 .filePath(QStringLiteral("book.xlsx"));
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        feusz::Document& doc = *w.document();
+        const auto names = [&] {
+            QStringList out;
+            for (const auto& kv : doc.datasets())
+                out << kv.first;
+            return out.join(u' ');
+        };
+        QVERIFY(ImportDialog::isDataFile(book));
+        w.findChild<QAction*>(QStringLiteral("DataImport"))->trigger();
+        auto* d = w.findChild<ImportDialog*>();
+        QVERIFY(d);
+        d->useFiles({book});
+        auto* tab = d->tabs()->currentWidget();
+        QCOMPARE(tab->objectName(), QStringLiteral("ExcelTab"));
+        auto* sheets = tab->findChild<QListWidget*>(QStringLiteral("SheetList"));
+        auto* table = tab->findChild<QTableWidget*>(QStringLiteral("ExcelCsvPreview"));
+        auto* target = d->findChild<QLabel*>(QStringLiteral("ImportTarget"));
+        QVERIFY(sheets && table && target);
+        QVERIFY(!tab->findChild<QWidget*>(QStringLiteral("ExcelDelimiter"))->isVisible());
+        QCOMPARE(sheets->count(), 3);
+        QCOMPARE(sheets->currentItem()->text(), QStringLiteral("Run 1"));
+        QCOMPARE(table->item(1, 1)->text(), QStringLiteral("1"));
+        QCOMPARE(table->item(1, 3)->text(), QStringLiteral("2025-12-10T00:00:00"));
+
+        // another sheet: shown, and the one imported
+        sheets->setCurrentRow(1);
+        QCOMPARE(table->item(1, 1)->text(), QStringLiteral("2"));
+        d->doImport();
+        QCOMPARE(names(), QStringLiteral("book/V book/t book/when"));
+        QCOMPARE(doc.dataset(QStringLiteral("book/V"))->size(), 4);
+        QVERIFY(doc.datasets().at(QStringLiteral("book/V")).link->saveText().contains(
+            QStringLiteral("sheet='Run 2'")));
+        doc.undo();
+
+        // both, into folders though the Folder box does not say so
+        sheets->item(0)->setSelected(true);
+        QVERIFY2(target->text().contains(QStringLiteral("'book/Run 1'")),
+                 qPrintable(target->text()));
+        const auto steps = doc.undoDescriptions().size();
+        if (const QString shot = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !shot.isEmpty())
+            QVERIFY(d->grab().save(shot + QStringLiteral("_excel.png")));
+        d->doImport();
+        QCOMPARE(names(), QStringLiteral("book/Run 1/V book/Run 1/t book/Run 1/when "
+                                         "book/Run 2/V book/Run 2/t book/Run 2/when"));
+        QCOMPARE(doc.undoDescriptions().size(), steps + 1);
+        QVERIFY(d->lastResult().contains(QStringLiteral("Run 2:")));
+        doc.undo();
+        QVERIFY(doc.datasets().empty());
+
+        // the name of the sheet in a prefix: then in one folder
+        d->findChild<QComboBox*>(QStringLiteral("Prefix"))
+            ->setEditText(QStringLiteral("$SHEETNAME "));
+        d->setFolder(QString());
+        d->doImport();
+        QCOMPARE(names(), QStringLiteral("Run 1 V Run 1 t Run 1 when Run 2 V Run 2 t Run 2 when"));
+        doc.undo();
+        d->findChild<QComboBox*>(QStringLiteral("Prefix"))->setEditText(QString());
+        d->setFolder(QStringLiteral("$SHEETNAME"));
+        QCOMPARE(d->folderFor(book), QStringLiteral("Run 1"));
+
+        // none selected, or not a workbook
+        sheets->clearSelection();
+        QVERIFY(!d->importButton()->isEnabled());
+        QTemporaryDir tmp;
+        const QString bad = tmp.filePath(QStringLiteral("bad.xlsx"));
+        QVERIFY(QFile::copy(QStringLiteral(FEUSZ_SELFTEST_DIR "/csv1.csv"), bad));
+        d->setFileName(bad);
+        QVERIFY(!d->importButton()->isEnabled());
+        QCOMPARE(sheets->count(), 0);
+        QVERIFY(table->item(0, 0)->text().contains(QStringLiteral("not an Excel file")));
+
+        // several files: the sheet of this name of each, else its first
+        const QString other = tmp.filePath(QStringLiteral("other.xlsx"));
+        QVERIFY(QFile::copy(book, other));
+        d->setFileNames({book, other});
+        d->setFolder(QStringLiteral("$BASENAME"));
+        QVERIFY(d->importButton()->isEnabled());
+        d->doImport();
+        QCOMPARE(names(),
+                 QStringLiteral("book/V book/t book/when other/V other/t other/when"));
     }
 
     void importDialogHistory() {

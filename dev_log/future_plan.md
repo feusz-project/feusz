@@ -9,26 +9,7 @@ done is in `development_log.md`, background in `knowledge.md`, the plan in
 What the owner asked for on 2026-12-29. The designs are proposals until agreed.
 
 - **About Feusz:** done.
-- **Right-click in the Data mode.**
-  - The list of datasets has no menu where nothing is selected: New dataset, New
-    folder, Import, Paste and Reload there.
-  - The table's cells have a menu, but it does not know the dataset clicked on. Add
-    what the list has for it: rename, type, unlink or reload, use as, plot, copy its name.
-  - The columns' headers only rename, change the type and make new datasets. Add the
-    same as for cells, and sort, duplicate, move to a folder and delete.
-  - One function makes the entries for a dataset, for the list, cells and headers.
-- **Import of Excel files (`.xlsx`),** built in.
-  - A tab like that for CSV, with the same rules for headers, types and directions, a
-    preview, and a choice of the sheet.
-  - `$SHEETNAME` beside `$FILENAME` in prefix, suffix and folder. Several sheets
-    can be imported at once, each into its folder.
-  - Read by Feusz itself: a ZIP file (`inflate.cpp` is there) of XML
-    (`QXmlStreamReader`), without a new library. Limits of size as for other files.
-  - The values saved in the file are used; formulas are not calculated. Dates are known
-    by the number format of their cells, with both of Excel's calendars (1900, 1904).
-  - A new command `ImportFileXLSX`, with links and reloading as for CSV. Veusz does not
-    know it: a `.vsz` gets the values.
-  - Not: `.xls`, `.ods`, protected files, writing.
+- **Right-click in the Data mode, and import of Excel files:** done.
 - **Repositories.** In this order: PyPI (`pip install feusz`: needs the owner's
   account there with `wheels.yml` as trusted publisher), winget (the installer is what it
   needs), then Linux. For apt, a PPA or a repository of our own is possible; Debian's

@@ -215,6 +215,17 @@ public:
         bool linked = false;
     };
     QStringList ImportFileCSV(const QString& filename, const CsvImport& args);
+    // (Feusz) ImportFileXLSX(filename, sheet, readrows, headerignore,
+    // rowsignore, blanksaredata, headermode, prefix, suffix, renames, linked,
+    // splitcolumn): a sheet of an Excel workbook (the first if empty), by
+    // the rules of ImportFileCSV()
+    struct XlsxImport {
+        QString sheet;
+        CsvOptions table; // (but how a text is split and read)
+        QVariantMap renames;
+        bool linked = false;
+    };
+    QStringList ImportFileXLSX(const QString& filename, const XlsxImport& args);
     // ImportStringND(dataset, dstring, shape=None, transpose=False)
     QStringList ImportStringND(const QString& dataset, const QString& dstring,
                                const QVariant& shape = {}, bool transpose = false);

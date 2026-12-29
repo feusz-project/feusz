@@ -61,6 +61,30 @@ Drop files anywhere on the window:
 
 If documents are among the files, only they are used.
 
+## Excel workbooks
+
+**Data > Import…** reads `.xlsx` and `.xlsm` files in its **Excel** tab. Click a
+sheet in the list to see it. The selected sheets are imported: hold Ctrl or Shift
+to select several.
+
+- Names, types and error bars are given at the top of the columns as in a CSV file:
+  `y`, then `+-` to its right for its errors. The header, direction and row options
+  mean the same too.
+- Several sheets go to a folder each. `$SHEETNAME` in the folder, prefix or suffix is
+  the name of the sheet, as `$BASENAME` is that of the file.
+- Feusz reads the values saved in the workbook and does not calculate formulas. If
+  another program wrote the workbook without values, open and save it in Excel.
+- A cell is a date if its number format has a day, month or year. A time of day alone
+  is a number, the part of the day. Errors such as `#N/A` are missing values.
+- Blank cells are left out of a column, as in a CSV file. Choose **Treat blanks as data
+  values** if the rows must stay beside each other.
+- Linked datasets are read again with **Data > Reload…**, from the sheet of the same
+  name.
+- `.xls` files and workbooks with a password cannot be read. Save them in Excel as
+  `.xlsx` without a password.
+
+In a script: `ImportFileXLSX('book.xlsx', sheet='Run 2', prefix='run2/', linked=True)`.
+
 ## Documents in pictures
 
 With **Embed the document** in the export dialog, a PNG or SVG file also has the

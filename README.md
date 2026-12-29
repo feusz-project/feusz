@@ -118,7 +118,7 @@ document. Two options currently support this workflow.
 | Task | What you can do |
 | --- | --- |
 | **Plot in 2D and 3D** | Combine scatter plots, lines and error bars. Draw implicit curves, contours, vector fields and 3D surfaces. |
-| **Prepare data** | Import CSV and HDF5 files, edit values in a spreadsheet, filter observations and derive datasets with expressions. |
+| **Prepare data** | Import CSV, Excel and HDF5 files, edit values in a spreadsheet, filter observations and derive datasets with expressions. |
 | **Define variables and functions** | Reuse constants, uncertainties and parameterised functions across plots, calculations and labels. |
 | **Analyse measurements** | Fit models, calculate summary statistics, build histograms, smooth signals and find peaks. |
 | **Publish and automate** | Set fonts and line widths, export to PDF, SVG, EMF, PNG or TIFF, and batch-export documents from the command line. |

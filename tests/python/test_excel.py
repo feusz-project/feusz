@@ -5,7 +5,6 @@ import datetime
 import os
 import tempfile
 import unittest
-import warnings
 import zipfile
 
 import feusz
@@ -146,28 +145,17 @@ class TestExcel(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "no sheet 'x'.*one, two"):
             doc.ImportFileXLSX(self.file, sheet="x")
         saved = os.path.join(self.tmp.name, "doc.fsz")
-        old = os.path.join(self.tmp.name, "doc.vsz")
         doc.Save(saved)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # (what Veusz will ignore)
-            doc.Save(old)
         with open(saved, encoding="utf-8") as f:
             script = f.read()
         self.assertIn("ImportFileXLSX('book.xlsx', linked=True)", script)
         self.assertNotIn("SetData(", script)
-        # (Veusz does not know the command: it has the values)
-        with open(old, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-        self.assertFalse([n for n in lines if n.startswith("ImportFileXLSX")])
-        self.assertTrue([n for n in lines if n.startswith("ImportString(") or
-                         n.startswith("SetData(")])
         # the file changed: read again, and when a document is opened
         book["two &amp; \u4e09"] = rows([text("a")], [3])
         write(self.file, book)
         doc.ReloadData()
         self.assertEqual((doc.GetData("a")[0][0], doc.GetData("t/a")[0][0]), (1, 3))
-        for name in (saved, old):
-            self.assertEqual(feusz.Document(name).GetData("t/a")[0][0], 3)
+        self.assertEqual(feusz.Document(saved).GetData("t/a")[0][0], 3)
 
     def refused(self, why):
         doc = feusz.Document()

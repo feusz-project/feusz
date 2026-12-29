@@ -374,7 +374,7 @@ doc.figure['page1']['graph1']['xy1']['MarkerFill/color'] = 'red'
 It behaves as a dict, but is not one: the tree is in the C++ core, which has to know of each
 change for drawing, undo and dependencies. `Value(...)` alone is a plain description; taken from
 the document it is a view of the thing there. `Add`, `To`, `Set` and Veusz' other commands stay
-for the figure and for `.vsz` files.
+for the figure and to read `.vsz` files.
 
 ### 5.9 The window
 
@@ -519,7 +519,7 @@ made-up data. What to look for:
 
 | Stage | Contents | Size |
 |---|---|---|
-| 1 | No more saving for Veusz (D38) | Small |
+| 1 | No more saving for Veusz (D38). Done 2026-12-30 | Small |
 | 2 | One data tree in the core: order, names, attributes, sources; rename, copy, delete; names looked up outwards | Large |
 | 3 | The new `.fsz` and `.fszh5`, the examples converted; `doc.data` and `doc.figure` | Large |
 | 4 | Key texts and `AXISTITLE()` | Medium |

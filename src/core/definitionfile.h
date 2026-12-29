@@ -53,6 +53,6 @@ int takeDefinitions(Document& doc, Document& from, const std::vector<size_t>& it
                     IfThere there);
 
 // The commands that make those of `doc`, as a file
-QString definitionsFileText(const Document& doc, Dialect dialect);
+QString definitionsFileText(const Document& doc);
 
 } // namespace feusz

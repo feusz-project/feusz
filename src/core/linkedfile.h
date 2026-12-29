@@ -62,12 +62,8 @@ public:
     QString saveText(const QString& relDir = {}, const QStringList& datasets = {},
                      const QStringList& variables = {}) const;
 
-    // (Feusz) The arguments of import commands that only Feusz has (Veusz
-    // refuses the command), and those of them saveText() writes
-    static const QStringList& feuszArguments();
     // (Feusz) "ImportFileXLSX", which Veusz does not have at all
     static QString excelCommand() { return QStringLiteral("ImportFileXLSX"); }
-    QStringList feuszArgumentsUsed() const;
 
     // Veusz OperationDatasetRename.do(): this file with the dataset now
     // named `from` read as `to` (its renames parameter); nullptr if the

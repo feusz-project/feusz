@@ -344,72 +344,55 @@ private slots:
         QCOMPARE(other.undoDescription(), QStringLiteral("load stylesheet"));
     }
 
-    // review 9eb892f #5: what only Feusz has is saved in Veusz' formats as
+    // A style sheet (.vst) is for Veusz too: what only Feusz has is in it as
     // comments Veusz skips ("#feusz: "), and restored by Feusz
-    void veuszDialect() {
+    void styleSheetForVeusz() {
         Document doc;
         CommandInterface ci(doc);
-        ci.SetData(QStringLiteral("x"), QVariantList{1, 2, 3});
-        ci.Add(QStringLiteral("page"));
-        ci.To(QStringLiteral("page1"));
-        ci.Add(QStringLiteral("graph"));
-        ci.To(QStringLiteral("graph1"));
-        ci.Add(QStringLiteral("fit"));
-        ci.Set(QStringLiteral("fit1/fitter"), QStringLiteral("lm"));
-        ci.Add(QStringLiteral("implicit"));
-        ci.Set(QStringLiteral("implicit1/function"), QStringLiteral("x**2+y**2-1"));
-        QCOMPARE(feuszOnlyFeatures(doc),
-                 (QStringList{QStringLiteral("/page1/graph1/fit1/fitter"),
-                              QStringLiteral("/page1/graph1/implicit1")}));
-        QCOMPARE(dialectOfFile(QStringLiteral("a.vsz")), Dialect::Veusz);
-        QCOMPARE(dialectOfFile(QStringLiteral("a.vszh5")), Dialect::Veusz);
-        QCOMPARE(dialectOfFile(QStringLiteral("a.fsz")), Dialect::Feusz);
-
-        // (without the time of saving)
-        const auto saved = [](const Document& d, Dialect dialect = Dialect::Feusz) {
-            QStringList lines =
-                documentSaveText(d, {}, LinkedData::Linked, dialect).split(QLatin1Char('\n'));
-            lines.removeIf([](const QString& l) { return l.startsWith(QLatin1String("# Saved at")); });
-            return lines.join(QLatin1Char('\n'));
-        };
-        const QString feusz = saved(doc);
-        QVERIFY(feusz.contains(QLatin1String("\nSet('fitter', 'lm')\n")));
-        QVERIFY(!feusz.contains(QLatin1String(kFeuszCommentPrefix)));
-        const QString veusz = saved(doc, Dialect::Veusz);
-        QVERIFY2(veusz.contains(QLatin1String("\n#feusz: Set('fitter', 'lm')\n")), qPrintable(veusz));
-        QVERIFY(veusz.contains(QLatin1String("\n#feusz: Add('implicit', name='implicit1'")));
-        // every line Veusz runs is one it knows (no "implicit", "fitter")
-        for (const QString& line : veusz.split(QLatin1Char('\n')))
-            if (!line.startsWith(QLatin1Char('#')))
-                QVERIFY2(!line.contains(QLatin1String("implicit")) &&
-                             !line.contains(QLatin1String("fitter")),
-                         qPrintable(line));
-        // (as many lines: errors keep their line numbers)
-        QCOMPARE(veusz.count(QLatin1Char('\n')), feusz.count(QLatin1Char('\n')));
-        QCOMPARE(restoreFeuszStatements(veusz), feusz);
-
-        Document back;
-        QVERIFY(loadCommandScript(back, veusz).ok);
-        QCOMPARE(saved(back), feusz);
-
-        // the default style of a widget type of Feusz' own
         const QString style = QStringLiteral("/StyleSheet/implicit/Line/width");
-        const QString line = QStringLiteral("/page1/graph1/implicit1/Line/width");
-        QCOMPARE(doc.findSetting(line)->value().toString(), QStringLiteral("0.5pt"));
-        ci.To(QStringLiteral("/"));
         ci.Set(style, QStringLiteral("3pt"));
-        QCOMPARE(doc.findSetting(line)->value().toString(), QStringLiteral("3pt"));
-        QVERIFY(feuszOnlyFeatures(doc).contains(style));
-        QVERIFY(saved(doc, Dialect::Veusz)
-                    .contains(QLatin1String("\n#feusz: Set('StyleSheet/implicit/Line/width', '3pt')\n")));
-        Document styled;
-        QVERIFY(loadCommandScript(styled, saved(doc, Dialect::Veusz)).ok);
-        QCOMPARE(saved(styled), saved(doc));
-        QCOMPARE(styled.findSetting(line)->value().toString(), QStringLiteral("3pt"));
+        const QString text = styleSheetFileText(doc);
+        QVERIFY2(text.contains(
+                     QLatin1String("\n#feusz: Set('StyleSheet/implicit/Line/width', '3pt')\n")),
+                 qPrintable(text));
+        QVERIFY(documentSaveText(doc).contains(
+            QLatin1String("\nSet('StyleSheet/implicit/Line/width', '3pt')\n")));
+        Document other;
+        QVERIFY(loadCommandScript(other, text).ok);
+        QCOMPARE(other.findSetting(style)->value().toString(), QStringLiteral("3pt"));
     }
 
-    // values and import arguments of Feusz' own: these were written as if
-    // Veusz could read them
+    // (D38) the files of Veusz are opened but not saved, by any way to save
+    void noSavingForVeusz() {
+        QTemporaryDir tmp;
+        Document doc;
+        CommandInterface(doc).Add(QStringLiteral("page"));
+        for (const char* name : {"a.vsz", "a.VSZ", "a.vszh5"}) {
+            const QString path = tmp.filePath(QLatin1String(name));
+            QVERIFY(isVeuszFileName(path));
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("Add('page')\n");
+            f.close();
+            for (const SaveFormat format :
+                 {SaveFormat::ByName, SaveFormat::Text, SaveFormat::Hdf5})
+                try {
+                    saveDocumentFile(doc, path, format);
+                    QFAIL("saved");
+                } catch (const Error& e) {
+                    QVERIFY2(e.message().contains(QLatin1String(".fsz or .fszh5")),
+                             qPrintable(e.message()));
+                }
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), QByteArray("Add('page')\n"));
+            f.close();
+            QVERIFY(f.remove());
+        }
+        QVERIFY(QDir(tmp.path()).isEmpty());
+        for (const char* name : {"a.fsz", "a.fszh5", "a.vst", "vsz"})
+            QVERIFY(!isVeuszFileName(QLatin1String(name)));
+    }
+
     // only what a save writes is restored
     void feuszComments() {
         const auto same = [](const char* s) {
@@ -441,89 +424,6 @@ private slots:
                               "#feusz: #feusz: To('i')\n", "#feusz:  To('i')\n", "#feusz: \n",
                               " #feusz: To('i')\n"})
             QVERIFY2(same(s), s);
-    }
-
-    void veuszDialectValues() {
-        QTemporaryDir tmp;
-        const auto write = [&](const char* name, const QByteArray& bytes) {
-            QFile f(tmp.filePath(QLatin1String(name)));
-            if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size())
-                qFatal("cannot write");
-        };
-        write("b.dat", "1 10\n2 20\n\n3 30\n4 40\n");
-        write("s.csv", "sample,v\np,1\nq,2\n");
-        Document doc;
-        const LoadResult r = loadCommandScript(
-            doc,
-            QStringLiteral("ImportFile('b.dat', 'x y', useblocks=True, linked=True, "
-                           "blockfolders=True)\n"
-                           "ImportFileCSV('s.csv', linked=True, splitcolumn='sample')\n"
-                           "ImportFile('b.dat', 'plain', linked=True)\n"
-                           "ImportFile('gone.dat', 'z', linked=True, blockfolders=True)\n"
-                           "Add('page', name='p', autoadd=False)\nTo('p')\n"
-                           "Add('graph', name='g', autoadd=False)\nTo('g')\n"
-                           "Add('bar', name='b', autoadd=False)\n"
-                           "Set('b/mode', 'stacked-relative')\n"
-                           "Add('key', name='k', autoadd=False)\n"
-                           "Set('k/horzPosn', 'outside-left')\n"
-                           "Set('k/vertPosn', 'bottom')\n"),
-            tmp.path());
-        QVERIFY2(r.ok, qPrintable(r.error));
-        const auto datasets = [](const Document& d) {
-            QStringList out;
-            for (const auto& [name, entry] : d.datasets()) {
-                const auto* d1 = dynamic_cast<const Dataset1D*>(entry.dataset.get());
-                out << name + (entry.link ? QStringLiteral(" linked") : QString());
-                if (d1)
-                    for (double v : d1->data())
-                        out.last() += QStringLiteral(" %1").arg(v);
-            }
-            return out;
-        };
-        const QStringList before = datasets(doc);
-        QVERIFY2(before.contains(QStringLiteral("block2/y linked 30 40")),
-                 qPrintable(before.join(QLatin1Char('\n'))));
-
-        const QStringList only = feuszOnlyFeatures(doc);
-        QCOMPARE(only.size(), 5);
-        QVERIFY(only.contains(QStringLiteral("/p/g/b/mode")));
-        QVERIFY(only.contains(QStringLiteral("/p/g/k/horzPosn")));
-        QVERIFY(only.filter(QStringLiteral("blockfolders")).size() == 2);
-        QVERIFY(only.filter(QStringLiteral("splitcolumn")).size() == 1);
-
-        for (const char* file : {"a.vsz", "a.vszh5"}) {
-            const QString path = tmp.filePath(QLatin1String(file));
-            saveDocumentFile(doc, path);
-            Document back;
-            const LoadResult loaded = loadDocumentFile(back, path);
-            QVERIFY2(loaded.ok, qPrintable(loaded.error));
-            QCOMPARE(datasets(back), before);
-            QCOMPARE(feuszOnlyFeatures(back).size(), 5);
-            QCOMPARE(CommandInterface(back).Get(QStringLiteral("/p/g/b/mode")).toString(),
-                     QStringLiteral("stacked-relative"));
-        }
-        // as Veusz reads it, without the comments
-        const QString veusz =
-            documentSaveText(doc, tmp.path(), LinkedData::Linked, Dialect::Veusz);
-        QStringList lines = veusz.split(QLatin1Char('\n'));
-        lines.removeIf([](const QString& l) { return l.startsWith(QLatin1Char('#')); });
-        const QString seen = lines.join(QLatin1Char('\n'));
-        for (const char* word : {"folders", "splitcolumn", "relative", "outside", "gone.dat"})
-            QVERIFY2(!seen.contains(QLatin1String(word)), word);
-        QVERIFY(seen.contains(QLatin1String("Set('mode', 'stacked')")));
-        QVERIFY(seen.contains(QLatin1String("Set('horzPosn', 'left')")));
-        QVERIFY(seen.contains(QLatin1String("ImportFile('b.dat', 'plain', linked=True)")));
-        Document asVeusz;
-        QVERIFY(loadCommandScript(asVeusz, seen, tmp.path()).ok);
-        QStringList unlinked = before;
-        for (QString& d : unlinked)
-            if (!d.startsWith(QLatin1String("plain")))
-                d.remove(QStringLiteral(" linked"));
-        QCOMPARE(datasets(asVeusz), unlinked);
-        // Feusz' own format is as before
-        const QString feusz = documentSaveText(doc, tmp.path());
-        QVERIFY(!feusz.contains(QLatin1String(kFeuszCommentPrefix)));
-        QVERIFY(feusz.contains(QLatin1String("Set('mode', 'stacked-relative')")));
     }
 
     // A document loaded over another has nothing of it left, and a file

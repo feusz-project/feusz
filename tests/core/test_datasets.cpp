@@ -176,16 +176,16 @@ private slots:
             QVERIFY(!doc.outOfDate(s("op")));
             QVERIFY(analysisSummary(doc, s("op")).contains(s("mean = 4.50")));
 
-            // saved as it was, for both programs
-            for (const Dialect dialect : {Dialect::Feusz, Dialect::Veusz}) {
-                const QString saved = documentSaveText(doc, {}, LinkedData::Linked, dialect);
+            // saved as it was
+            {
+                const QString saved = documentSaveText(doc);
                 Document again;
                 load(again, saved);
                 QCOMPARE(numbers(again, "op/out"), (Column{2.5, 4.5, 6.5}));
                 QCOMPARE(again.variableValue(s("op/mean"))->error, 0.25);
                 // (but for the time)
                 const auto body = [](const QString& t) { return t.section(QLatin1Char('\n'), 2); };
-                QCOMPARE(body(documentSaveText(again, {}, LinkedData::Linked, dialect)), body(saved));
+                QCOMPARE(body(documentSaveText(again)), body(saved));
             }
 
             // an input changed: no old numbers, unless one asked for them to stay
@@ -1576,15 +1576,6 @@ private slots:
         Document again;
         QVERIFY(load(again, saved).ok);
         QCOMPARE(dataSaveText(again, tmp.path()), saved);
-        // for Veusz: the values, and the link in a comment
-        const QString veusz = dataSaveText(doc, tmp.path(), LinkedData::Linked, Dialect::Veusz);
-        QVERIFY(veusz.contains(QStringLiteral("#feusz: ") + line) ||
-                veusz.contains(QStringLiteral("#feusz:") + line));
-        QVERIFY(veusz.contains(QStringLiteral("SetDataText(")));
-        QCOMPARE(feuszOnlyFeatures(doc).filter(QStringLiteral("some.one:read")).size(), 1);
-        Document back;
-        QVERIFY(load(back, veusz).ok);
-        QCOMPARE(dataSaveText(back, tmp.path()), saved);
         // without links: the values only
         const QString embedded = dataSaveText(doc, tmp.path(), LinkedData::Embedded);
         QVERIFY(!embedded.contains(QStringLiteral("ImportFilePlugin")));
@@ -1633,7 +1624,7 @@ private slots:
             QVERIFY(!damaged.datasets().at(x).link);
         }
         // as files: with the values in HDF5 too, and a missing one told
-        for (const auto& name : {"a.fsz", "a.vsz", "a.fszh5", "a.vszh5"}) {
+        for (const auto& name : {"a.fsz", "a.fszh5"}) {
             const QString path = tmp.filePath(QLatin1String(name));
             try {
                 saveDocumentFile(again, path);

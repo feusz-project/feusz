@@ -2751,3 +2751,20 @@ The style stays; I approved it as the base from here on.
   the axis is at the tick, not its middle (`TextRenderer::anchorEnd()`). The distance from
   the axis stays, and labels along the axis do not move.
 - Tests: `nonOrthKey`, `polarSector`, `rotatedLabelAnchor`.
+
+## 2026-12-30: no more saving for Veusz
+
+- Stage 1 of `dataset_labels.md` (D38). `saveDocumentFile()` refuses names ending in
+  `.vsz` or `.vszh5`, with an error that names `.fsz` and `.fszh5`, and leaves a file
+  already there as it is. **Save As** and **Save definitions** no longer offer them. The
+  `mode` of `Save()` is `'fsz'` or `'hdf5'`; `'vsz'` is an error.
+- Opening `.vsz` and `.vszh5` is as before, with the `#feusz:` comments of files that
+  Feusz 0.2.0 saved.
+- Removed: `feuszOnlyFeatures()` and the notice of what Veusz ignores,
+  `expandedForVeusz()`, variables written as `AddCustom`, imports with Feusz' arguments
+  written as values, and the CI's check that Veusz loads what Feusz saves
+  (`veusz_load_check.py`) with its installation of Veusz.
+- Style sheets (`.vst`) are still written for Veusz, as nothing is decided on them yet.
+- Tests: `noSavingForVeusz` and `styleSheetForVeusz` in `test_vszio`, `test_save_mode` in
+  `test_pymodule`, `saveAsProtectsExistingFiles` in the window. Those of Veusz' documents
+  and drawings are unchanged.

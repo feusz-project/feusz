@@ -214,15 +214,6 @@ public:
         (void)name;
         return false;
     }
-    // `expr` with the functions in it written out and the parts as Veusz
-    // can name them ("a_b" for "a/b"), but not the names `own`. Throws
-    // feusz::Error if Veusz could not evaluate it.
-    virtual QString expandedForVeusz(const Document& doc, const QString& expr,
-                                     const QStringList& own) {
-        (void)doc;
-        (void)own;
-        return expr;
-    }
 
     // Veusz FunctionPlotter: `expr` evaluated in the document's context
     // (imports and definitions, no datasets) and `constants` (Veusz

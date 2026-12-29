@@ -90,24 +90,6 @@ bool LinkedFile::writes(const QString& par) const {
            par != QLatin1String("tags");
 }
 
-const QStringList& LinkedFile::feuszArguments() {
-    static const QStringList names{QStringLiteral("blockfolders"), QStringLiteral("groupfolders"),
-                                   QStringLiteral("splitcolumn")};
-    return names;
-}
-
-QStringList LinkedFile::feuszArgumentsUsed() const {
-    QStringList out;
-    if (m_command == excelCommand())
-        out << QStringLiteral("filename");
-    // (a plugin's own parameters may have any names)
-    if (m_command != QLatin1String("ImportFilePlugin"))
-        for (const QString& par : feuszArguments())
-            if (m_defaults.contains(par) && writes(par))
-                out << par;
-    return out;
-}
-
 bool LinkedFile::sameImport(const LinkedFile& other) const {
     const QString plugin = QStringLiteral("plugin");
     return m_command == other.m_command &&

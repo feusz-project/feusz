@@ -354,13 +354,18 @@ void PartsPane::addFileActions(const QList<DefinitionItem::Kind>& kinds) {
     QAction* out = moreMenu()->addAction(tr("Save all to a file…"), this, [this] {
         finishTyping();
         const QString f = QFileDialog::getSaveFileName(
-            this, tr("Save definitions"), {},
-            tr("Feusz document (*.fsz)") + QStringLiteral(";;") + tr("Veusz document (*.vsz)"));
+            this, tr("Save definitions"), {}, tr("Feusz document (*.fsz)"));
         if (f.isEmpty())
             return;
+        if (isVeuszFileName(f)) {
+            QMessageBox::warning(this, tr("Save definitions"),
+                                 tr("Choose a supported document extension (%1).")
+                                     .arg(QStringLiteral("fsz")));
+            return;
+        }
         QSaveFile file(f);
         if (!file.open(QIODevice::WriteOnly) ||
-            file.write(definitionsFileText(*m_doc, dialectOfFile(f)).toUtf8()) < 0 ||
+            file.write(definitionsFileText(*m_doc).toUtf8()) < 0 ||
             !file.commit()) {
             QMessageBox::critical(this, tr("Error - Feusz"),
                                   tr("Unable to save '%1'\n\n%2").arg(f, file.errorString()));

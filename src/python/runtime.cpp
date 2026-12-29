@@ -1357,25 +1357,6 @@ public:
         }
     }
 
-    QString expandedForVeusz(const Document& doc, const QString& expr,
-                             const QStringList& own) override {
-        QString error;
-        if (!initialize(&error))
-            throw Error(QStringLiteral("Python is not available: %1").arg(error));
-        nb::gil_scoped_acquire gil;
-        QScopedValueRollback<const Document*> context(g_evalDoc, &doc);
-        nb::tuple r;
-        try {
-            r = nb::borrow<nb::tuple>(
-                driverFunction("expanded_for_veusz")(toPyStr(expr), fromVariant(own)));
-        } catch (const nb::python_error& e) {
-            throw Error(QString::fromUtf8(e.what()));
-        }
-        if (!r[1].is_none())
-            throw Error(toQString(r[1]));
-        return toQString(r[0]);
-    }
-
     QString evaluateText(const Document& doc, const QString& expr) override {
         QString error;
         if (!initialize(&error))
@@ -2021,20 +2002,9 @@ nb::class_<ScriptedDocument> bindDocument(nb::module_& m) {
                  const QString file = toQString(filename);
                  const QString mode = toQString(format);
                  saveDocumentFile(*d.doc, file,
-                                  mode == QLatin1String("vsz")    ? SaveFormat::Text
+                                  mode == QLatin1String("fsz")    ? SaveFormat::Text
                                   : mode == QLatin1String("hdf5") ? SaveFormat::Hdf5
                                                                   : SaveFormat::ByName);
-                 // (a Veusz format: say what Veusz will leave out)
-                 if (dialectOfFile(file) == Dialect::Veusz)
-                     if (const QStringList only = feuszOnlyFeatures(*d.doc); !only.isEmpty()) {
-                         const QByteArray msg =
-                             QStringLiteral("Veusz will ignore what only Feusz has (kept for "
-                                            "Feusz as comments): %1")
-                                 .arg(only.join(QStringLiteral(", ")))
-                                 .toUtf8();
-                         if (PyErr_WarnEx(PyExc_UserWarning, msg.constData(), 1) < 0)
-                             throw nb::python_error();
-                     }
              })
         .def("wipe",
              [](ScriptedDocument& d) {

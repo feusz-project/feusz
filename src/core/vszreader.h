@@ -57,7 +57,7 @@ struct ScriptStatement {
     QString problem;        // why the statement is not a literal call
 };
 
-// (Feusz) Lines a Veusz-format save (.vsz, .vszh5, .vst) wrote as
+// (Feusz) Lines a style sheet (.vst), or a .vsz of Feusz 0.2.0, has as
 // comments because Veusz cannot read them, starting "#feusz: ", restored
 // as statements; line numbers are kept. Veusz skips them as comments.
 // Restored is only what a save writes: a line between statements holding

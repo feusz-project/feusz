@@ -137,11 +137,14 @@ class Document(Commands):
                          backcolor, bool(strict), bool(document))
 
     def Save(self, filename, mode=None):
-        """Save HDF5 for .fszh5 or .vszh5, otherwise a command script; or
-        with mode='hdf5' or mode='vsz' (a script), that, whatever the name.
-        Files are read by what they contain, so Load needs no mode."""
-        if mode not in (None, "vsz", "hdf5"):
-            raise ValueError("mode must be 'vsz' or 'hdf5', not %r" % (mode,))
+        """Save HDF5 for .fszh5, otherwise a command script (.fsz); or with
+        mode='hdf5' or mode='fsz' (a script), that, whatever the name.
+        Files are read by what they contain, so Load needs no mode.
+
+        Files of Veusz (.vsz, .vszh5) can be loaded, but not saved: these
+        names raise RuntimeError."""
+        if mode not in (None, "fsz", "hdf5"):
+            raise ValueError("mode must be 'fsz' or 'hdf5', not %r" % (mode,))
         self._doc.save(os.fspath(filename), mode or "")
 
     def Print(self):

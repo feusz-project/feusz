@@ -319,10 +319,9 @@ int takeDefinitions(Document& doc, Document& from, const std::vector<size_t>& it
     return int(chosen.size());
 }
 
-QString definitionsFileText(const Document& doc, Dialect dialect) {
+QString definitionsFileText(const Document& doc) {
     return QStringLiteral("# Definitions of a Feusz document\n") +
-           partsSaveText(doc, dialect, false) + customsSaveText(doc, dialect) +
-           partsSaveText(doc, dialect, true);
+           partsSaveText(doc) + customsSaveText(doc);
 }
 
 } // namespace feusz

@@ -120,24 +120,18 @@ The plan is `project_plan.md`; what was built when is in
 - **Veusz' own commands keep their meaning.** For example, `Rename` and
   `MoveWidget` do not rewrite links; only GUI operations do
   (`OperationFollowLinks`).
-- **Saving for Veusz.** Feusz-only content is reported, or written as
-  `#feusz:` comments that Veusz skips. For example, `auto:<palette>` is
-  saved as `auto` with a comment line. A choice of
-  Feusz' own (`feuszChoices`) is saved as the nearest one of Veusz
-  (`valueForVeusz()`; without one, Veusz uses its default), then the
-  comment. A new choice needs an entry there. A linked import with an
-  argument of Feusz' own (`LinkedFile::feuszArguments()`; add new ones)
-  is saved as its values, then the import as a comment, which replaces
-  them in Feusz. Dropping the argument instead would give Veusz other
-  dataset names. In HDF5 files these values go in the script, because
-  the datasets of the file are set last and would replace the link.
-  `feuszOnlyFeatures()` reports all of these except `Palette` customs,
-  whose colormap Veusz reads. A `#feusz:` line is
-  restored only between statements and only if it is one command that
-  `classify()` applies, with literal arguments; any other stays a
-  comment, because in a Python program it would be run as code. So what a
-  save writes in a comment must be one such command per line. Do not
-  simply skip the lines in Python programs: their Feusz-only settings
+- **No saving for Veusz (D38).** `saveDocumentFile()` refuses `.vsz` and
+  `.vszh5` (`isVeuszFileName()`); every way to save goes through it. Only
+  style sheets (`.vst`) are still written for Veusz
+  (`Dialect::Veusz` of `settingsSaveText()`): Feusz' own settings are
+  `#feusz:` comments that Veusz skips, and `auto:<palette>` or a choice of
+  Feusz' own (`feuszChoices`) is saved as the nearest value of Veusz
+  (`valueForVeusz()`), then the comment. A new choice needs an entry there.
+- **`#feusz:` lines** (style sheets, and `.vsz` files saved by Feusz 0.2.0
+  or before) are restored only between statements and only if the line is
+  one command that `classify()` applies, with literal arguments; any other
+  stays a comment, because in a Python program it would be run as code. Do
+  not simply skip the lines in Python programs: their Feusz-only settings
   would be lost.
 - Expanding a Veusz setting into several Feusz settings when reading
   breaks `test_golden` round trips, `SETTING()` references (#597) and

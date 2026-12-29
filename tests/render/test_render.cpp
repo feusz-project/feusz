@@ -1115,17 +1115,11 @@ private slots:
         for (const char* name : {"a", "b", "c", "d", "e"})
             QVERIFY2(strokes.count(colors.get(named(name)).rgba()), name);
 
-        // saved as Feusz' own settings (comments for Veusz, which then
-        // takes the theme's colours); a function has them too
+        // saved; a function has them too
         const Widget& b = *doc.resolveWidget(nullptr, QStringLiteral("/page1/graph1/b"));
         // (Veusz' master colour, hidden: the parts follow it)
         QVERIFY(widgetSaveText(b).contains(QStringLiteral("Set('color', 'auto:viridis')")));
         QVERIFY(!widgetSaveText(b).contains(QStringLiteral("Color/palette")));
-        QVERIFY(widgetSaveText(b, false, Dialect::Veusz)
-                    .contains(QStringLiteral("Set('color', 'auto')\n") +
-                              QLatin1String(kFeuszCommentPrefix) +
-                              QStringLiteral("Set('color', 'auto:viridis')")));
-        QVERIFY(feuszOnlyFeatures(doc).contains(QStringLiteral("/page1/graph1/e/Color/value")));
         Document reread;
         QVERIFY(loadCommandScript(reread, documentSaveText(doc)).ok);
         QCOMPARE(reread.resolveSetting(nullptr, QStringLiteral("/page1/graph1/e/Color/value"))
@@ -1256,14 +1250,12 @@ private slots:
         const Palette mine(doc, colors, QStringLiteral("mine"), false);
         QCOMPARE(mine.autoName(0, 2), colorName(colorOfFraction(0.2, def.colorMap())));
         QCOMPARE(mine.autoName(1, 2), colorName(colorOfFraction(0.7, def.colorMap())));
-        // saved: commented out for Veusz, read back by Feusz
-        const QString veusz = customsSaveText(doc, Dialect::Veusz);
-        QVERIFY(veusz.contains(QStringLiteral("AddCustom('colormap', 'mine', ((0, 0, 0, 255), ")));
-        QVERIFY(veusz.contains(QLatin1String(kFeuszCommentPrefix) +
-                               QStringLiteral("AddCustom('palette', 'mine', {")));
-        QVERIFY(customsSaveText(doc).contains(QStringLiteral("\nAddCustom('palette', 'mine', {")));
+        // saved, and read back
+        const QString saved = customsSaveText(doc);
+        QVERIFY(saved.contains(QStringLiteral("AddCustom('colormap', 'mine', ((0, 0, 0, 255), ")));
+        QVERIFY(saved.contains(QStringLiteral("\nAddCustom('palette', 'mine', {")));
         Document back;
-        QVERIFY(loadCommandScript(back, veusz).ok);
+        QVERIFY(loadCommandScript(back, saved).ok);
         QCOMPARE(documentPaletteDef(back, QStringLiteral("mine")), def);
         // a colormap changed elsewhere: the palette no longer counts
         ci.AddCustom(QStringLiteral("colormap"), QStringLiteral("mine"),
@@ -3548,13 +3540,7 @@ private slots:
                     p->path.boundingRect().height() < 1e-6)
                     ++red;
             QCOMPARE(red, 1);
-            // for Veusz, which has no key there, as a comment
-            QVERIFY(feuszOnlyFeatures(doc).contains(QStringLiteral("/page1/g/key1")));
-            const QString vsz = widgetSaveText(*doc.root(), false, Dialect::Veusz);
-            QVERIFY(!vsz.contains(QStringLiteral("\nAdd('key'")));
-            QVERIFY(vsz.contains(QStringLiteral("Add('key'")));
-            QVERIFY(widgetSaveText(*doc.root(), false, Dialect::Feusz)
-                        .contains(QStringLiteral("\nAdd('key'")));
+            QVERIFY(widgetSaveText(*doc.root()).contains(QStringLiteral("\nAdd('key'")));
         }
     }
 
@@ -4407,7 +4393,7 @@ private slots:
 
     // (Feusz, colour design §1) an element's own palette, "auto:<name>":
     // the series' place on that palette (here as if it were the series'
-    // palette); saved for Veusz as "auto"
+    // palette)
     void elementPalettes() {
         const auto fills = [](const QString& extra, Document& doc) {
             std::vector<QColor> out;
@@ -4446,9 +4432,17 @@ private slots:
             QStringLiteral("viridis"));
         QCOMPARE(Context(own, QSizeF(1, 1)).color(fixed), a[1]);
         // (the line keeps the series' palette, the theme)
-        const QString veusz = documentSaveText(own, {}, LinkedData::Linked, Dialect::Veusz);
-        QVERIFY(veusz.contains(QStringLiteral("Set('MarkerFill/color', 'auto')\n#feusz: "
-                                              "Set('MarkerFill/color', 'auto:viridis')")));
+        const QString saved = documentSaveText(own);
+        QVERIFY(saved.contains(QStringLiteral("Set('MarkerFill/color', 'auto:viridis')")));
+        // (in a style sheet for Veusz: "auto", then the palette for Feusz)
+        {
+            Document styled;
+            CommandInterface(styled).Set(QStringLiteral("/StyleSheet/xy/MarkerFill/color"),
+                                         QStringLiteral("auto:viridis"));
+            QVERIFY(styleSheetFileText(styled).contains(
+                QStringLiteral("Set('StyleSheet/xy/MarkerFill/color', 'auto')\n#feusz: "
+                               "Set('StyleSheet/xy/MarkerFill/color', 'auto:viridis')")));
+        }
         // (in a bar chart's fills: each dataset's place)
         {
             Document bars;
@@ -4473,20 +4467,15 @@ private slots:
                     drawn.insert(p->fill->color.rgba());
             QVERIFY(drawn.count(ctx.color(first).rgba()));
             QVERIFY(drawn.count(ctx.color(second).rgba()));
-            // (for Veusz: "auto", then the list for Feusz)
-            const QString forVeusz =
-                documentSaveText(bars, {}, LinkedData::Linked, Dialect::Veusz);
-            QVERIFY(forVeusz.contains(
-                QStringLiteral("Set('BarFill/fills', [('solid', 'auto', False)])\n#feusz: ")));
             Document again;
-            QVERIFY(loadCommandScript(again, forVeusz).ok);
+            QVERIFY(loadCommandScript(again, documentSaveText(bars)).ok);
             QVERIFY(pyRepr(again.resolveSetting(nullptr,
                                                 QStringLiteral("/page1/graph1/b/BarFill/fills"))
                                ->value())
                         .contains(QStringLiteral("auto:viridis")));
         }
         Document back;
-        QVERIFY(loadCommandScript(back, veusz).ok);
+        QVERIFY(loadCommandScript(back, saved).ok);
         QCOMPARE(back.resolveSetting(nullptr, QStringLiteral("/page1/graph1/p2/MarkerFill/color"))
                      ->value()
                      .toString(),
@@ -5800,18 +5789,6 @@ private slots:
                  QString());
         QVERIFY(doc.analysisResult(QStringLiteral("fit6"))->problem().contains(
             QStringLiteral("b is at its bound")));
-        // a file for Veusz says what it loses
-        CommandInterface plot(doc);
-        plot.Add(QStringLiteral("page"), {{QStringLiteral("name"), QStringLiteral("q")}});
-        plot.To(QStringLiteral("/q"));
-        plot.Add(QStringLiteral("graph"), {{QStringLiteral("name"), QStringLiteral("g")}});
-        plot.To(QStringLiteral("g"));
-        plot.Add(QStringLiteral("function"),
-                 {{QStringLiteral("name"), QStringLiteral("f")},
-                  {QStringLiteral("function"), QStringLiteral("fit1.model")},
-                  {QStringLiteral("Band/hide"), false}});
-        const QString lost = feuszOnlyFeatures(doc).join(QLatin1Char('\n'));
-        QVERIFY2(lost.contains(QStringLiteral("Band")), qPrintable(lost));
         // renamed with what it gives
         renamePart(doc, QStringLiteral("fit5"), QStringLiteral("steep"));
         QCOMPARE(doc.function(QStringLiteral("steep/model"))->params.at(QStringLiteral("a")),

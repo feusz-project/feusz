@@ -1965,17 +1965,12 @@ bool writeFile(Document& doc, CommandInterface& ci, const ScriptStatement& st) {
     const QString mode = a.optionalString(QStringLiteral("mode"));
     if (file.isEmpty())
         throw Error(QStringLiteral("Save(): a file name is needed"));
-    if (!mode.isEmpty() && mode != QLatin1String("vsz") && mode != QLatin1String("hdf5"))
-        throw Error(QStringLiteral("Save(): mode must be 'vsz' or 'hdf5', not '%1'").arg(mode));
+    if (!mode.isEmpty() && mode != QLatin1String("fsz") && mode != QLatin1String("hdf5"))
+        throw Error(QStringLiteral("Save(): mode must be 'fsz' or 'hdf5', not '%1'").arg(mode));
     saveDocumentFile(doc, file,
                      mode.isEmpty()                    ? SaveFormat::ByName
                      : mode == QLatin1String("hdf5") ? SaveFormat::Hdf5
                                                      : SaveFormat::Text);
-    if (dialectOfFile(file) == Dialect::Veusz)
-        if (const QStringList only = feuszOnlyFeatures(doc); !only.isEmpty())
-            ci.warn(QStringLiteral("Veusz will ignore what only Feusz has (kept for Feusz as "
-                                   "comments): %1")
-                        .arg(only.join(QStringLiteral(", "))));
     return true;
 }
 

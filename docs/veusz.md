@@ -1,6 +1,6 @@
 # Differences from Veusz
 
-> **As of 2026-12-29**, comparing:
+> **As of 2026-12-30**, comparing:
 >
 > - **Feusz:** commit [`8a1c43e`](https://github.com/feusz/feusz/commit/8a1c43e),
 >   shortly after release 0.2.0.
@@ -40,7 +40,7 @@ The differences to know before you move your work:
 
 | Topic | What changes |
 | --- | --- |
-| [Files](#documents-and-file-exchange) | Feusz opens Veusz documents. Veusz does not open `.fsz` or `.fszh5`; save as `.vsz` or `.vszh5` for exchange. |
+| [Files](#documents-and-file-exchange) | Feusz opens Veusz documents, but does not save them: there is no way back to Veusz. Keep the originals. |
 | [Missing features](#not-available-in-feusz) | No EPS or PostScript, no grey-scale export, no MathML labels, no Veusz plugins from files, no DBus or SAMP. |
 | [Results](#numbers-and-drawings-that-change) | Some wrong numbers and drawings of Veusz are corrected, so a figure can change. |
 | [Window](#window-and-editing) | Plot, Data, Variables, Functions and Analysis are modes of one window. |
@@ -95,26 +95,13 @@ Small differences in fonts and layout are possible.
   these and `.vsz` and `.vszh5`.
 - **Veusz files are not overwritten by Save.** For a document opened from
   `.vsz` or `.vszh5`, **File → Save** suggests a new `.fsz` or `.fszh5` file.
-- **Veusz ignores what only Feusz has.** In `.vsz` and `.vszh5` files, Feusz
-  writes such settings, widgets and operations as `#feusz:` comments. Veusz
-  skips them, and Feusz restores them. Feusz lists what will be ignored in the
-  status bar, or as a `UserWarning` in Python.
-
-What a colleague sees in Veusz:
-
-| In your Feusz document | In Veusz |
-| --- | --- |
-| Variables and results of an analysis | Their present values, which no longer follow the data |
-| A setting that follows a variable or a binding | Its present value |
-| Implicit curves, gradients, fit bounds and other additions | Left out |
-| A choice only Feusz has, such as a key outside the graph | The nearest choice of Veusz |
-| Datasets in folders | Datasets with names such as `run1/x` |
-| Imports with options only Feusz has | The values, without the link to the file |
+- **There is no way back to Veusz.** Feusz does not save `.vsz` or `.vszh5`,
+  and Veusz opens neither `.fsz` nor `.fszh5`. **File → Save As** and `Save()`
+  refuse Veusz' names. Feusz 0.2.0 and earlier could save them.
 
 > **Tip:** Keep the original and its linked data files. Before you publish a
 > converted figure, compare its axis ranges, fits and labels with the original.
-> To exchange a document, use **File → Save As**, choose a Veusz format, and
-> keep the Feusz copy.
+> With a colleague who uses Veusz, exchange the data files and exported figures.
 
 ### Minor
 
@@ -125,10 +112,12 @@ What a colleague sees in Veusz:
 - Feusz offers to reload a document that was changed on disk.
 - Opening a document that is already open shows its window.
 - A document that fails to load does not replace the one you have open.
+- Style sheets (`.vst`) can still be exported for Veusz. What only Feusz has is
+  in them as `#feusz:` comments, which Veusz skips and Feusz reads.
 - HDF5 documents keep the layout of Veusz: datasets under `/Veusz/Data`, the
   script and tags under `/Veusz/Document`. Linked imports still need their
   source files. Arrays with more than two dimensions are stored directly in
-  `.fszh5`, and in the script of `.vszh5` as Veusz expects.
+  `.fszh5` too.
 
 ## Numbers and drawings that change
 
@@ -260,8 +249,8 @@ You can change the keys in Feusz.
   `run1`. A page, graph or plot can have a **Data scope**, so that `x` means
   `run1/x` there. In expressions, write `run1.x` or `` `run1/x` ``.
 - **Several files in one import**, each into its own folder.
-- **Excel workbooks** (`.xlsx`) are imported sheet by sheet, with links. Veusz has
-  no such command (`ImportFileXLSX`): a `.vsz` file has the values for it.
+- **Excel workbooks** (`.xlsx`) are imported sheet by sheet, with links
+  (`ImportFileXLSX`).
 
 ### Minor
 
@@ -404,8 +393,8 @@ doc.Export("figure.pdf", strict=True)
 
 ### Minor
 
-- `Save()` chooses the format by the extension: `.fsz`, `.fszh5`, `.vsz` or
-  `.vszh5`.
+- `Save()` chooses the format by the extension: `.fsz` or `.fszh5`. Other
+  names are saved as text, but `.vsz` and `.vszh5` are refused.
 - Jupyter shows a document as a figure.
 - New commands include `MoveWidget`, `SetVariable`, `SetFunction`,
   `AddOperation`, `RunOperation`, `SetToExpression`, `GetFolders`,

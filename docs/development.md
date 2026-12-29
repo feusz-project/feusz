@@ -177,8 +177,9 @@ Jupyter complete them.
 
 `Export()` takes the options of Veusz' command; pictures are transparent
 unless `backcolor` is given. Grey output (`color=False`), EPS and PostScript
-are not supported. `Save(name, mode='hdf5')` or `mode='vsz'` chooses the format
-whatever the name is.
+are not supported. `Save(name, mode='hdf5')` or `mode='fsz'` chooses the format
+whatever the name is; names ending in `.vsz` or `.vszh5` are refused, as Feusz
+only opens these.
 
 Veusz' embedding interface is `feusz.embed` (`Embedded`, with `Root`
 nodes); `feusz.embed.install_as_veusz()` lets programs that `import

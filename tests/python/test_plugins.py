@@ -268,7 +268,7 @@ class Plugins(unittest.TestCase):
         # another file by now: read again only for a trusted document
         with open(self.path("run1.foo"), "w") as f:
             f.write("300\n400 4 1\n401 9 2\n402 16 3\n")
-        for ext in ("fsz", "vsz", "fszh5", "vszh5"):
+        for ext in ("fsz", "fszh5"):
             saved = self.path("a." + ext)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -572,7 +572,7 @@ class Plugins(unittest.TestCase):
             return out, "\n".join(str(w.message) for w in told)
 
         # saved with the link, and read again if it can be
-        for ext in ("fsz", "vsz", "fszh5", "vszh5"):
+        for ext in ("fsz", "fszh5"):
             rewrite("295.3 0.2 sample")
             saved = self.path("v." + ext)
             try:

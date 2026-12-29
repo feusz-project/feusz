@@ -455,7 +455,7 @@ class TestModule(unittest.TestCase):
     def test_save_load(self):
         doc = self.make()
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "doc.vsz")
+            path = os.path.join(tmp, "doc.fsz")
             doc.Save(path)
             back = feusz.Document(path)
             self.assertEqual(back.Get("/page1/graph1/function1/function"), "x**2")
@@ -561,7 +561,7 @@ class TestModule(unittest.TestCase):
     def test_hdf5_documents(self):
         doc = self.make()
         with tempfile.TemporaryDirectory() as tmp:
-            for ext in (".fszh5", ".vszh5"):
+            for ext in (".fszh5",):
                 path = os.path.join(tmp, "doc" + ext)
                 try:
                     doc.Save(path)
@@ -619,7 +619,7 @@ class TestModule(unittest.TestCase):
     def test_save_mode(self):
         doc = self.make()
         with tempfile.TemporaryDirectory() as tmp:
-            for name, mode, magic in (("a.fszh5", "vsz", b"# F"), ("b.fsz", None, b"# F")):
+            for name, mode, magic in (("a.fszh5", "fsz", b"# F"), ("b.fsz", None, b"# F")):
                 path = os.path.join(tmp, name)
                 doc.Save(path, mode=mode)
                 with open(path, "rb") as f:
@@ -628,6 +628,14 @@ class TestModule(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "mode"):
                 doc.Save(os.path.join(tmp, "c.fsz"), mode="zip")
             self.assertFalse(os.path.exists(os.path.join(tmp, "c.fsz")))
+            # (files of Veusz are loaded, but not saved)
+            with self.assertRaisesRegex(ValueError, "mode"):
+                doc.Save(os.path.join(tmp, "c.fsz"), mode="vsz")
+            for name in ("e.vsz", "e.vszh5"):
+                for mode in (None, "fsz", "hdf5"):
+                    with self.assertRaisesRegex(RuntimeError, r"\.fsz or \.fszh5"):
+                        doc.Save(os.path.join(tmp, name), mode=mode)
+                self.assertFalse(os.path.exists(os.path.join(tmp, name)))
             path = os.path.join(tmp, "d.fsz")
             try:
                 doc.Save(path, mode="hdf5")
@@ -659,7 +667,7 @@ class TestModule(unittest.TestCase):
         self.assertEqual(doc.GetDataType("d"), "datetime")
         self.assertEqual(doc.GetData("d"), times)
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "a.vsz")
+            path = os.path.join(tmp, "a.fsz")
             doc.Save(path)
             back = feusz.Document(path)
             self.assertEqual(back.GetData("d"), times)
@@ -781,7 +789,7 @@ class TestFit(unittest.TestCase):
         self.assertGreater(pred[0], band[1])
         # nothing of this in the document
         with tempfile.TemporaryDirectory() as tmp:
-            name = os.path.join(tmp, 'fit.vsz')
+            name = os.path.join(tmp, 'fit.fsz')
             d.Save(name)
             with open(name, encoding='utf-8') as f:
                 text = f.read()
@@ -837,7 +845,7 @@ class TestImplicit(unittest.TestCase):
         d.Add('implicit', name='c', function='x**2 - y', precision='quadtree')
         self.assertIn('<path', d.svg(0))
         with tempfile.TemporaryDirectory() as tmp:
-            name = os.path.join(tmp, 'implicit.vsz')
+            name = os.path.join(tmp, 'implicit.fsz')
             d.Save(name)
             e = feusz.Document(name)
         self.assertEqual(e.WidgetType('/page1/graph1/c'), 'implicit')
@@ -902,7 +910,7 @@ class TestEmbed(unittest.TestCase):
                 xy = g.Root.page1.graph1.Add("xy")
                 # (a default that Veusz changed at level 1)
                 self.assertEqual(xy.MarkerFill.newMarkerSizes.val, level == 1, given)
-                path = os.path.join(tmp, "a.vsz")
+                path = os.path.join(tmp, "a.fsz")
                 g.Save(path)
                 with open(path, encoding="utf-8") as f:
                     self.assertIn("SetCompatLevel(%d)\n" % level, f.read())
@@ -978,12 +986,12 @@ d = feusz.Document()
 d.SetData('x', [i * 0.1 for i in range(200000)])
 d.Add('page'); d.To('page1'); d.Add('graph'); d.To('graph1')
 d.Add('xy', xData='x', yData='x', marker='none')
-for ext in ('fsz', 'vsz', 'fszh5', 'vszh5'):
+for ext in ('fsz', 'fszh5'):
     path = os.path.join(folder, 'doc.' + ext)
     with open(path, 'wb') as f:
         f.write(b'the earlier save')
 resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024, 64 * 1024))
-for ext in ('fsz', 'vsz', 'fszh5', 'vszh5'):
+for ext in ('fsz', 'fszh5'):
     path = os.path.join(folder, 'doc.' + ext)
     try:
         d.Save(path)
@@ -1034,13 +1042,13 @@ print('file' if os.path.exists(path) else 'nofile')
     @unittest.skipUnless(sys.platform.startswith("linux"), "resource limits as on Linux")
     def test_disk_full(self):
         out = self.run_child(self.DISK)
-        for ext in ("fsz", "vsz", "fszh5", "vszh5"):
+        for ext in ("fsz", "fszh5"):
             self.assertIn("refused " + ext, out)
             self.assertIn("kept " + ext, out)
         for ext in ("svg", "pdf", "png"):
             self.assertIn("refused " + ext, out)
         # nothing partial or temporary left: only the earlier saves
-        self.assertIn("files ['doc.fsz', 'doc.fszh5', 'doc.vsz', 'doc.vszh5']", out)
+        self.assertIn("files ['doc.fsz', 'doc.fszh5']", out)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "resource limits as on Linux")
     def test_memory_refused(self):

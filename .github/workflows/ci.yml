@@ -130,30 +130,6 @@ jobs:
             build/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
 
-      # Review 9eb892f #15: Veusz reads the .vsz files Feusz saves (what only
-      # Feusz has is kept in comments Veusz skips). PyPI has only Veusz's
-      # source, which needs sip, PyQt6 and a matching Qt to build;
-      # conda-forge has it built. A failed install fails the job: a check
-      # that did not run must not pass.
-      - name: Install Veusz (Linux)
-        if: runner.os == 'Linux'
-        uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462 # v2.0.7
-        with:
-          environment-name: veusz
-          create-args: >-
-            veusz=4.2.1
-            -c conda-forge
-          init-shell: none
-          cache-environment: true
-      - name: Veusz loads Feusz' .vsz files (Linux)
-        if: runner.os == 'Linux'
-        env:
-          QT_QPA_PLATFORM: offscreen
-          PYTHONPATH: build/python
-        run: >
-          python tools/ci/veusz_load_check.py
-          --veusz "${MAMBA_EXE:-micromamba} run -n veusz veusz"
-
       # Diagnostics: when a test fails, every unit Feusz and Veusz drew for
       # the 3D examples, and the comparison of all examples, to compare with
       # a local run (the comparison differs on CI Linux/macOS, not locally)

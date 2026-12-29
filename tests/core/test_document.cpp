@@ -805,10 +805,7 @@ private slots:
                     .join(u'\n')
                     .contains(QStringLiteral("set by another binding")));
 
-        // saved: for Veusz, the values only (the binding as comments)
-        const QString veusz = documentSaveText(doc, {}, LinkedData::Linked, Dialect::Veusz);
-        QVERIFY(veusz.contains(QStringLiteral("#feusz: Add('binding'")));
-        QVERIFY(veusz.contains(QStringLiteral("Set('PlotLine/color', 'cyan')")));
+        // saved
         Document back;
         QVERIFY(loadCommandScript(back, documentSaveText(doc)).ok);
         QCOMPARE(binding::bindings(back).size(), size_t(3));

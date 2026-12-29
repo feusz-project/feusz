@@ -497,7 +497,7 @@ private slots:
         const auto loaded = loadDocumentFile(
             original, QStringLiteral(FEUSZ_SELFTEST_DIR "/hdf5_doc.vszh5"));
         QVERIFY2(loaded.ok, qPrintable(loaded.error));
-        for (const auto& ext : {QStringLiteral(".fszh5"), QStringLiteral(".vszh5")}) {
+        for (const auto& ext : {QStringLiteral(".fszh5")}) {
             const QString path = tmp.filePath(QStringLiteral("図") + ext);
             saveDocumentFile(original, path);
             QVERIFY(isHdf5File(path));
@@ -557,7 +557,7 @@ private slots:
             "TagDatasets('group/subgroup', ['other'])\n"
             "TagDatasets('α', ['a/`b', 'e'])\n"));
         QVERIFY2(result.ok, qPrintable(result.error));
-        for (const auto& ext : {QStringLiteral(".FSZH5"), QStringLiteral(".vszh5")}) {
+        for (const auto& ext : {QStringLiteral(".FSZH5")}) {
             const QString path = tmp.filePath(QStringLiteral("arrays") + ext);
             saveDocumentFile(original, path);
             const auto h5 = readVszh5Document(path);
@@ -751,11 +751,11 @@ private slots:
         QVERIFY(!doc.isModified());
         QVERIFY(!doc.canUndo());
 
-        for (const auto& ext : {QStringLiteral(".fszh5"), QStringLiteral(".vszh5")}) {
+        for (const auto& ext : {QStringLiteral(".fszh5")}) {
             const QString path = tmp.filePath(QStringLiteral("nd") + ext);
             saveDocumentFile(doc, path);
             const auto h5 = readVszh5Document(path);
-            QCOMPARE(h5.datasets.contains(QStringLiteral("n")), ext == QLatin1String(".fszh5"));
+            QVERIFY(h5.datasets.contains(QStringLiteral("n")));
             Document back;
             const auto loaded = loadDocumentFile(back, path);
             QVERIFY2(loaded.ok, qPrintable(loaded.error));

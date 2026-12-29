@@ -340,7 +340,7 @@ private slots:
         QVERIFY(tmp.isValid());
         MainWindow w;
         QVERIFY(w.openFile(QStringLiteral(FEUSZ_SELFTEST_DIR "/hdf5_doc.vszh5"), false));
-        for (const auto& ext : {QStringLiteral(".vszh5"), QStringLiteral(".fszh5")}) {
+        for (const auto& ext : {QStringLiteral(".fszh5")}) {
             const QString path = tmp.filePath(QStringLiteral("plot") + ext);
             QVERIFY(w.saveFile(path));
             QVERIFY(feusz::isHdf5File(path));
@@ -364,7 +364,8 @@ private slots:
         MainWindow w;
         auto* saveAs = w.findChild<QAction*>(QStringLiteral("FileSaveAs"));
         QVERIFY(saveAs);
-        for (const QString& ext : {QStringLiteral(".fsz"), QStringLiteral(".unsupported")}) {
+        for (const QString& ext : {QStringLiteral(".fsz"), QStringLiteral(".unsupported"),
+                                   QStringLiteral(".vsz"), QStringLiteral(".vszh5")}) {
             const QString base = tmp.filePath(QStringLiteral("figure"));
             QFile file(base + ext);
             const bool existing = ext == QLatin1String(".fsz");
@@ -829,7 +830,7 @@ private slots:
     // reloading; saving it here is not such a change
     void changedOnDisk() {
         QTemporaryDir tmp;
-        const QString path = tmp.filePath(QStringLiteral("doc.vsz"));
+        const QString path = tmp.filePath(QStringLiteral("doc.fsz"));
         const auto write = [&](const QByteArray& text) {
             QFile f(path);
             QVERIFY(f.open(QIODevice::WriteOnly));
@@ -849,7 +850,7 @@ private slots:
         QTest::qWait(1100); // (a new modification time)
         write("Add('page', name='second')\n");
         QTRY_VERIFY_WITH_TIMEOUT(!notice->isHidden(), 5000);
-        QVERIFY(notice->text().contains(QLatin1String("doc.vsz")));
+        QVERIFY(notice->text().contains(QLatin1String("doc.fsz")));
         notice->click();
         QVERIFY(notice->isHidden());
         QCOMPARE(w.document()->root()->children().front()->name(), QStringLiteral("second"));
@@ -5424,8 +5425,8 @@ private slots:
         auto& prefs = feusz::Preferences::instance();
         prefs.reset(QStringLiteral("main_recentfiles"));
         QTemporaryDir tmp;
-        const QString a = QDir::cleanPath(tmp.filePath(QStringLiteral("a.vsz")));
-        const QString b = QDir::cleanPath(tmp.filePath(QStringLiteral("b.vsz")));
+        const QString a = QDir::cleanPath(tmp.filePath(QStringLiteral("a.fsz")));
+        const QString b = QDir::cleanPath(tmp.filePath(QStringLiteral("b.fsz")));
         MainWindow w;
         QVERIFY(w.saveFile(a));
         QVERIFY(w.saveFile(b));
@@ -5434,7 +5435,7 @@ private slots:
         auto* menu = w.findChild<QMenu*>(QStringLiteral("FileRecent"));
         emit menu->aboutToShow();
         QCOMPARE(menu->actions().size(), 2);
-        QCOMPARE(menu->actions()[1]->text(), QStringLiteral("a.vsz"));
+        QCOMPARE(menu->actions()[1]->text(), QStringLiteral("a.fsz"));
         menu->actions()[1]->trigger();
         QCOMPARE(w.fileName(), a);
         QCOMPARE(prefs.recentFiles(), (QStringList{a, b}));
@@ -6045,7 +6046,7 @@ private slots:
         auto& prefs = feusz::Preferences::instance();
         QTemporaryDir first, second;
         prefs.setValue(QStringLiteral("dirname"), first.path());
-        const QString file = QDir(second.path()).filePath(QStringLiteral("d.vsz"));
+        const QString file = QDir(second.path()).filePath(QStringLiteral("d.fsz"));
         {
             MainWindow w;
             QCOMPARE(w.dialogDirectory(), first.path());
@@ -9857,9 +9858,9 @@ private slots:
         QString out = run(QStringLiteral("Export(%1 + 'a.pdf', page=[0, 1])\n"
                                          "Export(filename=%1 + 'b.png', dpi=50)\n"
                                          "Export(%1 + 'c%PAGE%.svg', page=[0, 1])\n"
-                                         "Save(%1 + 'd.fsz')\nSave(%1 + 'e.vsz')\n")
+                                         "Save(%1 + 'd.fsz')\nSave(%1 + 'e.fsz', mode='fsz')\n")
                               .arg(here));
-        for (const char* f : {"a.pdf", "b.png", "c1.svg", "c2.svg", "d.fsz", "e.vsz"})
+        for (const char* f : {"a.pdf", "b.png", "c1.svg", "c2.svg", "d.fsz", "e.fsz"})
             QVERIFY2(written(f), qPrintable(QLatin1String(f) + QLatin1Char('\n') + out));
         // (the document in the picture)
         out = run(QStringLiteral("Export(%1 + 'g.png', document=True)\n").arg(here));
@@ -12798,7 +12799,7 @@ private slots:
         QVERIFY(w.document()->resolveWidget(nullptr, QStringLiteral("/page1/scene3d1/graph3d1")));
 
         QTemporaryDir tmp;
-        const QString file = tmp.filePath(QStringLiteral("a.vsz"));
+        const QString file = tmp.filePath(QStringLiteral("a.fsz"));
         QVERIFY(w.saveFile(file));
         // (Veusz: only with changes to lose)
         QVERIFY(!w.findChild<QAction*>(QStringLiteral("FileReload"))->isEnabled());
@@ -14588,7 +14589,7 @@ private slots:
         const QString status = tab->findChild<QLabel*>(QStringLiteral("ImportStatus"))->text();
         QVERIFY2(status.startsWith(QLatin1String("Import complete (")), qPrintable(status));
         QTemporaryDir tmp;
-        const QString saved = tmp.filePath(QStringLiteral("f.vsz"));
+        const QString saved = tmp.filePath(QStringLiteral("f.fsz"));
         QVERIFY(w.saveFile(saved));
         QFile f(saved);
         QVERIFY(f.open(QIODevice::ReadOnly));

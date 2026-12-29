@@ -1288,9 +1288,6 @@ private slots:
             QCOMPARE(load(copy, documentSaveText(doc)), QString());
             QCOMPARE(copy.resolveSetting(nullptr, style)->value().toString(), QStringLiteral("dashed"));
             QCOMPARE(copy.resolveSetting(nullptr, hide)->value(), QVariant(true));
-            const QString old = documentSaveText(doc, {}, LinkedData::Linked, Dialect::Veusz);
-            QVERIFY2(old.contains(QStringLiteral("[0.0, 5.0, 12.5])")), qPrintable(old));
-            QVERIFY(old.contains(QStringLiteral("hide', True)")));
         }
         QCOMPARE(becomes(style, "style"), QStringLiteral("dotted"));
         QCOMPARE(becomes(ticks, "y"), QStringLiteral("1, 2, 6"));
@@ -1331,19 +1328,6 @@ private slots:
         QCOMPARE(again.resolveSetting(nullptr, axis + QStringLiteral("max"))->value().toDouble(), 21.);
         QCOMPARE(documentSaveText(again).section(QLatin1Char('\n'), 3),
                  saved.section(QLatin1Char('\n'), 3));
-        // Veusz reads the value it has now, Feusz the expression
-        const QString veusz = documentSaveText(doc, {}, LinkedData::Linked, Dialect::Veusz);
-        QVERIFY(veusz.contains(QStringLiteral("\nSet('max', 21.0)\n")));
-        QVERIFY(veusz.contains(QStringLiteral("\nSet('color', 'red')\n")) ||
-                veusz.contains(QStringLiteral("\nSet('PlotLine/color', 'red')\n")));
-        QVERIFY(!veusz.contains(QStringLiteral("\nSetToExpression")));
-        QVERIFY(feuszOnlyFeatures(doc).contains(axis + QStringLiteral("max")));
-        Document fromVeusz;
-        fromVeusz.setTrusted(true);
-        QCOMPARE(load(fromVeusz, veusz), QString());
-        QCOMPARE(fromVeusz.resolveSetting(nullptr, axis + QStringLiteral("max"))
-                     ->state().expression.value_or(QString()),
-                 QStringLiteral("limit*1.5 + max(y)"));
 
         // renaming a variable or a dataset changes the expressions; where
         // each is used is known
@@ -1575,27 +1559,16 @@ private slots:
             QCOMPARE(c.GetVariable(QStringLiteral("t")).toString(),
                      QStringLiteral("a = 3.0 \u00b1 0.5"));
         };
-        // (Feusz' file, and Veusz' with the values for it)
         const QString saved = documentSaveText(doc);
         QVERIFY2(saved.contains(QLatin1String("SetVariable('fit/a', '3', error='0.5')")),
                  qPrintable(saved));
-        for (const Dialect dialect : {Dialect::Feusz, Dialect::Veusz}) {
-            const QString text = documentSaveText(doc, {}, LinkedData::Linked, dialect);
+        {
             Document again;
-            const LoadResult r = loadCommandScript(again, text, {}, true);
+            const LoadResult r = loadCommandScript(again, saved, {}, true);
             QVERIFY2(r.ok && r.warnings.isEmpty(), qPrintable(r.warnings.join(u'\n')));
             QCOMPARE(documentSaveText(again).section(u'\n', 3), saved.section(u'\n', 3));
             check(again, QStringLiteral("b"), 6);
         }
-        QString veusz = documentSaveText(doc, {}, LinkedData::Linked, Dialect::Veusz);
-        veusz.remove(QRegularExpression(QStringLiteral("(?m)^#feusz.*\n")));
-        QVERIFY(!veusz.contains(QLatin1String("SetVariable")) &&
-                !veusz.contains(QLatin1String("fit.a")));
-        QVERIFY2(veusz.contains(QLatin1String("AddCustom('constant', 'fit_a', '3.0')")),
-                 qPrintable(veusz));
-        QVERIFY(veusz.contains(QLatin1String("Set('function', 'fit_a*x')")));
-        QVERIFY(veusz.contains(QStringLiteral("Set('label', '3.0 \u00b1 0.5 and 6.0 \u00b1 1.0')")));
-        QVERIFY(feuszOnlyFeatures(doc).contains(QStringLiteral("variable fit/a")));
 
         // renamed with what refers to it, in one step
         ci.RenamePart(QStringLiteral("fit/a"), QStringLiteral("slope"));
@@ -1790,8 +1763,8 @@ private slots:
                         {{name("ds_in"), name("time")}, {name("factor"), 3.}}, name("manual"));
         ci.RunOperation(name("p"));
         ci.SetData(name("time"), QVariantList{1, 2, 3, 4});
-        for (const Dialect dialect : {Dialect::Feusz, Dialect::Veusz}) {
-            const QString saved = documentSaveText(doc, {}, LinkedData::Linked, dialect);
+        {
+            const QString saved = documentSaveText(doc);
             Document again;
             const LoadResult r = loadCommandScript(again, saved, {}, true);
             QVERIFY2(r.warnings.isEmpty(), qPrintable(r.warnings.join(u'\n') + saved));
@@ -1802,18 +1775,6 @@ private slots:
             QCOMPARE(valuesOf(again, name("big/x")), (Column{3, 4}));
             QCOMPARE(number(again, "twice"), 10.);
             QCOMPARE(documentSaveText(again).section(u'\n', 3), documentSaveText(doc).section(u'\n', 3));
-            if (dialect == Dialect::Veusz) {
-                // (Veusz reads the values)
-                Document veusz;
-                QString plain;
-                for (const QString& l : saved.split(u'\n'))
-                    if (!l.startsWith(QLatin1String("#feusz:")))
-                        plain += l + u'\n';
-                loadCommandScript(veusz, plain, {}, true);
-                QCOMPARE(valuesOf(veusz, name("big/x")), (Column{3, 4}));
-                QVERIFY(plain.contains(QLatin1String("AddCustom('constant', 's_mean', '5.0')")));
-                QVERIFY(feuszOnlyFeatures(doc).contains(name("operation s")));
-            }
         }
         // removed with what it makes
         ci.RemovePart(name("big"));
@@ -2247,9 +2208,9 @@ private slots:
         QVERIFY(other.dataset(QStringLiteral("k")) && other.customs(C::Definition).empty());
         QCOMPARE(other.function(QStringLiteral("f"))->exprs.first(), QStringLiteral("k3*erf(x)"));
 
-        // written and read again, for either program
-        for (const Dialect dialect : {Dialect::Feusz, Dialect::Veusz}) {
-            const DefinitionFile again = readDefinitions(definitionsFileText(doc, dialect));
+        // written and read again
+        {
+            const DefinitionFile again = readDefinitions(definitionsFileText(doc));
             QVERIFY2(again.warnings.isEmpty(), qPrintable(again.warnings.join(QLatin1Char('\n'))));
             QCOMPARE(again.contents->parts().size(), doc.parts().size());
             for (const C kind : {C::Definition, C::Import, C::Color, C::Colormap})
@@ -2403,34 +2364,6 @@ private slots:
         QVERIFY(back.parts() == doc.parts());
         back.setTrusted(true);
         QCOMPARE(y(back), (Column{5, 9}));
-        QVERIFY(feuszOnlyFeatures(doc).contains(QStringLiteral("function helix")));
-
-        // for Veusz: the functions written out
-        const QString veusz = documentSaveText(doc, {}, LinkedData::Linked, Dialect::Veusz);
-        Document plain;
-        plain.setTrusted(true);
-        QVERIFY(loadCommandScript(plain,
-                                  QString(veusz).remove(
-                                      QRegularExpression(QStringLiteral("(?m)^#feusz.*\n"))),
-                                  {}, true)
-                    .ok);
-        QVERIFY(plain.parts().empty());
-        const QString fn = plain.resolveSetting(nullptr, QStringLiteral("/page1/graph1/function1/"
-                                                                        "function"))
-                               ->value().toString();
-        QCOMPARE(expressionEvaluator()->evaluateFunction(plain, fn, QStringLiteral("x"), {1, 2}, log),
-                 (Column{14, 26}));
-        QCOMPARE(expressionEvaluator()->evaluateFunction(plain, QStringLiteral("fit_line(x)"),
-                                                         QStringLiteral("x"), {1, 2}, log),
-                 (Column{5, 9}));
-        QCOMPARE(plain.resolveSetting(nullptr, QStringLiteral("/page1/graph1/label1/label"))
-                     ->value().toString(),
-                 QStringLiteral("y = 3"));
-        Document restored;
-        restored.setTrusted(true);
-        QVERIFY(loadCommandScript(restored, veusz, {}, true).ok);
-        QVERIFY(restored.parts() == doc.parts());
-        QVERIFY(restored.customs(CustomKind::Definition).empty());
     }
 
     void functionsUntrusted() {

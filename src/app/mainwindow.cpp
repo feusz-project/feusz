@@ -1903,17 +1903,7 @@ bool MainWindow::saveFile(const QString& filename) {
     Preferences::instance().addRecentFile(m_filename);
     updateTitle();
     watchFile(true); // (the file as written here)
-    // (a Veusz format keeps what only Feusz has as comments, which Veusz
-    // skips: say so)
-    const QStringList only =
-        dialectOfFile(filename) == Dialect::Veusz ? feuszOnlyFeatures(*document()) : QStringList();
-    if (only.isEmpty())
-        statusBar()->showMessage(tr("Saved %1").arg(QFileInfo(filename).fileName()), 4000);
-    else
-        statusBar()->showMessage(
-            tr("Saved %1. Veusz will ignore what only Feusz has: %2")
-                .arg(QFileInfo(filename).fileName(), only.join(QStringLiteral(", "))),
-            15000);
+    statusBar()->showMessage(tr("Saved %1").arg(QFileInfo(filename).fileName()), 4000);
     return true;
 }
 
@@ -1956,11 +1946,11 @@ bool MainWindow::saveAs() {
     QString suggested = suggestedSaveName(m_filename);
     if (m_filename.isEmpty())
         suggested = QDir(m_dirname).filePath(suggested);
-    QStringList filters{tr("Feusz document (*.fsz)"), tr("Veusz document (*.vsz)")};
-    QStringList extensions{QStringLiteral("fsz"), QStringLiteral("vsz")};
+    QStringList filters{tr("Feusz document (*.fsz)")};
+    QStringList extensions{QStringLiteral("fsz")};
     if (hdf5Supported()) {
-        filters << tr("Feusz HDF5 document (*.fszh5)") << tr("Veusz HDF5 document (*.vszh5)");
-        extensions << QStringLiteral("fszh5") << QStringLiteral("vszh5");
+        filters << tr("Feusz HDF5 document (*.fszh5)");
+        extensions << QStringLiteral("fszh5");
     }
     const QString initial = QFileInfo(suggested).suffix().toLower();
     QString selected = filters.value(extensions.indexOf(initial), filters.first());

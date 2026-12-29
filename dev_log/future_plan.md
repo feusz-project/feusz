@@ -4,9 +4,13 @@ Updated 2026-12-30. Work still to do, roughly in order of priority. What is
 done is in `development_log.md`, background in `knowledge.md`, the plan in
 `project_plan.md`.
 
-## 0. Version 0.2.1
+## 0. Version 0.3.0
 
-What the owner asked for on 2026-12-29. The designs are proposals until agreed.
+The next release (owner, 2026-12-30). There is no 0.2.1: its fixes, small ones too, go into
+0.3.0. Documents of 0.2.0 do not open in it (D37), which the release notes have to say first.
+
+- **The tree of data, the new files and modes, rules and units:** done (`data_structure.md`).
+  Left is the owner's trial.
 
 - **About Feusz:** done.
 - **Right-click in the Data mode, and import of Excel files:** done.
@@ -15,10 +19,8 @@ What the owner asked for on 2026-12-29. The designs are proposals until agreed.
   needs), then Linux. For apt, a PPA or a repository of our own is possible; Debian's
   own takes a sponsor and long. Flathub reaches more distributions with one package.
 - **The application's icon:** done.
-- **Drop saving as `.vsz` and `.vszh5`:** done (`project_plan.md` D38). To be decided:
-  style sheets (`.vst`), still written for Veusz. With them would go `Dialect::Veusz`
-  in `vszwriter.cpp` and the reading of `#feusz:` comments.
-- Faults found in 0.2.0, and the disk image for arm64 if GitHub has a machine.
+- **Drop saving for Veusz:** done, with style sheets (`project_plan.md` D38).
+- Faults found in 0.2.0 or in the trial, and the disk image for arm64 if GitHub has a machine.
 - Proposed, not decided: one font for the whole document, in the default styles
   (single settings back to default, one undo step); Alt+click and dragging on the eyes.
 
@@ -77,8 +79,7 @@ without merging, or were merged after Veusz 4.2.1 (their links have
 `/pull/`). Every open one is listed below.
 
 - **The structure of data** (#137/#139/PR #161/PR #164, #543, and parts of #138 and #397) is
-  built (`data_structure.md`, stages 1 to 6, 2026-12-30). Left: the owner's trial of the new modes;
-  the default of the units' style; `.vst` files (proposed: a `.fsz` with only `figure`).
+  built (`data_structure.md`, stages 1 to 6, 2026-12-30).
 - **Bugs left, seen in Feusz too:** #295 (diagonals in the faces of
   translucent 3D cubes), #497 (shared axes always on top).
 - **macOS:** #837 (stay open after the last window), and the unverified #548, #665, #666, #801, #833. Check

@@ -1517,89 +1517,7 @@ bool tagsModelledDatasets(const Document& doc, const ScriptStatement& st) {
 
 namespace {
 
-// The lines (from 0) of a Python source at whose start a statement can
-// begin: not those in a string or brackets, or after a backslash. (It may
-// be a program with syntax the Tokenizer does not know.)
-std::vector<bool> statementLines(const QString& s) {
-    std::vector<bool> out{true};
-    int depth = 0;
-    QChar quote; // of the string being read, or null
-    bool triple = false;
-    const auto three = [&s](qsizetype i, QChar q) {
-        return i + 2 < s.size() && s[i + 1] == q && s[i + 2] == q;
-    };
-    for (qsizetype i = 0; i < s.size(); ++i) {
-        const QChar c = s[i];
-        if (c == QLatin1Char('\n')) {
-            if (!triple)
-                quote = QChar(); // (unterminated: a syntax error)
-            out.push_back(quote.isNull() && depth == 0);
-        } else if (c == QLatin1Char('\\')) {
-            // the escaped character, or the line break, is skipped
-            if (i + 2 < s.size() && s[i + 1] == QLatin1Char('\r') && s[i + 2] == QLatin1Char('\n'))
-                ++i;
-            if (++i < s.size() && s[i] == QLatin1Char('\n'))
-                out.push_back(false);
-        } else if (!quote.isNull()) {
-            if (c == quote && (!triple || three(i, c))) {
-                i += triple ? 2 : 0;
-                quote = QChar();
-                triple = false;
-            }
-        } else if (c == QLatin1Char('#')) {
-            while (i + 1 < s.size() && s[i + 1] != QLatin1Char('\n'))
-                ++i;
-        } else if (c == QLatin1Char('\'') || c == QLatin1Char('"')) {
-            quote = c;
-            triple = three(i, c);
-            i += triple ? 2 : 0;
-        } else if (QStringLiteral("([{").contains(c)) {
-            ++depth;
-        } else if (QStringLiteral(")]}").contains(c)) {
-            depth = std::max(0, depth - 1);
-        }
-    }
-    return out;
-}
-
-// Is it one document command with literal arguments?
-bool isDocumentCommand(const QString& line) {
-    try {
-        const std::vector<ScriptStatement> st = parseCommandScript(line);
-        return st.size() == 1 && st[0].isLiteralCall &&
-               classify(st[0].function) == CommandClass::Apply;
-    } catch (const ScriptSyntaxError&) {
-        return false;
-    }
-}
-
 } // namespace
-
-QString restoreFeuszStatements(const QString& text) {
-    const QLatin1StringView prefix(kFeuszCommentPrefix);
-    if (!text.contains(prefix))
-        return text;
-    const std::vector<bool> starts = statementLines(text);
-    QStringList lines = text.split(QLatin1Char('\n'));
-    // (from the end, to know whether the next statement is indented: a
-    // line in a block of a program would end the block)
-    bool inBlock = false;
-    for (qsizetype i = lines.size() - 1; i >= 0; --i) {
-        QString& line = lines[i];
-        if (!starts[size_t(i)])
-            continue;
-        if (line.startsWith(prefix)) {
-            const QString command = line.mid(prefix.size());
-            if (!inBlock && isDocumentCommand(command))
-                line = command;
-            continue;
-        }
-        const QString code = line.trimmed();
-        if (!code.isEmpty() && !code.startsWith(QLatin1Char('#')))
-            inBlock = line[0].isSpace();
-    }
-    return lines.join(QLatin1Char('\n'));
-}
 
 std::vector<ScriptStatement> parseCommandScript(const QString& text) {
     const std::vector<Token> toks = Tokenizer(text).run();
@@ -1918,7 +1836,7 @@ void runCommandsOnDocument(Document& doc, const QString& text, const QString& de
         ScriptRunner runner(doc, ScriptRunner::Live{});
         runner.setNamesInFolders();
         runner.allowOnly(allowed);
-        for (const ScriptStatement& st : parseCommandScript(restoreFeuszStatements(text))) {
+        for (const ScriptStatement& st : parseCommandScript(text)) {
             if (!st.isLiteralCall)
                 throw Error(QStringLiteral("Line %1: %2").arg(st.line).arg(st.problem));
             runner.run(st);
@@ -1947,6 +1865,20 @@ QString runCommandFile(Document& doc, const QString& filename, const QString& de
     return invalid.isEmpty() ? QString()
                              : invalid + QStringLiteral(": the characters that could not be read "
                                                         "were left out");
+}
+
+QString loadStyleFile(Document& doc, const QString& filename, const QString& descr) {
+    if (QFileInfo(filename).suffix().toLower() == QLatin1String("vst"))
+        return runCommandFile(doc, filename, descr);
+    QString invalid;
+    const QString text = documentCommands(filename, &invalid);
+    if (!isDocumentText(text))
+        throw Error(QStringLiteral("It has no styles that Feusz can read: a .fsz or .fszh5 document "
+                                   "or a .vst file is needed"));
+    QStringList warnings = loadDocumentStyles(doc, text, descr);
+    if (!invalid.isEmpty())
+        warnings.prepend(invalid);
+    return warnings.join(QLatin1Char('\n'));
 }
 
 const QHash<QString, int>& ScriptRunner::invalidConversions() const {
@@ -2181,7 +2113,7 @@ LoadResult loadCommandScript(Document& doc, const QString& text, const QString& 
     LoadResult r;
     std::vector<ScriptStatement> stmts;
     try {
-        stmts = parseCommandScript(restoreFeuszStatements(text));
+        stmts = parseCommandScript(text);
     } catch (const ScriptSyntaxError& e) {
         r.error = QStringLiteral("Syntax error: %1").arg(e.message());
         r.errorLine = e.line();
@@ -2274,7 +2206,6 @@ LoadResult loadVszh5File(Document& doc, const QString& filename, const LoadOptio
     const QString path = QFileInfo(filename).absoluteFilePath();
     const QString dir = QFileInfo(filename).absolutePath();
     LoadedFileName name(doc, path);
-    h5.script = restoreFeuszStatements(h5.script);
     r = loadCommandScript(doc, h5.script, dir, options.trusted);
     if (!r.ok && r.needsTrustedPython && options.runPython)
         r = options.runPython(doc, h5.script, path, dir);
@@ -2367,7 +2298,6 @@ LoadResult loadDocumentFile(Document& doc, const QString& filename,
         r.error = e.message();
         return r;
     }
-    text = restoreFeuszStatements(text);
     const QString dir = QFileInfo(filename).absolutePath();
     LoadedFileName name(doc, QFileInfo(filename).absoluteFilePath());
     LoadResult r = loadCommandScript(doc, text, dir, options.trusted);

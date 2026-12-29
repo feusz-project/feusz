@@ -40,4 +40,7 @@ QString documentSaveText(const Document& doc, const QString& saveDir = {},
                          LinkedData linked = LinkedData::Linked,
                          std::vector<StoredArray>* arrays = nullptr);
 
+// Only the default styles of `doc`: a document that has nothing else
+QString documentStyleText(const Document& doc);
+
 } // namespace feusz

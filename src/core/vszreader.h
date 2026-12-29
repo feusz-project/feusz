@@ -57,14 +57,6 @@ struct ScriptStatement {
     QString problem;        // why the statement is not a literal call
 };
 
-// (Feusz) Lines a style sheet (.vst), or a .vsz of Feusz 0.2.0, has as
-// comments because Veusz cannot read them, starting "#feusz: ", restored
-// as statements; line numbers are kept. Veusz skips them as comments.
-// Restored is only what a save writes: a line between statements holding
-// one document command with literal arguments. The others stay comments.
-inline constexpr char kFeuszCommentPrefix[] = "#feusz: ";
-QString restoreFeuszStatements(const QString& text);
-
 // Parse a script into statements. Throws ScriptSyntaxError for text that
 // cannot be tokenised (unterminated strings, unbalanced brackets).
 std::vector<ScriptStatement> parseCommandScript(const QString& text);
@@ -183,9 +175,15 @@ void registerExportCommand(ExportCommand fn);
 // (with `allowed`, other commands are refused.)
 void runCommandsOnDocument(Document& doc, const QString& text, const QString& descr,
                            const QStringList& allowed = {});
-// ... of a file (a stylesheet or custom definitions). Returns a warning
+// ... of a file (a stylesheet of Veusz, or custom definitions). Returns a warning
 // about text that is not UTF-8, or nothing.
 QString runCommandFile(Document& doc, const QString& filename, const QString& descr);
+
+// The default styles in a file put into `doc`, as one undo step `descr`: those of
+// any document of Feusz (saveStyleFile()) in place of all there are, or a
+// stylesheet of Veusz (.vst). Returns warnings, or nothing. Throws feusz::Error
+// (the document is then unchanged).
+QString loadStyleFile(Document& doc, const QString& filename, const QString& descr);
 
 // Leave `doc` without widgets, data and definitions, its settings as those of a
 // new document

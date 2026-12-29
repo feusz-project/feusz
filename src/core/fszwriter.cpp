@@ -162,6 +162,24 @@ public:
         return out;
     }
 
+    static QString styleText(const Document& doc) {
+        Text settings(1);
+        for (const auto& node : doc.root()->settings().children())
+            if (node->isGroup() && node->name() == QLatin1String("StyleSheet"))
+                if (const QString in = settingsText(
+                        *static_cast<const SettingsGroup*>(node.get()), settings.inner());
+                    !in.isEmpty())
+                    settings.add(quoted(node->name()) + QStringLiteral(": ") + in);
+        Text figure(0);
+        figure.add(quoted(doc.root()->typeName()));
+        if (!settings.isEmpty())
+            figure.add(settings.fit(QStringLiteral("{"), QStringLiteral("}")));
+        return QStringLiteral("# Default styles for Feusz. This is the syntax of Python, but it is "
+                              "read, not run.\n\ndocument = {'format': %1}\n\nfigure = %2\n")
+            .arg(fsz::kFormat)
+            .arg(figure.fit(QStringLiteral("Widget("), QStringLiteral(")")));
+    }
+
 private:
     // --- the data as a tree
     struct Node {
@@ -851,5 +869,7 @@ QString documentSaveText(const Document& doc, const QString& saveDir, LinkedData
                          std::vector<StoredArray>* arrays) {
     return Writer(doc, saveDir, linked, arrays).text();
 }
+
+QString documentStyleText(const Document& doc) { return Writer::styleText(doc); }
 
 } // namespace feusz

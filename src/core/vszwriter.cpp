@@ -27,103 +27,13 @@ namespace feusz {
 namespace {
 
 // Veusz Setting.saveText() (veusz/setting/setting.py).
-QString settingSaveTextImpl(const Setting& s, const QString& rootname, bool saveAll);
-
-// Lines that only Feusz may read, as comments for Veusz
-QString commentedForVeusz(const QString& text) {
-    const QLatin1StringView prefix(kFeuszCommentPrefix);
-    QString out;
-    out.reserve(text.size() + 16);
-    for (const QStringView line : QStringView(text).split(QLatin1Char('\n'))) {
-        if (line.isEmpty())
-            continue;
-        if (!line.startsWith(prefix))
-            out += prefix;
-        out += line;
-        out += QLatin1Char('\n');
-    }
-    return out;
-}
-
-// A value with its colours "auto:<palette>" as "auto" (in lists too)
-QVariant withoutElementPalettes(const QVariant& v, bool& changed) {
-    if (v.typeId() == QMetaType::QString) {
-        if (v.toString().startsWith(QLatin1String("auto:"), Qt::CaseInsensitive)) {
-            changed = true;
-            return QStringLiteral("auto");
-        }
-        return v;
-    }
-    QVariantList items;
-    if (!pySequence(v, &items))
-        return v;
-    bool any = false;
-    for (QVariant& i : items)
-        i = withoutElementPalettes(i, any);
-    if (!any)
-        return v;
-    changed = true;
-    if (v.canConvert<PyTuple>() && v.userType() == qMetaTypeId<PyTuple>())
-        return QVariant::fromValue(PyTuple{items});
-    return items;
-}
-
-// What Veusz reads instead of the value of `s`, if that has something only
-// Feusz knows; invalid: the default. nullopt: Veusz knows the value.
-std::optional<QVariant> valueForVeusz(const Setting& s) {
-    if (s.state().expression)
-        return s.value(); // (as it is now)
-    if (s.state().reference || !s.state().value)
-        return std::nullopt;
-    const SettingSpec& sp = s.spec();
-    const QVariant& value = *s.state().value;
-    if (sp.feuszChoices.contains(value.toString())) {
-        // the choice nearest to it
-        QString near = value.toString();
-        if (near == QLatin1String("stacked-relative"))
-            near = QStringLiteral("stacked");
-        else if (near.startsWith(QLatin1String("outside-")))
-            near = near.mid(8);
-        const bool known = !sp.feuszChoices.contains(near) && sp.choices.contains(near);
-        return known ? QVariant(near) : QVariant();
-    }
-    // ((Feusz, colour design §1) an element's own palette, "auto:<name>",
-    // alone or in a bar's fills or lines)
-    if (sp.cls == QLatin1String("Color") || sp.cls == QLatin1String("FillSet") ||
-        sp.cls == QLatin1String("LineSet")) {
-        bool changed = false;
-        const QVariant out = withoutElementPalettes(value, changed);
-        if (changed)
-            return out;
-    }
-    return std::nullopt;
-}
-
-QString settingSaveText(const Setting& s, const QString& rootname, bool saveAll,
-                        Dialect dialect) {
-    QString text = settingSaveTextImpl(s, rootname, saveAll);
-    if (dialect == Dialect::Veusz && s.spec().feuszOnly && !text.isEmpty())
-        text = commentedForVeusz(text);
-    // (a value for Veusz, then its own for Feusz)
-    else if (dialect == Dialect::Veusz && !text.isEmpty())
-        if (const std::optional<QVariant> forVeusz = valueForVeusz(s)) {
-            text = commentedForVeusz(text);
-            if (forVeusz->isValid())
-                text.prepend(QStringLiteral("Set('%1', %2)\n")
-                                 .arg(rootname + s.spec().name, pyRepr(*forVeusz)));
-        }
-    return text;
-}
-
-QString settingSaveTextImpl(const Setting& s, const QString& rootname, bool saveAll) {
+QString settingSaveText(const Setting& s, const QString& rootname) {
     const SettingSpec& sp = s.spec();
     // SettingBackwardCompat.saveText() returns '' and readonly settings
     // are never written.
     if (sp.isBackwardCompat() || sp.readonly)
         return {};
-    // (Feusz' own settings at their defaults never: Veusz could not read
-    // them)
-    if ((!saveAll || sp.feuszOnly) && s.isDefault())
+    if (s.isDefault())
         return {};
 
     const QString path = rootname + sp.name;
@@ -134,53 +44,29 @@ QString settingSaveTextImpl(const Setting& s, const QString& rootname, bool save
         return QStringLiteral("SetToExpression('%1', %2)\n").arg(path, pyReprString(*st.expression));
     if (st.value)
         return QStringLiteral("Set('%1', %2)\n").arg(path, pyRepr(*st.value));
+    return {};
+}
 
-    // saveAll of a setting in its default state: write the default link
-    const DefaultSpec def = s.effectiveDefault();
-    if (s.stylesheetSetting()) {
-        if (def.ref.startsWith(QLatin1String(".."))) {
-            QVariantList paths{s.stylesheetPath(), def.ref};
-            return QStringLiteral("SetToReference('%1', %2)\n").arg(path, pyRepr(paths));
-        }
-        return QStringLiteral("SetToReference('%1', %2)\n")
-            .arg(path, pyReprString(s.stylesheetPath()));
-    }
-    if (!def.ref.isEmpty())
-        return QStringLiteral("SetToReference('%1', %2)\n").arg(path, pyReprString(def.ref));
-    // (Veusz holds the default normalised: a Float default of 10 is 10.0)
-    QVariant value = def.value;
-    if (sp.cls == QLatin1String("Float") || sp.cls == QLatin1String("FloatSlider")) {
-        try {
-            value = s.normalize(value);
-        } catch (const Error&) {
-        }
-    }
-    return QStringLiteral("Set('%1', %2)\n").arg(path, pyRepr(value));
+// Veusz Settings.saveText(): commands restoring non-default settings of
+// `group`, with setting paths prefixed by `rootname`.
+QString settingsSaveText(const SettingsGroup& group, const QString& rootname = {}) {
+    QString text;
+    for (const auto& node : group.children())
+        text += node->isGroup()
+                    ? settingsSaveText(*static_cast<const SettingsGroup*>(node.get()),
+                                       rootname + node->name() + QLatin1Char('/'))
+                    : settingSaveText(*static_cast<const Setting*>(node.get()), rootname);
+    return text;
 }
 
 } // namespace
 
-QString settingsSaveText(const SettingsGroup& group, const QString& rootname, bool saveAll,
-                         Dialect dialect) {
-    QString text;
-    for (const auto& node : group.children()) {
-        if (node->isGroup())
-            text += settingsSaveText(*static_cast<const SettingsGroup*>(node.get()),
-                                     rootname + node->name() + QLatin1Char('/'), saveAll,
-                                     dialect);
-        else
-            text += settingSaveText(*static_cast<const Setting*>(node.get()), rootname, saveAll,
-                                    dialect);
-    }
-    return text;
-}
-
-QString widgetSaveText(const Widget& widget, bool saveAll) {
-    QString text = settingsSaveText(widget.settings(), {}, saveAll);
+QString widgetSaveText(const Widget& widget) {
+    QString text = settingsSaveText(widget.settings());
     for (const auto& c : widget.children()) {
         const QString name = pyReprString(c->name());
         text += QStringLiteral("Add('%1', name=%2, autoadd=False)\n").arg(c->typeName(), name);
-        const QString ctext = widgetSaveText(*c, saveAll);
+        const QString ctext = widgetSaveText(*c);
         if (!ctext.isEmpty())
             text += QStringLiteral("To(%1)\n%2To('..')\n").arg(name, ctext);
     }
@@ -340,7 +226,7 @@ QString dataSaveText(const Document& doc, const QString& saveDir, LinkedData lin
 
 bool isVeuszFileName(const QString& filename) {
     const QString ext = QFileInfo(filename).suffix().toLower();
-    return ext == QLatin1String("vsz") || ext == QLatin1String("vszh5");
+    return ext == QLatin1String("vsz") || ext == QLatin1String("vszh5") || ext == QLatin1String("vst");
 }
 
 void saveDocumentFile(const Document& doc, const QString& filename, SaveFormat format) {
@@ -388,23 +274,16 @@ QString customsSaveText(const Document& doc) {
     return text;
 }
 
-QString styleSheetSaveText(const Document& doc, Dialect dialect) {
-    // Veusz exportStyleSheet(): stylesheet.saveText(True, rootname='')
-    for (const auto& node : doc.root()->settings().children())
-        if (node->isGroup() && node->name() == QLatin1String("StyleSheet"))
-            return settingsSaveText(*static_cast<const SettingsGroup*>(node.get()),
-                                    QStringLiteral("StyleSheet/"), true, dialect);
-    return {};
-}
-
-QString styleSheetFileText(const Document& doc) {
-    // Veusz Document.exportStyleSheet()
-    return QStringLiteral("# Feusz exported stylesheet (version %1)\n# Saved at %2\n\n")
-               .arg(QCoreApplication::applicationVersion().isEmpty()
-                        ? QStringLiteral("dev")
-                        : QCoreApplication::applicationVersion(),
-                    QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)) +
-           styleSheetSaveText(doc, Dialect::Veusz);
+void saveStyleFile(const Document& doc, const QString& filename) {
+    if (QFileInfo(filename).suffix().toLower() != QLatin1String("fsz"))
+        throw Error(QStringLiteral("Styles are saved as .fsz files"));
+    if (QFileInfo::exists(filename) && !holdsOnlyStyles(readTextFile(filename)))
+        throw Error(QStringLiteral("There is a document with data or pages of this name, which "
+                                   "would be lost. Choose another name"));
+    QSaveFile file(filename);
+    const QByteArray bytes = documentStyleText(doc).toUtf8();
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+        throw Error(file.errorString());
 }
 
 } // namespace feusz

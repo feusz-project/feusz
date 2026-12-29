@@ -118,8 +118,8 @@ Small differences in fonts and layout are possible.
 - Feusz offers to reload a document that was changed on disk.
 - Opening a document that is already open shows its window.
 - A document that fails to load does not replace the one you have open.
-- Style sheets (`.vst`) can still be exported for Veusz. What only Feusz has is
-  in them as `#feusz:` comments, which Veusz skips and Feusz reads.
+- Default styles are saved as a `.fsz` file (**Edit → Default styles… → Save**). **Load** also
+  takes them from any `.fsz` document, and still reads Veusz' `.vst` files.
 - HDF5 documents (`.fszh5`) have the text of a `.fsz` file in `/manifest` and
   the arrays under `/data`, with `units` and `long_name` for other programs.
 

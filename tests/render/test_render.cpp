@@ -447,7 +447,7 @@ private slots:
         QVERIFY(documentSaveText(doc).contains(QStringLiteral("'sizeMode': 'axes'")));
         ci.Set(QStringLiteral("/p/g/r/sizeMode"), QStringLiteral("relative"));
         QVERIFY(!documentSaveText(doc).contains(QStringLiteral("sizeMode")));
-        QVERIFY(!styleSheetSaveText(doc).contains(QStringLiteral("sizeMode")));
+        QVERIFY(!documentStyleText(doc).contains(QStringLiteral("sizeMode")));
     }
 
     // Veusz ImageFile and SVGFile: a picture from embedded data in its box,
@@ -4435,15 +4435,6 @@ private slots:
         // (the line keeps the series' palette, the theme)
         const QString saved = documentSaveText(own);
         QVERIFY(saved.contains(QStringLiteral("'MarkerFill': {'color': 'auto:viridis'}")));
-        // (in a style sheet for Veusz: "auto", then the palette for Feusz)
-        {
-            Document styled;
-            CommandInterface(styled).Set(QStringLiteral("/StyleSheet/xy/MarkerFill/color"),
-                                         QStringLiteral("auto:viridis"));
-            QVERIFY(styleSheetFileText(styled).contains(
-                QStringLiteral("Set('StyleSheet/xy/MarkerFill/color', 'auto')\n#feusz: "
-                               "Set('StyleSheet/xy/MarkerFill/color', 'auto:viridis')")));
-        }
         // (in a bar chart's fills: each dataset's place)
         {
             Document bars;

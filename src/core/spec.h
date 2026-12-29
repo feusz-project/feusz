@@ -33,7 +33,6 @@ struct SettingSpec {
     QVariant defaultValue;    // invalid if the default is a reference
     QString defaultRef;       // path of referenced setting, if any
     QVariantList choices;     // Veusz vallist (Choice-like settings)
-    QStringList feuszChoices; // (those of them Feusz added: Veusz cannot read them)
     QVariant minval;
     QVariant maxval;
     // FloatSlider: page step and tick interval of its slider, and the value

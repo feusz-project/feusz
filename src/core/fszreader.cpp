@@ -278,6 +278,42 @@ public:
         }
     }
 
+    // The default styles only; what is in the data is not looked at
+    void readStyles(const QString& text) {
+        m_text = parsePyAssignments(text);
+        for (const auto& [name, node] : m_text) {
+            if (name == QLatin1String("document"))
+                readDocument(node);
+            else if (name == QLatin1String("figure"))
+                m_figure = &node;
+        }
+        if (!m_figure || !m_figure->isCall("Widget"))
+            throw Error(QStringLiteral("the document has no figure, whose styles could be used"));
+    }
+
+    void applyStyles(Document& doc, LoadResult& r) {
+        const SettingsGroup* styles = doc.root()->settings().group(QStringLiteral("StyleSheet"));
+        QStringList changed;
+        const std::function<void(const SettingsGroup&)> look = [&](const SettingsGroup& group) {
+            for (const auto& node : group.children())
+                if (node->isGroup())
+                    look(*static_cast<const SettingsGroup*>(node.get()));
+                else if (const auto& s = *static_cast<const Setting*>(node.get()); !s.isDefault())
+                    changed << s.path();
+        };
+        look(*styles);
+        for (const QString& path : std::as_const(changed))
+            doc.applyOperation(OperationSettingSet::reset(path));
+        const Args args(*m_figure, "type settings|items");
+        const PyNode* settings = args.get("settings");
+        CommandInterface ci(doc);
+        if (settings && settings->kind != PyNode::Kind::Dict)
+            fail(*settings, QStringLiteral("a dict of settings is expected"));
+        if (const PyNode* given = settings ? settings->member("StyleSheet") : nullptr)
+            applySettings(ci, *styles, *given, QStringLiteral("StyleSheet/"), r);
+        r.warnings << ci.takeWarnings();
+    }
+
     // where what fails is, if known
     int line() const { return m_line; }
 
@@ -1229,6 +1265,42 @@ LoadResult loadDocumentText(Document& doc, const QString& text, const QString& d
     doc.clearHistory();
     doc.setModified(false);
     return r;
+}
+
+bool holdsOnlyStyles(const QString& text) {
+    if (!isDocumentText(text))
+        return true;
+    try {
+        for (const auto& [name, node] : parsePyAssignments(text))
+            if (name == QLatin1String("data") ||
+                (name == QLatin1String("figure") && node.isCall("Widget") &&
+                 Args(node, "type settings|items").get("items")))
+                return false;
+    } catch (const ScriptSyntaxError&) {
+        return false; // (perhaps to be repaired)
+    } catch (const Error&) {
+        return false;
+    }
+    return true;
+}
+
+QStringList loadDocumentStyles(Document& doc, const QString& text, const QString& descr) {
+    const StoredArrays none;
+    Reader reader({}, none);
+    LoadResult r;
+    doc.beginBatch(descr);
+    try {
+        reader.readStyles(text);
+        reader.applyStyles(doc, r);
+    } catch (const ScriptSyntaxError& e) {
+        doc.abortBatch();
+        throw Error(QStringLiteral("Line %1: %2").arg(e.line()).arg(e.message()));
+    } catch (...) {
+        doc.abortBatch();
+        throw;
+    }
+    doc.endBatch();
+    return r.warnings;
 }
 
 } // namespace feusz

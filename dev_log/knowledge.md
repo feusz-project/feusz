@@ -121,18 +121,11 @@ The plan is `project_plan.md`; what was built when is in
   `MoveWidget` do not rewrite links; only GUI operations do
   (`OperationFollowLinks`).
 - **No saving for Veusz (D38).** `saveDocumentFile()` refuses `.vsz` and
-  `.vszh5` (`isVeuszFileName()`); every way to save goes through it. Only
-  style sheets (`.vst`) are still written for Veusz
-  (`Dialect::Veusz` of `settingsSaveText()`): Feusz' own settings are
-  `#feusz:` comments that Veusz skips, and `auto:<palette>` or a choice of
-  Feusz' own (`feuszChoices`) is saved as the nearest value of Veusz
-  (`valueForVeusz()`), then the comment. A new choice needs an entry there.
-- **`#feusz:` lines** (style sheets, and `.vsz` files saved by Feusz 0.2.0
-  or before) are restored only between statements and only if the line is
-  one command that `classify()` applies, with literal arguments; any other
-  stays a comment, because in a Python program it would be run as code. Do
-  not simply skip the lines in Python programs: their Feusz-only settings
-  would be lost.
+  `.vszh5` (`isVeuszFileName()`, also `.vst`); every way to save goes through it.
+- **Style sheets** are `.fsz` documents with only `figure` and in it `StyleSheet`
+  (`saveStyleFile()`, `loadStyleFile()`). Loading takes the styles of any `.fsz` or `.fszh5`
+  document, in place of all there are, and nothing else of it. `.vst` files are still read:
+  their commands run, and what they do not name stays.
 - Expanding a Veusz setting into several Feusz settings when reading
   breaks `test_golden` round trips, `SETTING()` references (#597) and
   plugins that set the setting again. Hide the setting instead.

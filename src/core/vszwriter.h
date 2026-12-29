@@ -17,23 +17,11 @@
 namespace feusz {
 
 class Document;
-class SettingsGroup;
 class Widget;
-
-// (Feusz) Who is to read the settings written. For Veusz (style sheets,
-// .vst), what Veusz cannot read (Feusz' own settings and values) is written
-// as comment lines starting with kFeuszCommentPrefix ("#feusz: "): Veusz
-// skips them, Feusz restores them (restoreFeuszStatements()).
-enum class Dialect { Feusz, Veusz };
-
-// Veusz Settings.saveText(): commands restoring non-default settings of
-// `group`, with setting paths prefixed by `rootname`.
-QString settingsSaveText(const SettingsGroup& group, const QString& rootname = {},
-                         bool saveAll = false, Dialect dialect = Dialect::Feusz);
 
 // Veusz Widget.getSaveText(): settings of `widget` followed by its
 // children (Add ... autoadd=False, To(name), ..., To('..')).
-QString widgetSaveText(const Widget& widget, bool saveAll = false);
+QString widgetSaveText(const Widget& widget);
 
 // The data part of a saved document: datasets, preserved statements,
 // dataset tags and custom definitions (Veusz saveToFile order).
@@ -52,16 +40,15 @@ QString partsSaveText(const Document& doc);
 // custom definitions (imports, definitions, colors, colormaps, palettes)
 QString customsSaveText(const Document& doc);
 
-// Veusz exportStyleSheet(): every setting of the document's stylesheet
-// (Set('StyleSheet/...') commands), and a file of them (.vst), which Veusz
-// can read
-QString styleSheetSaveText(const Document& doc, Dialect dialect = Dialect::Feusz);
-QString styleSheetFileText(const Document& doc);
+// The default styles of `doc` (Veusz' stylesheet) as a file: a .fsz with nothing
+// else (documentStyleText()). Throws feusz::Error, also for another name and
+// in place of a document with data or pages, which would be lost.
+void saveStyleFile(const Document& doc, const QString& filename);
 
 // How to save: as the name's extension says, or as given
 enum class SaveFormat { ByName, Text, Hdf5 };
 
-// Whether Feusz opens a file of this name but does not save it (.vsz, .vszh5)
+// Whether Feusz opens a file of this name but does not save it (.vsz, .vszh5, .vst)
 bool isVeuszFileName(const QString& filename);
 
 // Atomically save as text or as HDF5 (.fszh5). Throws Error

@@ -5385,14 +5385,15 @@ private slots:
     void preferencesNewDocuments() {
         auto& prefs = feusz::Preferences::instance();
         QTemporaryDir tmp;
-        const QString vst = tmp.filePath(QStringLiteral("s.vst"));
+        const QString vst = tmp.filePath(QStringLiteral("s.fsz"));
         const QString custom = tmp.filePath(QStringLiteral("c.vsz"));
         auto write = [](const QString& filename, const QByteArray& text) {
             QFile f(filename);
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write(text);
         };
-        write(vst, "Set('StyleSheet/Font/size', '16pt')\n");
+        write(vst, "document = {'format': 1}\nfigure = Widget('document', "
+                   "{'StyleSheet': {'Font': {'size': '16pt'}}})\n");
         write(custom, "AddCustom('constant', 'k', '2')\n");
         // (another one is a whole document: only its definitions are taken)
         const QString own = tmp.filePath(QStringLiteral("own.fsz"));
@@ -12898,7 +12899,7 @@ private slots:
     }
 
     // Veusz StylesheetDialog: the groups listed, the settings of the one
-    // chosen shown for editing; saved and loaded again (.vst)
+    // chosen shown for editing; saved and loaded again
     void stylesheetDialog() {
         {
             MainWindow w;
@@ -12979,7 +12980,7 @@ private slots:
         feusz::CommandInterface(doc).Set(QStringLiteral("/StyleSheet/xy/marker"),
                                          QStringLiteral("square"));
         QTemporaryDir tmp;
-        const QString file = tmp.filePath(QStringLiteral("s.vst"));
+        const QString file = tmp.filePath(QStringLiteral("s.fsz"));
         QCOMPARE(d.saveTo(file), QString());
         feusz::Document other;
         feusz::app::StylesheetDialog d2(&other);

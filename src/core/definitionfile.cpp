@@ -119,7 +119,7 @@ DefinitionFile readDefinitions(const QString& commands) {
         QStringLiteral("RemoveCustom")};
     std::vector<ScriptStatement> statements;
     try {
-        statements = parseCommandScript(restoreFeuszStatements(commands));
+        statements = parseCommandScript(commands);
     } catch (const ScriptSyntaxError& e) {
         throw Error(QStringLiteral("Line %1: %2").arg(e.line()).arg(e.message()));
     }

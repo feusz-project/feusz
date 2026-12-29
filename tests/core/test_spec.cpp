@@ -147,7 +147,7 @@ private slots:
             if (n.name() == QLatin1String("mode")) {
                 QVERIFY(n.setting.choices.contains(QStringLiteral("stacked-relative")));
                 QVERIFY(n.setting.choices.contains(QStringLiteral("stacked")));
-                QCOMPARE(n.setting.feuszChoices, QStringList{QStringLiteral("stacked-relative")});
+                QVERIFY(n.setting.choices.contains(QStringLiteral("stacked-relative")));
             }
         Spec bad = *spec;
         QVERIFY_THROWS_EXCEPTION(

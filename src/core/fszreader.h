@@ -24,4 +24,12 @@ bool isDocumentText(const QString& text);
 LoadResult loadDocumentText(Document& doc, const QString& text, const QString& directory = {},
                             bool trusted = false, const StoredArrays& arrays = {});
 
+// Whether `text` is a document without data and widgets, or none at all
+bool holdsOnlyStyles(const QString& text);
+
+// The default styles of the document `text` in place of those of `doc`, as one
+// undo step `descr`; nothing else of it. Gives warnings about settings left out.
+// Throws feusz::Error (the document is then unchanged).
+QStringList loadDocumentStyles(Document& doc, const QString& text, const QString& descr);
+
 } // namespace feusz

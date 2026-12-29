@@ -323,10 +323,8 @@ void Spec::addExtensions(const QByteArray& json) {
                 if (at->setting.choices.isEmpty())
                     throw Error(QStringLiteral("Spec extensions: no choice setting '%1' in '%2'")
                                     .arg(name, it.key()));
-                for (const QJsonValue& v : p.value(QStringLiteral("addChoices")).toArray()) {
+                for (const QJsonValue& v : p.value(QStringLiteral("addChoices")).toArray())
                     at->setting.choices.append(v.toString());
-                    at->setting.feuszChoices.append(v.toString());
-                }
                 continue;
             }
             // "after": a setting, or in a group "Group/setting"

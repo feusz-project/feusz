@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "preferencesdialog.h"
 
+#include "stylesheetdialog.h"
+
 #include "definitionsdialog.h"
 
 #include "core/preferences.h"
@@ -350,7 +352,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
     definitionLayout->addLayout(definitionButtons);
     auto* form = new QFormLayout(files);
     form->addRow(tr("Stylesheet"), fileRow(m_stylesheet, tr("Choose stylesheet"),
-                                           tr("Veusz stylesheet (*.vst)"), files));
+                                           StylesheetDialog::styleFileFilter(), files));
     form->addRow(tr("Definitions of"), definitionRow);
 
     // Veusz colorThemeDefCombo: the themes, sorted

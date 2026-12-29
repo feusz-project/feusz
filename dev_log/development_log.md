@@ -2911,3 +2911,14 @@ The style stays; I approved it as the base from here on.
 - The pictures of the guide show the new modes.
 - Tests: `rules`, `collect`, `unitsOfFiles`, `importedUnits` in `test_tree`; FITS and HDF5 in
   theirs; `Rules` in `test_pymodule`; `ruleAndCollect` in the window.
+
+### 2026-12-30: style sheets as `.fsz`, and version 0.3.0
+
+- Owner: units are written "Time (s)" by default; `.vst` is replaced by `.fsz`; no 0.2.1, all
+  goes into 0.3.0 (`project_plan.md` D39). The version is 0.3.0 now.
+- `saveStyleFile()` and `loadStyleFile()`: a style file is a document with only `StyleSheet` in its
+  figure. The styles of any `.fsz` or `.fszh5` can be loaded, as one step; they replace all there
+  are. Saving styles over a document with data or pages is refused.
+- Gone: `Dialect`, the values for Veusz (`valueForVeusz()`) and the reading of `#feusz:` lines, so
+  a `.vsz` that Feusz 0.2.0 saved opens without the settings only Feusz has.
+- Tests: `styleFiles` in `test_vszio`.

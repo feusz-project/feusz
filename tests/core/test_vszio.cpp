@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Parsing and running command scripts (.vsz / .fsz).
+#include "core/fszreader.h"
 #include "core/commandinterface.h"
 #include "core/dataset.h"
 #include "core/datasetedit.h"
@@ -318,48 +319,94 @@ private slots:
         QVERIFY(!widgetSaveText(*doc.root()).contains(QLatin1String("width")));
     }
 
-    // Veusz exportStyleSheet() (reference from Veusz 4.2.1, with two
-    // settings changed) and OperationLoadStyleSheet
-    void styleSheetExport() {
+    // The default styles as a file: a document with nothing else. Those of any
+    // document can be used; Veusz' .vst files too.
+    void styleFiles() {
+        QTemporaryDir tmp;
+        const QString file = tmp.filePath(QStringLiteral("s.fsz"));
         Document doc;
         CommandInterface ci(doc);
-        ci.Set(QStringLiteral("/StyleSheet/xy/marker"), QStringLiteral("square"));
+        const char* const kMarker = "/StyleSheet/xy/marker";
+        const auto get = [](Document& d, const char* path) {
+            return d.findSetting(QLatin1String(path))->value().toString();
+        };
+        ci.Set(QLatin1String(kMarker), QStringLiteral("square"));
         ci.Set(QStringLiteral("/StyleSheet/Font/size"), QStringLiteral("16pt"));
-        QFile ref(QStringLiteral(FEUSZ_TEST_DATA_DIR "/stylesheet_export.txt"));
-        QVERIFY(ref.open(QIODevice::ReadOnly));
-        const QStringList expected = QString::fromUtf8(ref.readAll()).split(QLatin1Char('\n'));
-        const QString text = styleSheetSaveText(doc);
-        const QStringList got = text.split(QLatin1Char('\n'));
-        QStringList differences;
-        for (qsizetype i = 0; i < std::min(got.size(), expected.size()); ++i)
-            if (got[i] != expected[i])
-                differences << got[i] + QStringLiteral("  (Veusz: ") + expected[i] + u')';
-        QVERIFY2(differences.isEmpty(), qPrintable(differences.join(QLatin1Char('\n'))));
-        QCOMPARE(got.size(), expected.size());
-        QVERIFY(styleSheetFileText(doc).startsWith(QLatin1String("# Feusz exported stylesheet")));
-
-        Document other;
-        runCommandsOnDocument(other, styleSheetFileText(doc), QStringLiteral("load stylesheet"));
-        QCOMPARE(styleSheetSaveText(other), text);
-        QCOMPARE(other.undoDescription(), QStringLiteral("load stylesheet"));
-    }
-
-    // A style sheet (.vst) is for Veusz too: what only Feusz has is in it as
-    // comments Veusz skips ("#feusz: "), and restored by Feusz
-    void styleSheetForVeusz() {
-        Document doc;
-        CommandInterface ci(doc);
-        const QString style = QStringLiteral("/StyleSheet/implicit/Line/width");
-        ci.Set(style, QStringLiteral("3pt"));
-        const QString text = styleSheetFileText(doc);
-        QVERIFY2(text.contains(
-                     QLatin1String("\n#feusz: Set('StyleSheet/implicit/Line/width', '3pt')\n")),
+        ci.Set(QStringLiteral("/StyleSheet/implicit/Line/width"), QStringLiteral("3pt"));
+        ci.Set(QStringLiteral("/StyleSheet/xy/MarkerFill/color"), QStringLiteral("auto:viridis"));
+        ci.Set(QStringLiteral("/width"), QStringLiteral("5cm")); // (not a style)
+        ci.Add(QStringLiteral("page"));
+        ci.SetVariable(QStringLiteral("v"), 1);
+        saveStyleFile(doc, file);
+        const auto read = [](const QString& name) {
+            QFile f(name);
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        };
+        const QString text = read(file);
+        QVERIFY2(text.contains(QLatin1String("'marker': 'square'")) &&
+                     !text.contains(QLatin1String("5cm")) && !text.contains(QLatin1String("page")) &&
+                     !text.contains(QLatin1String("data")),
                  qPrintable(text));
-        QVERIFY(documentCommandText(doc).contains(
-            QLatin1String("\nSet('StyleSheet/implicit/Line/width', '3pt')\n")));
+        QCOMPARE(documentStyleText(doc), text);
+
+        // in place of what is there, in one step
         Document other;
-        QVERIFY(loadCommandScript(other, text).ok);
-        QCOMPARE(other.findSetting(style)->value().toString(), QStringLiteral("3pt"));
+        CommandInterface oc(other);
+        oc.Add(QStringLiteral("page"));
+        oc.Set(QStringLiteral("/StyleSheet/graph/leftMargin"), QStringLiteral("9cm"));
+        const QString before = documentSaveText(other), descr = QStringLiteral("load stylesheet");
+        QCOMPARE(loadStyleFile(other, file, descr), QString());
+        QCOMPARE(documentStyleText(other), text);
+        QCOMPARE(other.undoDescription(), descr);
+        QVERIFY(other.findWidget(QStringLiteral("/page1")));
+        other.undo();
+        QCOMPARE(documentSaveText(other), before);
+
+        // of a document: only its styles
+        const QString whole = tmp.filePath(QStringLiteral("whole.fsz"));
+        saveDocumentFile(doc, whole);
+        Document third;
+        QCOMPARE(loadStyleFile(third, whole, descr), QString());
+        QCOMPARE(documentStyleText(third), text);
+        QVERIFY(!third.variable(QStringLiteral("v")) && third.root()->children().empty());
+        QVERIFY(get(third, "/width") != QLatin1String("5cm"));
+        // which is not lost under styles
+        QVERIFY_THROWS_EXCEPTION(Error, saveStyleFile(doc, whole));
+        QVERIFY(read(whole).contains(QLatin1String("'page1'")));
+        QVERIFY_THROWS_EXCEPTION(Error, saveStyleFile(doc, tmp.filePath(QStringLiteral("s.vst"))));
+        saveStyleFile(third, file); // (styles are replaced)
+        // and a file of styles is a document
+        Document opened;
+        QVERIFY(loadDocumentFile(opened, file).ok);
+        QCOMPARE(get(opened, kMarker), QStringLiteral("square"));
+
+        const auto write = [&](const char* name, const char* bytes) {
+            QFile f(tmp.filePath(QLatin1String(name)));
+            if (!f.open(QIODevice::WriteOnly))
+                qFatal("cannot write");
+            f.write(bytes);
+            return tmp.filePath(QLatin1String(name));
+        };
+        // a setting that is not known is told, the others are used
+        const QString warning = loadStyleFile(
+            other,
+            write("w.fsz", "document = {'format': 1}\nfigure = Widget('document', {'StyleSheet': "
+                           "{'xy': {'none': 1, 'marker': 'star'}}})\n"),
+            descr);
+        QVERIFY2(warning.contains(QLatin1String("'StyleSheet/xy/none'")), qPrintable(warning));
+        QCOMPARE(get(other, kMarker), QStringLiteral("star"));
+        // faults change nothing
+        const QString now = documentSaveText(other);
+        for (const char* bad : {"document = {'format': 1}\n", "document = {'format': 99}\nfigure = "
+                                "Widget('document')\n", "document = {'format': 1\n", "Add('page')\n",
+                                "document = {'format': 1}\nfigure = Widget('document', [1])\n"})
+            QVERIFY_THROWS_EXCEPTION(Error, loadStyleFile(other, write("bad.fsz", bad), descr));
+        QCOMPARE(documentSaveText(other), now);
+        // Veusz' own
+        QCOMPARE(loadStyleFile(other, write("v.vst", "Set('StyleSheet/xy/marker', 'diamond')\n"),
+                               descr),
+                 QString());
+        QCOMPARE(get(other, kMarker), QStringLiteral("diamond"));
     }
 
     // (D38) the files of Veusz are opened but not saved, by any way to save
@@ -367,7 +414,7 @@ private slots:
         QTemporaryDir tmp;
         Document doc;
         CommandInterface(doc).Add(QStringLiteral("page"));
-        for (const char* name : {"a.vsz", "a.VSZ", "a.vszh5"}) {
+        for (const char* name : {"a.vsz", "a.VSZ", "a.vszh5", "a.vst"}) {
             const QString path = tmp.filePath(QLatin1String(name));
             QVERIFY(isVeuszFileName(path));
             QFile f(path);
@@ -389,41 +436,8 @@ private slots:
             QVERIFY(f.remove());
         }
         QVERIFY(QDir(tmp.path()).isEmpty());
-        for (const char* name : {"a.fsz", "a.fszh5", "a.vst", "vsz"})
+        for (const char* name : {"a.fsz", "a.fszh5", "vsz"})
             QVERIFY(!isVeuszFileName(QLatin1String(name)));
-    }
-
-    // only what a save writes is restored
-    void feuszComments() {
-        const auto same = [](const char* s) {
-            const QString text = QString::fromLatin1(s);
-            return restoreFeuszStatements(text) == text;
-        };
-        const auto restored = [](const char* s, const char* expected) {
-            const QString out = restoreFeuszStatements(QString::fromLatin1(s));
-            return out == QString::fromLatin1(expected) && restoreFeuszStatements(out) == out;
-        };
-        QVERIFY(restored("#feusz: Set('a', 'b')\n", "Set('a', 'b')\n"));
-        QVERIFY(restored("To('x')\r\n#feusz: Set('a', [('b', True)])\r\nTo('..')\r\n",
-                         "To('x')\r\nSet('a', [('b', True)])\r\nTo('..')\r\n"));
-        QVERIFY(restored("a = 'it\\'s' # it's (\n#feusz: Add('implicit', name='i')\n",
-                         "a = 'it\\'s' # it's (\nAdd('implicit', name='i')\n"));
-        QVERIFY(restored("a = '''x''' + \"\"\"'\"\"\"\n#feusz: To('i')",
-                         "a = '''x''' + \"\"\"'\"\"\"\nTo('i')"));
-        // not a statement there
-        QVERIFY(same("a = '''\n#feusz: To('i')\n'''\n"));
-        QVERIFY(same("a = \"\"\"'''\n#feusz: To('i')\n\"\"\"\n"));
-        QVERIFY(same("SetData('x', [1,\n#feusz: To('i')\n2])\n"));
-        QVERIFY(same("a = 1 + \\\n#feusz: To('i')\n"));
-        QVERIFY(same("if a:\n#feusz: To('i')\n\n  b()\n"));
-        // not one document command
-        for (const char* s : {"#feusz: import os\n", "#feusz: x = 1\n", "#feusz: To('i'); f()\n",
-                              "#feusz: To(f())\n", "#feusz: Export('a.pdf')\n",
-                              "#feusz: Save('a.vsz')\n", "#feusz: print('a')\n",
-                              "#feusz: To('''i\n", "#feusz: Set('a',\n'b')\n",
-                              "#feusz: #feusz: To('i')\n", "#feusz:  To('i')\n", "#feusz: \n",
-                              " #feusz: To('i')\n"})
-            QVERIFY2(same(s), s);
     }
 
     // A document loaded over another has nothing of it left, and a file
@@ -468,7 +482,7 @@ private slots:
         for (const QString& name : dir.entryList({QStringLiteral("*.vsz")})) {
             QFile f(dir.filePath(name));
             QVERIFY(f.open(QIODevice::ReadOnly));
-            const QString text = restoreFeuszStatements(QString::fromUtf8(f.readAll()));
+            const QString text = QString::fromUtf8(f.readAll());
             std::vector<ScriptStatement> statements;
             try {
                 statements = parseCommandScript(text);

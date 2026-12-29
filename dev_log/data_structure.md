@@ -613,8 +613,8 @@ when the tests below that it can meet pass.
 Measure load time and peak memory on the same 300,000-value fixture in both formats
 in release builds. Test single-table and batch workflows before settling shortcuts.
 
-| # | Question | Proposed |
+| # | Question | Decided by the owner (2026-12-30) |
 |---|---|---|
-| 1 | Default style of units | "Time (s)" |
-| 2 | Style sheets (`.vst`) | A `.fsz` with only a `figure` |
-| 3 | When? | Not in 0.2.1, which gets fixes only; as 0.3.0 |
+| 1 | Default style of units | "Time (s)"; the others can be chosen |
+| 2 | Style sheets (`.vst`) | A `.fsz` with only a `figure`. Done |
+| 3 | When? | As 0.3.0, with the fixes that were meant for 0.2.1, which is not released |

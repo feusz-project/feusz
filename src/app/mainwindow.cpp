@@ -2888,17 +2888,18 @@ void MainWindow::newDocument(const QString& mode) {
     }
     const struct {
         const char* key;
+        QString (*load)(Document&, const QString&, const QString&);
         QString descr, problem;
-    } files[] = {{"stylesheet_default", tr("load stylesheet"),
+    } files[] = {{"stylesheet_default", loadStyleFile, tr("load stylesheet"),
                   tr("Unable to load default stylesheet '%1'\n\n%2")},
-                 {"custom_default", tr("load custom definitions"),
+                 {"custom_default", runCommandFile, tr("load custom definitions"),
                   tr("Unable to load custom definitions '%1'\n\n%2")}};
     for (const auto& f : files) {
         const QString filename = prefs.value(QString::fromLatin1(f.key)).toString();
         if (filename.isEmpty())
             continue;
         try {
-            const QString warning = runCommandFile(*document(), filename, f.descr);
+            const QString warning = f.load(*document(), filename, f.descr);
             if (!warning.isEmpty())
                 QMessageBox::warning(
                     this, tr("Open document"),

@@ -2436,27 +2436,6 @@ private slots:
         QCOMPARE(valuesOf(*old, QStringLiteral("y")), (Column{2, 4}));
     }
 
-    // "#feusz: " lines in a Python program: only document commands run
-    void programFeuszComments() {
-        Document doc;
-        const LoadResult r = run(doc, restoreFeuszStatements(QStringLiteral(
-            "text = '''\n"
-            "#feusz: Set('/a', 1)\n"
-            "'''\n"
-            "#feusz: raise RuntimeError('run')\n"
-            "#feusz: SetData('no', [1]); raise RuntimeError('run')\n"
-            "#feusz: SetData('no', [len(text)])\n"
-            "#feusz: #feusz: SetData('no', [1])\n"
-            "#feusz: SetData('yes', [1])\n"
-            "if True:\n"
-            "#feusz: SetData('no', [1])\n"
-            "    SetData('n', [len(text)])\n")));
-        QVERIFY2(r.ok, qPrintable(r.error));
-        QVERIFY(!doc.dataset(QStringLiteral("no")));
-        QCOMPARE(valuesOf(doc, QStringLiteral("yes")), (Column{1}));
-        QCOMPARE(valuesOf(doc, QStringLiteral("n")), (Column{22}));
-    }
-
     // GetData in a Python program gives the values of expressions
     void programExpressions() {
         Document doc;

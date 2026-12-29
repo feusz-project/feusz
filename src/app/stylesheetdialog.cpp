@@ -67,15 +67,18 @@ StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(par
     m_styles->setCurrentRow(1); // (after the first heading)
 
     auto* save = new QPushButton(tr("Save…"), this);
-    save->setToolTip(tr("Save stylesheet to a file"));
+    save->setToolTip(tr("Save the default styles to a file, for other documents"));
     auto* load = new QPushButton(tr("Load…"), this);
-    load->setToolTip(tr("Load stylesheet from a file"));
+    load->setToolTip(tr("Use the default styles of a file: any .fsz or .fszh5 document, or a "
+                       "stylesheet of Veusz"));
     auto* recent = new RecentFilesButton(QStringLiteral("stylesheetdialog_recent"), this);
     connect(save, &QPushButton::clicked, this, [this, recent] {
-        const QString f = QFileDialog::getSaveFileName(this, tr("Save stylesheet"), {},
-                                                       tr("Veusz stylesheet (*.vst)"));
+        QString f = QFileDialog::getSaveFileName(this, tr("Save stylesheet"), {},
+                                                       tr("Default styles (*.fsz)"));
         if (f.isEmpty())
             return;
+        if (QFileInfo(f).suffix().isEmpty())
+            f += QStringLiteral(".fsz");
         if (const QString e = saveTo(f); !e.isEmpty())
             QMessageBox::critical(this, tr("Error - Feusz"),
                                   tr("Unable to save '%1'\n\n%2").arg(f, e));
@@ -97,7 +100,7 @@ StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(par
     };
     connect(load, &QPushButton::clicked, this, [this, loadFile] {
         const QString f = QFileDialog::getOpenFileName(this, tr("Load stylesheet"), {},
-                                                       tr("Veusz stylesheet (*.vst)"));
+                                                       styleFileFilter());
         if (!f.isEmpty())
             loadFile(f);
     });
@@ -121,6 +124,10 @@ StylesheetDialog::StylesheetDialog(Document* doc, QWidget* parent) : QDialog(par
 }
 
 StylesheetDialog::~StylesheetDialog() = default;
+
+QString StylesheetDialog::styleFileFilter() {
+    return tr("Documents with default styles (*.fsz *.fszh5);;Veusz stylesheet (*.vst)");
+}
 
 void StylesheetDialog::fillStyles() {
     // (Veusz lists them by name; here as the Insert menu groups them)
@@ -185,20 +192,17 @@ void StylesheetDialog::showStyle() {
 }
 
 QString StylesheetDialog::saveTo(const QString& filename) const {
-    QSaveFile f(filename);
-    if (!f.open(QIODevice::WriteOnly))
-        return f.errorString();
-    f.write(styleSheetFileText(*m_doc).toUtf8());
-    if (!f.commit())
-        return f.errorString();
+    try {
+        saveStyleFile(*m_doc, filename);
+    } catch (const Error& e) {
+        return e.message();
+    }
     return {};
 }
 
 QString StylesheetDialog::loadFrom(const QString& filename, QString* warning) {
-    // Veusz OperationLoadStyleSheet: the file's commands run on the
-    // document (only literal calls: a file is never run as Python here)
     try {
-        const QString w = runCommandFile(*m_doc, filename, tr("load stylesheet"));
+        const QString w = loadStyleFile(*m_doc, filename, tr("load stylesheet"));
         if (warning)
             *warning = w;
     } catch (const Error& e) {

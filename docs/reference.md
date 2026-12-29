@@ -293,6 +293,12 @@ figure = Widget('document', items={
   file under `/data`, and `Stored('/data/run1/time/values')` stands for them. Use
   it for large data: it is smaller and opens faster.
 
+**Default styles** can be saved to a file of their own, to use in other documents: **Edit >
+Default styles… > Save**. It is a `.fsz` file with nothing but the styles. **Load** puts the
+styles of any `.fsz` or `.fszh5` document in place of those you have, as one step to undo; its
+data and pages are not touched. To start new documents with them, choose the file in Edit >
+Preferences, on the tab New documents.
+
 Until version 1.0 the format may change without older files being converted.
 
 ## Checking scientific output

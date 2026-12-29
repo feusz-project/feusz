@@ -2620,3 +2620,16 @@ approved it as the base from here on.
 
 - Shorter titles, so that each is on one line in the web gallery; a `*` in a title no
   longer ends its bold text.
+
+## 2026-12-29: preparing version 0.2.0
+
+- Windows: the installer is the main download, the zip stays.
+- macOS: a tag tries Intel and Apple silicon, and the release has what could be built
+  (the owner's decision). GitHub gave no Intel runner for the last two runs of
+  `release.yml`, and with the workflow as it was one missing disk image kept the whole
+  draft from being made. The steps are in `package.yml` now, called for Windows and
+  Linux, for Intel and for arm64. The draft needs only the first; each disk image is
+  added to it when it is ready.
+- Re-running the failed jobs of the tag's run, or a run by hand with the tag, adds one
+  later. A push to `main` tries Windows, Linux and Intel, but not arm64.
+- Checked with actionlint; it has not run on GitHub yet.

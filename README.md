@@ -126,8 +126,8 @@ document. Two options currently support this workflow.
 ## Get started
 
 1. [Download the desktop package](https://github.com/feusz/feusz/releases)
-   for your system. Python and NumPy are included. On Windows, releases after
-   0.1.0 have an installer; the zip runs without installing.
+   for your system. Python and NumPy are included. On Windows, use the
+   installer (`windows-x64-setup.exe`); the zip runs without installing.
 2. Follow [Getting started](docs/getting-started.md) to make a figure with a
    fit and its residuals, then put a second measurement into it. Or choose
    **Help → Tutorial** for a guided introduction inside Feusz, or open an

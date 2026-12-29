@@ -1,6 +1,6 @@
 # Feusz future plan
 
-Updated 2026-12-28. Work still to do, roughly in order of priority. What is
+Updated 2026-12-29. Work still to do, roughly in order of priority. What is
 done is in `development_log.md`, background in `knowledge.md`, the plan in
 `project_plan.md`.
 
@@ -31,14 +31,16 @@ All jobs of `ci.yml` passed on 2026-12-26. Not seen yet:
 - macOS on arm64: `ci.yml` uses `macos-26-intel`, as GitHub is short of
   arm64 runners (actions/runner-images#15291). Start the CI by hand to run
   arm64 too: differences in rounding show only there. v0.1.0 has no disk
-  image for arm64. Once runners are free: CI by hand
-  on `main`, then "Release" by hand with the tag of the release and "macOS
-  arm64", which adds the image to it; then mention it in the release's notes. Intel has Qt 6.12,
+  image for arm64. From v0.2.0 on a tag tries both kinds of macOS, and a release
+  has those that were built; "Release" by hand with the tag and the package adds
+  one later. Then mention it in the release's notes. Intel has Qt 6.12,
   as 6.13 is for arm64 only, so no test runs with 6.13 on macOS. Go back to
   `macos-latest` when the shortage is over; GitHub ends macOS on Intel in
   autumn 2027.
 - `release.yml` ran for v0.1.0, released on 2026-12-27 for Windows, Linux and
-  macOS on Intel. Its packages are still to be tried ("On real systems").
+  macOS on Intel. Its packages are still to be tried ("On real systems"). On
+  2026-12-28 there were no Intel runners for it either, twice. The way it adds disk
+  images to a release (2026-12-29) has not run on GitHub yet.
 - The weekly fuzz job. On 2026-12-28 it stopped before fuzzing: h5py had no
   wheel for Python 3.15. It uses 3.14 now; start it by hand to see it through, and
   go to 3.15 once h5py has wheels for it.

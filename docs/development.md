@@ -106,10 +106,11 @@ python3.13 -m pip install --target "<folder>" iminuit
 
 Feusz looks there last, when it starts. The workflow
 `.github/workflows/release.yml` makes the packages on GitHub Actions: an
-installer and a zip for Windows (x64), a disk image for macOS on Intel (`x86_64`) and an
-AppImage for Linux (x86_64), each checked by `smoke_test.py`; a tag `v*`
-makes a draft release. To add the Apple silicon (`arm64`) disk image,
-run the workflow manually with the release tag. The packages lack
+installer and a zip for Windows (x64), an AppImage for Linux (x86_64) and disk
+images for macOS on Intel (`x86_64`) and Apple silicon (`arm64`), each checked
+by `smoke_test.py`. A tag `v*` makes a draft release with those for Windows and
+Linux, and adds the disk images that could be built. To add one later, re-run
+the failed jobs, or run the workflow manually with the release tag. The packages lack
 publisher signatures and may trigger operating system warnings.
 
 The Windows installer (`packaging/windows/feusz.iss`, made with

@@ -2,7 +2,7 @@
 ; The Windows installer (Inno Setup 6), made of an installed Feusz folder
 ; (cmake/FeuszPackaging.cmake, the same as in the zip):
 ;
-;   ISCC /DSource=<that folder> /DVersion=0.1.0 /O<output folder> packaging\windows\feusz.iss
+;   ISCC /DSource=<that folder> /DVersion=0.2.0 /O<output folder> packaging\windows\feusz.iss
 ;
 ; It installs for the current user, without administrator rights: Office's
 ; registration (feusz_ole -regserverperuser) is the user's too.

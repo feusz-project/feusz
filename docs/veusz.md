@@ -1,10 +1,9 @@
 # Differences from Veusz
 
-> **As of 2026-12-27**, comparing:
+> **As of 2026-12-29**, comparing:
 >
 > - **Feusz:** commit [`b4f8697`](https://github.com/feusz/feusz/commit/b4f8697),
->   shortly after release 0.1.0. The eyes in the Editing tree are newer than
->   that release, which has check boxes there.
+>   as in release 0.2.0.
 > - **Veusz:** release [4.2.1](https://github.com/veusz/veusz/tree/veusz-4.2.1).
 >
 > Later changes to either program may not be covered.
@@ -441,8 +440,9 @@ See the [command line](reference.md#command-line) and the
 
 ### Minor
 
-- There are packages for Windows (x64; an installer from the release after
-  0.1.0), macOS on Intel and Linux (x86_64). The one for Apple silicon is not available yet.
+- There are packages for Windows (x64; an installer and
+  a zip), Linux (x86_64) and macOS. Those for macOS, on Intel and on Apple silicon, are
+  in a release if GitHub had the machines to build them.
 - To use other Python packages in Feusz,
   [install them](development.md#program-packages) in the folder that
   **Help → Python Diagnostics** names.

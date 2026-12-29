@@ -5,7 +5,7 @@ then put a second measurement into it.
 
 ![Measured decay with a fitted curve and its decay time, above a panel of residuals](figures/getting-started/decay.png)
 
-You need three files. Newer releases than 0.1.0 have them in the `examples`
+You need three files. Feusz 0.2.0 and later have them in the `examples`
 folder; you can also download them here.
 
 | File | |

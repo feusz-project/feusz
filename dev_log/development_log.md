@@ -2581,3 +2581,10 @@ approved it as the base from here on.
   index, ends the build.
 - Nine of the figures are on the manual's front page and in the README. These are named
   in `docs/index.md` and `README.md`: change them there if the files are renumbered.
+
+## 2026-12-29: the gallery's bindings made simpler
+
+- By the owner's wish: one small binding for each series where its color is given
+  directly; where the series differ by a quantity, the Series mode with a colormap and
+  one binding of numbers or a dataset on `Color/value` (08, 10, 26, 28, 37, 41, 44).
+- The labels in 08, 26 and 37 use the color modes of labels, which 0.1.0 does not have.

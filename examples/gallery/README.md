@@ -15,9 +15,10 @@ All the figures at a glance: [the gallery on the web](https://feusz.github.io/fe
 
 ## Colors Set in One Place
 
-What belongs together has its color from one place: a curve, its points and error bars, its fit, its band and its label. In 35 of the figures `binding` widgets hold the colors, and give them to all these parts. To recolor a series, select the binding (such as `foams_color`) in the widget tree and edit **Values**; every part follows.
+What belongs together has its color from one place: a curve, its points and error bars, its fit, its band and its label. In 35 of the figures `binding` widgets see to that, in two ways. Select one in the widget tree and edit **Values**; all its targets follow.
 
-Good ones to try: `38_ashby_chart` (one binding for each family of materials), `50_morphometrics_raincloud`, `32_supernova_hubble_diagram` (across two panels) and `42_nmr_spectrum`.
+- **A color for each series.** One binding for a series holds its color, such as `foams_color` in `38_ashby_chart`, `lowland_color` in `50_morphometrics_raincloud` or `nearby_color` in `32_supernova_hubble_diagram` (across two panels).
+- **Numbers on a colormap.** Where the series differ by a quantity, their colors are in the *Series* mode with a colormap, and one binding gives them their numbers: temperatures (`10`, `37`), wavelengths (`28`), quality factors (`41`), C-rates (`26`) or color indices (`08`). In `44_enzyme_inhibition` the numbers are the dataset `dose`: change the data, and the colors of points, fits and bands change with them.
 
 With bindings: 02, 03, 04, 05, 06, 08, 10, 12, 13, 14, 15, 16, 19, 20, 22, 25, 26, 27, 28, 30, 31, 32, 36, 37, 38, 39, 41, 42, 43, 44, 45, 47, 48, 49, 50.
 

@@ -2713,3 +2713,15 @@ The style stays; I approved it as the base from here on.
 - As in Veusz these fills have no background, so the editor no longer offers its settings
   for them.
 - Tests: `denseFills`, `patternedMarkers`, `settingEditors`.
+
+## 2026-12-29: linked files in the file manager, and Ctrl+W in dialogs
+
+- **Show file in folder** (Veusz #847) in the menus of linked datasets and of a file:
+  `showfile.{h,cpp}`. Explorer and Finder select the file; elsewhere its folder opens. Of
+  several files, one window for each folder. Explorer is started by its full path, so that
+  a program of that name beside a document does not run. Tried on Windows only, also with
+  spaces and commas in the path.
+- The key of **Close Window** (Veusz #836) closes a dialog which leaves the window usable, or
+  a floating pane: `MainWindow::eventFilter()`. It follows the key chosen in Keyboard
+  Shortcuts. Dialogs that must be answered first still close with Esc only.
+- Tests: `dataModeMenus`, `dataNavigatorGroups`, `closeKeyInDialogs`.

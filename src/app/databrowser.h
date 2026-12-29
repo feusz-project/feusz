@@ -130,6 +130,9 @@ signals:
     // Veusz filenameContextMenu() _reload(): the datasets linked to these
     // files to read again
     void reloadRequested(const QStringList& filenames);
+    // Veusz filenameContextMenu() _find_file(): the linked files to show in
+    // the file manager
+    void showFilesRequested(const QStringList& filenames);
     // Feusz (dataset_editor.md §8.3): Paste with a table as text on the
     // clipboard (not datasets), to paste as new datasets
     void pasteTextRequested();

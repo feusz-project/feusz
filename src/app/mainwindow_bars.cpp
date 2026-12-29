@@ -859,6 +859,26 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
                 return true;
             }
     }
+    // (Veusz #836) the key of Close Window closes what has the focus: a
+    // dialog that leaves the window usable, or a floating pane
+    if (e->type() == QEvent::ShortcutOverride || e->type() == QEvent::KeyPress) {
+        auto* w = qobject_cast<QWidget*>(o);
+        QWidget* top = w ? w->window() : nullptr;
+        if (top && top != this && !top->isModal() &&
+            (qobject_cast<QDialog*>(top) || qobject_cast<QDockWidget*>(top))) {
+            const QWidget* owner = top->parentWidget();
+            while (owner && owner != this)
+                owner = owner->parentWidget();
+            const auto* close = findChild<QAction*>(QStringLiteral("FileClose"));
+            const QKeySequence key(static_cast<QKeyEvent*>(e)->keyCombination());
+            if (owner && close && close->shortcuts().contains(key)) {
+                e->accept(); // (not the window's own: a key press follows)
+                if (e->type() == QEvent::KeyPress)
+                    top->close();
+                return true;
+            }
+        }
+    }
     if (e->type() == QEvent::Resize && o->parent() == m_modeBar)
         for (QLabel* b : o->findChildren<QLabel*>())
             if (b->property("feuszBadge").toBool()) {

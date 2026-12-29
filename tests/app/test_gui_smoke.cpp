@@ -61,6 +61,7 @@
 #include "render/text.h"
 #include "settingicons.h"
 #include "shortcutsdialog.h"
+#include "showfile.h"
 #include "stylesheetdialog.h"
 #include "textformat.h"
 #include "translation.h"
@@ -5173,6 +5174,52 @@ private slots:
 
     // Veusz ReloadData: nothing linked; datasets reloaded when opened and
     // again, listed by file; reloaded when the file changes
+    void closeKeyInDialogs() {
+        // (Veusz #836) Ctrl+W, or the key chosen for it, closes a dialog that
+        // leaves the window usable, or a floating console, and not the window
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        const auto press = [](QWidget* window, Qt::Key key) {
+            window->activateWindow();
+            QVERIFY(QTest::qWaitForWindowActive(window));
+            QWidget* to = window->focusWidget() ? window->focusWidget() : window;
+            QTest::keyClick(to, key, Qt::ControlModifier);
+        };
+        const auto dialog = [&]() -> QDialog* {
+            w.findChild<QAction*>(QStringLiteral("DataCreate"))->trigger();
+            for (QDialog* d : w.findChildren<QDialog*>())
+                if (d->isVisible())
+                    return d;
+            return nullptr;
+        };
+        QPointer<QDialog> d = dialog();
+        QVERIFY(d && !d->isModal());
+        press(d, Qt::Key_W);
+        QTRY_VERIFY(!d || !d->isVisible());
+        QVERIFY(w.isVisible());
+        // the console on its own
+        auto* console = w.findChild<QDockWidget*>(QStringLiteral("ConsoleDock"));
+        QVERIFY(console);
+        console->show();
+        console->setFloating(true);
+        press(console, Qt::Key_W);
+        QTRY_VERIFY(!console->isVisible());
+        QVERIFY(w.isVisible());
+        // another key chosen
+        w.findChild<QAction*>(QStringLiteral("FileClose"))
+            ->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_F4));
+        d = dialog();
+        QVERIFY(d);
+        press(d, Qt::Key_W);
+        QVERIFY(d && d->isVisible());
+        press(d, Qt::Key_F4);
+        QTRY_VERIFY(!d || !d->isVisible());
+        // the window itself
+        press(&w, Qt::Key_F4);
+        QTRY_VERIFY(!w.isVisible());
+    }
+
     void reloadDialog() {
         {
             MainWindow w;
@@ -6239,6 +6286,30 @@ private slots:
         menu->findChild<QAction*>(QStringLiteral("DataReload"))->trigger();
         QCOMPARE(again.size(), 1);
         QCOMPARE(again[0][0].toStringList().size(), 1);
+        // the file shown in the file manager (which a test does not open);
+        // from the list too
+        QSignalSpy shown(browser, &DataBrowser::showFilesRequested);
+        QVERIFY(QFile::rename(csv, csv + QStringLiteral(".bak")));
+        menu.reset(editor->createHeaderMenu(0));
+        QVERIFY(menu->findChild<QAction*>(QStringLiteral("DataShowFile")));
+        menu->findChild<QAction*>(QStringLiteral("DataShowFile"))->trigger();
+        QCOMPARE(shown.size(), 1);
+        const QString file = shown[0][0].toStringList().value(0);
+        QCOMPARE(QFileInfo(file).fileName(), QStringLiteral("in.csv"));
+        // (not found)
+        QVERIFY(w.statusBar()->currentMessage().contains(QStringLiteral("in.csv")));
+        QVERIFY(QFile::rename(csv + QStringLiteral(".bak"), csv));
+        // one window for each folder
+        QStringList missing;
+        QDir(tmp.path()).mkdir(QStringLiteral("sub"));
+        const QString second = tmp.filePath(QStringLiteral("two.csv")),
+                      third = tmp.filePath(QStringLiteral("sub/three.csv"));
+        QVERIFY(QFile::copy(csv, second) && QFile::copy(csv, third));
+        QCOMPARE(feusz::app::filesToShow(
+                     {file, second, third, tmp.filePath(QStringLiteral("no.csv"))}, &missing),
+                 (QStringList{QFileInfo(file).absoluteFilePath(),
+                              QFileInfo(third).absoluteFilePath()}));
+        QCOMPARE(missing, QStringList{tmp.filePath(QStringLiteral("no.csv"))});
         for (QDialog* d : w.findChildren<QDialog*>())
             d->close();
     }
@@ -10610,7 +10681,8 @@ private slots:
         QStringList texts;
         for (QAction* a : menu->actions())
             texts << a->text();
-        QCOMPARE(texts, QStringList({QStringLiteral("Reload"), QStringLiteral("Unlink all"),
+        QCOMPARE(texts, QStringList({QStringLiteral("Reload"), QStringLiteral("Show file in folder"),
+                                     QStringLiteral("Unlink all"),
                                      QStringLiteral("Delete all")}));
         // (dataset_editor.md §8.3) a table on the clipboard: pasted as new
         QApplication::clipboard()->setText(QStringLiteral("1"));
@@ -10627,11 +10699,11 @@ private slots:
         QCOMPARE(reload.size(), 1);
         QCOMPARE(reload[0][0].toStringList().size(), 1);
         QVERIFY(w.findChild<feusz::app::ReloadDialog*>());
-        menu->actions()[1]->trigger();
+        menu->actions()[2]->trigger();
         QCOMPARE(w.document()->undoDescription(), QStringLiteral("unlink by file"));
         QVERIFY(!w.document()->datasets().at(QStringLiteral("p")).link);
         w.document()->undo();
-        menu->actions()[2]->trigger();
+        menu->actions()[3]->trigger();
         QCOMPARE(w.document()->undoDescription(), QStringLiteral("delete by file"));
         QVERIFY(!w.document()->datasets().count(QStringLiteral("q")));
         QCOMPARE(w.document()->datasets().size(), size_t(2));

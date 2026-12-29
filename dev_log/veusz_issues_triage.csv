@@ -431,7 +431,7 @@ issue,title,url,status,muse_v3,note
 833,Disappearing Export Dialog Box,https://github.com/veusz/veusz/issues/833,open (not verified),U5,macOS only
 834,No Drop-Down Path Menu From Window Title,https://github.com/veusz/veusz/issues/834,fixed,U5,Fixed: windowFilePath is the document's path
 835,Can't Save New Documents,https://github.com/veusz/veusz/issues/835,resolved,U5,Save is enabled for a new document
-836,Can't close non-document windows with Command-W,https://github.com/veusz/veusz/issues/836,open,U5,Closed in Veusz (2026-12-27). Not only macOS: Feusz' dialogs close with Esc but not with Ctrl+W/Cmd+W
+836,Can't close non-document windows with Command-W,https://github.com/veusz/veusz/issues/836,fixed,U5,"Fixed: the key of Close Window (Ctrl+W/Cmd+W) closes a dialog or a floating pane, not the window behind it. Not tried on a Mac"
 837,Closing the sole document window quits Vuesz,https://github.com/veusz/veusz/issues/837,open,U5,Closing the last window quits (no macOS behaviour)
 838,Re-opening an open file creates a copy,https://github.com/veusz/veusz/issues/838,fixed,U5,Fixed: opening an open document shows its window
 839,Low contrast check boxes and tabs,https://github.com/veusz/veusz/issues/839,fixed,U5,Fixed: in the Breeze dark scheme (Fusion) check boxes and tabs get light edges; Fusion drew them darker than the window
@@ -442,7 +442,7 @@ issue,title,url,status,muse_v3,note
 844,Allow removing textLength XML attribute on SVG export,https://github.com/veusz/veusz/issues/844,resolved,U6,The SVG writer writes no textLength
 845,safe-eval sandbox escape gives arbitrary file write (and code execution) when opening a document (.vsz),https://github.com/veusz/veusz/issues/845,resolved,U6,partial: untrusted documents limited (accepted risk: knowledge.md §5)
 846,Missing Data At Top of Columns Is Not Converted to NaNs With Cells Deleted,https://github.com/veusz/veusz/issues/846,fixed,R2,Works with 'blanks as data'; without headers fixed with #331
-847,Feature Request: Find Linked File in File Manager,https://github.com/veusz/veusz/issues/847,open,R1,Feusz' data browser has no command that shows a linked file in the file manager (Veusz: 'Find file' since 2026-12-19)
+847,Feature Request: Find Linked File in File Manager,https://github.com/veusz/veusz/issues/847,fixed,R1,'Show file in folder' in the menu of linked datasets
 848,Radian labelling of Polar Coordinates are incorrect !,https://github.com/veusz/veusz/issues/848,fixed,R2,Fixed: only a coefficient of 1 is dropped. Closed in Veusz (2026-12-22)
 849,Pyproject migration,https://github.com/veusz/veusz/pull/849,not relevant,,PR merged 2026-12-18. build system of Veusz
 850,Fix two undefined names in the import error dialog and DisabledIconEngine,https://github.com/veusz/veusz/pull/850,not relevant,,PR merged 2026-12-23. errors in Veusz' Python code

@@ -1006,9 +1006,13 @@ void DataBrowser::addDatasetEntries(QMenu* menu, const QStringList& names,
             it != m_doc->datasets().end() && it->second.link &&
             !files.contains(it->second.link->filename()))
             files << it->second.link->filename();
-    if (!files.isEmpty())
+    if (!files.isEmpty()) {
         menu->addAction(tr("Reload file"), this, [this, files] { emit reloadRequested(files); })
             ->setObjectName(QStringLiteral("DataReload"));
+        menu->addAction(tr("Show file in folder"), this,
+                        [this, files] { emit showFilesRequested(files); })
+            ->setObjectName(QStringLiteral("DataShowFile"));
+    }
     QStringList unlinkFile, unlinkRelation;
     for (const QString& n : names) {
         const auto it = m_doc->datasets().find(n);
@@ -1177,6 +1181,9 @@ void DataBrowser::fileMenu(QMenu* menu, const QStringList& files) {
         return out;
     };
     menu->addAction(tr("Reload"), this, [this, files] { emit reloadRequested(files); });
+    menu->addAction(tr("Show file in folder"), this,
+                    [this, files] { emit showFilesRequested(files); })
+        ->setObjectName(QStringLiteral("DataShowFile"));
     menu->addAction(tr("Unlink all"), this, [this, linkedTo] {
         auto op = std::make_unique<OperationMultiple>(tr("unlink by file"));
         for (const QString& n : linkedTo())

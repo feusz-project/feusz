@@ -67,15 +67,11 @@ the others are kept on purpose (`knowledge.md` §7).
 
 ## 3. Veusz' open issues
 
-`veusz_issues_triage.csv` has the status of each issue (2026-12-29: 63
-fixed, 112 resolved, 141 open, 8 open but not verified, 95 not
+`veusz_issues_triage.csv` has the status of each issue (2026-12-29: 66
+fixed, 112 resolved, 138 open, 8 open but not verified, 95 not
 relevant) and of the 35 pull requests which are open, were closed
 without merging, or were merged after Veusz 4.2.1 (their links have
 `/pull/`). Every open one is listed below.
-
-- **To do next, small:** #823 (the "N% dense" fills of shapes and areas
-  are drawn solid), #847 (show a linked file in the file manager), #836
-  (Ctrl+W/Cmd+W closes dialogs).
 
 - **macOS:** #837 (stay open after the last window), and the unverified #548, #665, #666, #801, #833. Check
   them on a Mac.

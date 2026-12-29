@@ -38,6 +38,7 @@ add_library(feusz_gui STATIC
     tutorial.h tutorial.cpp
     uicolors.h uicolors.cpp
     shortcutsdialog.h shortcutsdialog.cpp
+    showfile.h showfile.cpp
     textformat.h textformat.cpp
     imageclipboard.h imageclipboard.cpp
     dataeditor.h dataeditor.cpp

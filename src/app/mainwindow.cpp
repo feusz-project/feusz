@@ -57,6 +57,7 @@
 #include "render/fit.h"
 #include "render/style.h"
 #include "shortcutsdialog.h"
+#include "showfile.h"
 #include "stylesheetdialog.h"
 #include "tutorial.h"
 #include "uicolors.h"
@@ -387,6 +388,14 @@ void MainWindow::createDocks() {
         auto* d = m_session->make<ReloadDialog>(this, &set);
         d->setAttribute(Qt::WA_DeleteOnClose);
         d->show();
+    });
+    connect(m_data, &DataBrowser::showFilesRequested, this, [this](const QStringList& files) {
+        QStringList missing;
+        for (const QString& f : filesToShow(files, &missing))
+            if (!showInFileManager(f))
+                showError(tr("Cannot open the file manager for %1").arg(f));
+        if (!missing.isEmpty())
+            showError(tr("File not found: %1").arg(missing.join(QStringLiteral(", "))));
     });
     connect(m_data, &DataBrowser::editDataRequested, this, showData);
     connect(m_data, &DataBrowser::importRequested, this, &MainWindow::showImportDialog);

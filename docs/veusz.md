@@ -241,6 +241,7 @@ Changed keys:
 | Edit data | Ctrl+E | Alt+2. Ctrl+E switches between Plot and the mode used last |
 | Copy as Image | Ctrl+Alt+C | Ctrl+Shift+C |
 | Rename | None | F2 |
+| Close a dialog | Esc | Esc, or Ctrl+W as for the window |
 | Show or hide the console | None | Ctrl+J |
 | Export | None | Ctrl+Shift+E |
 
@@ -272,6 +273,8 @@ You can change the keys in Feusz.
 - Imported dates can have fractions of a second (`ss.sss`).
 - Datasets can be exported to CSV, or to HDF5 with folders as groups, and
   copied as CSV, Markdown or LaTeX.
+- **Show file in folder**, in the context menu of linked datasets, shows their file
+  in the file manager.
 - The Data pane shows tags in a column, and the source file in the tip.
 - The Filter dialog has its check boxes at the names of the datasets.
 - FITS files are read without astropy.

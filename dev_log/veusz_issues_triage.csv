@@ -11,7 +11,7 @@ issue,title,url,status,muse_v3,note
 51,Import improvement: added code and ui for extra parameters,https://github.com/veusz/veusz/pull/51,resolved,R1,"PR closed. ranges of 2D datasets in the HDF5 import, as Veusz has them now"
 53,Changed lower limit on formatGeneral to call formatSciNotation,https://github.com/veusz/veusz/pull/53,not relevant,R2,PR closed. Veusz rewrote its number formatting instead (#13)
 54,error: [Errno 57] Socket is not connected,https://github.com/veusz/veusz/issues/54,not relevant,U2,embed socket
-65,svg imagefile appears blank in veusz,https://github.com/veusz/veusz/issues/65,open,R2,"Pictures are drawn by QtSvg, which cannot draw some SVG (as Veusz)"
+65,svg imagefile appears blank in veusz,https://github.com/veusz/veusz/issues/65,resolved,R2,Checked: glyphs as pdf2svg writes them are drawn (QtSvg 6.9); its own file is no longer online
 66,Request: font rendering of greek symbols,https://github.com/veusz/veusz/issues/66,open,R1,greek symbols math font
 67,Errors when creating 1D/2D dataset after deleting 2D/1D dataset with same name,https://github.com/veusz/veusz/issues/67,resolved,R2,SetData2D then SetData with the same name replaces it cleanly
 69,2D datasets are flipped up-down when showed in editor,https://github.com/veusz/veusz/issues/69,resolved,U1,"The 2D grid editor has the highest y at the top, with a choice to show it the other way up (dataset_editor.md 6.1)"
@@ -23,7 +23,7 @@ issue,title,url,status,muse_v3,note
 82,Line shapes extend beyond specified end points due to thickness,https://github.com/veusz/veusz/issues/82,resolved,R2,"A line widget's line has flat caps, stopping at its ends (as Veusz 4.2.1)"
 84,"axis grid lines ""on top"" option moves grid lines above key - not useful",https://github.com/veusz/veusz/issues/84,fixed,R2,Fixed: grid lines on top are drawn over the plots but under the graph's keys
 85,"Not intuitive predicted restrictions and RFE of ""Create Dataset"" interface",https://github.com/veusz/veusz/issues/85,open,R1,create dataset dialog/units RFE bundle
-89,Moving overage filter wheighted by error bars ignores exact data (i.e. with error = 0),https://github.com/veusz/veusz/issues/89,open,R2,"Veusz' dataset plugins run unchanged in Feusz, so the plugin behaves the same"
+89,Moving overage filter wheighted by error bars ignores exact data (i.e. with error = 0),https://github.com/veusz/veusz/issues/89,open,R2,Checked: a point with an error of 0 is left out of its neighbours' averages (its weight is infinite)
 90,vsz document saved with another name has corrupted paths of imported files,https://github.com/veusz/veusz/issues/90,resolved,R2,Checked: Save As in the same folder writes ImportFile('data.txt') (relative)
 91,axis-broken widget Break pairs field doesn't accept ISO8601 datecodes,https://github.com/veusz/veusz/issues/91,fixed,R2,Fixed: break points take ISO dates
 97,RFE: Complex numbers,https://github.com/veusz/veusz/issues/97,open,R1,complex datasets
@@ -94,7 +94,7 @@ issue,title,url,status,muse_v3,note
 291,"Build fails on FreeBSD: sip: Unable to find file ""QtCore/QtCoremod.sip""",https://github.com/veusz/veusz/issues/291,not relevant,U2,sip
 292,veusz 3.0.1 gnu/linux (Import Error Qt_5.9 not found),https://github.com/veusz/veusz/issues/292,not relevant,U2,Qt build
 293,run in place veusz (2.2.2) lost all 'pages' after crash,https://github.com/veusz/veusz/issues/293,not relevant,R2,no info (pages lost after crash)
-295,Unnecessary lines in 3d volume plot,https://github.com/veusz/veusz/issues/295,open,R2,"The 3D volume plot is Veusz' engine, ported"
+295,Unnecessary lines in 3d volume plot,https://github.com/veusz/veusz/issues/295,open,R2,"Checked: light diagonals show in the faces of translucent cubes, which are drawn as triangles"
 296,(Feature request) Provide some fit functions,https://github.com/veusz/veusz/issues/296,open,R1,preset fit functions
 299,Suggestion,https://github.com/veusz/veusz/issues/299,fixed,R1,"Fixed: the window title shows the file's folder (Windows, Linux); macOS has the folder menu on the title (#834)"
 300,Dark Mode for MacOS / Windows,https://github.com/veusz/veusz/issues/300,resolved,U5,"Colour schemes: system dark, Breeze dark (uicolors.cpp)"
@@ -106,7 +106,7 @@ issue,title,url,status,muse_v3,note
 312,"sip: Unable to find file ""QtCore/QtCoremod.sip""",https://github.com/veusz/veusz/issues/312,not relevant,U2,sip build
 313,Previous import settings can break tutorial,https://github.com/veusz/veusz/issues/313,resolved,U2,The tutorial resets the import dialog before giving it the example file (the whole tutorial is walked in test_gui_smoke)
 314,Starting embedded hangs,https://github.com/veusz/veusz/issues/314,not relevant,R2,embed hang
-317,Transparency problem - transparent data,https://github.com/veusz/veusz/issues/317,open,R2,Image transparency is ported unchanged
+317,Transparency problem - transparent data,https://github.com/veusz/veusz/issues/317,resolved,R2,Checked: the attached document looks the same with an image transparency of 0 and 1
 318,Calc & Excel Prugins Missing,https://github.com/veusz/veusz/issues/318,not relevant,R3,wiki links
 319,Veusz 3D Plot issues.,https://github.com/veusz/veusz/issues/319,resolved,R1,rotation by mouse (Z vertical convention remains Veusz's)
 321,Suggestion: feather dataframe format,https://github.com/veusz/veusz/issues/321,open,R1,Feather
@@ -127,7 +127,7 @@ issue,title,url,status,muse_v3,note
 347,suggestion: in-situ refresh of GUI display,https://github.com/veusz/veusz/issues/347,fixed,R1,Fixed with #119
 348,Two separate keys in one graph,https://github.com/veusz/veusz/issues/348,resolved,R3,"Two keys in one graph, each with its own entries by exclude or order (as Veusz 4.2.1); tested with #518"
 349,Feature request/idea: Import of zarr,https://github.com/veusz/veusz/issues/349,open,R1,zarr
-350,"different parts of axis-broken in datetime mode have different frequency of ticks, although the scale of each part is same",https://github.com/veusz/veusz/issues/350,open,R2,Broken date axes are ported unchanged
+350,"different parts of axis-broken in datetime mode have different frequency of ticks, although the scale of each part is same",https://github.com/veusz/veusz/issues/350,open,R2,"Checked: every part gets the same number of ticks whatever its length, so those of a short part are crowded; numeric axes too"
 351,Windows Wheels?,https://github.com/veusz/veusz/issues/351,resolved,U5,Windows wheel
 352,Feature: polar diagram with min/max values for the angles,https://github.com/veusz/veusz/issues/352,open,R1,polar angle range
 355,Data points on the axis,https://github.com/veusz/veusz/issues/355,fixed,R1,"Fixed: xy clip = points draws the markers of points inside the axes whole (lines, fills and error bars still cut)"
@@ -231,7 +231,7 @@ issue,title,url,status,muse_v3,note
 525,Trying to copy details of hatch-filling of bar graph across widgets causes an error.,https://github.com/veusz/veusz/issues/525,resolved,R2,A bar's fills are one setting (no temporary brush settings): Copy to copies the whole list
 526,Cannot export to EPS in Linux even if a path to Ghostscript is set in the preferences.,https://github.com/veusz/veusz/issues/526,not relevant,U2,EPS
 529,bug: A variable that matches the name of the graph does not allow getting its SETTING,https://github.com/veusz/veusz/issues/529,resolved,R2,"SETTING() works for widgets named g_w1, g(1) and my_window (checked)"
-530,Feature suggestion: Integration,https://github.com/veusz/veusz/issues/530,open,R1,integration tool
+530,Feature suggestion: Integration,https://github.com/veusz/veusz/issues/530,resolved,R1,Integrals are an operation in Analysis
 535,"crashed when ""Save as""",https://github.com/veusz/veusz/issues/535,not relevant,R2,flatpak
 537,PyCapsule_GetPointer called with incorrect name,https://github.com/veusz/veusz/issues/537,not relevant,U2,sip
 538,"Feature Request: Ignoring ""inf"" values",https://github.com/veusz/veusz/issues/538,resolved,R1,Infinite values are left out of automatic ranges (README); still not gaps
@@ -253,7 +253,7 @@ issue,title,url,status,muse_v3,note
 565,Change search directory for PyQt5/bindings/QtCore/QtCore.toml?,https://github.com/veusz/veusz/issues/565,not relevant,U2,PyQt build
 568,Document width and height from default style ineffective,https://github.com/veusz/veusz/issues/568,resolved,R2,Checked: a StyleSheet page width applies to new pages
 570,Ellipsis button next to x- and y- data disappeared (Mac),https://github.com/veusz/veusz/issues/570,not relevant,R2,Feusz' property editor is its own code
-571,SVG file not displayed,https://github.com/veusz/veusz/issues/571,open,R2,=65
+571,SVG file not displayed,https://github.com/veusz/veusz/issues/571,resolved,R2,Checked: the attached file is drawn (QtSvg 6.9)
 572,[Minor Bug] Auto-mirrored axes breaking visual stacking order ,https://github.com/veusz/veusz/issues/572,resolved,R2,"The auto mirror is drawn with its axis, in the children's order (as Veusz 4.2.1), so a key after it covers it"
 574,nc_cntr: longjmp causes uninitialized stack frame,https://github.com/veusz/veusz/issues/574,not relevant,U2,nc_cntr (Feusz own contour tracer)
 576,"[FR] If label is a single %{{...}}% expression returning a list, then its elements should be plotted separately according to X and Y positions",https://github.com/veusz/veusz/issues/576,open,R1,label expression returning list
@@ -263,7 +263,7 @@ issue,title,url,status,muse_v3,note
 580,[FR] Option for covariance ellipse to plot as rotated error bars,https://github.com/veusz/veusz/issues/580,open,R1,covariance ellipse as error bars
 581,Is it possible to export the figure to python code?,https://github.com/veusz/veusz/issues/581,not relevant,R3,.vsz is already Python
 582,Feature Request: insert key for polar plots,https://github.com/veusz/veusz/issues/582,open,R1,"Keys are allowed only in graphs, not polar graphs"
-584,(FR) Peak Locating Functionality,https://github.com/veusz/veusz/issues/584,open,R1,peak finding
+584,(FR) Peak Locating Functionality,https://github.com/veusz/veusz/issues/584,resolved,R1,Peaks can be found as an operation in Analysis
 585,NameError: name 'SetCompatLevel' is not defined,https://github.com/veusz/veusz/issues/585,resolved,R2,SetCompatLevel works
 586,"3rd variable on a ternary plot/ Option to change ""Mode"" of ternary plot",https://github.com/veusz/veusz/issues/586,open,R1,ternary third variable
 587,Numbers as text? Importing CSV,https://github.com/veusz/veusz/issues/587,not relevant,R2,question CSV types
@@ -284,7 +284,7 @@ issue,title,url,status,muse_v3,note
 611,Add r^2 and 95% confidence curves as linear regression options,https://github.com/veusz/veusz/issues/611,resolved,U5,R2 and bands
 612,Suggestion: integration with Cantor (Jupyter-like interface),https://github.com/veusz/veusz/issues/612,open,R1,Cantor/notebook
 613,Binary fails to run,https://github.com/veusz/veusz/issues/613,not relevant,R2,Veusz binary deps
-614,External plugin: name 'datasetplugin' is not defined,https://github.com/veusz/veusz/issues/614,open,R2,plugins from files (=34)
+614,External plugin: name 'datasetplugin' is not defined,https://github.com/veusz/veusz/issues/614,not relevant,R2,Feusz does not load Veusz' plugins from files
 617,The default length of colorbar is not suit for image,https://github.com/veusz/veusz/issues/617,fixed,R1,Fixed: colorbar fullLength makes an Auto length span the graph's side (Veusz leaves a text height at each end); inside placement was possible already (manual position)
 620,Virustotal EXE Malware detection,https://github.com/veusz/veusz/issues/620,not relevant,R3,antivirus
 622,export data,https://github.com/veusz/veusz/issues/622,fixed,R1,"Fixed: Data pane > Export as CSV, read back by the CSV import"
@@ -309,7 +309,7 @@ issue,title,url,status,muse_v3,note
 660,Need to plot .h5 file in Veusz tool,https://github.com/veusz/veusz/issues/660,not relevant,U1,no info
 662,issues with batch mode,https://github.com/veusz/veusz/issues/662,not relevant,U2,--listen
 663,Manual major ticks as an addition to default ticks chosen by Veusz.,https://github.com/veusz/veusz/issues/663,fixed,R1,Fixed: MajorTicks/extraTicks adds ticks to those chosen (numbers or ISO dates)
-664,The `loadPlugins` function may result in incorrect string encoding.,https://github.com/veusz/veusz/issues/664,open,R2,plugin file encoding (plugins from files)
+664,The `loadPlugins` function may result in incorrect string encoding.,https://github.com/veusz/veusz/issues/664,not relevant,R2,Feusz does not load Veusz' plugins from files
 665,Not importing files,https://github.com/veusz/veusz/issues/665,open (not verified),R2,macOS only
 666,"""Import Data"" window sent to back after browsing for data",https://github.com/veusz/veusz/issues/666,open (not verified),R2,macOS only
 667,"dock ""tutorial"" is not native",https://github.com/veusz/veusz/issues/667,fixed,U2,Fixed: the tutorial's note takes dark colours in a dark scheme, and its colours are on the text only (scroll bars and buttons in the application's style)
@@ -412,7 +412,7 @@ issue,title,url,status,muse_v3,note
 814,Fix performance issue in removeBOMs (avoid regex),https://github.com/veusz/veusz/pull/814,resolved,R2,PR merged 2026-12-20. =813
 815,Updated russian translation,https://github.com/veusz/veusz/pull/815,open,,PR closed. replaced by #816
 816,Updated Russian translation,https://github.com/veusz/veusz/pull/816,open,,"PR merged 2026-12-20. Russian translation. A source for Feusz' translations, which come last"
-817,Updated plugin for Excel files,https://github.com/veusz/veusz/issues/817,open,R1,Excel import
+817,Updated plugin for Excel files,https://github.com/veusz/veusz/issues/817,fixed,R1,Excel files are imported (.xlsx)
 818,UI suggestion : Date-Time value with point reading tool,https://github.com/veusz/veusz/issues/818,fixed,R1,Fixed with #170
 819,Add TeX-compatible text rendering,https://github.com/veusz/veusz/pull/819,open,R1,PR closed. TeX rendering with MicroTeX or an installed TeX (=222); its author continues it as a plugin
 820,Feature Request,https://github.com/veusz/veusz/issues/820,open,R1,fit label with function and errors

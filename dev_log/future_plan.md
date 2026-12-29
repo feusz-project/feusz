@@ -67,12 +67,16 @@ the others are kept on purpose (`knowledge.md` §7).
 
 ## 3. Veusz' open issues
 
-`veusz_issues_triage.csv` has the status of each issue (2026-12-29: 66
-fixed, 112 resolved, 138 open, 8 open but not verified, 95 not
+`veusz_issues_triage.csv` has the status of each issue (2026-12-29: 67
+fixed, 117 resolved, 130 open, 8 open but not verified, 97 not
 relevant) and of the 35 pull requests which are open, were closed
 without merging, or were merged after Veusz 4.2.1 (their links have
 `/pull/`). Every open one is listed below.
 
+- **Bugs left, seen in Feusz too:** #350 (ticks crowded in a short part of
+  a broken axis), #89 (points with an error of 0 in a weighted moving
+  average), #295 (diagonals in the faces of translucent 3D cubes), #497
+  (shared axes always on top).
 - **macOS:** #837 (stay open after the last window), and the unverified #548, #665, #666, #801, #833. Check
   them on a Mac.
 - **Need reporters' files or a special setup:** #249, #444, #477.
@@ -87,12 +91,12 @@ without merging, or were merged after Veusz 4.2.1 (their links have
 | Plot types | #117, #199/#325, #270, #289, #309, #359, #376, #387, #467, #474, #481, #580, #586, #591, #637, #650, #651, #709, #784, #800 |
 | Drawing on the page | #45, #81, #106, #183, #337, #448, #500, #576, #624, #698, #726, #805 |
 | Text | #66, #175, #222/#789/#792/PR #819, #273, #460, #506, #716 |
-| Data import | #19, #146, #200, #203, #303, #321, #349, #398, #403/#802, #543, #557, #704, #817, #828 |
-| Data and analysis | #97, #137/#139/PR #161/PR #164, #138, #195, #225, #265, #290, #296, #402, #411, #530, #579, #584, #647, #717, #718, PR #554, #742/#827 (partly met by folders), #820 |
+| Data import | #19, #146, #200, #203, #303, #321, #349, #398, #403/#802, #543, #557, #704, #828 |
+| Data and analysis | #97, #137/#139/PR #161/PR #164, #138, #195, #225, #265, #290, #296, #402, #411, #579, #647, #717, #718, PR #554, #742/#827 (partly met by folders), #820 |
 | Documents and scripting | #85, #167, #169, #193, #343, #346, #384, #392, #397, #515, #588, #668, #678, #776, #777, #778 |
 | Export and integration | #274, #287, #560, #612, #631, #681, #825 |
-| Plugins | #34, #89, #153, #489, #614, #664, #764 |
-| SVG pictures and 3D | #65/#571 (QtSvg), #295, #317, #442 |
+| Plugins | #34, #89, #153, #489, #764 |
+| 3D | #295, #442 |
 | Packaging | #722, #734, #755 (a user's own Python), #831 (signing and notarising) |
 | Documentation | #735 |
 | Translations (last) | PR #815, #816, #826, #841: sources of translated texts |

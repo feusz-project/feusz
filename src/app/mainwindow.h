@@ -177,18 +177,18 @@ public:
     // Veusz slotDataImport(): the import dialog (not modal; one at a time)
     void showImportDialog();
     // Veusz slotDataEdit(): the dataset editor, showing `dataset` if
-    // given. Feusz shows it in the Data mode (dataset_editor.md E1).
+    // given. Feusz shows it in the Sheets mode (dataset_editor.md E1).
     void showDataEditor(const QString& dataset = {});
     // Feusz (dataset_editor.md E1-E3, E10): the Plot mode (the page, with
-    // the Editing, Properties and Formatting panes) or the Data mode (the
+    // the Editing, Properties and Formatting panes) or the Sheets mode (the
     // dataset editor's table); the Data pane (with where the selected
     // datasets are used, and buttons to add them) and the history are in
     // both. Ctrl+E goes from the Plot mode to the last other one and back.
-    bool dataMode() const { return m_mode == Mode::Data; }
-    void setDataMode(bool toData) { setMode(toData ? Mode::Data : Mode::Plot); }
+    bool sheetsMode() const { return m_mode == Mode::Sheets; }
+    void setSheetsMode(bool toSheets) { setMode(toSheets ? Mode::Sheets : Mode::Plot); }
     // (plan §7.6) What the middle of the window shows: the page, or an
     // editor of one kind of the document's parts
-    enum class Mode { Plot, Data, Variables, Functions, Analysis, Colors };
+    enum class Mode { Plot, Sheets, Variables, Functions, Analysis, Colors };
     static constexpr int kModes = 6;
     Mode mode() const { return m_mode; }
     void setMode(Mode mode);
@@ -419,9 +419,9 @@ private:
     // what a mode wants beside the editor: called as it is left and entered
     void leaveMode(Mode mode);
     void enterMode(Mode mode);
-    Mode m_lastEditor = Mode::Data; // (Ctrl+E)
+    Mode m_lastEditor = Mode::Sheets; // (Ctrl+E)
     std::array<bool, kModes> m_dataShown{}; // the Data pane, by mode
-    bool m_dataMoved = false, m_dataTabbed = false; // (to the left, in the Data mode)
+    bool m_dataMoved = false, m_dataTabbed = false; // (to the left, in the Sheets mode)
     Qt::DockWidgetArea m_dataArea = Qt::RightDockWidgetArea;
     int m_dataWidth = 0;
     QAction *m_consoleAction = nullptr, *m_runFile = nullptr, *m_runAgain = nullptr;
@@ -436,7 +436,7 @@ private:
     std::array<QAction*, kModes> m_modeActions{}; // by Mode
     QToolButton* m_zoomLabel = nullptr;
     QLabel* m_axisValuesLabel = nullptr;
-    // Feusz (dataset_editor.md §6.3): the selected cells' sum, ... in the Data mode
+    // Feusz (dataset_editor.md §6.3): the selected cells' sum, ... in the Sheets mode
     QLabel* m_summaryLabel = nullptr;
     QLabel* m_pageLabel = nullptr;
     // Veusz pickerlabel: the point the data picker read, shown in Pick mode

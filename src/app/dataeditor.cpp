@@ -4,6 +4,7 @@
 #include "core/commandinterface.h"
 #include "core/datapath.h"
 #include "core/datasetedit.h"
+#include "core/datatree.h"
 #include "core/rowaxis.h"
 #include "core/datasetrename.h"
 #include "core/dates.h"
@@ -230,10 +231,15 @@ protected:
         const auto ds = stored(name);
         if (!ds)
             return {};
+        if (role == DatasetQuantityRole || role == DatasetUnitRole) {
+            const DataAttributes a = m_doc->dataAttributes(name);
+            return role == DatasetUnitRole ? a.unit : a.quantity;
+        }
         return role == DatasetHeaderRole ? QVariant(derivedMark(name) + name)
                                          : QVariant(DataBrowser::typeName(*ds));
     }
-    static bool bandRole(int role) { return role == DatasetHeaderRole || role == DatasetTypeRole; }
+    static bool bandRole(int role) { return role >= DatasetHeaderRole && role <= DatasetUnitRole &&
+                                            role != ColumnHeaderRole; }
     // Feusz (dataset_editor.md §6.1): "ƒ " before a read-only column
     QString derivedMark(const QString& name) const {
         const auto ds = stored(name);
@@ -413,7 +419,7 @@ public:
         return ds && index.row() >= ds->size() && index.row() < m_rows - 1;
     }
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override {
-        if (role == DatasetTypeRole)
+        if (bandRole(role) && role != DatasetHeaderRole)
             return bandData(section, orientation, role);
         if (orientation == Qt::Horizontal && role == Qt::ToolTipRole && section >= 0 &&
             section < int(m_columns.size()))
@@ -704,15 +710,15 @@ public:
     }
 
     QToolButton* plus() const { return m_plus; }
-    // the name (0) or type (1) of the dataset over section `logical`
-    // double-clicked
+    // the name (0), type (1), quantity (2) or unit (3) of the dataset over
+    // section `logical` double-clicked
     std::function<void(int logical, int line)> m_edit;
 
     // the band of the dataset names and types, and its lines
     int lineHeight() const { return fontMetrics().height(); }
     int smallHeight() const { return QFontMetrics(smallFont()).height(); }
     int margin() const { return style()->pixelMetric(QStyle::PM_HeaderMargin, nullptr, this) + 1; }
-    int bandHeight() const { return lineHeight() + smallHeight() + 2 * margin(); }
+    int bandHeight() const { return lineHeight() + 3 * smallHeight() + 2 * margin(); }
     bool grouped() const { return model() && count() > 0 && !group(logicalIndex(0)).isEmpty(); }
     // the band over section `logical`, across its dataset's sections
     // (viewport coordinates)
@@ -727,9 +733,16 @@ public:
         const int l = logicalIndex(last);
         return QRect(left, 0, sectionViewportPosition(l) + sectionSize(l) - left, bandHeight());
     }
-    // the rectangle of the name line of the band `band`
-    QRect nameRect(const QRect& band) const {
-        return QRect(band.left() + 4, band.top() + margin(), band.width() - 8, lineHeight());
+    // the rectangle of line `line` of the band `band`
+    QRect lineRect(const QRect& band, int line) const {
+        return QRect(band.left() + 4,
+                     band.top() + margin() +
+                         (line == 0 ? 0 : lineHeight() + (line - 1) * smallHeight()),
+                     band.width() - 8, line == 0 ? lineHeight() : smallHeight());
+    }
+    int lineAt(int y) const {
+        const int below = y - margin() - lineHeight();
+        return below < 0 ? 0 : std::min(3, 1 + below / std::max(1, smallHeight()));
     }
 
     // the name editor (editDatasetName()) over its dataset's band, as the
@@ -741,7 +754,7 @@ public:
         const QString name = e->property("group").toString();
         for (int v = 0; v < count(); ++v)
             if (const int logical = logicalIndex(v); group(logical) == name) {
-                const QRect r = nameRect(bandRect(logical)).adjusted(-2, -2, 2, 2);
+                const QRect r = lineRect(bandRect(logical), e->property("line").toInt()).adjusted(-2, -2, 2, 2);
                 if (e->geometry() != r)
                     e->setGeometry(r);
                 return;
@@ -766,10 +779,11 @@ protected:
         return model() ? model()->headerData(logical, Qt::Horizontal, DatasetHeaderRole).toString()
                        : QString();
     }
-    // the band whose name is being edited (its editor shown), if any
-    QString editedName() const {
+    // whether line `line` of the band of `name` is being edited (its editor shown)
+    bool edited(const QString& name, int line) const {
         const auto* e = findChild<QLineEdit*>(QStringLiteral("HeaderNameEditor"));
-        return e && e->isVisible() ? e->property("group").toString() : QString();
+        return e && e->isVisible() && e->property("group").toString() == name &&
+               e->property("line").toInt() == line;
     }
     void paintSection(QPainter* painter, const QRect& rect, int logical) const override {
         if (group(logical).isEmpty()) {
@@ -812,28 +826,39 @@ protected:
             style()->drawControl(QStyle::CE_HeaderSection, &opt, &painter, this);
             painter.save();
             painter.setClipRect(band);
-            const QRect line = nameRect(band);
-            // (not under its editor while the name is edited)
-            if (name != editedName()) {
+            // (not under its editor while one is edited)
+            if (!edited(name, 0)) {
+                const QRect line = lineRect(band, 0);
                 painter.setPen(palette().color(QPalette::ButtonText));
                 painter.drawText(line, Qt::AlignCenter,
                                  fontMetrics().elidedText(name, Qt::ElideMiddle, line.width()));
             }
             painter.setFont(small);
-            painter.setPen(palette().color(QPalette::PlaceholderText));
-            const QRect typeLine(line.left(), line.bottom() + 1, line.width(), smallHeight());
-            painter.drawText(typeLine, Qt::AlignCenter,
-                             QFontMetrics(small).elidedText(
-                                 model()->headerData(logical, Qt::Horizontal, DatasetTypeRole)
-                                     .toString(),
-                                 Qt::ElideRight, typeLine.width()));
+            const QColor dim = palette().color(QPalette::PlaceholderText);
+            QColor faint = dim;
+            faint.setAlphaF(faint.alphaF() * 0.6f);
+            const auto smallLine = [&](int number, int role, const QString& none) {
+                if (edited(name, number))
+                    return;
+                const QString text = model()->headerData(logical, Qt::Horizontal, role).toString();
+                const QRect line = lineRect(band, number);
+                painter.setPen(number == 1     ? dim
+                               : text.isEmpty() ? faint
+                                                : palette().color(QPalette::ButtonText));
+                painter.drawText(line, Qt::AlignCenter,
+                                 QFontMetrics(small).elidedText(text.isEmpty() ? none : text,
+                                                                Qt::ElideRight, line.width()));
+            };
+            smallLine(1, DatasetTypeRole, {});
+            smallLine(2, DatasetQuantityRole, QObject::tr("quantity"));
+            smallLine(3, DatasetUnitRole, QObject::tr("unit"));
             painter.restore();
         }
     }
     void mouseDoubleClickEvent(QMouseEvent* e) override {
         const int logical = logicalIndexAt(e->pos());
         if (m_edit && logical >= 0 && grouped() && e->pos().y() < bandHeight()) {
-            m_edit(logical, e->pos().y() < margin() + lineHeight() ? 0 : 1);
+            m_edit(logical, lineAt(e->pos().y()));
             return;
         }
         QHeaderView::mouseDoubleClickEvent(e);
@@ -2478,7 +2503,7 @@ bool DataEditor::renameDataset(const QString& from, const QString& to) {
     return true;
 }
 
-void DataEditor::editDatasetName(const QString& name) {
+void DataEditor::editBandText(const QString& name, int line) {
     // (a name being typed in another band renamed first)
     finishNameEdit();
     auto* header = static_cast<GroupHeader*>(m_table->horizontalHeader());
@@ -2493,8 +2518,18 @@ void DataEditor::editDatasetName(const QString& name) {
         return;
     m_table->scrollTo(model->index(m_table->rowAt(0) < 0 ? 0 : m_table->rowAt(0), logical));
     delete header->findChild<QLineEdit*>(QStringLiteral("HeaderNameEditor"));
-    auto* edit = new NameEdit(name, header->viewport());
+    const DataAttributes had = m_doc->dataAttributes(name);
+    const QString was = line == 0 ? name : line == 2 ? had.quantity : had.unit;
+    auto* edit = new NameEdit(was, header->viewport());
     edit->setObjectName(QStringLiteral("HeaderNameEditor"));
+    edit->setProperty("line", line);
+    if (line != 0) {
+        QFont small = header->font();
+        small.setPointSizeF(small.pointSizeF() * 0.85);
+        edit->setFont(small);
+        edit->setPlaceholderText(line == 2 ? tr("quantity, such as Time") : tr("unit, such as s"));
+        edit->setTextMargins(0, -3, 0, -3); // (a line lower than other fields)
+    }
     // (in place of the name painted in the band, centred as it is, and
     // kept there as the columns scroll: GroupHeader::placeEditor())
     edit->setProperty("group", model->headerData(logical, Qt::Horizontal, DatasetHeaderRole));
@@ -2505,15 +2540,22 @@ void DataEditor::editDatasetName(const QString& name) {
     edit->setFocus();
     header->viewport()->update();
     // (Enter or leaving it renames; Escape does not)
-    connect(edit, &QLineEdit::editingFinished, this, [this, edit, name] {
+    connect(edit, &QLineEdit::editingFinished, this, [this, edit, name, line, was] {
         if (edit->m_done)
             return;
         edit->m_done = true;
         const QString to = edit->text();
         edit->hide();
         edit->deleteLater();
-        if (to.trimmed() != name)
-            renameDataset(name, to);
+        if (to.trimmed() != was) {
+            if (line == 0) {
+                renameDataset(name, to);
+            } else {
+                DataAttributes a = m_doc->dataAttributes(name);
+                (line == 2 ? a.quantity : a.unit) = to.trimmed();
+                apply(dataAttributesOperation(*m_doc, {{name, a}}));
+            }
+        }
         m_table->setFocus();
     });
 }
@@ -2525,8 +2567,8 @@ void DataEditor::editBand(int logical, int line) {
     const QString name = model->source(model->index(0, logical)).name;
     if (name.isEmpty())
         return;
-    if (line == 0) {
-        editDatasetName(name);
+    if (line != 1) {
+        editBandText(name, line);
         return;
     }
     auto* header = static_cast<GroupHeader*>(m_table->horizontalHeader());
@@ -2567,8 +2609,13 @@ QMenu* DataEditor::createHeaderMenu(int logical) {
             names << n;
     if (!names.contains(name))
         names = {name};
-    if (names.size() == 1)
+    if (names.size() == 1) {
         menu->addMenu(typeMenu(name, menu));
+        menu->addAction(tr("Quantity…"), this, [this, name] { editBandText(name, 2); })
+            ->setObjectName(QStringLiteral("HeaderQuantity"));
+        menu->addAction(tr("Unit…"), this, [this, name] { editBandText(name, 3); })
+            ->setObjectName(QStringLiteral("HeaderUnit"));
+    }
     if (const auto ds = m_doc->dataset(name); top.isValid() && ds && ds->dimensions() == 1) {
         // (sorted by this column, wherever the current cell is)
         const auto sort = [this, logical](bool descending) {

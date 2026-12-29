@@ -357,7 +357,7 @@ void MainWindow::createDocks() {
             statusBar()->showMessage(tr("The setting names no dataset."), 8000);
             return;
         }
-        setDataMode(true);
+        setSheetsMode(true);
         m_dataEditor->selectDatasets(names);
         m_dataEditor->table()->setFocus();
     };
@@ -406,7 +406,7 @@ void MainWindow::createDocks() {
     m_dataEditor = new DataEditor(document(), m_data);
     connect(m_dataEditor, &DataEditor::importRequested, this, &MainWindow::showImportDialog);
     connect(m_dataEditor, &DataEditor::createRequested, this, [this] { showDataCreateDialog(); });
-    connect(m_dataEditor, &DataEditor::editorRequested, this, [this] { setDataMode(true); });
+    connect(m_dataEditor, &DataEditor::editorRequested, this, [this] { setSheetsMode(true); });
     connect(m_dataEditor, &DataEditor::refused, this, &MainWindow::showError);
     connect(m_dataEditor, &DataEditor::message, this,
             [this](const QString& msg) { statusBar()->showMessage(msg, 8000); });
@@ -445,20 +445,20 @@ void MainWindow::createDocks() {
     // (dataset_editor.md §8.3) a table pasted in the Data pane: drafted
     // in the Data mode
     connect(m_data, &DataBrowser::pasteTextRequested, this, [this] {
-        setDataMode(true);
+        setSheetsMode(true);
         if (!m_dataEditor->pasteAsNew())
             statusBar()->showMessage(tr("The clipboard has no table to paste."), 8000);
     });
     // (§4) a usage clicked under the Data pane: its widget in the Plot mode
     connect(m_dataEditor, &DataEditor::widgetRequested, this, [this](const QString& path) {
-        setDataMode(false);
+        setSheetsMode(false);
         selectWidget(path, QStringLiteral("new"));
     });
     connect(m_dataEditor, &DataEditor::summaryChanged, this, [this](const QString& summary) {
         if (!m_summaryLabel)
             return;
         m_summaryLabel->setText(summary);
-        m_summaryLabel->setVisible(dataMode() && !summary.isEmpty());
+        m_summaryLabel->setVisible(sheetsMode() && !summary.isEmpty());
     });
     m_modes->addWidget(m_dataEditor);
     // (plan §7.6) the modes of the document's other parts
@@ -781,11 +781,11 @@ void MainWindow::createActions() {
     modeMenu->setObjectName(QStringLiteral("ViewMode"));
     const std::tuple<Mode, const char*, QString, QKeySequence> modeEntries[] = {
         {Mode::Plot, "ViewModePlot", tr("&Plot"), QKeySequence(tr("Alt+1"))},
-        {Mode::Data, "ViewModeData", tr("&Data"), QKeySequence(tr("Alt+2"))},
-        {Mode::Variables, "ViewModeVariables", tr("&Variables"), QKeySequence(tr("Alt+3"))},
-        {Mode::Functions, "ViewModeFunctions", tr("&Functions"), QKeySequence(tr("Alt+4"))},
-        {Mode::Analysis, "ViewModeAnalysis", tr("&Analysis"), QKeySequence(tr("Alt+5"))},
-        {Mode::Colors, "ViewModeColors", tr("&Colors"), QKeySequence(tr("Alt+6"))},
+        {Mode::Sheets, "ViewModeSheets", tr("&Sheets"), QKeySequence(tr("Alt+3"))},
+        {Mode::Variables, "ViewModeVariables", tr("&Variables"), QKeySequence(tr("Alt+4"))},
+        {Mode::Functions, "ViewModeFunctions", tr("&Functions"), QKeySequence(tr("Alt+5"))},
+        {Mode::Analysis, "ViewModeAnalysis", tr("&Analysis"), QKeySequence(tr("Alt+6"))},
+        {Mode::Colors, "ViewModeColors", tr("&Colors"), QKeySequence(tr("Alt+7"))},
     };
     for (const auto& entry : modeEntries) {
         const Mode mode = std::get<0>(entry);
@@ -1064,7 +1064,7 @@ void MainWindow::createActions() {
                                                 &MainWindow::showImportDialog);
     importAction->setObjectName(QStringLiteral("DataImport"));
     importAction->setStatusTip(tr("Import data into Feusz"));
-    QAction* editAction = dataMenu->addAction(tr("&Editor"), this, [this] { setDataMode(true); });
+    QAction* editAction = dataMenu->addAction(tr("&Editor"), this, [this] { setSheetsMode(true); });
     editAction->setObjectName(QStringLiteral("DataEdit"));
     editAction->setStatusTip(tr("Edit and enter new datasets"));
     QAction* createAction =
@@ -2133,7 +2133,7 @@ void MainWindow::addShowData(QMenu* menu) {
         return;
     const QStringList names(used.begin(), used.end());
     QAction* a = menu->addAction(tr("Show data"), this, [this, names] {
-        setDataMode(true);
+        setSheetsMode(true);
         m_dataEditor->selectDatasets(names);
         m_dataEditor->table()->setFocus();
     });
@@ -2142,7 +2142,7 @@ void MainWindow::addShowData(QMenu* menu) {
 }
 
 void MainWindow::showDataEditor(const QString& dataset) {
-    setDataMode(true);
+    setSheetsMode(true);
     if (!dataset.isEmpty())
         m_dataEditor->selectDatasets({dataset});
     m_dataEditor->table()->setFocus();
@@ -2150,7 +2150,7 @@ void MainWindow::showDataEditor(const QString& dataset) {
 
 QWidget* MainWindow::modeWidget(Mode mode) const {
     switch (mode) {
-    case Mode::Data:
+    case Mode::Sheets:
         return m_dataEditor;
     case Mode::Variables:
         return m_variables;
@@ -2187,7 +2187,7 @@ void MainWindow::showPart(const QString& name) {
     if (!commitEdits())
         return;
     if (document()->dataset(name)) {
-        setMode(Mode::Data);
+        setMode(Mode::Sheets);
         m_dataEditor->selectDatasets({name});
         return;
     }
@@ -2394,7 +2394,7 @@ void MainWindow::setMode(Mode mode) {
     if (m_modes)
         m_modes->setCurrentWidget(modeWidget(mode));
     if (m_summaryLabel)
-        m_summaryLabel->setVisible(mode == Mode::Data && !m_summaryLabel->text().isEmpty());
+        m_summaryLabel->setVisible(mode == Mode::Sheets && !m_summaryLabel->text().isEmpty());
     if (QAction* a = m_modeActions[size_t(mode)])
         a->setChecked(true);
     m_axisValuesLabel->setVisible(toPlot);
@@ -2410,7 +2410,7 @@ void MainWindow::leaveMode(Mode mode) {
     if (!dock)
         return;
     m_dataShown[size_t(mode)] = !dock->isHidden();
-    if (mode != Mode::Data || !m_dataMoved)
+    if (mode != Mode::Sheets || !m_dataMoved)
         return;
     // back beside the page, where it was
     m_dataMoved = false;
@@ -2433,7 +2433,7 @@ void MainWindow::enterMode(Mode mode) {
     auto* dock = findChild<QDockWidget*>(QStringLiteral("DataDock"));
     if (!dock)
         return;
-    if (mode != Mode::Data) {
+    if (mode != Mode::Sheets) {
         dock->setVisible(m_dataShown[size_t(mode)]);
         return;
     }

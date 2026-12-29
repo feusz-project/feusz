@@ -1569,7 +1569,7 @@ QWidget* PropertyEditor::withDataButton(QComboBox* combo) {
     auto* toData = new QToolButton;
     toData->setObjectName(QStringLiteral("ShowDataButton"));
     toData->setText(QStringLiteral("→"));
-    toData->setToolTip(tr("Show the data in the Data mode"));
+    toData->setToolTip(tr("Show the data in the Sheets mode"));
     toData->setAutoRaise(true);
     connect(toData, &QToolButton::clicked, this, [this, combo] {
         const QString text = combo->currentText().trimmed();

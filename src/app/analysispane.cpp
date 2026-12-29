@@ -850,7 +850,7 @@ void AnalysisPane::remove(const QString& name) {
     if (document()->analysis(name))
         document()->applyOperation(OperationPartsSet::one(name, std::nullopt));
     else
-        throw Error(tr("Its datasets are deleted in the Data mode"));
+        throw Error(tr("Its datasets are deleted in the Sheets mode"));
 }
 
 void AnalysisPane::rename(const QString& from, const QString& to) {

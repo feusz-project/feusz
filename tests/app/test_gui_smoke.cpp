@@ -1010,7 +1010,7 @@ private slots:
         // same keys
         auto* zoom = w.findChild<QAction*>(QStringLiteral("ViewZoom0"));
         QVERIFY(!zoom->isEnabled());
-        w.setDataMode(false);
+        w.setSheetsMode(false);
         QVERIFY(zoom->isEnabled());
     }
 
@@ -1187,7 +1187,7 @@ private slots:
         QTest::qWait(30);
         const bool dataShown = data->isVisible();
         const QList<int> sizes = split->sizes();
-        for (Mode from : {Mode::Data, Mode::Variables, Mode::Functions, Mode::Analysis}) {
+        for (Mode from : {Mode::Sheets, Mode::Variables, Mode::Functions, Mode::Analysis}) {
             w.setMode(Mode::Variables);
             data->setVisible(!dataShown);
             split->setSizes({400, 200, 200});
@@ -1236,8 +1236,8 @@ private slots:
         const QList<int> before = widths();
         QVERIFY2(before[1] > pane - 60, qPrintable(QString::number(before[1])));
         for (const QList<Mode>& way :
-             {QList<Mode>{Mode::Data}, {Mode::Variables}, {Mode::Functions}, {Mode::Analysis},
-              {Mode::Data, Mode::Variables}, {Mode::Analysis, Mode::Data}}) {
+             {QList<Mode>{Mode::Sheets}, {Mode::Variables}, {Mode::Functions}, {Mode::Analysis},
+              {Mode::Sheets, Mode::Variables}, {Mode::Analysis, Mode::Sheets}}) {
             for (const Mode m : way) {
                 w.setMode(m);
                 QTest::qWait(50);
@@ -6157,8 +6157,8 @@ private slots:
         find(menu.get(), QStringLiteral("Edit data"))->trigger();
         QCOMPARE(editData.size(), 1);
         QCOMPARE(editData[0][0].toString(), QStringLiteral("a"));
-        QVERIFY(w.dataMode()); // (its values shown)
-        w.setDataMode(false);
+        QVERIFY(w.sheetsMode()); // (its values shown)
+        w.setSheetsMode(false);
         QMenu* useAs = find(menu.get(), QStringLiteral("Use as"))->menu();
         QVERIFY(texts(useAs).contains(QStringLiteral("/page1/graph1/xy1/xData")));
         QVERIFY(texts(useAs).contains(QStringLiteral("/page1/graph1/xy1/yData")));
@@ -6230,7 +6230,7 @@ private slots:
         }
         MainWindow w;
         w.show();
-        w.setDataMode(true);
+        w.setSheetsMode(true);
         feusz::Document& doc = *w.document();
         feusz::CommandInterface ci(doc);
         auto* browser = w.findChild<DataBrowser*>();
@@ -6250,10 +6250,10 @@ private slots:
             QVERIFY(!m->findChild<QAction*>(QStringLiteral("BlankReload")));
         }
         // a new one from the list's menu, in the Plot mode: shown to be edited
-        w.setDataMode(false);
+        w.setSheetsMode(false);
         QVERIFY(editor->newMenu()->findChild<QAction*>(QStringLiteral("NewNumeric")));
         editor->newMenu()->findChild<QAction*>(QStringLiteral("NewNumeric"))->trigger();
-        QVERIFY(w.dataMode());
+        QVERIFY(w.sheetsMode());
         QCOMPARE(doc.datasets().size(), size_t(1));
         w.document()->undo();
 
@@ -6992,9 +6992,9 @@ private slots:
         MainWindow w;
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
-        QVERIFY(!w.dataMode());
+        QVERIFY(!w.sheetsMode());
         w.findChild<QPushButton*>(QStringLiteral("NewButton"))->menu()->actions().first()->trigger();
-        QVERIFY(w.dataMode());
+        QVERIFY(w.sheetsMode());
         QTRY_VERIFY(QApplication::focusWidget() &&
                     QApplication::focusWidget()->objectName() == QLatin1String("HeaderNameEditor"));
         auto* name = qobject_cast<QLineEdit*>(QApplication::focusWidget());
@@ -7068,7 +7068,7 @@ private slots:
         w.showPart(QStringLiteral("m"));
         QCOMPARE(w.mode(), MainWindow::Mode::Variables);
         emit pane->inputs()->itemClicked(pane->inputs()->item(0));
-        QCOMPARE(w.mode(), MainWindow::Mode::Data);
+        QCOMPARE(w.mode(), MainWindow::Mode::Sheets);
         w.showPart(QStringLiteral("m"));
         // refused: said, and nothing changed
         type(pane->nameEdit(), QStringLiteral("y"));
@@ -7873,7 +7873,7 @@ private slots:
 #endif
     }
 
-    void dataMode() {
+    void sheetsMode() {
         MainWindow w;
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
@@ -7883,7 +7883,7 @@ private slots:
             return w.findChild<QDockWidget*>(QLatin1String(n), Qt::FindDirectChildrenOnly);
         };
         auto* modes = w.findChild<QStackedWidget*>(QStringLiteral("Modes"));
-        QVERIFY(!w.dataMode());
+        QVERIFY(!w.sheetsMode());
         QVERIFY(dock("EditingDock")->isVisible());
         // (no Dataset pane: under the Data pane in both modes, where the
         // selected datasets are used and the buttons to add them)
@@ -7898,9 +7898,9 @@ private slots:
         dock("FormattingDock")->hide(); // (hidden by the user)
         auto* data = w.findChild<QAction*>(QStringLiteral("DataEdit"));
         data->trigger();
-        QVERIFY(w.dataMode());
+        QVERIFY(w.sheetsMode());
         QCOMPARE(modes->currentWidget(), static_cast<QWidget*>(w.dataEditor()));
-        QVERIFY(w.findChild<QAction*>(QStringLiteral("ModeData"))->isChecked());
+        QVERIFY(w.findChild<QAction*>(QStringLiteral("ModeSheets"))->isChecked());
         for (const char* n : {"EditingDock", "PropertiesDock", "FormattingDock"})
             QVERIFY2(!dock(n)->isVisible(), n);
         const auto onBar = [&](const char* n) {
@@ -7962,7 +7962,7 @@ private slots:
         QVERIFY(summaryLabel->text().startsWith(QStringLiteral("Sum: 3")));
         // back with the bar's Plot button
         w.findChild<QAction*>(QStringLiteral("ModePlot"))->trigger();
-        QVERIFY(!w.dataMode());
+        QVERIFY(!w.sheetsMode());
         QCOMPARE(modes->currentWidget()->objectName(), QStringLiteral("PagePane"));
         QCOMPARE(w.dockWidgetArea(dock("DataDock")), Qt::RightDockWidgetArea);
         QVERIFY(dock("EditingDock")->isVisible());
@@ -7974,14 +7974,14 @@ private slots:
         auto* tree = browser->findChild<QTreeWidget*>();
         QTreeWidgetItem* item = tree->findItems(QStringLiteral("a"), Qt::MatchRecursive)[0];
         emit tree->itemDoubleClicked(item, 0);
-        QVERIFY(w.dataMode());
+        QVERIFY(w.sheetsMode());
         // a new document keeps the mode
         answerNextBox(QMessageBox::Discard);
         w.findChild<QAction*>(QStringLiteral("FileNew.graph"))->trigger();
-        QVERIFY(w.dataMode());
+        QVERIFY(w.sheetsMode());
         QVERIFY(!w.findChild<QDockWidget*>(QStringLiteral("EditingDock"))->isVisible());
         QVERIFY(w.findChild<QWidget*>(QStringLiteral("DatasetPanel"))->isVisible());
-        w.setDataMode(false);
+        w.setSheetsMode(false);
         QVERIFY(w.findChild<QDockWidget*>(QStringLiteral("EditingDock"))->isVisible());
     }
 
@@ -8000,7 +8000,7 @@ private slots:
         const int height = bar->height();
         const std::pair<MainWindow::Mode, const char*> own[] = {
             {MainWindow::Mode::Plot, "InsertXY"},
-            {MainWindow::Mode::Data, "DataPlot"},
+            {MainWindow::Mode::Sheets, "DataPlot"},
             {MainWindow::Mode::Variables, "VariableLabel"},
             {MainWindow::Mode::Functions, "FunctionPlot"},
             {MainWindow::Mode::Analysis, "AnalysisRun"}};
@@ -8017,7 +8017,7 @@ private slots:
                 if (a->isVisible()) // (else it is not for what is chosen)
                     QVERIFY2(bar->widgetForAction(a)->isVisible(), qPrintable(a->text()));
             QCOMPARE(dock->isVisible(),
-                     mode == MainWindow::Mode::Plot || mode == MainWindow::Mode::Data);
+                     mode == MainWindow::Mode::Plot || mode == MainWindow::Mode::Sheets);
             QCOMPARE(w.findChild<QLabel*>(QStringLiteral("AxisValuesLabel"))->isVisible(),
                      mode == MainWindow::Mode::Plot);
         }
@@ -8179,7 +8179,7 @@ private slots:
                 QCOMPARE(own(type, a->icon()), QString());
             }
         QVERIFY2(types > 30, qPrintable(QString::number(types)));
-        for (const auto mode : {MainWindow::Mode::Plot, MainWindow::Mode::Data,
+        for (const auto mode : {MainWindow::Mode::Plot, MainWindow::Mode::Sheets,
                                 MainWindow::Mode::Variables, MainWindow::Mode::Functions,
                                 MainWindow::Mode::Analysis}) {
             seen.clear();
@@ -8198,7 +8198,7 @@ private slots:
         QVERIFY(action("ViewBack")->statusTip().endsWith(key("ViewBack")));
         QVERIFY(action("FileSave")->statusTip().endsWith(key("FileSave")));
         QVERIFY(action("BarNew")->statusTip().endsWith(key("FileNew.graph")));
-        QVERIFY(action("ModeData")->statusTip().endsWith(key("ViewModeData")));
+        QVERIFY(action("ModeSheets")->statusTip().endsWith(key("ViewModeSheets")));
         const QKeySequence was = action("ViewBack")->shortcut();
         action("ViewBack")->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+9")));
         QVERIFY(action("ViewBack")->statusTip().endsWith(QStringLiteral("9)")));
@@ -8206,11 +8206,11 @@ private slots:
         action("ViewBack")->setShortcut(was);
 
         // the mouse: anywhere in the window
-        w.setMode(MainWindow::Mode::Data);
+        w.setMode(MainWindow::Mode::Sheets);
         QTest::mouseClick(w.dataEditor(), Qt::BackButton);
         QCOMPARE(w.mode(), MainWindow::Mode::Plot);
         QTest::mouseClick(w.findChild<PageView*>(), Qt::ForwardButton);
-        QCOMPARE(w.mode(), MainWindow::Mode::Data);
+        QCOMPARE(w.mode(), MainWindow::Mode::Sheets);
         QTest::mouseClick(bar, Qt::BackButton);
         QCOMPARE(w.mode(), MainWindow::Mode::Plot);
         w.document()->setModified(false);
@@ -8277,7 +8277,7 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         feusz::CommandInterface ci(*w.document());
         ci.SetData(QStringLiteral("y"), QVariantList{1.0, 2.0});
-        w.setMode(MainWindow::Mode::Data);
+        w.setMode(MainWindow::Mode::Sheets);
         QAction* plot = w.findChild<QAction*>(QStringLiteral("DataPlot"));
         QVERIFY(plot->isEnabled());
         QTRY_VERIFY(w.findChild<QToolBar*>(QStringLiteral("MainToolbar"))->widgetForAction(plot)->isVisible());
@@ -8678,7 +8678,7 @@ private slots:
         MainWindow w;
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
-        w.setMode(MainWindow::Mode::Data);
+        w.setMode(MainWindow::Mode::Sheets);
         auto* begin = w.dataEditor()->findChild<QLabel*>(QStringLiteral("BeginHere"));
         QVERIFY(begin && begin->isVisible());
         emit begin->linkActivated(QStringLiteral("import"));
@@ -8814,7 +8814,7 @@ private slots:
         QCOMPARE(bar->text(), QStringLiteral("8"));
         w.setMode(MainWindow::Mode::Variables);
         QCOMPARE(a()[0], 8.0);
-        w.setMode(MainWindow::Mode::Data);
+        w.setMode(MainWindow::Mode::Sheets);
         // (left for another cell: of the one it was typed for)
         t->setCurrentIndex(t->model()->index(0, 0));
         QVERIFY(type(bar, QStringLiteral("9")));
@@ -9178,7 +9178,7 @@ private slots:
         }
         w.setMode(MainWindow::Mode::Plot);
         run("find data");
-        QCOMPARE(w.mode(), MainWindow::Mode::Data);
+        QCOMPARE(w.mode(), MainWindow::Mode::Sheets);
         QVERIFY(w.dataEditor()->findChild<QWidget*>(QStringLiteral("FindBar"))->isVisible());
         w.setMode(MainWindow::Mode::Plot);
         const QString why = run("add equation");
@@ -9231,7 +9231,7 @@ private slots:
         w.showPart(QStringLiteral("k"));
         w.showPart(QStringLiteral("m"));
         w.showPart(QStringLiteral("a"));
-        QCOMPARE(w.mode(), MainWindow::Mode::Data);
+        QCOMPARE(w.mode(), MainWindow::Mode::Sheets);
         const quint64 changes = doc.changeset();
         back->trigger();
         QCOMPARE(w.mode(), MainWindow::Mode::Variables);
@@ -9246,7 +9246,7 @@ private slots:
         on->trigger();
         QCOMPARE(w.variablesPane()->current(), QStringLiteral("m"));
         on->trigger();
-        QCOMPARE(w.mode(), MainWindow::Mode::Data);
+        QCOMPARE(w.mode(), MainWindow::Mode::Sheets);
         QVERIFY(!on->isEnabled());
         QCOMPARE(doc.changeset(), changes);
         // gone since: the mode at least
@@ -10020,7 +10020,7 @@ private slots:
         QCOMPARE(w.selectedWidgetPath(), QStringLiteral("/page1/graph1/x"));
         s = type("speed");
         done(s);
-        QCOMPARE(w.mode(), MainWindow::Mode::Data);
+        QCOMPARE(w.mode(), MainWindow::Mode::Sheets);
         QCOMPARE(w.dataEditor()->shownDatasets(), QStringList{QStringLiteral("run/speed")});
         s = type("limit");
         done(s);
@@ -11094,7 +11094,7 @@ private slots:
         QTRY_COMPARE(dialog->fileNames().size(), 2);
         QCOMPARE(w.findChildren<ImportDialog*>().size(), 1);
         dialog->close();
-        for (const auto mode : {MainWindow::Mode::Data, MainWindow::Mode::Variables,
+        for (const auto mode : {MainWindow::Mode::Sheets, MainWindow::Mode::Variables,
                                 MainWindow::Mode::Functions, MainWindow::Mode::Analysis,
                                 MainWindow::Mode::Colors, MainWindow::Mode::Plot}) {
             w.setMode(mode);
@@ -13712,7 +13712,7 @@ private slots:
         auto* show = menu.findChild<QAction*>(QStringLiteral("ShowData"));
         QVERIFY(show);
         show->trigger();
-        QVERIFY(w.dataMode());
+        QVERIFY(w.sheetsMode());
         QCOMPARE(w.dataEditor()->browser()->selectedNames(),
                  (QStringList{QStringLiteral("u"), QStringLiteral("v")}));
         // the Dataset pane lists where they are used; a widget clicked
@@ -13729,7 +13729,7 @@ private slots:
         w.dataEditor()->selectDatasets({QStringLiteral("u")});
         QCOMPARE(usages->count(), 1);
         emit usages->itemClicked(usages->item(0));
-        QVERIFY(!w.dataMode());
+        QVERIFY(!w.sheetsMode());
         QCOMPARE(w.selectedWidgets().size(), size_t(1));
         QCOMPARE(w.selectedWidgets().front()->name(), QStringLiteral("xy1"));
         // "→" beside a dataset setting: what it names, or its expression
@@ -13745,11 +13745,11 @@ private slots:
         QTRY_VERIFY((button = toData(QStringLiteral("/page1/graph1/xy1/yData"))));
         QVERIFY(qobject_cast<QComboBox*>(PropertyEditor::valueEditor(button->parentWidget())));
         button->click();
-        QVERIFY(w.dataMode());
+        QVERIFY(w.sheetsMode());
         QCOMPARE(w.dataEditor()->browser()->selectedNames(), QStringList{QStringLiteral("v")});
-        w.setDataMode(false);
+        w.setSheetsMode(false);
         // nothing used: no entry
-        w.setDataMode(false);
+        w.setSheetsMode(false);
         w.selectWidget(QStringLiteral("/page1/graph1/x"), QStringLiteral("new"));
         QMenu none;
         w.addShowData(&none);
@@ -13883,6 +13883,54 @@ private slots:
             QVERIFY(told.last().at(0).toString().contains(QLatin1String("nosuch")));
         }
         QCOMPARE(doc.datasets().size(), size_t(4));
+    }
+
+    // Feusz (data_structure.md §5.9): quantity and unit in the header, typed
+    // there; they are no rows of the values
+    void dataHeaderQuantityAndUnit() {
+        feusz::Document doc;
+        feusz::CommandInterface ci(doc);
+        ci.SetData(QStringLiteral("run/a"), QVariantList{2.0, 1.0});
+        ci.SetData(QStringLiteral("run/y"), QVariantList{3.0, 4.0});
+        DataBrowser browser(&doc);
+        DataEditor d(&doc, &browser);
+        d.resize(600, 400);
+        d.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&d));
+        const QStringList both{QStringLiteral("run/a"), QStringLiteral("run/y")};
+        d.selectDatasets(both);
+        const auto type = [&](const QString& name, int line, const char* text) {
+            d.editBandText(name, line);
+            auto* edit = d.table()->horizontalHeader()->findChild<QLineEdit*>(
+                QStringLiteral("HeaderNameEditor"));
+            QVERIFY(edit && edit->isVisible());
+            edit->setText(QString::fromUtf8(text));
+            QTest::keyClick(edit, Qt::Key_Return);
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        };
+        const qsizetype before = doc.undoDescriptions().size();
+        type(both[0], 2, "Time");
+        type(both[0], 3, "s");
+        type(both[1], 3, "mV");
+        QCOMPARE(doc.undoDescriptions().size(), before + 3);
+        const feusz::DataAttributes a = doc.dataAttributes(both[0]);
+        QCOMPARE(a.quantity, QStringLiteral("Time"));
+        QCOMPARE(a.unit, QStringLiteral("s"));
+        QAbstractItemModel* m = d.table()->model();
+        QCOMPARE(m->headerData(0, Qt::Horizontal, feusz::app::DatasetQuantityRole).toString(),
+                 QStringLiteral("Time"));
+        QCOMPARE(m->headerData(1, Qt::Horizontal, feusz::app::DatasetUnitRole).toString(),
+                 QStringLiteral("mV"));
+        QCOMPARE(d.shownDatasets(), both);
+        QCOMPARE(m->rowCount(), 3); // (two and the one to add)
+        d.table()->setCurrentIndex(m->index(0, 0));
+        QVERIFY(d.sortRows(false));
+        QCOMPARE(m->index(0, 0).data().toDouble(), 1.0);
+        QCOMPARE(doc.dataAttributes(both[0]).unit, QStringLiteral("s"));
+        // (typed again as it is: no step)
+        const qsizetype steps = doc.undoDescriptions().size();
+        type(both[0], 3, "s");
+        QCOMPARE(doc.undoDescriptions().size(), steps);
     }
 
     // Feusz: the header's band, each dataset's name with its type under it,

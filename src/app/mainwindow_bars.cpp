@@ -424,7 +424,7 @@ void MainWindow::createToolbars() {
             });
     QAction* find = add("BarFind", tr("Find"), tr("Find and replace values"), "feusz-find",
                         [this] {
-                            setMode(Mode::Data);
+                            setMode(Mode::Sheets);
                             m_dataEditor->showFind();
                         });
     QMenu* analysis = findChild<QMenu*>(QStringLiteral("AnalysisMenu"));
@@ -567,7 +567,7 @@ void MainWindow::createToolbars() {
     of(Mode::Plot, QList<QAction*>{clickModes, separator()} + inserts +
                        QList<QAction*>{separator(), spare(arrange), spare(named("EditCopyAsImage")),
                                        separator(), spare(named("InsertFit"))});
-    of(Mode::Data, {import, reload, separator(), newData, separator(), find, separator(), m_plotData});
+    of(Mode::Sheets, {import, reload, separator(), newData, separator(), find, separator(), m_plotData});
     of(Mode::Variables, {target, m_showValue});
     of(Mode::Functions, {target, m_plotFunction, m_showEquation, separator(), m_fitFunction});
     of(Mode::Analysis, newOperations + QList<QAction*>{separator(), m_calculate,
@@ -623,8 +623,8 @@ void MainWindow::createToolbars() {
     addMode(Mode::Plot, "ModePlot", "feusz-mode-plot", tr("Plot"), tr("The page, to plot"),
             "ViewModePlot");
     m_modeBar->addSeparator();
-    addMode(Mode::Data, "ModeData", "feusz-mode-data", tr("Data"),
-            tr("The datasets: columns of measured or calculated values"), "ViewModeData");
+    addMode(Mode::Sheets, "ModeSheets", "feusz-mode-data", tr("Sheets"),
+            tr("The values of columns and 2D data in a spreadsheet"), "ViewModeSheets");
     addMode(Mode::Variables, "ModeVariables", "feusz-mode-variables", tr("Variables"),
             tr("Single values: constants, results of expressions, texts and dates"),
             "ViewModeVariables");
@@ -986,7 +986,7 @@ void MainWindow::notePlace() {
     if (const PartsPane* pane = partsPane())
         now.what = QStringList{pane->current()};
     else
-        now.what = m_mode == Mode::Data ? m_data->selectedNames() : m_selectedPaths;
+        now.what = m_mode == Mode::Sheets ? m_data->selectedNames() : m_selectedPaths;
     now.what.removeAll(QString());
     if (m_place < 0 || !(m_places[size_t(m_place)] == now)) {
         // (the first thing shown in a mode, or another widget: the same place)
@@ -1036,7 +1036,7 @@ void MainWindow::goPlace(int by) {
         if (PartsPane* pane = partsPane()) {
             if (!place.what.isEmpty())
                 pane->select(place.what.first());
-        } else if (m_mode == Mode::Data) {
+        } else if (m_mode == Mode::Sheets) {
             QStringList there;
             for (const QString& n : place.what)
                 if (document()->dataset(n))
@@ -1070,7 +1070,7 @@ CommandSearch* MainWindow::findCommand() {
     visit(*document()->root());
     for (const auto& [name, entry] : document()->datasets())
         all << CommandSearch::Entry{name, tr("dataset"), {}, {}, {}, [this, n = name] {
-                                        setMode(Mode::Data);
+                                        setMode(Mode::Sheets);
                                         m_data->select({n});
                                     }};
     for (const auto& [name, part] : document()->parts())

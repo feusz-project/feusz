@@ -42,7 +42,14 @@ class DataTableModel;
 // column's dataset (above, across its columns) and what it is of it
 // (below), and under the dataset's name its type (as the Data pane gives
 // it: "1D", "Text", "Expression", ...)
-enum DataHeaderRole { DatasetHeaderRole = Qt::UserRole + 10, ColumnHeaderRole, DatasetTypeRole };
+// and what it measures and its unit
+enum DataHeaderRole {
+    DatasetHeaderRole = Qt::UserRole + 10,
+    ColumnHeaderRole,
+    DatasetTypeRole,
+    DatasetQuantityRole,
+    DatasetUnitRole
+};
 
 class DataEditor : public QWidget {
     Q_OBJECT
@@ -131,7 +138,10 @@ public:
     // renames, asking about the places that use it), still shown
     bool renameDataset(const QString& from, const QString& to);
     // Feusz: the name of dataset `name` edited in the header
-    void editDatasetName(const QString& name);
+    void editDatasetName(const QString& name) { editBandText(name, 0); }
+    // (Feusz, data_structure.md §5.9) line `line` of its band edited there:
+    // 0 the name, 2 the quantity, 3 the unit
+    void editBandText(const QString& name, int line);
     // Feusz: 1D dataset `name` converted to `kind` (0 numbers, 1 text,
     // 2 date/times; datasetedit::withKind()), one undo step. False,
     // saying why, if it cannot be.
@@ -186,7 +196,7 @@ private:
     // the datasets just made shown with those shown (on the Selection
     // sheet; a tag's sheet shows them as they have its tag)
     void showAdded(const QStringList& names);
-    // the header's band double-clicked: the name (line 0) or type edited
+    // a line of the header's band double-clicked: edited (the type: 1)
     void editBand(int logical, int line);
     void addDatasetEntries(QMenu* menu, const QStringList& names);
     QMenu* typeMenu(const QString& name, QWidget* parent);

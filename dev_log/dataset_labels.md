@@ -6,7 +6,7 @@ began with Veusz' requests for labels and units of datasets (§1) and led to a w
 structure data should have in Feusz. The questions left are in §9.
 
 **To try it:** open [data_mode_prototype.html](data_mode_prototype.html) in a browser. It is a
-sketch of the window in §5.9 with made-up data, not a part of Feusz.
+sketch with made-up data, not a part of Feusz, and shows an earlier form of the window (§5.9).
 
 ## 1. What was asked and discussed in Veusz
 
@@ -85,14 +85,16 @@ feature, but that an import plugin can do it.
   of a fit.
 - **The parts are typed values, not dicts:** `Value`, `Column`, `Function`. Keys of a dict are
   always things in a folder; what describes a thing (unit, error) is an argument of its type.
-- **Functions and operations belong to the data tree**, not to modes of their own. A calibration
+- **Functions and operations belong to the data tree** as values and columns do. A calibration
   curve belongs to its calibration, a general model to the document.
 - **A folder has a source:** none (made by hand), a file, or an operation.
 - **`.fsz` is this structure, written in Python's syntax** but read, not run. `.fszh5` is the
   same with the arrays in HDF5.
 - **Quantity and unit are attributes** of a column, the unit of a value too. There is no label.
   They are for display: Feusz does not convert units.
-- **Two modes, Data and Plot,** in place of six.
+- **The window keeps its modes and gets one more.** A new Data mode shows the whole tree and
+  compares measurements. The spreadsheet of today stays as it is and is called Sheets; Variables,
+  Functions and Analysis stay too.
 
 The reason is the purpose of Feusz (D34): the figure is a document that can be reproduced, and
 what the data are should be written once, with the data. No backward compatibility within Feusz
@@ -376,37 +378,85 @@ for the figure and for `.vsz` files.
 
 ### 5.9 The window
 
-| Mode | Tree | In the middle |
-|---|---|---|
-| Data | Data | The page of what is selected |
-| Plot | Figure | The page of the figure |
+**The document is one tree, but the window is not one page.** Editing a thousand rows, a formula
+and the start values of a fit need different tools, and Feusz has them. The modes of today stay,
+with all they can do. A new one shows the tree as a whole.
 
-- **One folder:** conditions, columns (quantity, unit and expression above the values),
-  functions, and results. For the results of an operation, its settings.
-- **Several folders:** a table to compare them, with their conditions and results. Conditions
-  are filled in here for all at once, a missing one is seen, and "Collect into columns" makes a
-  folder from it.
-- **The top of the tree:** the same page for what belongs to the document. With one table it
-  looks nearly as the Data mode does now.
-- **One thing:** details at the side: how expressions write it, its value, where it is used.
-- **Typing a value:** "=" begins an expression, as in the settings (D33); `298.15 ± 0.5` has an
-  error; anything else is a number or a text.
-- **With the figure:** choosing another folder for a curve changes it, its fitted line, its key
-  and the titles together. A folder dropped on a graph adds plots like those there.
-- 2D data and very long columns get a view of their own.
-- Colours and default styles belong to the figure, Python imports to the top of the data tree.
+| Key | Mode | Shows | For |
+|---|---|---|---|
+| Alt+1 | Plot | The tree of the figure | The page and its widgets |
+| Alt+2 | **Data** (new) | The whole tree of data | Folders and what is in them, sources, comparing |
+| Alt+3 | **Sheets** (now "Data") | Columns and 2D data | Values, in the spreadsheet |
+| Alt+4 | Variables | Values | Expression, error, unit, format |
+| Alt+5 | Functions | Functions, Python imports | Expression, parameters, domain, preview |
+| Alt+6 | Analysis | Operations and rules | Settings, start values and limits, calculating |
+| Alt+7 | Colors | Colours and colour maps | As now |
 
-**The sketch** (`data_mode_prototype.html`) can do this with made-up data. It fits and
-calculates errors for real, and "Show as file" gives the text of §5.7 for what is on the screen.
-Not in it: 2D data, tags, moving things, formats, reading a file, and most settings of widgets;
-errors of parameters of one fit count as independent. What to look for:
+The bar on the left has gaps after Plot, after Data and before Colors: the figure, the data as a
+whole, the four editors of what is in it, the colours.
 
-1. One tree for each mode, or both together ("Trees" at the top)?
-2. Is one table still as simple as now?
-3. Is it clear what belongs to a folder and what to the document?
-4. Are functions and results found where they belong? Is the filter needed?
-5. Is a rule for several folders understood?
-6. Is the file readable, and would one change it by hand?
+**Names.** "Data" is the whole, as the tree is called in the file. What is called so now edits
+columns only, and has sheets by folder or by tag already: "Sheets".
+
+**The new Data mode** has the tree at the left, and in the middle a page of what is chosen:
+
+- **One folder:** its source with Reload; its conditions; its columns with quantity, unit,
+  number of rows and the first few values; its functions; its results. It is for seeing what is
+  there.
+- **Several folders:** a table to compare them, a row for each, with conditions and results. A
+  missing condition is seen. "Collect into columns" makes an operation from it (§5.5).
+- **The top of the tree:** the same page for what belongs to the document.
+- **One thing:** details at the side: how expressions write it, what it uses, where it is used.
+- **Work on the tree:** new folders; rename, move, copy, delete, order; import into a folder;
+  put a folder on a graph.
+
+**What is edited there, and what is not:**
+
+- It has no second spreadsheet, formula editor or fit dialog. A double click on a column,
+  function or operation, or "Open in Sheets" and so on in its menu, goes to its mode with it
+  chosen. Back returns.
+- **Values are the exception:** conditions can be typed in the page and in the comparing table.
+  To fill them in for all measurements at once is what this mode is best for, and one cell is
+  all it takes. "=" begins an expression, as in the settings (D33); `298.15 ± 0.5` has an error;
+  anything else is a number, a date or a text. The Variables mode shows the same value and has
+  the rest (format, link).
+- Names, quantities and units can be changed wherever they are shown. It is the same command and
+  the same undo step.
+
+So D25 changes from "edited in one place" to **"kept in one place"**: there is one tree, and
+each mode shows a part of it.
+
+**The other modes** gain from the tree without losing anything:
+
+- **Their lists are the same tree, filtered by kind,** with the folders that hold something of
+  it. The folder chosen stays chosen when the mode changes: from `run3` in Data, Alt+3 shows the
+  sheet of `run3`, Alt+4 its variables.
+- **Sheets** keeps the sheets by folder and by tag, sorting, find and replace, the filter of
+  rows, fill down and series, blanks from above, copy and paste with Excel, CSV, Markdown and
+  LaTeX, sums of what is selected, the formula bar, and "Use as" for pasted tables. New are rows
+  for quantity and unit between the names and the values, which are not part of the rows: they
+  are not sorted, filled or counted.
+- **Variables, Functions, Analysis** can make things in any folder; new ones go into the folder
+  that is chosen. Short names are looked up there (§5.3). Analysis also has rules, with the
+  folders they apply to and what failed in which.
+- The Data pane beside the page becomes this same list.
+
+**For one table nothing changes:** import, look at it in Sheets, plot. An import does not change
+the mode, as now, and nobody has to make a folder or open the Data mode.
+
+**With the figure:** choosing another folder for a curve changes it, its fitted line, its key
+and the titles together. A folder dropped on a graph adds plots like those there.
+
+**The sketch** (`data_mode_prototype.html`) was made for an earlier window with two modes only,
+in which one page edited everything. Its tree, folder page, comparing table, rules, figure and
+"Show as file" (the text of §5.7) are still what is meant. Its table of columns is not: that
+work stays in Sheets, which it does not show. It fits and calculates errors for real, with
+made-up data. What to look for:
+
+1. Is it clear what belongs to a folder and what to the document?
+2. Is the comparing table good for filling in conditions?
+3. Is a rule for several folders understood?
+4. Is the file readable, and would one change it by hand?
 
 ### 5.10 Import
 
@@ -444,7 +494,11 @@ errors of parameters of one fit count as independent. What to look for:
   warning on export.
 - **Names looked up outwards** can find something unexpected, for example `T` of the document
   where `run4` has none. The details show what a name means. Columns are excluded.
-- **Fewer modes** is a visible change for those used to Variables, Functions and Analysis.
+- **Seven modes are many**, and "Data" means something else than before. The gaps in the bar and
+  the shared choice of the folder have to make clear that they show one thing. The first trial
+  has to tell; the manual and the pictures in it change with the names.
+- **The Data mode could grow into a second editor of everything.** What needs more than one cell
+  belongs to the other modes.
 
 ## 8. Earlier proposals, and why they were changed
 
@@ -454,7 +508,11 @@ errors of parameters of one fit count as independent. What to look for:
    Without that condition (D37) it has only faults (F3, F9).
 3. *Data and Variables as one mode, Functions and Analysis kept*: they were taken for rules that
    belong to nothing. A calibration curve and a fit do belong to something.
-4. *Commands in the file, sorted by folder*: nested dicts say the same without an order in which
+4. *Two modes only, Data and Plot*, with one page that edits everything in a folder: from one
+   tree it does not follow that there is one page. It would have lost the spreadsheet (sorting,
+   filling, find and replace, exchange with Excel), the preview and domain of functions and the
+   settings of fits, or needed them to be built again.
+5. *Commands in the file, sorted by folder*: nested dicts say the same without an order in which
    they have to be run.
 
 ## 9. Stages and questions
@@ -465,7 +523,7 @@ errors of parameters of one fit count as independent. What to look for:
 | 2 | One data tree in the core: order, names, attributes, sources; rename, copy, delete; names looked up outwards | Large |
 | 3 | The new `.fsz` and `.fszh5`, the examples converted; `doc.data` and `doc.figure` | Large |
 | 4 | Key texts and `AXISTITLE()` | Medium |
-| 5 | The window with two trees | Large |
+| 5 | The window: lists that are the filtered tree, "Sheets" with quantity and unit, then the new Data mode | Medium |
 | 6 | Rules, Collect, import of quantities and units | Large |
 
 Stage 3 comes before the window, so that no document of the new structure is ever saved in the
@@ -475,7 +533,6 @@ renamed thing.
 
 | # | Question | Proposed |
 |---|---|---|
-| 1 | One tree for each mode, or both together? | One for each; decide with the sketch |
-| 2 | Default style of units | "Time (s)" |
-| 3 | Style sheets (`.vst`) | A `.fsz` with only a `figure` |
-| 4 | When? | Not in 0.2.1, which gets fixes only; as 0.3.0 |
+| 1 | Default style of units | "Time (s)" |
+| 2 | Style sheets (`.vst`) | A `.fsz` with only a `figure` |
+| 3 | When? | Not in 0.2.1, which gets fixes only; as 0.3.0 |

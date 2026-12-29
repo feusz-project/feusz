@@ -10,7 +10,7 @@ design across experiments.
 Feusz is an independent fork of [Veusz](https://veusz.github.io/).
 
 **[Download Feusz](https://github.com/feusz/feusz/releases)** ·
-[Gallery](#gallery) · [Get started](#get-started) · [Documentation](#documentation) ·
+[Gallery](https://feusz.github.io/feusz/gallery.html) · [Get started](#get-started) · [Documentation](#documentation) ·
 [Report an issue](https://github.com/feusz/feusz/issues)
 
 ## Gallery
@@ -139,13 +139,13 @@ document. Two options currently support this workflow.
 
 ## Documentation
 
-Read the [manual on the web](https://feusz.github.io/feusz/), or its pages here:
+Read the [manual on the web](https://feusz.github.io/feusz/):
 
-- [Gallery — example figures with their documents and data](examples/gallery/README.md)
-- [Getting started — a decay, its fit and the residuals](docs/getting-started.md)
-- [Reference notes — analysis, shortcuts and export options](docs/reference.md)
+- [Gallery — example figures with their documents and data](https://feusz.github.io/feusz/gallery.html)
+- [Getting started — a decay, its fit and the residuals](https://feusz.github.io/feusz/getting-started.html)
+- [Reference notes — analysis, shortcuts and export options](https://feusz.github.io/feusz/reference.html)
 - [Differences from Veusz and document compatibility](docs/veusz.md)
-- [Developer guide — building, testing and packaging](docs/development.md)
+- [Developer guide — building, testing and packaging](https://feusz.github.io/feusz/development.html)
 
 ## License
 

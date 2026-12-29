@@ -294,7 +294,8 @@ class Commands:
         column. `headerrows` (Feusz): what the rows after each header are,
         such as 'unit' or 'quantity, unit, comment'; `splitheaders`: a header
         'Time (s)' is the name Time with the unit s. `linked` and `renames` as
-        for ImportFile."""
+        for ImportFile. `dsprefix` 'run1/' puts all in the folder run1 (`prefix`
+        is Veusz' older one, which adds a '_' to it)."""
 
     @_command
     def ImportFileXLSX(self, filename, sheet='', readrows=False, headerignore=0, rowsignore=0,

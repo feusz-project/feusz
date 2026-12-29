@@ -449,7 +449,7 @@ AnalysisResult collect(const Document& doc, const QVariantMap& settings) {
                 c.name, without.join(QStringLiteral(", ")));
         const Variable::Kind kind = collectedKind(doc, folders, c.name);
         Column numbers, errors;
-        QStringList texts;
+        QStringList texts, exact;
         bool anyError = false;
         for (const QString& f : folders) {
             const QString path = datapath::joined(f, c.name);
@@ -469,9 +469,17 @@ AnalysisResult collect(const Document& doc, const QVariantMap& settings) {
             }
             texts << (ok ? value->text : QString());
             numbers.push_back(ok ? value->number : kNaN);
-            errors.push_back(ok ? value->error : kNaN);
-            anyError = anyError || std::isfinite(errors.back());
+            // (a value without an error is exact, as in expressions: a point whose
+            // error is not a number would not be drawn or fitted)
+            const bool hasError = ok && std::isfinite(value->error);
+            errors.push_back(hasError ? value->error : ok ? 0. : kNaN);
+            anyError = anyError || hasError;
+            if (ok && !hasError)
+                exact << row;
         }
+        if (anyError && !exact.isEmpty())
+            gaps << QStringLiteral("'%1' has no error in %2: taken as exact")
+                        .arg(c.name, exact.join(QStringLiteral(", ")));
         if (kind == Variable::Kind::Text)
             out.datasets[c.output] = std::make_shared<DatasetText>(texts);
         else if (kind == Variable::Kind::Date)

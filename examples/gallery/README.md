@@ -1,6 +1,6 @@
 # Feusz Showcase Gallery
 
-A curated gallery of **51 publication-quality scientific figures**, and four more examples, demonstrating Feusz's plotting, analysis, layout, and styling capabilities across physics, astronomy, chemistry, biology, medicine, earth & climate science, materials science, and engineering.
+A curated gallery of **54 publication-quality scientific figures**, and four more examples, demonstrating Feusz's plotting, analysis, layout, and styling capabilities across physics, astronomy, chemistry, biology, medicine, earth & climate science, materials science, and engineering.
 
 Every example consists of:
 - an editable **Feusz document** (`.fsz`) that opens directly in Feusz without requiring `--unsafe-mode`,
@@ -20,7 +20,16 @@ What belongs together has its color from one place: a curve, its points and erro
 - **A color for each series.** One binding for a series holds its color, such as `foams_color` in `38_ashby_chart`, `lowland_color` in `50_morphometrics_raincloud` or `nearby_color` in `32_supernova_hubble_diagram` (across two panels).
 - **Numbers on a colormap.** Where the series differ by a quantity, their colors are in the *Series* mode with a colormap, and one binding gives them their numbers: temperatures (`10`, `37`), wavelengths (`28`), quality factors (`41`), C-rates (`26`) or color indices (`08`). In `44_enzyme_inhibition` the numbers are the dataset `dose`: change the data, and the colors of points, fits and bands change with them. In `55_arctic_sea_ice` they are the years of the curves.
 
-With bindings: 02, 03, 04, 05, 06, 08, 10, 12, 13, 14, 15, 16, 19, 20, 22, 25, 26, 27, 28, 30, 31, 32, 36, 37, 38, 39, 41, 42, 43, 44, 45, 47, 48, 49, 50, 55.
+With bindings: 02, 03, 04, 05, 06, 08, 10, 12, 13, 14, 15, 16, 19, 20, 22, 25, 26, 27, 28, 30, 31, 32, 36, 37, 38, 39, 41, 42, 43, 44, 45, 47, 48, 49, 50, 55, 56.
+
+## Several Measurements: a Folder for Each
+
+`56`, `57` and `58` show what [folders of data](https://feusz.github.io/feusz/reference.html#data-in-folders) are for. A folder holds one measurement: its columns, its conditions with their units, and its results. Open one and look at the **Data** mode (Alt+2).
+
+- **What is plotted is the same for all.** `run1` to `run6` have the same names in them, such as `time` and `absorbance`. A curve names its folder (**Data scope**) and nothing else is different; in `57` a whole graph does. Change the folder, and the points, the fit and the texts are those of another film.
+- **One rule does the analysis.** Its settings are in one place. Import another `run7` into `56`, give it its `T`, run the rule `decays`, and the point is in the Arrhenius plot.
+- **Collect makes the columns** for the second plot: the condition and the result of each folder, with errors.
+- **Titles come from the data:** `%{{ AXISTITLE() }}%` is the quantity and unit read from the file, and `%{{ round(T) }}%` in a key is the value in the folder of the curve.
 
 ## Gallery Index
 
@@ -77,6 +86,9 @@ With bindings: 02, 03, 04, 05, 06, 08, 10, 12, 13, 14, 15, 16, 19, 20, 22, 25, 2
 | 53 | **Tropical Cyclone** | Meteorology | 2D wind-speed `image`, sea-level pressure `contour` lines, `vectorfield` arrows, and storm track overlay on dark canvas | [`.fsz`](53_cyclone.fsz) · [track](53_cyclone_track.csv) / [speed](53_cyclone_speed.dat) / [p](53_cyclone_pressure.dat) / [u](53_cyclone_east.dat) / [v](53_cyclone_north.dat) · [`.png`](53_cyclone.png) |
 | 54 | **Subduction Zone Earthquakes (3D)** | Seismology | 3D hypocenter `point3d` with magnitude size & depth color, translucent subducting slab `surface3d` on dark canvas | [`.fsz`](54_subduction_earthquakes.fsz) · [quakes](54_subduction_earthquakes.csv) / [slab](54_subduction_earthquakes_slab.dat) · [`.png`](54_subduction_earthquakes.png) |
 | 55 | **Arctic Sea Ice Through the Year** | Climate Science | *Series* colors on a document colormap, with the years given to nine curves by one `binding` from a dataset; date axis of months; `Fit` with its 95% `Band`, and the trend live in a label | [`.fsz`](55_arctic_sea_ice.fsz) · [extent](55_arctic_sea_ice.csv) / [September](55_arctic_sea_ice_september.csv) · [`.png`](55_arctic_sea_ice.png) |
+| 56 | **Arrhenius Plot from Six Runs** | Physical Chemistry | A folder for each run with its file, temperature and fit; one `Rule` for all fits; `Collect` of `T` and `k` for the Arrhenius fit; colors by the collected temperatures through one `binding`; `AXISTITLE()` | [`.fsz`](56_arrhenius_folders.fsz) · [run 1](56_arrhenius_folders_run1.csv) / [run 2](56_arrhenius_folders_run2.csv) / [run 3](56_arrhenius_folders_run3.csv) / [run 4](56_arrhenius_folders_run4.csv) / [run 5](56_arrhenius_folders_run5.csv) / [run 6](56_arrhenius_folders_run6.csv) · [`.png`](56_arrhenius_folders.png) |
+| 57 | **Band Gaps of a Series of Films** | Materials Science | Five graphs that differ only in `dataScope`; two files of different length in the folders of each film; a `Rule` with `Fit peaks`; labels with the values of the folder; `Collect` and the bowing of the gap | [`.fsz`](57_film_series.fsz) · [film 1 absorption](57_film_series_film1_absorption.csv) / [film 1 emission](57_film_series_film1_emission.csv) / [film 2 absorption](57_film_series_film2_absorption.csv) / [film 2 emission](57_film_series_film2_emission.csv) / [film 3 absorption](57_film_series_film3_absorption.csv) / [film 3 emission](57_film_series_film3_emission.csv) / [film 4 absorption](57_film_series_film4_absorption.csv) / [film 4 emission](57_film_series_film4_emission.csv) / [film 5 absorption](57_film_series_film5_absorption.csv) / [film 5 emission](57_film_series_film5_emission.csv) · [`.png`](57_film_series.png) |
+| 58 | **Growth of Resistant Strains** | Microbiology | One long table split into folders by a column (`splitcolumn`); a `Rule` with a logistic `Fit`; a doubling time with its error calculated in each folder; `Collect` with the names on the axis; keys from the folder | [`.fsz`](58_growth_plate.fsz) · [`.csv`](58_growth_plate.csv) · [`.png`](58_growth_plate.png) |
 
 ## More Examples
 

@@ -54,7 +54,8 @@ your own.
 Data mode and press **Collect into columns** above the table. This makes columns
 with a row for each folder, such as `T` and `b` with its errors, and `folder` with the
 names. They follow the folders. A missing or failed value is a gap, and the operation
-lists the reasons. Values of different units are not put into one column: Feusz tells
+lists the reasons. A value without an error is taken as exact if others in its column
+have one; the operation says so. Values of different units are not put into one column: Feusz tells
 which folder differs.
 
 In a script:

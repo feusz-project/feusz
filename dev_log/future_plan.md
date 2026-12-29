@@ -21,6 +21,8 @@ The next release (owner, 2026-12-30). There is no 0.2.1: its fixes, small ones t
 - **The application's icon:** done.
 - **Drop saving for Veusz:** done, with style sheets (`project_plan.md` D38).
 - Faults found in 0.2.0 or in the trial, and the disk image for arm64 if GitHub has a machine.
+- Proposed, not decided: the start values of a fit in a rule as expressions of what is in each
+  folder (now they are the same numbers for all folders; `Fit peaks` finds its own).
 - Proposed, not decided: one font for the whole document, in the default styles
   (single settings back to default, one undo step); Alt+click and dragging on the eyes.
 

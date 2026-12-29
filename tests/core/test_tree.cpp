@@ -512,11 +512,13 @@ private slots:
         QVERIFY(t && t->serr());
         QCOMPARE(t->data()[0], 300.);
         QCOMPARE((*t->serr())[0], 0.5);
+        QCOMPARE((*t->serr())[1], 0.); // (without an error: exact, and so drawn)
         QVERIFY(std::isnan(t->data()[2]));
         QCOMPARE(numbers("all/mean")->data()[2], 2.);
         QVERIFY(std::dynamic_pointer_cast<const DatasetDateTime>(doc.evaluated(q("all/day"))));
         QCOMPARE(doc.dataAttributes(q("all/T")).unit, q("K"));
-        QCOMPARE(doc.analysisResult(q("all"))->log, QStringList{q("run3 has no 'T'")});
+        QCOMPARE(doc.analysisResult(q("all"))->log,
+                 (QStringList{q("run3 has no 'T'"), q("'T' has no error in run2: taken as exact")}));
         // one more, and another order
         ci.SetVariable(q("run4/T"), 320);
         QCOMPARE(numbers("all/T")->data().size(), size_t(4));

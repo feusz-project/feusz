@@ -2922,3 +2922,14 @@ The style stays; I approved it as the base from here on.
 - Gone: `Dialect`, the values for Veusz (`valueForVeusz()`) and the reading of `#feusz:` lines, so
   a `.vsz` that Feusz 0.2.0 saved opens without the settings only Feusz has.
 - Tests: `styleFiles` in `test_vszio`.
+
+### 2026-12-30: examples of data in folders
+
+- Owner: examples that show what the new structure of data gives. Three in the gallery (56 to 58,
+  made by `examples/source/figures_5_folders.py`): decays at six temperatures and their Arrhenius
+  plot; five graphs that differ only in the folder of their film; a long table split into a
+  folder for each strain. All use a rule and Collect, and open without trust.
+- Found by them: **Collect** gave a value without an error the error `nan` if another folder had
+  one, and the point was neither drawn nor fitted. It is 0 now (exact, as in expressions), and the
+  operation says so. `test_tree` has it.
+- The docstring of `ImportFileCSV` tells that a folder is given by `dsprefix`.

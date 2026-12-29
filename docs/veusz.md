@@ -43,7 +43,7 @@ The differences to know before you move your work:
 | [Files](#documents-and-file-exchange) | Feusz opens Veusz documents, but does not save them: there is no way back to Veusz. Keep the originals. |
 | [Missing features](#not-available-in-feusz) | No EPS or PostScript, no grey-scale export, no MathML labels, no Veusz plugins from files, no DBus or SAMP. |
 | [Results](#numbers-and-drawings-that-change) | Some wrong numbers and drawings of Veusz are corrected, so a figure can change. |
-| [Window](#window-and-editing) | Plot, Data, Variables, Functions and Analysis are modes of one window. |
+| [Window](#window-and-editing) | Plot, Data, Sheets, Variables, Functions and Analysis are modes of one window. |
 | [Fits](#variables-functions-and-analysis) | A new fit is an operation in Analysis, not a widget. Its results are saved. |
 | [Colours](#plots-and-formatting) | Each part of a plot chooses a fixed colour, a colour for the series or a colour for each point. |
 | [Scripts](#python-and-command-line) | `Load()` refuses a document that is a Python program unless you pass `trusted=True`. |
@@ -199,7 +199,7 @@ have examples with numbers for many of these. See also
 ### Major
 
 - **Modes in one window.** The bar on the left switches between Plot, Data,
-  Variables, Functions, Analysis and Colors (Alt+1 to Alt+6). Veusz edits data
+  Sheets, Variables, Functions, Analysis and Colors (Alt+1 to Alt+7). Veusz edits data
   in a dialog and has no counterpart for Variables, Functions and Analysis.
 - **No dialog for custom definitions.** Constants, functions and imports are in
   Variables and Functions, colors and colormaps in Colors. Those modes also list
@@ -233,7 +233,7 @@ Changed keys:
 
 | Command | Veusz 4.2.1 | Feusz |
 | --- | --- | --- |
-| Edit data | Ctrl+E | Alt+2. Ctrl+E switches between Plot and the mode used last |
+| Edit data | Ctrl+E | Alt+3. Ctrl+E switches between Plot and the mode used last |
 | Copy as Image | Ctrl+Alt+C | Ctrl+Shift+C |
 | Rename | None | F2 |
 | Close a dialog | Esc | Esc, or Ctrl+W as for the window |

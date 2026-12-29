@@ -1462,6 +1462,80 @@ void qualifyPart(const Document& doc, Part& part, const QString& scope) {
         });
 }
 
+std::vector<SettingInputs>
+settingInputs(const Document& doc, const Widget& under,
+              const std::function<QString(const Widget&)>& scopeOf) {
+    std::vector<SettingInputs> out;
+    const QString prefix = under.isRoot() ? QStringLiteral("/") : under.path() + QLatin1Char('/');
+    const auto in = [&](const Setting& s) {
+        return s.widget() && s.path().startsWith(prefix) &&
+               !s.path().startsWith(QLatin1String("/StyleSheet/"));
+    };
+    const auto scoped = [&](const Setting& s) {
+        return scopeOf ? scopeOf(*s.widget()) : effectiveDataScope(*s.widget());
+    };
+    const auto expression = [&](SettingInputs& to, const QString& expr, const QString& scope,
+                                const QStringList& own) {
+        for (const NameUse& use : namesUsed(doc, splitBits(expr), scope, own))
+            if (!to.names.contains(use.key))
+                to.names << use.key;
+    };
+    forEachDatasetSetting(doc, [&](const Setting& s, const Setting& owner) {
+        if (!in(s))
+            return;
+        const QVariant v = owner.value();
+        QStringList texts;
+        if (s.spec().cls == QLatin1String("Datasets")) {
+            QVariantList items;
+            pySequence(v, &items);
+            for (const QVariant& i : items)
+                texts << i.toString();
+        } else if (isString(v)) {
+            texts << v.toString();
+        }
+        texts.removeAll(QString());
+        if (texts.isEmpty())
+            return;
+        SettingInputs one{s.path(), texts.join(QStringLiteral(", ")), {}};
+        const QString scope = scoped(s);
+        if (scope != kNoDataScope)
+            for (const QString& t : std::as_const(texts)) {
+                const auto key = datapath::resolve(t, scope);
+                if (key && doc.nameTaken(*key))
+                    one.names << *key;
+                else if (s.spec().cls == QLatin1String("DatasetExtended"))
+                    expression(one, t, scope, {});
+            }
+        out.push_back(std::move(one));
+    });
+    forEachPartSetting(doc, [&](const Setting& s, const QString& text, bool label) {
+        if (!in(s))
+            return;
+        // (a label may be the name of a dataset too: found above)
+        const auto had = std::find_if(out.begin(), out.end(), [&](const SettingInputs& o) {
+            return o.setting == s.path();
+        });
+        SettingInputs one{s.path(), text, {}};
+        if (had != out.end()) {
+            one.names = had->names;
+            out.erase(had);
+        }
+        const QString scope = scoped(s);
+        if (scope != kNoDataScope) {
+            if (label)
+                changedLabel(text, [&](const QString& expr) {
+                    expression(one, expr, scope, {});
+                    return expr;
+                });
+            else
+                expression(one, text, scope,
+                           s.state().expression ? QStringList() : functionSettingNames(s));
+        }
+        out.push_back(std::move(one));
+    });
+    return out;
+}
+
 QStringList expressionInputs(const Document& doc, const QString& expr, const QStringList& own,
                              const QString& scope) {
     QStringList out;

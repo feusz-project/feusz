@@ -3,10 +3,12 @@
 // on the page, and data given to the import dialog.
 #include "mainwindow.h"
 
+#include "databrowser.h"
 #include "importdialog.h"
 #include "pageview.h"
 
 #include "core/commandinterface.h"
+#include "core/datatree.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/pngembed.h"
@@ -97,6 +99,13 @@ QStringList MainWindow::droppedDocuments(const QMimeData* mime) {
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
+    if (event->mimeData()->hasFormat(DataBrowser::dragMimeType()) && event->source() &&
+        event->source()->isWidgetType() &&
+        static_cast<QWidget*>(event->source())->window() == window()) {
+        if (m_mode == Mode::Plot)
+            event->acceptProposedAction();
+        return;
+    }
     const QStringList files = localFiles(event->mimeData());
     if (std::any_of(files.begin(), files.end(), [](const QString& f) {
             return isDocument(f) || isPicture(f) || ImportDialog::isDataFile(f);
@@ -105,6 +114,22 @@ void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
 }
 
 void MainWindow::dropEvent(QDropEvent* event) {
+    if (event->mimeData()->hasFormat(DataBrowser::dragMimeType())) {
+        // (data_structure.md §5.9) a folder or datasets on the page: what this
+        // does is shown and asked
+        const QPointF pos =
+            m_pageView->mapFromGlobal(QPointF(mapToGlobal(event->position().toPoint())));
+        if (!m_pageView->visibleRegion().contains(pos.toPoint()))
+            return;
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+        const QStringList paths =
+            QString::fromUtf8(event->mimeData()->data(DataBrowser::dragMimeType()))
+                .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        QTimer::singleShot(0, this,
+                           [this, paths, on = m_pageView->widgetAtPos(pos)] { takeData(paths, on); });
+        return;
+    }
     const QStringList files = localFiles(event->mimeData());
     if (files.isEmpty())
         return;
@@ -126,6 +151,32 @@ void MainWindow::dropEvent(QDropEvent* event) {
     // (later: the program they come from waits until this returns, and
     // questions may be asked)
     QTimer::singleShot(0, this, [this, files, path, at] { takeFiles(files, path, at); });
+}
+
+void MainWindow::takeData(const QStringList& paths, const QString& on) {
+    if (QApplication::activeModalWidget())
+        return;
+    // the graph it is on
+    QString graph = on;
+    while (!graph.isEmpty() && !graphPaths(QStringLiteral("xy")).contains(graph))
+        graph.truncate(std::max(qsizetype(0), graph.lastIndexOf(QLatin1Char('/'))));
+    if (paths.size() == 1 && !document()->dataset(paths.first())) {
+        putOnGraph(paths.first(), graph);
+        return;
+    }
+    QStringList datasets;
+    for (const QString& p : paths) {
+        if (document()->dataset(p))
+            datasets << p;
+        else
+            for (const DataNode& n : dataChildren(*document(), p))
+                if (n.kind == DataNode::Kind::Dataset)
+                    datasets << n.path;
+    }
+    if (!graph.isEmpty())
+        setTarget(graph);
+    if (!datasets.isEmpty())
+        showPlotDataDialogFor(datasets);
 }
 
 void MainWindow::takeFiles(const QStringList& files, const QString& path,

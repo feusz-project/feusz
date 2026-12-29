@@ -15,6 +15,10 @@ namespace feusz {
 // Veusz isDateTime(): does the text look like an ISO date and/or time?
 bool isDateTime(const QString& text);
 
+// (Feusz) `text` with the seconds that isDateTime() wants, if it is a date
+// and a time to the minute ("2026-12-25T09:30"); else as it is
+QString dateWithSeconds(const QString& text);
+
 // Veusz dateStringToDate(): parse "YYYY-MM-DD[ T]hh:mm:ss[.frac]" (either
 // part optional), falling back to the C-locale formats "%m/%d/%y" and
 // "%H:%M:%S". Returns NaN if the text is not a date.

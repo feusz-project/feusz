@@ -72,8 +72,22 @@ public:
     using QTreeWidget::QTreeWidget;
     // (datasets, folders, the folder they go to)
     std::function<void(const QStringList&, const QStringList&, const QString&)> moved;
+    bool inFolders = false; // (rows are dragged into folders where these show)
 
 protected:
+    QMimeData* mimeData(const QList<QTreeWidgetItem*>& items) const override {
+        // (what the page takes: MainWindow::dropEvent())
+        QMimeData* m = QTreeWidget::mimeData(items);
+        if (!m)
+            return m;
+        QStringList paths;
+        for (const QTreeWidgetItem* i : items)
+            for (const int role : {kFolderRole, kNameRole})
+                if (const QString p = i->data(0, role).toString(); !p.isEmpty())
+                    paths << p;
+        m->setData(DataBrowser::dragMimeType(), paths.join(QLatin1Char('\n')).toUtf8());
+        return m;
+    }
     void dragEnterEvent(QDragEnterEvent* e) override {
         if (e->source() == this && moved)
             e->acceptProposedAction();
@@ -87,7 +101,7 @@ protected:
             e->ignore();
     }
     void dropEvent(QDropEvent* e) override {
-        if (e->source() != this || !moved) {
+        if (e->source() != this || !moved || !inFolders) {
             e->ignore();
             return;
         }
@@ -253,6 +267,10 @@ QString appearanceTip(const Document& doc, const QString& name, const DatasetApp
 }
 
 } // namespace
+
+QIcon DataBrowser::iconOf(const DatasetAppearance& look, const QColor& ink) {
+    return datasetIcon(look, ink);
+}
 
 QString DataBrowser::typeName(const Dataset& ds) {
     // Veusz dstype
@@ -719,9 +737,8 @@ void DataBrowser::rebuild() {
     // the names as a tree, before the datasets in each, open unless
     // closed before
     const bool byFolder = m_grouping == QLatin1String("folder");
-    // (rows are dragged into folders only where these show)
     if (!m_checkable)
-        m_view->setDragEnabled(byFolder);
+        static_cast<DatasetTree*>(m_view)->inFolders = byFolder;
     std::map<QString, QTreeWidgetItem*> folderItems;
     if (byFolder) {
         std::map<QString, int> counts;

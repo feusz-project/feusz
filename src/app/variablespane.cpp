@@ -5,6 +5,7 @@
 #include "core/datapath.h"
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
+#include "core/datatree.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
@@ -56,6 +57,10 @@ QStringList definitionProblems(const Document& doc) {
     return evaluator->customProblems(doc).definitions;
 }
 
+QString withUnit(const QString& value, const QString& unit) {
+    return unit.isEmpty() ? value : value + QLatin1Char(' ') + unit;
+}
+
 } // namespace
 
 VariablesPane::VariablesPane(Document* doc, QWidget* parent) : PartsPane(doc, parent) {
@@ -82,6 +87,23 @@ VariablesPane::VariablesPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     m_format->setInsertPolicy(QComboBox::NoInsert);
     m_format->setToolTip(tr("How it is shown in labels, as the number format of an axis"));
     editorForm()->addRow(tr("Format"), m_format);
+    m_unit = new QLineEdit(this);
+    m_unit->setObjectName(QStringLiteral("VariableUnit"));
+    m_unit->setPlaceholderText(tr("such as K"));
+    m_unit->setToolTip(tr("Shown with the value; it is not calculated with"));
+    editorForm()->addRow(tr("Unit"), m_unit);
+    connect(m_unit, &QLineEdit::editingFinished, this, [this] {
+        if (!m_unit->isModified())
+            return;
+        m_unit->setModified(false);
+        DataAttributes a = document()->dataAttributes(current());
+        if (a.unit == m_unit->text().trimmed())
+            return;
+        a.unit = m_unit->text().trimmed();
+        attempt([&] {
+            document()->applyOperation(dataAttributesOperation(*document(), {{current(), a}}));
+        });
+    });
     // (dev_log/knowledge.md) of a variable a plugin read from a file
     m_linkRow = new QWidget(this);
     m_link = new QLabel(m_linkRow);
@@ -153,7 +175,9 @@ QList<PartsPane::Row> VariablesPane::rows() const {
     for (const auto& [name, part] : doc.parts())
         if (const auto* v = std::get_if<Variable>(&part)) {
             const auto value = doc.variableValue(name);
-            Row r{name, value->ok ? variableText(*value, v->kind, v->format) : QString()};
+            Row r{name, value->ok ? withUnit(variableText(*value, v->kind, v->format),
+                                             doc.dataAttributes(name).unit)
+                                  : QString()};
             if (!value->ok)
                 r.problem = value->problem();
             if (v->link)
@@ -186,6 +210,7 @@ void VariablesPane::load(const QString& name) {
     const bool other = !name.isEmpty() && !v;
     for (QWidget* w : {static_cast<QWidget*>(m_kind), static_cast<QWidget*>(m_value),
                        static_cast<QWidget*>(m_error), static_cast<QWidget*>(m_format),
+                       static_cast<QWidget*>(m_unit),
                        m_linkRow})
         editorForm()->setRowVisible(w, v.has_value());
     m_other->setVisible(other);
@@ -211,6 +236,8 @@ void VariablesPane::load(const QString& name) {
     editorForm()->setRowVisible(m_value, !made);
     editorForm()->setRowVisible(m_error, !made && v->kind == Kind::Number);
     editorForm()->setRowVisible(m_format, v->kind != Kind::Text);
+    // (what was a constant of Veusz has none)
+    editorForm()->setRowVisible(m_unit, doc.variable(name) != nullptr);
     // (one read from a file changes with that)
     editorForm()->setRowVisible(m_linkRow, v->link != nullptr);
     m_kind->setEnabled(!v->link);
@@ -230,6 +257,8 @@ void VariablesPane::load(const QString& name) {
     };
     put(m_value, v->value);
     put(m_error, v->error);
+    const QString unit = doc.dataAttributes(name).unit;
+    put(m_unit, unit);
     m_value->setPlaceholderText(v->kind == Kind::Date ? tr("2026-12-25T09:30, or an expression")
                                 : v->kind == Kind::Text
                                     ? tr("a text; %{{ a }}% shows variable a")
@@ -251,7 +280,7 @@ void VariablesPane::load(const QString& name) {
     const auto kept = doc.variableValue(name);
     const VariableValue value = kept ? *kept : computeVariable(doc, *v);
     if (value.ok)
-        m_shown->setText(variableText(value, v->kind, v->format));
+        m_shown->setText(withUnit(variableText(value, v->kind, v->format), unit));
     else
         showProblem(value.problem());
 }
@@ -315,7 +344,7 @@ void VariablesPane::commitWritten() {
 }
 
 QString VariablesPane::create() {
-    const QString name = uniquePartName(*document(), QStringLiteral("a"));
+    const QString name = newName(QStringLiteral("a"));
     Variable v;
     v.value = QStringLiteral("0");
     document()->applyOperation(OperationPartsSet::one(name, v));

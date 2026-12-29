@@ -78,6 +78,25 @@ public:
     // why the part shown could not be done something with, until another
     void setProblem(const QString& why);
 
+    // The list `to` of what uses something (the Data mode's too): each with the
+    // widget (usedPath()) or the thing (usedName()) it goes to. Gives the
+    // widgets.
+    static QStringList listUses(const Document& doc,
+                                const std::vector<DatasetReference>& references, QListWidget* to);
+    static QListWidgetItem* addUsed(QListWidget* to, const QString& text, const QString& path,
+                                    const QString& name);
+    static QString usedPath(const QListWidgetItem* item);
+    static QString usedName(const QListWidgetItem* item);
+    // ... as high as what is in it, to a limit
+    static void fitRows(QListWidget* list);
+
+    // (data_structure.md §5.9) The folder that new parts go into: that of the
+    // part chosen, or the one last given
+    QString newFolder() const;
+    // `folder` chosen, as in the other modes: its first part shown, if the one
+    // shown is of another
+    void setFolder(const QString& folder);
+
     // The part shown in the editor (empty: none), chosen in the list
     const QString& current() const { return m_current; }
     bool select(const QString& name);
@@ -109,6 +128,8 @@ signals:
     void shown(const QString& name);
 
 protected:
+    // `stem` in newFolder(), or it with a number, that nothing has
+    QString newName(const QString& stem) const;
     void changeEvent(QEvent* event) override;
     struct Row {
         QString name;
@@ -227,6 +248,7 @@ private:
     QString m_pagePath, m_target;
     QStringList m_usedIn; // (paths of widgets)
     QString m_current;
+    QString m_folder; // (setFolder(), or a folder chosen in the list)
     QString m_refused; // (the last change's)
     bool m_dirty = true;
     bool m_updating = false;

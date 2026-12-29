@@ -8,6 +8,8 @@
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
 #include "core/definitionfile.h"
+#include "core/datapath.h"
+#include "core/datatree.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
@@ -22,6 +24,8 @@
 #include "core/readhdf5.h"
 #include "core/widget.h"
 #include "databrowser.h"
+#include "datapane.h"
+#include "putongraph.h"
 #include "historyview.h"
 #include "namecolumnfit.h"
 #include "translation.h"
@@ -381,14 +385,7 @@ void MainWindow::createDocks() {
     connect(m_data, &DataBrowser::message, this,
             [this](const QString& msg) { statusBar()->showMessage(msg, 8000); });
     connect(m_data, &DataBrowser::editRequested, this, &MainWindow::recreateDataset);
-    connect(m_data, &DataBrowser::reloadRequested, this, [this](const QStringList& files) {
-        // Veusz ReloadData(filenames=...)
-        delete findChild<ReloadDialog*>();
-        const QSet<QString> set(files.begin(), files.end());
-        auto* d = m_session->make<ReloadDialog>(this, &set);
-        d->setAttribute(Qt::WA_DeleteOnClose);
-        d->show();
-    });
+    connect(m_data, &DataBrowser::reloadRequested, this, &MainWindow::reloadFiles);
     connect(m_data, &DataBrowser::showFilesRequested, this, [this](const QStringList& files) {
         QStringList missing;
         for (const QString& f : filesToShow(files, &missing))
@@ -461,6 +458,31 @@ void MainWindow::createDocks() {
         m_summaryLabel->setVisible(sheetsMode() && !summary.isEmpty());
     });
     m_modes->addWidget(m_dataEditor);
+    // (data_structure.md §5.9) the whole tree of data
+    m_dataPane = new DataPane(document());
+    m_modes->addWidget(m_dataPane);
+    connect(m_dataPane, &DataPane::message, this,
+            [this](const QString& msg) { statusBar()->showMessage(msg, 8000); });
+    connect(m_dataPane, &DataPane::errorMessage, this, &MainWindow::showError);
+    connect(m_dataPane, &DataPane::openRequested, this, &MainWindow::showPart);
+    connect(m_dataPane, &DataPane::sheetRequested, this, [this](const QString& folder) {
+        setMode(Mode::Sheets);
+        m_dataEditor->showFolder(folder);
+    });
+    connect(m_dataPane, &DataPane::widgetRequested, this, [this](const QString& path) {
+        setMode(Mode::Plot);
+        selectWidget(path, QStringLiteral("new"));
+    });
+    connect(m_dataPane, &DataPane::reloadRequested, this, &MainWindow::reloadFiles);
+    connect(m_dataPane, &DataPane::importRequested, this,
+            [this](const QString& folder) { showImportInto(folder); });
+    connect(m_dataPane, &DataPane::putOnGraphRequested, this,
+            [this](const QString& folder) { putOnGraph(folder); });
+    connect(m_dataPane, &DataPane::plotRequested, this, &MainWindow::showPlotDataDialogFor);
+    connect(m_dataPane, &DataPane::shown, this, [this] {
+        updateBar();
+        notePlace();
+    });
     // (plan §7.6) the modes of the document's other parts
     m_variables = new VariablesPane(document());
     m_modes->addWidget(m_variables);
@@ -781,6 +803,7 @@ void MainWindow::createActions() {
     modeMenu->setObjectName(QStringLiteral("ViewMode"));
     const std::tuple<Mode, const char*, QString, QKeySequence> modeEntries[] = {
         {Mode::Plot, "ViewModePlot", tr("&Plot"), QKeySequence(tr("Alt+1"))},
+        {Mode::Data, "ViewModeData", tr("&Data"), QKeySequence(tr("Alt+2"))},
         {Mode::Sheets, "ViewModeSheets", tr("&Sheets"), QKeySequence(tr("Alt+3"))},
         {Mode::Variables, "ViewModeVariables", tr("&Variables"), QKeySequence(tr("Alt+4"))},
         {Mode::Functions, "ViewModeFunctions", tr("&Functions"), QKeySequence(tr("Alt+5"))},
@@ -2011,7 +2034,7 @@ bool MainWindow::commitEdits() {
     // (each field commits as it is left)
     focus->clearFocus();
     // (these change the document once their field is done with its event)
-    QList<QPointer<QObject>> later{m_data.data(), m_dataEditor.data()};
+    QList<QPointer<QObject>> later{m_data.data(), m_dataEditor.data(), m_dataPane.data()};
     for (PropertyEditor* p : findChildren<PropertyEditor*>())
         later << p;
     for (const QPointer<QObject>& o : std::as_const(later))
@@ -2075,8 +2098,10 @@ bool MainWindow::maybeSave() {
     return answer == QMessageBox::Discard;
 }
 
-void MainWindow::showImportDialog() {
+void MainWindow::showImportInto(const QString& folder, bool given) {
     if (auto* open = findChild<ImportDialog*>()) {
+        if (given)
+            open->setFolder(folder);
         open->raise();
         open->activateWindow();
         emit dialogShown(open);
@@ -2084,8 +2109,19 @@ void MainWindow::showImportDialog() {
     }
     auto* d = m_session->make<ImportDialog>(this);
     d->setAttribute(Qt::WA_DeleteOnClose);
+    if (given)
+        d->setFolder(folder);
     d->show();
     emit dialogShown(d);
+}
+
+void MainWindow::reloadFiles(const QStringList& files) {
+    // Veusz ReloadData(filenames=...)
+    delete findChild<ReloadDialog*>();
+    const QSet<QString> set(files.begin(), files.end());
+    auto* d = m_session->make<ReloadDialog>(this, &set);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->show();
 }
 
 bool MainWindow::offerTutorial() {
@@ -2150,6 +2186,8 @@ void MainWindow::showDataEditor(const QString& dataset) {
 
 QWidget* MainWindow::modeWidget(Mode mode) const {
     switch (mode) {
+    case Mode::Data:
+        return m_dataPane;
     case Mode::Sheets:
         return m_dataEditor;
     case Mode::Variables:
@@ -2186,6 +2224,9 @@ void MainWindow::connectPane(PartsPane* pane) {
 void MainWindow::showPart(const QString& name) {
     if (!commitEdits())
         return;
+    if (m_mode == Mode::Data && m_dataPane->selected() != QStringList{name} &&
+        m_dataPane->shownThing() == name)
+        m_dataPane->select({name}); // (from its page: Back shows it there)
     if (document()->dataset(name)) {
         setMode(Mode::Sheets);
         m_dataEditor->selectDatasets({name});
@@ -2338,8 +2379,10 @@ void MainWindow::setMode(Mode mode) {
     const bool changed = mode != was;
     const bool fromPlot = was == Mode::Plot, toPlot = mode == Mode::Plot;
     static const char* const plotOnly[] = {"EditingDock", "PropertiesDock", "FormattingDock"};
-    if (changed)
+    if (changed) {
+        takeFolder(was);
         leaveMode(was);
+    }
     for (const char* n : plotOnly) {
         auto* w = findChild<QWidget*>(QLatin1String(n), Qt::FindDirectChildrenOnly);
         if (!w)
@@ -2398,11 +2441,97 @@ void MainWindow::setMode(Mode mode) {
     if (QAction* a = m_modeActions[size_t(mode)])
         a->setChecked(true);
     m_axisValuesLabel->setVisible(toPlot);
+    if (changed && !m_going)
+        giveFolder(mode);
     if (changed && m_undo) {
         fillBar();
         updateActions();
     }
     notePlace();
+}
+
+void MainWindow::takeFolder(Mode from) {
+    const auto in = [this](const QString& name) {
+        QString f = datapath::folderOf(name);
+        while (!f.isEmpty() && document()->analysis(f))
+            f = datapath::folderOf(f);
+        return f;
+    };
+    m_thing.clear();
+    if (from == Mode::Data) {
+        m_folder = m_dataPane->folder();
+        if (const QStringList chosen = m_dataPane->selected(); chosen.size() == 1)
+            m_thing = chosen.first();
+    } else if (from == Mode::Sheets) {
+        const QStringList names = m_data->selectedNames();
+        if (const QString f = m_dataEditor->sheetFolder(); !f.isEmpty()) {
+            m_folder = f;
+        } else if (!names.isEmpty()) {
+            m_folder = in(names.first());
+            if (names.size() == 1)
+                m_thing = names.first();
+        }
+    } else if (from != Mode::Plot && from != Mode::Colors) {
+        if (const PartsPane* pane = modeWidget(from) == m_variables   ? static_cast<PartsPane*>(m_variables)
+                                    : modeWidget(from) == m_functions ? static_cast<PartsPane*>(m_functions)
+                                                                      : static_cast<PartsPane*>(m_analysis)) {
+            m_folder = pane->newFolder();
+            m_thing = pane->current();
+        }
+    }
+    if (!isDataFolder(*document(), m_folder))
+        m_folder.clear();
+}
+
+void MainWindow::giveFolder(Mode to) {
+    const Document& doc = *document();
+    if (to == Mode::Data) {
+        if (!m_thing.isEmpty() && dataPathTaken(doc, m_thing))
+            m_dataPane->select({m_thing});
+        else if (m_folder != m_dataPane->folder())
+            m_dataPane->select({m_folder});
+    } else if (to == Mode::Sheets) {
+        if (!m_thing.isEmpty() && doc.dataset(m_thing))
+            m_data->select({m_thing});
+        else if (!m_folder.isEmpty())
+            m_dataEditor->showFolder(m_folder);
+    } else if (PartsPane* pane = partsPane(); pane && to != Mode::Colors) {
+        if (m_thing.isEmpty() || !pane->names().contains(m_thing) || !pane->select(m_thing))
+            pane->setFolder(m_folder);
+    }
+}
+
+void MainWindow::putOnGraph(const QString& folder, const QString& graph) {
+    if (!commitEdits())
+        return;
+    const QStringList graphs = PutOnGraphDialog::graphsWithPlots(*document());
+    if (graphs.isEmpty() || (!graph.isEmpty() && !graphs.contains(graph))) {
+        // (nothing to draw it like: its columns are chosen)
+        QStringList columns;
+        for (const DataNode& n : dataChildren(*document(), folder))
+            if (n.kind == DataNode::Kind::Dataset)
+                columns << n.path;
+        if (columns.isEmpty()) {
+            showError(tr("There are no columns in “%1” to plot").arg(folder));
+            return;
+        }
+        if (!graph.isEmpty())
+            m_target = graph;
+        showPlotDataDialogFor(columns.mid(0, 2));
+        return;
+    }
+    PutOnGraphDialog d(document(), folder,
+                       graph.isEmpty() ? targetGraph(QStringLiteral("xy")) : graph, this);
+    if (d.exec() != QDialog::Accepted)
+        return;
+    try {
+        const QStringList made = d.apply();
+        setMode(Mode::Plot);
+        for (qsizetype i = 0; i < made.size(); ++i)
+            selectWidget(made[i], i ? QStringLiteral("add") : QStringLiteral("new"));
+    } catch (const Error& e) {
+        showError(e.message());
+    }
 }
 
 void MainWindow::leaveMode(Mode mode) {
@@ -2433,6 +2562,10 @@ void MainWindow::enterMode(Mode mode) {
     auto* dock = findChild<QDockWidget*>(QStringLiteral("DataDock"));
     if (!dock)
         return;
+    if (mode == Mode::Data) {
+        dock->hide(); // (the tree has all that is in it)
+        return;
+    }
     if (mode != Mode::Sheets) {
         dock->setVisible(m_dataShown[size_t(mode)]);
         return;

@@ -4,6 +4,7 @@
 // a fit, drawn in two panels.
 #include "core/analysis.h"
 #include "core/commandinterface.h"
+#include "core/datafolder.h"
 #include "core/dataset.h"
 #include "core/datasetrename.h"
 #include "core/datatree.h"
@@ -306,6 +307,90 @@ private slots:
         QVERIFY_THROWS_EXCEPTION(Error, f.ci.AddFolder(q("run3/s2/in")));
         f.ci.RemoveData({q("run3/s2")});
         QVERIFY(!f.doc.part(q("run3/s2/mean")));
+    }
+
+    // Values typed as text, as in the pages of folders
+    void typedValues() {
+        using Kind = Variable::Kind;
+        const auto check = [](const char* text, Kind kind, const char* value, const char* error,
+                              const char* again = nullptr) {
+            const Variable v = typedValue(q(text));
+            QVERIFY2(v.kind == kind, text);
+            QCOMPARE(v.value, q(value));
+            QCOMPARE(v.error, q(error));
+            QCOMPARE(typedText(v), q(again ? again : text));
+            const Variable back = typedValue(typedText(v), v);
+            QVERIFY2(back == v, text);
+        };
+        check("298.15", Kind::Number, "298.15", "");
+        check(" -1e-3 ", Kind::Number, "-1e-3", "", "-1e-3");
+        check("298.15 ± 0.5", Kind::Number, "298.15", "0.5");
+        check("298.15+/-0.5", Kind::Number, "298.15", "0.5", "298.15 ± 0.5");
+        check("=mean(y)", Kind::Number, "mean(y)", "");
+        check("= mean(y) ± std(y)", Kind::Number, "mean(y)", "std(y)", "=mean(y) ± std(y)");
+        check("2026-12-25", Kind::Date, "2026-12-25", "");
+        check("2026-12-25T09:30", Kind::Date, "2026-12-25T09:30", "");
+        check("Sample ± A", Kind::Text, "Sample ± A", "");
+        check("'12", Kind::Text, "12", "");
+        check("'=a", Kind::Text, "=a", "");
+        check("''", Kind::Text, "'", "");
+        check("", Kind::Text, "", "");
+        // (an expression of a date stays one; the format, for the same kind)
+        Variable date = typedValue(q("2026-12-25"));
+        date.format = q("%VDY");
+        QVERIFY(computeVariable(Document(), typedValue(q("2026-12-25T09:30"))).ok);
+        QVERIFY(typedValue(q("=t0+5"), date).kind == Kind::Date);
+        QCOMPARE(typedValue(q("2027-01-01"), date).format, q("%VDY"));
+        QCOMPARE(typedValue(q("5"), date).format, QString());
+
+        Fixture f;
+        f.doc.applyOperation(typedValueOperation(f.doc, q("run2/T"), q("298.15 ± 0.5")));
+        QCOMPARE(f.doc.variableValue(q("run2/T"))->error, 0.5);
+        f.doc.applyOperation(typedValueOperation(f.doc, q("run2/T"), q("=2*R")));
+        QCOMPARE(f.doc.variableValue(q("run2/T"))->number, 6.);
+        // (a name from a folder around it is a path, as elsewhere)
+        f.doc.applyOperation(typedValueOperation(f.doc, q("run2/T"), q("=2*k")));
+        QCOMPARE(f.doc.variable(q("run2/T"))->value, q("2*`/k`"));
+        QVERIFY_THROWS_EXCEPTION(Error, typedValueOperation(f.doc, q("run2/x"), q("1")));
+        QVERIFY_THROWS_EXCEPTION(Error, typedValueOperation(f.doc, q("run2/a b"), q("1")));
+        f.ci.AddOperation(q("run2/stat"), q("Statistics"), {{q("data"), q("raw")}});
+        QVERIFY_THROWS_EXCEPTION(Error, typedValueOperation(f.doc, q("run2/stat/mean"), q("1")));
+        QCOMPARE(folderValues(f.doc, q("run2")), (QStringList{q("R"), q("kr"), q("T")}));
+        QVERIFY(folderValues(f.doc, q("run2"), true).contains(q("stat/mean")));
+    }
+
+    // What a plot finds in another folder, before it is put there
+    void scopes() {
+        Fixture f;
+        f.ci.SetDataAttributes(q("run2/time"), q("Time"), q("ms"), {});
+        const auto effect = [&](const char* folder, const char* setting) {
+            for (const ScopeEffect& e :
+                 scopeEffects(f.doc, *f.doc.findWidget(q("/p/two/run1")), q(folder)))
+                if (e.setting == q("/p/two/run1/") + q(setting))
+                    return e;
+            return ScopeEffect{};
+        };
+        const ScopeEffect x = effect("run2", "a/xData");
+        QCOMPARE(x.was, QStringList{q("run1/time")});
+        QCOMPARE(x.now, QStringList{q("run2/time")});
+        QVERIFY(!x.missing);
+        QCOMPARE(x.differ, QStringList{q("run1/time: Time (s), run2/time: Time (ms)")});
+        // (k is one of the document: fixed when it was set)
+        const ScopeEffect y = effect("run2", "a/yData");
+        QCOMPARE(y.was, (QStringList{q("run1/x"), q("k")}));
+        QCOMPARE(y.now, (QStringList{q("run2/x"), q("k")}));
+        const ScopeEffect l = effect("calibration", "l/label");
+        QVERIFY(l.missing);
+        QCOMPARE(l.now, QStringList{q("k")});
+        QVERIFY(effect("calibration", "a/xData").missing);
+
+        const Widget& graph = *f.doc.findWidget(q("/p/two/run1"));
+        QCOMPARE(dataScopeFor(graph, q("run2")), q("/run2"));
+        QCOMPARE(dataScopeFor(graph, QString()), QString());
+        f.ci.Set(q("/p/two/dataScope"), q("/run1"));
+        f.ci.AddFolder(q("run1/part"));
+        QCOMPARE(dataScopeFor(graph, q("run1/part")), q("part"));
+        QCOMPARE(dataScopeFor(graph, QString()), q("/"));
     }
 
     // Rows are those of a sample: they are changed in all its columns

@@ -19,6 +19,7 @@ add_library(feusz_core STATIC
     datasetedit.h datasetedit.cpp
     datapath.h datapath.cpp
     datatree.h datatree.cpp
+    datafolder.h datafolder.cpp
     rowaxis.h rowaxis.cpp
     datasetrename.h datasetrename.cpp
     pastedata.h pastedata.cpp

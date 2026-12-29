@@ -1639,6 +1639,22 @@ QString DataEditor::sheetFolder() const {
                : QString();
 }
 
+bool DataEditor::showFolder(const QString& folder) {
+    updateSheets(); // (they may still be to be made)
+    for (int i = 1; m_sheetsByFolder && i < m_sheets->count(); ++i)
+        if (m_sheets->tabData(i).toString() == folder) {
+            m_sheets->setCurrentIndex(i);
+            return true;
+        }
+    QStringList names;
+    for (const DataNode& n : dataChildren(*m_doc, folder))
+        if (n.kind == DataNode::Kind::Dataset)
+            names << n.path;
+    if (!names.isEmpty())
+        selectDatasets(names);
+    return !names.isEmpty();
+}
+
 void DataEditor::updateSheets() {
     // Feusz (dataset_editor.md E7): a sheet for each tag, in order; or
     // (dataset hierarchy H2) for each folder with datasets
@@ -1689,9 +1705,15 @@ void DataEditor::sheetChosen(int index) {
     }
     const QString tag = m_sheets->tabData(index).toString();
     QStringList names;
-    for (const auto& [name, entry] : m_doc->datasets())
-        if (m_sheetsByFolder ? datapath::folderOf(name) == tag : entry.tags.contains(tag))
-            names << name;
+    if (m_sheetsByFolder) {
+        for (const DataNode& n : dataChildren(*m_doc, tag)) // (in their order)
+            if (n.kind == DataNode::Kind::Dataset)
+                names << n.path;
+    } else {
+        for (const auto& [name, entry] : m_doc->datasets())
+            if (entry.tags.contains(tag))
+                names << name;
+    }
     showDatasets(names);
 }
 
@@ -2345,11 +2367,32 @@ void DataEditor::createFromDraft() {
     try {
         auto sets = pastedDatasets(m_pasteRows, plan, *m_doc, decimalPoint());
         QStringList names;
+        for (const PastedColumn& col : plan.columns)
+            if (const QString n = datapath::canonical(col.name); sets.count(n) && !names.contains(n))
+                names << n;
         for (const auto& [name, ds] : sets)
-            names << name;
+            if (!names.contains(name))
+                names << name;
         // (plain datasets, saved in the document: Veusz #305)
-        m_doc->applyOperation(std::make_unique<OperationDatasetsSet>(
-            OperationDatasetsSet::Datasets(sets.begin(), sets.end()), tr("paste datasets")));
+        m_doc->applyBatch(tr("paste datasets"), [&] {
+            m_doc->applyOperation(
+                OperationDatasetsSet(OperationDatasetsSet::Datasets(sets.begin(), sets.end()),
+                                     tr("paste datasets"))
+                    .inOrder(names));
+            // (data_structure.md §5.2) the columns of a table have the same
+            // rows: sorted, and longer and shorter, together
+            std::map<QString, DataAttributes> same;
+            const QString folder = datapath::folderOf(names.value(0));
+            const QString axis = freeRowAxis(*m_doc, folder);
+            const auto first = m_doc->dataset(names.value(0));
+            for (const QString& n : std::as_const(names))
+                if (const auto ds = m_doc->dataset(n);
+                    first && ds && ds->dimensions() == 1 && ds->size() == first->size() &&
+                    datapath::folderOf(n) == folder)
+                    same[n].rows = axis;
+            if (same.size() > 1)
+                m_doc->applyOperation(dataAttributesOperation(*m_doc, same));
+        });
         closeDraft();
         m_browser->select(names);
     } catch (const Error& e) {

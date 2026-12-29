@@ -212,6 +212,12 @@ bool isDateTime(const QString& text) {
     return m.hasMatch() && (m.capturedLength(1) > 0 || m.capturedLength(2) > 0);
 }
 
+QString dateWithSeconds(const QString& text) {
+    static const QRegularExpression re(
+        QStringLiteral(R"(^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}[ T][0-9]{1,2}:[0-9]{2}$)"));
+    return re.match(text).hasMatch() ? text + QStringLiteral(":00") : text;
+}
+
 double dateStringToDate(const QString& text) {
     std::optional<DateTime> dt = isoStringToDate(text);
     if (!dt)

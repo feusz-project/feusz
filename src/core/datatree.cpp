@@ -12,6 +12,8 @@
 #include <QSet>
 
 #include <algorithm>
+#include <functional>
+#include <map>
 
 namespace feusz {
 
@@ -129,15 +131,42 @@ QVariantMap dataEntry(const Document& doc, const QString& path) {
 }
 
 std::vector<DataNode> dataDescendants(const Document& doc, const QString& folder) {
-    // (by folder, without looking through all for each)
-    std::vector<DataNode> out;
-    for (const DataNode& n : dataChildren(doc, folder)) {
-        out.push_back(n);
-        if (n.isFolder()) {
-            const auto in = dataDescendants(doc, n.path);
-            out.insert(out.end(), in.begin(), in.end());
+    // (in one pass: what is in each folder first)
+    std::map<QString, std::vector<DataNode>> in;
+    QSet<QString> seen; // (folders with a "/")
+    for (const QString& name : doc.dataTree().order) {
+        if (!datapath::isWithin(name, folder) || name == folder + kSep)
+            continue;
+        QString parent = folder;
+        for (qsizetype end = name.indexOf(kSep, folder.isEmpty() ? 0 : folder.size() + 1); end >= 0;
+             end = name.indexOf(kSep, end + 1)) {
+            const QString path = name.left(end);
+            if (!seen.contains(path + kSep)) {
+                seen.insert(path + kSep);
+                if (!doc.analysis(path))
+                    in[parent].push_back({path, DataNode::Kind::Folder});
+            }
+            parent = path;
+        }
+        if (name.endsWith(kSep))
+            continue;
+        if (const auto kind = thingKind(doc, name); kind && !seen.contains(name)) {
+            seen.insert(name);
+            in[parent].push_back({name, *kind});
         }
     }
+    std::vector<DataNode> out;
+    const std::function<void(const QString&)> add = [&](const QString& f) {
+        const auto it = in.find(f);
+        if (it == in.end())
+            return;
+        for (const DataNode& n : it->second) {
+            out.push_back(n);
+            if (n.isFolder())
+                add(n.path);
+        }
+    };
+    add(folder);
     return out;
 }
 

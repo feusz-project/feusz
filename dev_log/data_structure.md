@@ -592,7 +592,7 @@ made-up data. What to look for:
 | 2c | Sources and origins, reload by origin; row axes. Done 2026-12-30 | Medium |
 | 3 | The new `.fsz` and `.fszh5`, the examples converted; `doc.data` and `doc.figure`. Done 2026-12-30 | Large |
 | 4 | Key texts and `AXISTITLE()`. Done 2026-12-30 | Medium |
-| 5 | The window: lists that are the filtered tree, "Sheets" with quantity and unit, then the new Data mode | Medium |
+| 5 | The window: lists that are the filtered tree, "Sheets" with quantity and unit, then the new Data mode. Done 2026-12-30 | Medium |
 | 6 | Rules, Collect, import of quantities and units | Large |
 
 Do not release between stages 2a and 3. Before 2a, build a small fixture with two runs,

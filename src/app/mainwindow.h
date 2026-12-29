@@ -54,6 +54,7 @@ class DataBrowser;
 class DataEditor;
 class AnalysisPane;
 class ColorsPane;
+class DataPane;
 class FunctionsPane;
 class PartsPane;
 struct InsertGroup;
@@ -175,7 +176,9 @@ public:
     QString exportPage(const QString& filename);
 
     // Veusz slotDataImport(): the import dialog (not modal; one at a time)
-    void showImportDialog();
+    void showImportDialog() { showImportInto({}, false); }
+    // (into `folder`, "" the top, if `given`)
+    void showImportInto(const QString& folder, bool given = true);
     // Veusz slotDataEdit(): the dataset editor, showing `dataset` if
     // given. Feusz shows it in the Sheets mode (dataset_editor.md E1).
     void showDataEditor(const QString& dataset = {});
@@ -188,8 +191,8 @@ public:
     void setSheetsMode(bool toSheets) { setMode(toSheets ? Mode::Sheets : Mode::Plot); }
     // (plan §7.6) What the middle of the window shows: the page, or an
     // editor of one kind of the document's parts
-    enum class Mode { Plot, Sheets, Variables, Functions, Analysis, Colors };
-    static constexpr int kModes = 6;
+    enum class Mode { Plot, Data, Sheets, Variables, Functions, Analysis, Colors };
+    static constexpr int kModes = 7;
     Mode mode() const { return m_mode; }
     void setMode(Mode mode);
     VariablesPane* variablesPane() const;
@@ -234,6 +237,8 @@ public:
     void addOperation(const QString& kind, const QVariantMap& settings = {});
     // dataset or part `name` shown in the mode that edits it
     void showPart(const QString& name);
+    // data dropped on widget `on` of the page (empty: beside it)
+    void takeData(const QStringList& paths, const QString& on);
     // Feusz (dataset_editor.md §4): "Show data" for the selected widgets'
     // datasets, added to `menu` if they use any
     void addShowData(QMenu* menu);
@@ -369,6 +374,7 @@ private:
     QPointer<VariablesPane> m_variables;
     QPointer<FunctionsPane> m_functions;
     QPointer<ColorsPane> m_colors;
+    QPointer<DataPane> m_dataPane; // (the Data mode)
     QPointer<AnalysisPane> m_analysis;
     Mode m_mode = Mode::Plot;
     QWidget* modeWidget(Mode mode) const; // (its page of m_modes)
@@ -420,6 +426,14 @@ private:
     void leaveMode(Mode mode);
     void enterMode(Mode mode);
     Mode m_lastEditor = Mode::Sheets; // (Ctrl+E)
+    // (data_structure.md §5.9) the folder and the thing chosen in one mode,
+    // chosen in the next too
+    QString m_folder, m_thing;
+    void takeFolder(Mode from);
+    void giveFolder(Mode to);
+    // a folder's data on a graph (PutOnGraphDialog)
+    void putOnGraph(const QString& folder, const QString& graph = {});
+    void reloadFiles(const QStringList& files);
     std::array<bool, kModes> m_dataShown{}; // the Data pane, by mode
     bool m_dataMoved = false, m_dataTabbed = false; // (to the left, in the Sheets mode)
     Qt::DockWidgetArea m_dataArea = Qt::RightDockWidgetArea;

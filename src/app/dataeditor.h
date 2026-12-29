@@ -122,6 +122,9 @@ public:
     // the folder of the sheet shown (sheets by folder), else empty.
     // Datasets made from the editor (the "+") are made in it.
     QString sheetFolder() const;
+    // the sheet of `folder` shown, or its columns chosen, if the sheets are by
+    // tag; whether it has any
+    bool showFolder(const QString& folder);
     // Feusz: the "+" after the last column: its menu, of new datasets of a
     // type, of a value or an expression, and of operations
     QMenu* newMenu() const { return m_newMenu; }

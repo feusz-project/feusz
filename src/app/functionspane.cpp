@@ -194,7 +194,7 @@ FunctionsPane::FunctionsPane(Document* doc, QWidget* parent) : PartsPane(doc, pa
     editorLayout()->addWidget(m_other);
     QAction* helper = moreMenu()->addAction(tr("New function as Python writes it"), this, [this] {
         addMade([this] {
-            const QString name = uniquePartName(*document(), QStringLiteral("f"));
+            const QString name = newName(QStringLiteral("f"));
             changeDefinition(*document(), {}, name + QStringLiteral("(*values)"),
                              QStringLiteral("sum(values)"));
             return name;
@@ -789,7 +789,7 @@ bool FunctionsPane::canCopy(const QString& name) const {
 bool FunctionsPane::tellsUses(const QString& name) const { return canCopy(name); }
 
 QString FunctionsPane::create() {
-    const QString name = uniquePartName(*document(), QStringLiteral("f"));
+    const QString name = newName(QStringLiteral("f"));
     Function f;
     f.exprs = {QStringLiteral("x")};
     document()->applyOperation(OperationPartsSet::one(name, f));

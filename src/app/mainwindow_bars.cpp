@@ -12,6 +12,7 @@
 #include "core/analysis.h"
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
+#include "core/datatree.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
@@ -19,6 +20,7 @@
 #include "core/preferences.h"
 #include "core/widget.h"
 #include "databrowser.h"
+#include "datapane.h"
 #include "dataeditor.h"
 #include "functionspane.h"
 #include "icons.h"
@@ -178,7 +180,7 @@ void MainWindow::createToolbars() {
         {"ViewFullScreen", "feusz-full-screen"},
         {"InsertFit", "feusz-fit"},
         {"DataImport", "feusz-import"},
-        {"DataEdit", "feusz-mode-data"},
+        {"DataEdit", "feusz-mode-sheets"},
         {"DataCreate", "feusz-new-dataset"},
         {"DataCreate2D", "feusz-new-dataset2d"},
         {"DataCapture", "feusz-capture"},
@@ -410,7 +412,14 @@ void MainWindow::createToolbars() {
     auto* importMenu = new QMenu(this);
     importMenu->addActions({named("DataImport"), named("DataCapture")});
     QAction* import = add("BarImport", tr("Import"), tr("Import data into Feusz"), "feusz-import",
-                          [named] { named("DataImport")->trigger(); });
+                          [this, named] {
+                              // (into the folder that is shown)
+                              if (m_mode == Mode::Data)
+                                  showImportInto(m_dataPane->folder(),
+                                                 !m_dataPane->folder().isEmpty());
+                              else
+                                  named("DataImport")->trigger();
+                          });
     import->setMenu(importMenu);
     QAction* reload = add("BarReload", tr("Reload"), tr("Reload linked datasets"), "feusz-reload",
                           [named] { named("DataReload")->trigger(); });
@@ -435,6 +444,26 @@ void MainWindow::createToolbars() {
     dataMenu->addSeparator();
     dataMenu->addAction(find);
     dataMenu->addAction(m_plotData);
+
+    // Data
+    QAction* newFolder = add("BarNewFolder", tr("New folder"),
+                             tr("A folder for a measurement: its columns, conditions and results"),
+                             "feusz-add", [this] {
+                                 setMode(Mode::Data);
+                                 m_dataPane->newFolder();
+                             });
+    QAction* newValue = add("BarNewValue", tr("New value"),
+                            tr("A condition or another single value in the folder chosen"),
+                            "feusz-mode-variables", [this] {
+                                setMode(Mode::Data);
+                                m_dataPane->newValue();
+                            });
+    QAction* putOnGraph =
+        add("BarPutOnGraph", tr("Put on a graph…"),
+            tr("Draw the data of the folder chosen as those of another are drawn"),
+            "feusz-plot-data", [this] { this->putOnGraph(m_dataPane->folder()); });
+    dataMenu->addSeparator();
+    dataMenu->addActions({newFolder, putOnGraph});
 
     // Variables, Functions, Analysis
     m_showValue = add("VariableLabel", tr("Add to a label"),
@@ -567,6 +596,7 @@ void MainWindow::createToolbars() {
     of(Mode::Plot, QList<QAction*>{clickModes, separator()} + inserts +
                        QList<QAction*>{separator(), spare(arrange), spare(named("EditCopyAsImage")),
                                        separator(), spare(named("InsertFit"))});
+    of(Mode::Data, {import, reload, separator(), newFolder, newValue, separator(), putOnGraph});
     of(Mode::Sheets, {import, reload, separator(), newData, separator(), find, separator(), m_plotData});
     of(Mode::Variables, {target, m_showValue});
     of(Mode::Functions, {target, m_plotFunction, m_showEquation, separator(), m_fitFunction});
@@ -623,7 +653,12 @@ void MainWindow::createToolbars() {
     addMode(Mode::Plot, "ModePlot", "feusz-mode-plot", tr("Plot"), tr("The page, to plot"),
             "ViewModePlot");
     m_modeBar->addSeparator();
-    addMode(Mode::Sheets, "ModeSheets", "feusz-mode-data", tr("Sheets"),
+    addMode(Mode::Data, "ModeData", "feusz-mode-data", tr("Data"),
+            tr("All data in their folders: where they are from, their conditions and results, "
+               "and folders compared"),
+            "ViewModeData");
+    m_modeBar->addSeparator();
+    addMode(Mode::Sheets, "ModeSheets", "feusz-mode-sheets", tr("Sheets"),
             tr("The values of columns and 2D data in a spreadsheet"), "ViewModeSheets");
     addMode(Mode::Variables, "ModeVariables", "feusz-mode-variables", tr("Variables"),
             tr("Single values: constants, results of expressions, texts and dates"),
@@ -986,8 +1021,11 @@ void MainWindow::notePlace() {
     if (const PartsPane* pane = partsPane())
         now.what = QStringList{pane->current()};
     else
-        now.what = m_mode == Mode::Sheets ? m_data->selectedNames() : m_selectedPaths;
-    now.what.removeAll(QString());
+        now.what = m_mode == Mode::Data     ? m_dataPane->selected()
+                   : m_mode == Mode::Sheets ? m_data->selectedNames()
+                                            : m_selectedPaths;
+    if (m_mode != Mode::Data) // (its top is "")
+        now.what.removeAll(QString());
     if (m_place < 0 || !(m_places[size_t(m_place)] == now)) {
         // (the first thing shown in a mode, or another widget: the same place)
         const bool same = m_place >= 0 && m_places[size_t(m_place)].mode == now.mode &&
@@ -1036,6 +1074,13 @@ void MainWindow::goPlace(int by) {
         if (PartsPane* pane = partsPane()) {
             if (!place.what.isEmpty())
                 pane->select(place.what.first());
+        } else if (m_mode == Mode::Data) {
+            QStringList there;
+            for (const QString& n : place.what)
+                if (n.isEmpty() || dataPathTaken(*document(), n))
+                    there << n;
+            if (!there.isEmpty())
+                m_dataPane->select(there);
         } else if (m_mode == Mode::Sheets) {
             QStringList there;
             for (const QString& n : place.what)

@@ -28,6 +28,8 @@ add_library(feusz_gui STATIC
     definitionsdialog.h definitionsdialog.cpp
     paletteeditor.h paletteeditor.cpp
     colorspane.h colorspane.cpp
+    datapane.h datapane.cpp
+    putongraph.h putongraph.cpp
     recentfilesbutton.h recentfilesbutton.cpp
     exportdialog.h exportdialog.cpp
     backgroundwork.h backgroundwork.cpp

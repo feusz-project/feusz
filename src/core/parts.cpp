@@ -416,8 +416,9 @@ VariableValue computeVariable(const Document& doc, const Variable& v) {
         out.log << QStringLiteral("no value is given");
         return out;
     }
-    if (v.kind == Variable::Kind::Date && isDateTime(v.value.trimmed())) {
-        out.number = dateStringToDate(v.value.trimmed());
+    if (const QString date = dateWithSeconds(v.value.trimmed());
+        v.kind == Variable::Kind::Date && isDateTime(date)) {
+        out.number = dateStringToDate(date);
         out.ok = std::isfinite(out.number);
         if (!out.ok)
             out.log << QStringLiteral("'%1' is not a date").arg(v.value);

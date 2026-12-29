@@ -34,6 +34,7 @@ private:
 
     QComboBox* m_kind;
     QLineEdit *m_value, *m_error;
+    QLineEdit* m_unit;
     QComboBox* m_format;
     QLabel *m_shown, *m_other;
     QWidget* m_linkRow; // (of one read from a file)

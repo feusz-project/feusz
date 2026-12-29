@@ -19,6 +19,7 @@
 #include <QStringList>
 
 #include <map>
+#include <functional>
 #include <memory>
 #include <set>
 #include <utility>
@@ -30,6 +31,7 @@ class Dataset;
 class Document;
 class Operation;
 class Setting;
+class Widget;
 
 // A place that refers to a dataset by name
 struct DatasetReference {
@@ -72,6 +74,19 @@ std::vector<DatasetReference> datasetReferences(const Document& doc, const QStri
 // `under`: only those the settings of widget `under` and the widgets in
 // it refer to (Feusz, dataset_editor.md §4: "Show data").
 std::set<QString> referencedDatasets(const Document& doc, const QString& under = {});
+
+// The settings of `under` and the widgets in it that name something, each with
+// the paths of what it finds: datasets, values and functions, in the order of
+// its text. `scope`: the folder in which the names of a widget are read, if not
+// that of now (effectiveDataScope()).
+struct SettingInputs {
+    QString setting; // its path
+    QString text;    // (of a label: its expressions)
+    QStringList names;
+};
+std::vector<SettingInputs>
+settingInputs(const Document& doc, const Widget& under,
+              const std::function<QString(const Widget&)>& scope = {});
 
 // Why a rename of dataset `name` would be lost when the document is
 // opened again (its saved form makes the old name), or empty

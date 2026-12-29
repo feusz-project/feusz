@@ -6,6 +6,7 @@
 #include "core/commandinterface.h"
 #include "core/dataset.h"
 #include "core/derived.h"
+#include "core/datatree.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
@@ -18,6 +19,8 @@
 #include "core/vszreader.h"
 #include "core/vszwriter.h"
 #include "databrowser.h"
+#include "putongraph.h"
+#include "datapane.h"
 #include "datasetpicker.h"
 #include "tabletext.h"
 #ifdef FEUSZ_WITH_PYTHON
@@ -1100,8 +1103,7 @@ private slots:
         for (const char* kind : {"folder", "type", "none"}) {
             prefs.setValue(QStringLiteral("navtree_grouping"), QLatin1String(kind));
             DataBrowser b(w.document());
-            QCOMPARE(b.findChild<QTreeWidget*>()->dragEnabled(),
-                     QLatin1String(kind) == QLatin1String("folder"));
+            QVERIFY(b.findChild<QTreeWidget*>()->dragEnabled());
         }
         DataBrowser choose(w.document(), nullptr, true);
         for (QAction* a : choose.findChild<QTreeWidget*>()->actions())
@@ -10878,7 +10880,7 @@ private slots:
         QCOMPARE(tabs, (QStringList{QStringLiteral("Selection"), QStringLiteral("other"),
                                     QStringLiteral("run1"), QStringLiteral("runB")}));
         sheets->setCurrentIndex(2);
-        QCOMPARE(d.shownDatasets(), (QStringList{QStringLiteral("run1/n"), QStringLiteral("run1/w")}));
+        QCOMPARE(d.shownDatasets(), (QStringList{QStringLiteral("run1/w"), QStringLiteral("run1/n")}));
         QCOMPARE(d.sheetFolder(), QStringLiteral("run1"));
         QVERIFY(d.newColumn(QStringLiteral("k"), QStringLiteral("5")));
         QVERIFY(doc.dataset(QStringLiteral("run1/k")));
@@ -13883,6 +13885,254 @@ private slots:
             QVERIFY(told.last().at(0).toString().contains(QLatin1String("nosuch")));
         }
         QCOMPARE(doc.datasets().size(), size_t(4));
+    }
+
+    // Two runs with the same names in them, and a graph of the first
+    static void makeRuns(feusz::Document& doc) {
+        feusz::CommandInterface ci(doc);
+        doc.setTrusted(true);
+        const auto q = [](const char* t) { return QString::fromUtf8(t); };
+        for (const char* run : {"run1", "run2"}) {
+            const QString in = q(run) + QLatin1Char('/');
+            ci.SetData(in + q("time"), QVariantList{0.0, 1.0, 2.0});
+            ci.SetData(in + q("y"), run[3] == '1' ? QVariantList{1.0, 3.0, 5.0}
+                                                  : QVariantList{2.0, 4.0, 9.0});
+            ci.SetDataAttributes(in + q("time"), q("Time"), q("s"), {});
+            ci.SetDataAttributes(in + q("y"), q("Voltage"), q("mV"), {});
+            ci.AddOperation(in + q("stat"), q("Statistics"), {{q("data"), q("y")}});
+        }
+        ci.SetVariable(q("run1/T"), q("298.15"), q("0.5"));
+        ci.SetDataAttributes(q("run1/T"), {}, q("K"), {});
+        ci.SetVariable(q("run1/sample"), q("A"), {}, q("text"));
+        ci.Add(q("page"), {{q("name"), q("p")}});
+        ci.To(q("/p"));
+        ci.Add(q("graph"), {{q("name"), q("g")}});
+        ci.To(q("/p/g"));
+        ci.Add(q("xy"), {{q("name"), q("a")}, {q("dataScope"), q("/run1")}});
+        ci.To(q("/p/g/a"));
+        ci.Set(q("xData"), q("time"));
+        ci.Set(q("yData"), q("y"));
+        ci.To(q("/"));
+    }
+
+    // Feusz (data_structure.md §5.9): the Data mode, the pages of folders and
+    // of several, and values typed there
+    void dataTreeMode() {
+        using feusz::app::DataPane;
+        const auto q = [](const char* t) { return QString::fromUtf8(t); };
+        MainWindow w;
+        makeRuns(*w.document());
+        feusz::Document& doc = *w.document();
+        w.resize(1200, 760);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.setMode(MainWindow::Mode::Data);
+        auto* pane = w.findChild<DataPane*>();
+        QVERIFY(pane && pane->isVisible());
+        const auto shot = [&](const char* name) {
+            if (const QString to = qEnvironmentVariable("FEUSZ_TEST_SHOTS"); !to.isEmpty())
+                w.grab().save(to + QLatin1Char('/') + q(name) + q(".png"));
+        };
+        // the top: its folders compared
+        QCOMPARE(pane->folder(), QString());
+        QTableWidget* t = pane->compared();
+        QCOMPARE(t->rowCount(), 2);
+        QCOMPARE(t->horizontalHeaderItem(1)->text(), q("T (K)"));
+        QCOMPARE(t->item(0, 1)->text(), q("298.15 ± 0.5"));
+        QCOMPARE(t->item(1, 1)->text(), q("–"));
+        shot("data-top");
+        // a missing condition typed: with the unit of the others, one step
+        const qsizetype steps = doc.undoDescriptions().size();
+        pane->typeCell(t, 1, 1, q("310 ± 1"));
+        QCOMPARE(doc.undoDescriptions().size(), steps + 1);
+        QCOMPARE(doc.variableValue(q("run2/T"))->number, 310.);
+        QCOMPARE(doc.dataAttributes(q("run2/T")).unit, q("K"));
+        pane->typeCell(pane->compared(), 1, 1, q("=2*stat.mean"));
+        QCOMPARE(doc.variableValue(q("run2/T"))->number, 10.);
+        // (emptied: gone)
+        pane->typeCell(pane->compared(), 1, 1, QString());
+        QVERIFY(!doc.variable(q("run2/T")));
+        doc.undo();
+        QVERIFY(doc.variable(q("run2/T")));
+
+        // one folder
+        QVERIFY(pane->select({q("run1")}));
+        QCOMPARE(pane->folder(), q("run1"));
+        QCOMPARE(pane->conditions()->rowCount(), 2);
+        QCOMPARE(pane->columns()->rowCount(), 2);
+        QCOMPARE(pane->results()->rowCount(), 1);
+        QCOMPARE(pane->columns()->item(1, 1)->text(), q("Voltage"));
+        QCOMPARE(pane->columns()->item(1, 4)->text(), q("1, 3, 5"));
+        pane->typeCell(pane->columns(), 1, 2, q("V"));
+        QCOMPARE(doc.dataAttributes(q("run1/y")).unit, q("V"));
+        pane->showThing(q("run1/y"));
+        auto* uses = pane->findChild<QListWidget*>(q("ThingUses"));
+        QCOMPARE(uses->count(), 2);
+        shot("data-folder");
+        // typed with the keys: Enter goes down
+        pane->conditions()->setCurrentCell(0, 1);
+        pane->conditions()->setFocus();
+        QTest::keyClick(pane->conditions(), Qt::Key_F2);
+        auto* editor = pane->conditions()->findChild<QLineEdit*>(q("CellEditor"));
+        QVERIFY(editor);
+        QCOMPARE(editor->text(), q("298.15 ± 0.5"));
+        editor->setText(q("300"));
+        QTest::keyClick(editor, Qt::Key_Return);
+        QTRY_COMPARE(doc.variableValue(q("run1/T"))->number, 300.);
+        QTRY_COMPARE(pane->conditions()->currentRow(), 1);
+
+        // renamed, moved, put in order, copied and deleted
+        QVERIFY(pane->rename(q("run1/y"), q("signal")));
+        QVERIFY(doc.dataset(q("run1/signal")));
+        QCOMPARE(doc.resolveSetting(nullptr, q("/p/g/a/yData"))->value().toString(), q("signal"));
+        doc.undo();
+        QVERIFY(pane->select({q("run2")}));
+        QVERIFY(pane->moveBy(-1));
+        QCOMPARE(feusz::dataChildren(doc, {}).front().path, q("run2"));
+        QVERIFY(!pane->moveBy(-1));
+        pane->duplicateSelected();
+        QCOMPARE(pane->selected(), QStringList{q("run22")});
+        QVERIFY(doc.dataset(q("run22/y")));
+        QCOMPARE(doc.variableValue(q("run22/stat/mean"))->number, 5.);
+        const QString made = pane->newFolder();
+        QCOMPARE(made, q("run22/folder"));
+        QVERIFY(pane->moveInto({q("run2")}, made));
+        QCOMPARE(pane->selected(), QStringList{q("run22/folder/run2")});
+        doc.undo();
+        QVERIFY(pane->select({q("run22")}));
+        pane->deleteSelected();
+        QVERIFY(!feusz::isDataFolder(doc, q("run22")));
+        // several: compared
+        QVERIFY(pane->select({q("run1"), q("run2")}));
+        QCOMPARE(pane->compared()->rowCount(), 2);
+        QCOMPARE(pane->conditions()->rowCount(), 0);
+        shot("data-compared");
+        // one that failed is told, and does not stop the rest
+        feusz::CommandInterface(doc).AddOperation(q("run2/bad"), q("Statistics"),
+                                                  {{q("data"), q("nothing")}});
+        QVERIFY(pane->select({q("run2")}));
+        QCOMPARE(pane->results()->rowCount(), 2);
+        QVERIFY(!pane->results()->item(1, 2)->text().isEmpty());
+        QVERIFY(pane->select({q("run2/bad")}));
+    }
+
+    // A folder dragged from the list onto the page
+    void folderDropped() {
+        const auto q = [](const char* t) { return QString::fromUtf8(t); };
+        MainWindow w;
+        makeRuns(*w.document());
+        w.resize(1200, 760);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto* data = w.findChild<DataBrowser*>();
+        data->setGrouping(q("folder"));
+        QTreeWidgetItem* run2 = nullptr;
+        for (int i = 0; i < data->view()->topLevelItemCount(); ++i)
+            if (data->view()->topLevelItem(i)->text(0) == q("run2"))
+                run2 = data->view()->topLevelItem(i);
+        QVERIFY(run2);
+        const std::unique_ptr<QMimeData> mime(
+            data->view()->model()->mimeData({data->view()->model()->index(1, 0)}));
+        QCOMPARE(QString::fromUtf8(mime->data(DataBrowser::dragMimeType())), q("run2"));
+        bool asked = false;
+        QTimer::singleShot(0, &w, [&] {
+            auto* d = qobject_cast<feusz::app::PutOnGraphDialog*>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            asked = true;
+            d->accept();
+        });
+        w.takeData({q("run2")}, q("/p/g/a"));
+        QVERIFY(asked);
+        QVERIFY(w.document()->findWidget(q("/p/g/xy1")));
+        QCOMPARE(w.mode(), MainWindow::Mode::Plot);
+    }
+
+    // The folder chosen in one mode is that of the next
+    void folderInModes() {
+        using Mode = MainWindow::Mode;
+        const auto q = [](const char* t) { return QString::fromUtf8(t); };
+        MainWindow w;
+        makeRuns(*w.document());
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface(doc).SetVariable(q("run2/T"), q("310"));
+        w.resize(1200, 760);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto* pane = w.findChild<feusz::app::DataPane*>();
+        auto* editor = w.findChild<DataEditor*>();
+        editor->setSheetsByFolder(true);
+        const auto tags = qScopeGuard([&] { editor->setSheetsByFolder(false); });
+        auto* variables = w.findChild<feusz::app::VariablesPane*>();
+        auto* analysis = w.findChild<feusz::app::AnalysisPane*>();
+        w.setMode(Mode::Data);
+        QVERIFY(pane->select({q("run2")}));
+        w.setMode(Mode::Sheets);
+        QCOMPARE(editor->sheetFolder(), q("run2"));
+        QCOMPARE(editor->shownDatasets(), (QStringList{q("run2/time"), q("run2/y")}));
+        w.setMode(Mode::Variables);
+        QCOMPARE(variables->current(), q("run2/T"));
+        // what is made goes into it
+        QCOMPARE(variables->addNew(), q("run2/a"));
+        w.setMode(Mode::Analysis);
+        QCOMPARE(analysis->current(), q("run2/stat"));
+        QCOMPARE(analysis->addOperation(q("Statistics"), {{q("data"), q("run2/time")}}),
+                 q("run2/statistics1"));
+        QCOMPARE(doc.analysis(q("run2/statistics1"))->settings.value(q("data")).toString(),
+                 q("time"));
+        QCOMPARE(doc.variableValue(q("run2/statistics1/mean"))->number, 1.);
+        w.setMode(Mode::Data);
+        QCOMPARE(pane->selected(), QStringList{q("run2/statistics1")});
+        // a thing opened, and Back
+        QVERIFY(pane->select({q("run1")}));
+        pane->showThing(q("run1/T"));
+        w.showPart(q("run1/T"));
+        QCOMPARE(w.mode(), Mode::Variables);
+        QCOMPARE(variables->current(), q("run1/T"));
+        w.findChild<QAction*>(q("ViewBack"))->trigger();
+        QCOMPARE(w.mode(), Mode::Data);
+        QCOMPARE(pane->folder(), q("run1"));
+        // (the top is not forced on a mode that shows something)
+        QVERIFY(pane->select({QString()}));
+        w.setMode(Mode::Variables);
+        QCOMPARE(variables->current(), q("run1/T"));
+    }
+
+    // A folder on a graph: beside those there, or in their place
+    void folderOnGraph() {
+        using feusz::app::PutOnGraphDialog;
+        const auto q = [](const char* t) { return QString::fromUtf8(t); };
+        feusz::Document doc;
+        makeRuns(doc);
+        feusz::CommandInterface ci(doc);
+        ci.Set(q("/p/g/a/color"), q("red"));
+        QCOMPARE(PutOnGraphDialog::graphsWithPlots(doc), QStringList{q("/p/g")});
+        PutOnGraphDialog d(&doc, q("run2"), q("/p/g"));
+        auto* ok = d.findChild<QPushButton*>(q("PutOk"));
+        QVERIFY(ok->isEnabled());
+        QCOMPARE(d.effects()->topLevelItemCount(), 2);
+        QCOMPARE(d.effects()->topLevelItem(0)->text(1), q("run1/time"));
+        QCOMPARE(d.effects()->topLevelItem(0)->text(2), q("run2/time"));
+        QCOMPARE(d.apply(), QStringList{q("/p/g/xy1")});
+        QCOMPARE(doc.resolveSetting(nullptr, q("/p/g/xy1/dataScope"))->value().toString(),
+                 q("/run2"));
+        QCOMPARE(doc.resolveSetting(nullptr, q("/p/g/xy1/color"))->value().toString(), q("auto"));
+        QCOMPARE(doc.resolveSetting(nullptr, q("/p/g/a/color"))->value().toString(), q("red"));
+        doc.undo();
+        QVERIFY(!doc.findWidget(q("/p/g/xy1")));
+
+        // in place: of a graph whose plots inherit it
+        ci.Set(q("/p/g/dataScope"), q("/run1"));
+        ci.Set(q("/p/g/a/dataScope"), QString());
+        ci.SetDataAttributes(q("run2/y"), {}, q("V"), {});
+        PutOnGraphDialog instead(&doc, q("run2"), q("/p/g"));
+        instead.replaces()->setChecked(true);
+        QVERIFY(instead.findChild<QLabel*>(q("PutNote"))->text().contains(q("unit")));
+        QCOMPARE(instead.apply(), QStringList{q("/p/g")});
+        QCOMPARE(doc.resolveSetting(nullptr, q("/p/g/dataScope"))->value().toString(), q("/run2"));
+        // (what is not there is told)
+        ci.AddFolder(q("empty"));
+        PutOnGraphDialog none(&doc, q("empty"), q("/p/g"));
+        QVERIFY(none.effects()->topLevelItem(0)->text(3).contains(q("time")));
     }
 
     // Feusz (data_structure.md §5.9): quantity and unit in the header, typed

@@ -3,10 +3,44 @@
 These notes cover selected details of the [desktop application](../README.md).
 For building, packaging and the Python module, see [Developing Feusz](development.md).
 
+## Data in folders
+
+A folder can hold all that belongs to one measurement: its columns, its
+conditions, functions, and what is calculated from them. Import into a folder, or
+make one with **New folder**. For a single table no folder is needed.
+
+The **Data** mode (Alt+2) shows the whole tree and a page of what is chosen in it:
+
+- **One folder:** the files it was read from and whether they have changed, its
+  values, its columns with quantity, unit and first values, and its results.
+- **The document, or several folders:** a table with a row for each folder. Type
+  a missing condition into its cell to make it; it gets the unit of the others.
+- **One thing:** at the side, how expressions write its name, what it uses and
+  where it is used.
+
+A value is typed as `298.15`, `298.15 ± 0.5` (or `+/-`), `2026-12-25T09:30`, a
+text, or an expression after `=`, such as `=mean(y)`. For a text that looks like
+one of these, begin with an apostrophe: `'12`. An emptied cell deletes the value.
+
+Drag things in the tree to move them into folders or to change their order. What
+refers to them follows. Double-click a column, function or operation to edit it in
+its own mode; **Back** returns. The folder you choose stays chosen in the other
+modes, and new variables, functions and operations go into it.
+
+**Sheets** (Alt+3) is the spreadsheet. Double-click the lines under a column's
+name to change its quantity and unit. Columns pasted together as new datasets
+have the same rows: they are sorted, and get and lose rows, together. **Rows of**
+in the Data mode says so for others.
+
+**To draw another folder like one that is plotted**, use **Put on a graph…**, or
+drag the folder from the Data pane onto the graph. Add it beside what is there, or
+show it instead. A table lists what each plot finds in the folder, what is missing,
+and where the quantity or unit differs.
+
 ## Variables, functions and analysis
 
-The bar on the left (Alt+1 to Alt+6) switches between Plot, Data, Variables,
-Functions, Analysis and Colors. For file exchange, see
+The bar on the left (Alt+1 to Alt+7) switches between Plot, Data, Sheets,
+Variables, Functions, Analysis and Colors. For file exchange, see
 [Differences from Veusz](veusz.md).
 
 - **Variables**: a number with an error, a text or a date, also from data
@@ -127,13 +161,13 @@ script, `Path(__file__).parent` is its own folder.
 | Keys | |
 |---|---|
 | Ctrl+Shift+P | Find a command, a widget, data, a variable or a function |
-| Alt+1 to Alt+6 | The modes; Ctrl+E goes between Plot and the last one |
+| Alt+1 to Alt+7 | The modes; Ctrl+E goes between Plot and the last one |
 | Alt+Left, Alt+Right | Back and forward through what you looked at |
 | Ctrl+F5 | Run the last Python file again |
 
 ## Colours
 
-The Colors mode (Alt+6) has the named colors and the color maps of a document.
+The Colors mode (Alt+7) has the named colors and the color maps of a document.
 Plots follow a named color or map when you change or rename it. The built-in
 color maps cannot be changed: **Duplicate** makes a copy that can. The menu
 beside **New** imports maps from files and keeps them in your library for other

@@ -4,6 +4,7 @@
 // The Data dock: datasets of the document with their dimensions, type,
 // size and tags (cf. Veusz' data navigator).
 
+#include <QIcon>
 #include <QPointer>
 #include <QSet>
 #include <QStringList>
@@ -20,6 +21,7 @@ class QTreeWidgetItem;
 namespace feusz {
 class Dataset;
 class Document;
+struct DatasetAppearance;
 } // namespace feusz
 
 namespace feusz::app {
@@ -53,6 +55,11 @@ public:
     void setFilterText(const QString& text);
     // Veusz' type of a dataset, e.g. "1D", "Expression" or "2D f(x,y)"
     static QString typeName(const Dataset& ds);
+    // (Feusz) the icon of a dataset that looks so
+    // what is dragged from the list, the paths of datasets and folders, as the
+    // page takes them
+    static QString dragMimeType() { return QStringLiteral("application/x-feusz-data-paths"); }
+    static QIcon iconOf(const DatasetAppearance& look, const QColor& ink);
     // the names of the selected datasets, sorted
     QStringList selectedNames() const;
     // (Feusz, dataset hierarchy H2) the paths of the selected folders,

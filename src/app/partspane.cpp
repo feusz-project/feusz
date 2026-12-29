@@ -9,6 +9,7 @@
 
 #include "core/analysis.h"
 #include "core/datapath.h"
+#include "core/datatree.h"
 #include "core/datasetrename.h"
 #include "core/document.h"
 #include "core/error.h"
@@ -27,6 +28,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QFontDatabase>
+#include <QHash>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -66,14 +68,29 @@ QLabel* heading(const QString& text, QWidget* parent) {
     return l;
 }
 
-// a list as high as what is in it, to a limit
-void fitRows(QListWidget* list) {
+} // namespace
+
+void PartsPane::fitRows(QListWidget* list) {
     const int row = std::max(list->sizeHintForRow(0), list->fontMetrics().height() + 2);
     list->setFixedHeight(std::clamp(list->count(), 1, 6) * row + 2 * list->frameWidth() + 2);
     list->setVisible(list->count() > 0);
 }
 
-} // namespace
+QListWidgetItem* PartsPane::addUsed(QListWidget* to, const QString& text, const QString& path,
+                                    const QString& name) {
+    auto* item = new QListWidgetItem(text, to);
+    if (!path.isEmpty())
+        item->setData(NameRole, path);
+    if (!name.isEmpty())
+        item->setData(TargetRole, name);
+    item->setToolTip(path.isEmpty() ? text : path);
+    return item;
+}
+
+QString PartsPane::usedPath(const QListWidgetItem* item) { return item->data(NameRole).toString(); }
+QString PartsPane::usedName(const QListWidgetItem* item) {
+    return item->data(TargetRole).toString();
+}
 
 PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(doc) {
     // (its size must not make the page's place wider while it is not shown)
@@ -268,8 +285,15 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
     connect(m_filter, &QLineEdit::textChanged, this, &PartsPane::rebuildList);
     connect(m_name, &QLineEdit::editingFinished, this, [this] { renameCurrent(m_name->text()); });
     connect(m_list, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
-        if (m_updating || !item || !item->data(0, NameRole).isValid())
+        if (m_updating || !item)
             return;
+        if (!item->data(0, NameRole).isValid()) {
+            // (a folder: what is new goes there)
+            if (const QString f = item->data(0, FolderRole).toString();
+                !f.startsWith(QLatin1Char('\n')))
+                m_folder = f;
+            return;
+        }
         choose(item->data(0, NameRole).toString());
         loadCurrent();
     });
@@ -290,9 +314,9 @@ PartsPane::PartsPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(do
                     m_list->setColumnWidth(0, width);
             });
     const auto go = [this](QListWidgetItem* item) {
-        if (const QString path = item->data(NameRole).toString(); !path.isEmpty())
+        if (const QString path = usedPath(item); !path.isEmpty())
             emit widgetRequested(path);
-        else if (const QString name = item->data(TargetRole).toString(); !name.isEmpty())
+        else if (const QString name = usedName(item); !name.isEmpty())
             emit nameRequested(name);
     };
     connect(m_inputs, &QListWidget::itemClicked, this, go);
@@ -609,7 +633,18 @@ void PartsPane::rebuildList() {
     std::map<QString, QTreeWidgetItem*> groups;
     bool found = false;
     QTreeWidgetItem* chosen = nullptr;
-    for (const Row& r : rows()) {
+    // (in the order of the tree of data)
+    QList<Row> all = rows();
+    QHash<QString, qsizetype> place;
+    for (const DataNode& n : dataDescendants(*m_doc, {}))
+        place.insert(n.path, place.size());
+    std::stable_sort(all.begin(), all.end(), [&](const Row& a, const Row& b) {
+        const auto at = [&](const Row& r) {
+            return r.group.isEmpty() ? place.value(r.name, place.size()) : place.size();
+        };
+        return at(a) < at(b);
+    });
+    for (const Row& r : std::as_const(all)) {
         found = found || r.name == m_current;
         const QString& label = r.label.isEmpty() ? r.name : r.label;
         if (!filter.isEmpty() && !label.contains(filter, Qt::CaseInsensitive) &&
@@ -678,6 +713,38 @@ void PartsPane::choose(const QString& name) {
             e->setModified(false);
     m_current = name;
     m_refused.clear();
+    if (!name.isEmpty() && !isBuiltIn(name) && name == datapath::canonical(name)) {
+        m_folder = datapath::folderOf(name);
+        while (!m_folder.isEmpty() && m_doc->analysis(m_folder))
+            m_folder = datapath::folderOf(m_folder);
+    }
+}
+
+QString PartsPane::newFolder() const {
+    return isDataFolder(*m_doc, m_folder) && !m_doc->analysis(m_folder) ? m_folder : QString();
+}
+
+QString PartsPane::newName(const QString& stem) const {
+    return uniquePartName(*m_doc, datapath::joined(newFolder(), stem));
+}
+
+void PartsPane::setFolder(const QString& folder) {
+    if (m_dirty)
+        rebuildList();
+    if (!folder.isEmpty() && !datapath::isWithin(m_current, folder)) {
+        // (one of its own rather than of a folder in it)
+        QString first;
+        for (const QString& n : names())
+            if (datapath::folderOf(n) == folder) {
+                first = n;
+                break;
+            } else if (first.isEmpty() && datapath::isWithin(n, folder)) {
+                first = n;
+            }
+        if (!first.isEmpty())
+            select(first);
+    }
+    m_folder = folder;
 }
 
 bool PartsPane::select(const QString& name) {
@@ -840,10 +907,8 @@ void PartsPane::updateUses() {
     });
     if (m_current.isEmpty() || isBuiltIn(m_current))
         return;
-    for (const QString& n : inputsOf(m_current)) {
-        auto* item = new QListWidgetItem(n, m_inputs);
-        item->setData(TargetRole, n);
-    }
+    for (const QString& n : inputsOf(m_current))
+        addUsed(m_inputs, n, {}, n);
     std::vector<DatasetReference> references = uses(m_current);
     // (an operation is used where what it makes is)
     if (m_doc->analysis(m_current))
@@ -856,36 +921,43 @@ void PartsPane::updateUses() {
                 if (!there)
                     references.push_back(std::move(r));
             }
+    m_usedIn = listUses(*m_doc, references, m_usages);
+}
+
+QStringList PartsPane::listUses(const Document& doc,
+                                const std::vector<DatasetReference>& references, QListWidget* to) {
+    QStringList widgets;
     for (const DatasetReference& r : references) {
         QListWidgetItem* item = nullptr;
         if (!r.where.startsWith(QLatin1Char('/'))) {
             // ("dataset d", "variable b")
-            item = new QListWidgetItem(QStringLiteral("%1 (%2)").arg(r.where, r.what), m_usages);
+            item = new QListWidgetItem(QStringLiteral("%1 (%2)").arg(r.where, r.what), to);
             item->setData(TargetRole, r.where.section(QLatin1Char(' '), 1));
         } else {
             QString path = r.where;
             while (path.lastIndexOf(QLatin1Char('/')) > 0) {
                 path.truncate(path.lastIndexOf(QLatin1Char('/')));
-                if (m_doc->findWidget(path))
+                if (doc.findWidget(path))
                     break;
             }
-            const bool widget = m_doc->findWidget(path) != nullptr;
+            const bool widget = doc.findWidget(path) != nullptr;
             const bool styles = r.where.startsWith(QLatin1String("/StyleSheet/"));
             item = new QListWidgetItem(QStringLiteral("%1 — %2").arg(
                                            widget   ? path.section(QLatin1Char('/'), -1)
                                            : styles ? tr("Default styles")
                                                     : tr("Document"),
                                            r.what),
-                                       m_usages);
+                                       to);
             // (what is no widget cannot be shown on a page)
             if (widget) {
                 item->setData(NameRole, path);
-                if (!m_usedIn.contains(path))
-                    m_usedIn << path;
+                if (!widgets.contains(path))
+                    widgets << path;
             }
         }
         item->setToolTip(r.where);
     }
+    return widgets;
 }
 
 void PartsPane::addInsertButton(QLineEdit* edit) {

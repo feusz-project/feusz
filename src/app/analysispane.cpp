@@ -829,9 +829,15 @@ QString AnalysisPane::addOperation(const QString& kindName, const QVariantMap& s
                     stem += c;
             if (!partNameProblem(stem).isEmpty())
                 stem = QStringLiteral("operation");
-            const QString name = uniquePartName(*document(), stem + QLatin1Char('1'));
+            const QString name = newName(stem + QLatin1Char('1'));
             CommandInterface ci(*document());
-            ci.AddOperation(name, kindName, settings);
+            // (names from the top, as those of its folder: a copy of this follows)
+            QVariantMap named = settings;
+            for (QVariant& v : named)
+                if (const QString n = v.toString();
+                    v.typeId() == QMetaType::QString && document()->nameTaken(n))
+                    v = datapath::reference(n, newFolder());
+            ci.AddOperation(name, kindName, named);
             made = name;
         }))
         return {};

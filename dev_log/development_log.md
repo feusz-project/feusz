@@ -2858,3 +2858,27 @@ The style stays; I approved it as the base from here on.
 - Warned: an axis with scaled numbers and the unit of the data.
 - The menu of an axis' label in Properties has "Quantity and unit of the data".
 - Tests: `axisTitles` in `test_render`, `settingFollowsVariable` in the window.
+### 2026-12-30: the window for the tree of data (data_structure.md, stage 5)
+
+- **Modes:** Plot, **Data** (new), **Sheets** (what was called Data), Variables, Functions,
+  Analysis, Colors: Alt+1 to Alt+7. `ViewModeData` and `ModeData` name the new one.
+- **`DataPane`** (`src/app/datapane`): the tree (move, order, rename, copy, delete), the page of a
+  folder, the comparing table, the details of one thing. Values are typed there
+  (`core/datafolder`: `typedValue()`, `typedText()`); one that is missing in a row of the table is
+  made with the unit of the others. The state of a source is by its digest up to 64 MB, read once
+  for each time of change.
+- **Lists of the other modes** are in the order of the tree. The folder (and thing) chosen goes with
+  the change of mode (`takeFolder()`, `giveFolder()`), and new parts go into it. Names given to a new
+  operation are written relative to its folder, so that a copy of the folder follows.
+- **Sheets:** quantity and unit in the header, typed there; sheets of folders in the order of the
+  tree. Columns pasted as a table share a row axis.
+- **Variables:** the unit of a value.
+- **A folder on a graph** (`PutOnGraphDialog`): beside the plots of another folder (copies with their
+  own data scope, and the next colour) or in their place, with a table of what each setting finds
+  (`scopeEffects()`, `settingInputs()`). From the Data mode or dragged from the Data pane.
+- `dataDescendants()` goes through the names once.
+- **Not as designed:** the Data pane beside the page still lists datasets only (by folder by
+  default), not values and functions too. Its tags, "Use as" and groupings have no counterpart for
+  those, and the Data mode is one key away. A folder put on a graph is a dialog, not a preview on
+  the page.
+- Dates to the minute ("2026-12-25T09:30"), which the Variables mode suggested, were not read.

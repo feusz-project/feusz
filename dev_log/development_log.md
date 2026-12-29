@@ -2672,6 +2672,6 @@ The style stays; I approved it as the base from here on.
 
 ## 2026-12-29: the application's icon
 
-- The owner chose an F whose upper arm is the curve of a plot, white and amber on
-  indigo, in place of the provisional icon. It is `feusz.svg`; `make_icon.py` makes
+- The owner chose an F whose upper arm is the curve of a plot, white and orange on
+  the blue of the provisional icon, in its place. It is `feusz.svg`; `make_icon.py` makes
   `feusz.ico` of it.

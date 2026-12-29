@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/text.h"
 
+#include "core/document.h"
+#include "core/parts.h"
+#include "core/widget.h"
+#include "render/axistitle.h"
+
 #include "render/markers.h"
 #include "render/style.h"
 
@@ -743,13 +748,22 @@ QString expandTextExpressions(const Document& doc, const QString& text) {
         return text;
     static const QRegularExpression expr(QStringLiteral("%\\{\\{(.+?)\\}\\}%"));
     ExpressionEvaluator* evaluator = expressionEvaluator();
+    const auto expanded = [&](const QString& e) {
+        if (isAxisTitleCall(e)) {
+            const Widget* w = doc.resolveWidget(nullptr, expressionWidgetPath());
+            return w && canHaveAxisTitle(*w)
+                       ? axisTitle(doc, *w)
+                       : QStringLiteral("* AXISTITLE() is for axes and colour bars *");
+        }
+        return evaluator ? evaluator->evaluateText(doc, e)
+                         : QStringLiteral("* Evaluation not supported here *");
+    };
     QString out;
     qsizetype last = 0;
     for (auto it = expr.globalMatch(text); it.hasNext();) {
         const auto m = it.next();
         out += text.mid(last, m.capturedStart() - last);
-        out += evaluator ? evaluator->evaluateText(doc, m.captured(1))
-                         : QStringLiteral("* Evaluation not supported here *");
+        out += expanded(m.captured(1));
         last = m.capturedEnd();
     }
     return out + text.mid(last);
@@ -757,6 +771,17 @@ QString expandTextExpressions(const Document& doc, const QString& text) {
 
 bool canExpandTextExpressions() {
     return expressionEvaluator() != nullptr;
+}
+
+bool canExpandTextExpressions(const QString& text) {
+    if (canExpandTextExpressions())
+        return true;
+    bool can = true;
+    changedLabel(text, [&](const QString& e) {
+        can = can && isAxisTitleCall(e);
+        return e;
+    });
+    return can;
 }
 
 TextRenderer::~TextRenderer() = default;

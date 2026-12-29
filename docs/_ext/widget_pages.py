@@ -82,6 +82,8 @@ def merged():
     for w in widgets.values():
         visit(w["settings"]["items"])
     # (what the document itself has)
+    for rule in own["root"]:
+        _insert(spec["root_settings"]["items"], rule)
     widgets["document"]["settings"] = spec["root_settings"]
     return widgets
 

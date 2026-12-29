@@ -20,6 +20,7 @@
 #include "core/spec.h"
 #include "core/widget.h"
 #include "icons.h"
+#include "render/axistitle.h"
 #include "render/colormap.h"
 #include "render/palette.h"
 #include "render/style.h"
@@ -3031,6 +3032,17 @@ QMenu* PropertyEditor::settingMenu(const QString& settingPath) {
     QAction* reset = menu->addAction(tr("Reset to default"));
     reset->setObjectName(QStringLiteral("ResetDefault"));
     connect(reset, &QAction::triggered, this, [this, settingPath] { resetToDefault(settingPath); });
+
+    // (Feusz, data_structure.md §5.6) the label of an axis from its data
+    if (rel == QLatin1String("/label") && render::canHaveAxisTitle(*widget)) {
+        QAction* title = menu->addAction(tr("Quantity and unit of the data"));
+        title->setObjectName(QStringLiteral("AxisTitle"));
+        const QString now = render::axisTitle(*m_doc, *widget);
+        title->setStatusTip(now.isEmpty() ? tr("The data on this axis have no quantity or name yet")
+                                          : tr("Now: %1").arg(now));
+        connect(title, &QAction::triggered, this,
+                [this, settingPath] { commit(settingPath, QStringLiteral("%{{ AXISTITLE() }}%")); });
+    }
 
     // (Feusz, plan §7.6, D33) following a variable or an expression
     if (s->takesExpression()) {

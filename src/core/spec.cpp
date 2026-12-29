@@ -360,6 +360,21 @@ void Spec::addExtensions(const QByteArray& json) {
             }
         }
     }
+    // settings of the document itself
+    for (const QJsonValue& place : doc.object().value(QStringLiteral("root")).toArray()) {
+        const QString after = place.toObject().value(QStringLiteral("after")).toString();
+        std::vector<SpecNode>& nodes = m_rootSettings.children;
+        auto at = std::find_if(nodes.begin(), nodes.end(),
+                               [&](const SpecNode& n) { return n.name() == after; });
+        if (at == nodes.end())
+            throw Error(QStringLiteral("Spec extensions: the document has no '%1'").arg(after));
+        ++at;
+        for (const QJsonValue& item : place.toObject().value(QStringLiteral("items")).toArray()) {
+            SpecNode n = parseNode(item.toObject());
+            markFeuszOnly(n);
+            at = nodes.insert(at, std::move(n)) + 1;
+        }
+    }
     // settings for every group of a Veusz class (e.g. all ShapeFill)
     const QJsonObject groups = doc.object().value(QStringLiteral("groups")).toObject();
     for (auto it = groups.begin(); it != groups.end(); ++it) {

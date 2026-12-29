@@ -45,7 +45,7 @@ QString drawLabel(const Context& ctx, DisplayList& out, const Widget& w, const Q
     if (!texts)
         return QStringLiteral("label (text needs Python)");
     for (const QString& t : *texts)
-        if (t.contains(QLatin1String("%{{")) && !canExpandTextExpressions())
+        if (!canExpandTextExpressions(t))
             return QStringLiteral("label (with an expression)");
 
     // Veusz FreePlotter._getPlotterCoords()

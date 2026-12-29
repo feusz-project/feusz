@@ -14,6 +14,7 @@
 #include "core/pyrepr.h"
 #include "core/vszreader.h"
 #include "core/vszwriter.h"
+#include "render/axistitle.h"
 #include "render/axisticks.h"
 #include "render/beziers.h"
 #include "render/clip.h"
@@ -6644,6 +6645,141 @@ private slots:
         QCOMPARE(green, 2);
         QCOMPARE(stroked, 0);
     }
+
+    // (Feusz, data_structure.md §5.6) AXISTITLE(): quantities and units of
+    // what is on an axis; names in the keys of plots are those of their folder
+    void axisTitles() {
+        try {
+            axisTitlesIn();
+        } catch (const Error& e) {
+            QFAIL(qPrintable(e.message()));
+        }
+    }
+
+private:
+    void axisTitlesIn() {
+        Document doc;
+        doc.setTrusted(true);
+        CommandInterface ci(doc);
+        const auto q = [](const char* t) { return QString::fromUtf8(t); };
+        for (const char* folder : {"run1", "run2"}) {
+            const QString f = q(folder) + QLatin1Char('/');
+            ci.SetData(f + q("t"), QVariantList{1, 2, 3});
+            ci.SetData(f + q("a"), QVariantList{1, 2, 3});
+            ci.SetDataAttributes(f + q("t"), q("Time"), q("s"), {});
+            ci.SetDataAttributes(f + q("a"), q("Voltage A"), q("mV"), {});
+            ci.SetVariable(f + q("sample"), q(folder).toUpper(), {}, q("text"));
+        }
+        ci.SetData(q("b"), QVariantList{3, 2, 1});
+        ci.SetData(q("plain_1"), QVariantList{3, 2, 1});
+        ci.SetData(q("other"), QVariantList{3, 2, 1});
+        ci.SetData2D(q("map"), QVariantList{QVariantList{1, 2}, QVariantList{3, 4}});
+        ci.SetDataAttributes(q("map"), q("Height"), q("nm"), {});
+        ci.To(ci.Add(q("page"), {{q("name"), q("p")}, {q("autoadd"), false}}));
+        ci.To(ci.Add(q("grid"), {{q("name"), q("grid")}, {q("autoadd"), false}}));
+        const QString title = q("%{{ AXISTITLE() }}%");
+        // (one x axis for both graphs)
+        ci.Add(q("axis"), {{q("name"), q("x")}, {q("label"), title}});
+        for (const char* g : {"g1", "g2"}) {
+            ci.To(ci.Add(q("graph"), {{q("name"), q(g)}, {q("autoadd"), false}}));
+            ci.Add(q("axis"), {{q("name"), q("y")}, {q("direction"), q("vertical")},
+                               {q("label"), title}});
+            const QString run = q(g[1] == '1' ? "/run1" : "/run2");
+            ci.Add(q("xy"), {{q("name"), q("c")}, {q("dataScope"), run}, {q("xData"), q("t")},
+                             {q("yData"), q("a")}, {q("key"), q("%{{ sample }}%")}});
+            ci.Add(q("key"), {{q("name"), q("k")}});
+            ci.To(q(".."));
+        }
+        const auto text = [&](const char* axis) {
+            return axisTitle(doc, *doc.resolveWidget(nullptr, q("/p/grid/") + q(axis)));
+        };
+        QCOMPARE(text("x"), q("Time (s)"));
+        QCOMPARE(text("g1/y"), q("Voltage A (mV)"));
+        const auto drawn = [&] {
+            QStringList out;
+            const RenderResult page = renderTest(doc, *pages(doc)[0]);
+            for (const Item& item : page.list.items())
+                if (const auto* t = std::get_if<TextItem>(&item))
+                    out << t->text;
+            if (!page.skippedTypes.isEmpty())
+                qWarning("%s", qPrintable(page.skippedTypes.join(u'|')));
+            return out.join(QString());
+        };
+        QString page = drawn();
+        QCOMPARE(page.count(q("Time (s)")), 2); // (below each graph)
+        QCOMPARE(page.count(q("Voltage A (mV)")), 2);
+        QCOMPARE(page.count(q("RUN1")), 1);
+        QCOMPARE(page.count(q("RUN2")), 1);
+        // given another folder, the key follows
+        ci.Set(q("/p/grid/g1/c/dataScope"), q("/run2"));
+        page = drawn();
+        QCOMPARE(page.count(q("RUN1")), 0);
+        QCOMPARE(page.count(q("RUN2")), 2);
+        ci.Set(q("/p/grid/g1/c/dataScope"), q("/run1"));
+
+        // several on one axis: nothing is picked silently
+        ci.To(q("/p/grid/g1"));
+        ci.Add(q("xy"), {{q("name"), q("d")}, {q("xData"), q("/run2/t")}, {q("yData"), q("b")}});
+        QCOMPARE(text("x"), q("Time (s)"));
+        QCOMPARE(text("g1/y"), q("Voltage A (mV)")); // (b has none, and says nothing)
+        // numbers in another unit than the data: told
+        QCOMPARE(renderTest(doc, *pages(doc)[0]).warnings, QStringList());
+        ci.Set(q("/p/grid/g1/y/TickLabels/scale"), 0.001);
+        QCOMPARE(renderTest(doc, *pages(doc)[0]).warnings.size(), 1);
+        ci.Set(q("/p/grid/g1/y/TickLabels/scale"), 1.0);
+        ci.SetDataAttributes(q("b"), q("Voltage B"), q("mV"), {});
+        QCOMPARE(text("g1/y"), q("Voltage A, Voltage B (mV)"));
+        ci.SetDataAttributes(q("b"), q("Current"), q("mA/cm^2"), {});
+        QCOMPARE(text("g1/y"), q("Voltage A (mV), Current (mA/cm^2)"));
+        ci.SetDataAttributes(q("b"), q(""), q("mA/cm^2"), {});
+        QCOMPARE(text("g1/y"), q("Voltage A (mV), b (mA/cm^2)"));
+        // the style of the document
+        ci.Set(q("/unitStyle"), q("slash"));
+        QCOMPARE(text("g1/y"), q("Voltage A / mV, b / (mA/cm^2)"));
+        ci.SetDataAttributes(q("b"), q("Voltage B"), q("mV"), {});
+        QCOMPARE(text("g1/y"), q("Voltage A / mV, Voltage B / mV"));
+        ci.Set(q("/unitStyle"), q("brackets"));
+        QCOMPARE(text("g1/y"), q("Voltage A, Voltage B \\[mV\\]"));
+        QVERIFY2(drawn().contains(q("Voltage A, Voltage B [mV]")), qPrintable(drawn()));
+        ci.Set(q("/unitStyle"), q("parentheses"));
+        // hidden plots and expressions do not count
+        ci.Set(q("/p/grid/g1/c/hide"), true);
+        QCOMPARE(text("g1/y"), q("Voltage B (mV)"));
+        ci.Set(q("/p/grid/g1/d/yData"), q("b*2"));
+        QCOMPARE(text("g1/y"), QString());
+        // names, if there is nothing else
+        ci.Set(q("/p/grid/g1/d/yData"), q("plain_1"));
+        QCOMPARE(text("g1/y"), q("plain\\_1"));
+        // bars: lengths along their direction
+        ci.Remove(q("/p/grid/g1/d"));
+        ci.Add(q("bar"), {{q("name"), q("bars")}, {q("posn"), q("/run1/t")},
+                          {q("lengths"), QVariantList{q("/run1/a"), q("other")}}});
+        QCOMPARE(text("g1/y"), q("Voltage A (mV)"));
+        ci.Set(q("/p/grid/g1/bars/direction"), q("horizontal"));
+        QCOMPARE(text("g1/y"), q("Time (s)"));
+        ci.Remove(q("/p/grid/g1/bars"));
+        // a colour bar has what its plot is coloured by
+        ci.Add(q("image"), {{q("name"), q("im")}, {q("data"), q("map")}});
+        ci.Add(q("colorbar"), {{q("name"), q("cb")}, {q("widgetName"), q("im")}, {q("label"), title}});
+        QCOMPARE(text("g1/cb"), q("Height (nm)"));
+        QVERIFY(drawn().contains(q("Height (nm)")));
+        // an own axis of a graph is not that of the grid
+        ci.Add(q("axis"), {{q("name"), q("x")}});
+        ci.Set(q("/p/grid/g1/c/hide"), false);
+        QCOMPARE(dataOnAxis(doc, *doc.resolveWidget(nullptr, q("/p/grid/x"))),
+                 QStringList{q("run2/t")});
+        // drawn without Python; elsewhere it says what it is for
+        ci.Remove(q("/p/grid/g1"));
+        ci.Set(q("/p/grid/g2/c/key"), q(""));
+        {
+            const EvaluatorScope none(nullptr);
+            QVERIFY(drawn().contains(q("Time (s)")));
+        }
+        ci.Add(q("label"), {{q("widget"), q("/p")}, {q("label"), title}});
+        QVERIFY(drawn().contains(q("is for axes")));
+    }
+
+private slots:
 
     // a key lists the plotters with keys in order, one row each, in
     // the bottom right corner by default; two columns split the entries

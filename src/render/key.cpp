@@ -249,8 +249,10 @@ QString drawKey(const Context& ctx, DisplayList& target, const Widget& key, cons
         for (int j = 0; j < num; ++j) {
             const int i = reversed ? num - 1 - j : j;
             int lines = 1;
+            // (Feusz, data_structure.md §5.6) names in it are those of its data
+            const ExpressionWidgetScope scope(*c);
             const QString t = keyText(ctx, *c, i);
-            if (t.contains(QLatin1String("%{{")) && !canExpandTextExpressions())
+            if (!canExpandTextExpressions(t))
                 return QStringLiteral("key (with an expression)");
             if (showtext) {
                 const QSizeF d = TextRenderer(ctx, font, textColor, 0, 0, t).dimensions();
@@ -345,6 +347,7 @@ QString drawKey(const Context& ctx, DisplayList& target, const Widget& key, cons
             return why;
         if (showtext) {
             const double lx = swap ? xpos + maxwidth : xpos + sgap + symbolwidth;
+            const ExpressionWidgetScope scope(*p.plotter);
             TextRenderer(ctx, font, textColor, lx, ypos, keyText(ctx, *p.plotter, p.num),
                          swap ? 1 : -1, 1)
                 .render(out);

@@ -315,6 +315,8 @@ You can change the keys in Feusz.
   into account.
 - Labels can show results: `%{{ fit1.a }}%`, `%{{ EQ(fit1.model) }}%` and
   `%{{ SUMMARY(fit1) }}%`.
+- Data can have a quantity and a unit, and `%{{ AXISTITLE() }}%` as the label of an
+  axis shows them.
 - A fit that fails keeps the previous results.
 - Function plots can use a dataset with a single value as a constant.
 

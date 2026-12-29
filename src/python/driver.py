@@ -2195,6 +2195,8 @@ def custom_problems(imports, definitions, trusted):
 
 # What labels have beside what every expression has (evaluate_text())
 _LABEL_FUNCTIONS = {
+    'AXISTITLE': ('AXISTITLE()',
+                  'The quantity and unit of the data on this axis or colour bar'),
     'BASENAME': ('BASENAME()', 'The name of the document\'s file, without its folder'),
     'DATA': ("DATA(name, part='data')",
              "The values of a dataset, or its errors ('serr', 'perr', 'nerr')"),
@@ -2607,9 +2609,13 @@ def _text_functions(filename, lang):
             return opts['default']
         return _latex_escape('NOLANG:%s' % lang)
 
+    def AXISTITLE():
+        # (expanded before Python is asked: expandTextExpressions())
+        raise RuntimeError('AXISTITLE() has to be alone in its brackets')
+
     return {'DATE': DATE, 'TIME': TIME, 'DATA': DATA, 'FILENAME': FILENAME,
             'BASENAME': BASENAME, 'ESCAPE': _latex_escape, 'SETTING': SETTING,
-            'LANG': LANG}
+            'LANG': LANG, 'AXISTITLE': AXISTITLE}
 
 _one_part_re = re.compile(r"""^\(*_DS_\(('[^']*'), '(data|serr)'\)\)*$""")
 

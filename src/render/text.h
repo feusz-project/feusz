@@ -86,6 +86,8 @@ QString expandTextExpressions(const Document& doc, const QString& text);
 // Whether text expressions can be evaluated (not without Python): callers
 // that cannot draw them report it instead
 bool canExpandTextExpressions();
+// ... those of `text`: also without Python if it has none but AXISTITLE()
+bool canExpandTextExpressions(const QString& text);
 // Veusz mml_re: is the text a MathML document (<math>...</math>)? Such
 // text is not drawn yet (Veusz draws it with its qtmml library).
 bool isMathML(const QString& text);

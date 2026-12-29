@@ -997,7 +997,7 @@ QString drawPoint(const Context& ctx, DisplayList& out, const NonOrthGraph& g, c
             for (qsizetype i = 0; i < length; ++i)
                 texts << (*t)[i % t->size()];
         for (const QString& text : texts)
-            if (text.contains(QLatin1String("%{{")) && !canExpandTextExpressions())
+            if (!canExpandTextExpressions(text))
                 return QStringLiteral("nonorthpoint (labels with an expression)");
     }
 

@@ -344,14 +344,17 @@ A list of all functions, or all operations, is a filter of the tree.
   - different units: each with its own, "Current (mA), Voltage (mV)".
 - An empty title stays empty; no setting changes itself (§1.2, points 2 and 3). Plots of
   functions and hidden plots do not count.
-- The style of units is one setting of the document: "Time (s)", "Time / s" or "Time [s]".
-- It is resolved in C++, so that static documents draw without Python. Which plots are on an
-  axis has to be known in `src/core` for this; `lookupAxis()` is in `src/render` now.
+- The style of units is one setting of the document, `unitStyle`: "Time (s)", "Time / s" or
+  "Time [s]".
+- It is resolved in C++ (`src/render/axistitle.cpp`), so that static documents draw without
+  Python. It has to be alone in its `%{{ }}%`; text can stand around that.
+- Data without quantity and unit go by their names if nothing on the axis has either.
+  Expressions typed in a plot and stacks of parts of a whole have no title.
 
 ### 5.7 The file
 
 ```python
-document = {'format': 1, 'units': '()'}
+document = {'format': 1}
 
 data = {
     'R': Value(8.314, unit='J mol^{-1} K^{-1}'),
@@ -588,7 +591,7 @@ made-up data. What to look for:
 | 2b | References: fixed and relative, scopes, repair of links. Done 2026-12-30 | Large |
 | 2c | Sources and origins, reload by origin; row axes. Done 2026-12-30 | Medium |
 | 3 | The new `.fsz` and `.fszh5`, the examples converted; `doc.data` and `doc.figure`. Done 2026-12-30 | Large |
-| 4 | Key texts and `AXISTITLE()` | Medium |
+| 4 | Key texts and `AXISTITLE()`. Done 2026-12-30 | Medium |
 | 5 | The window: lists that are the filtered tree, "Sheets" with quantity and unit, then the new Data mode | Medium |
 | 6 | Rules, Collect, import of quantities and units | Large |
 

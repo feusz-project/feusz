@@ -7425,6 +7425,13 @@ private slots:
         // others have no such menu
         menu.reset(props->settingMenu(QStringLiteral("/p/g/x/label")));
         QVERIFY(!menu->findChild<QMenu*>(QStringLiteral("FollowVariable")));
+        // but that of an axis its data's quantity and unit
+        menu->findChild<QAction*>(QStringLiteral("AxisTitle"))->trigger();
+        QTRY_COMPARE(setting(QStringLiteral("/p/g/x/label"))->value().toString(),
+                     QStringLiteral("%{{ AXISTITLE() }}%"));
+        menu.reset(props->settingMenu(QStringLiteral("/p/g/x/max")));
+        QVERIFY(!menu->findChild<QAction*>(QStringLiteral("AxisTitle")));
+        doc.undo();
         // drawn; without a value: a warning, and the default
         const auto drawn = [&] {
             return feusz::render::renderPage(doc, *doc.resolveWidget(nullptr, QStringLiteral("/p"))).warnings;

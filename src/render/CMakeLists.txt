@@ -21,6 +21,7 @@ add_library(feusz_render STATIC
     image.h image.cpp
     picture.h picture.cpp
     excerpt.h excerpt.cpp
+    axistitle.h axistitle.cpp
     colorbar.h colorbar.cpp
     markers.h markers.cpp markershapes.inc
     barplot.h barplot.cpp

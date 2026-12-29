@@ -2844,3 +2844,17 @@ The style stays; I approved it as the base from here on.
   now given on reload; eight data files of the gallery had other line ends here than in git.
 - Tests: `test_fsz` (round trips of all kinds, 24 faults with their lines, files that
   changed), `reload` in `test_batch`, `test_data_as_dicts` and `test_figure_as_dicts`.
+
+## 2026-12-30: titles of axes from the data
+
+- Stage 4 of `data_structure.md`. `%{{ AXISTITLE() }}%` in the label of an axis (also in 3D) or a
+  colour bar: `render/axistitle.h` finds the data of the plots that are not hidden and use
+  this axis, by the settings that name them for each type of plot, and joins their
+  quantities and units. Without Python too.
+- The document's setting `unitStyle`; `spec/feusz-extensions.json` can now add settings to the
+  document itself ("root").
+- The text of a key is read in the data scope of its plot, as its data are. Renaming and
+  moving already took it so.
+- Warned: an axis with scaled numbers and the unit of the data.
+- The menu of an axis' label in Properties has "Quantity and unit of the data".
+- Tests: `axisTitles` in `test_render`, `settingFollowsVariable` in the window.

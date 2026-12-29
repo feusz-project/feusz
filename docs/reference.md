@@ -18,6 +18,15 @@ Functions, Analysis and Colors. For file exchange, see
   calculate again, and are marked when they are out of date.
 - In labels: `%{{ fit1.a }}%` (a value with its error),
   `%{{ EQ(fit1.model) }}%` (the equation), `%{{ SUMMARY(fit1) }}%`.
+- **Axis titles from the data:** `%{{ AXISTITLE() }}%` as the label of an axis or
+  colour bar gives the quantity and unit of the data on it, such as "Time (s)".
+  The menu of the setting has it as **Quantity and unit of the data**. Several
+  different ones are all given: "Current (mA), Voltage (mV)". Data without a
+  quantity go by their names. **Units** in the settings of the document
+  chooses "Time (s)", "Time / s" or "Time [s]". Exporting warns if the axis
+  scales its numbers, as the unit would then be wrong.
+- Names in the key text of a plot are looked up in the folder of its data:
+  with `%{{ sample }}%` each curve shows the `sample` of its own folder.
 - In Properties, a number, distance or colour can follow a variable:
   type `= limit*1.1`. Switches, choices and lists can too, from the menu
   of the setting: `n > 3`, `'dashed' if n > 3 else 'solid'`.

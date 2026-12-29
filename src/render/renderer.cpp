@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "render/renderer.h"
 
+#include "core/datatree.h"
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
 #include "core/setting.h"
 #include "core/widget.h"
 #include "render/axis.h"
+#include "render/axistitle.h"
 #include "render/barplot.h"
 #include "render/boxplot.h"
 #include "render/colorbar.h"
@@ -66,6 +68,30 @@ using Bounds = QRectF;
 
 // (thrown to stop a cancelled rendering)
 struct Cancelled {};
+
+// (data_structure.md §7) axes whose numbers are scaled, with the unit of the
+// data all the same
+QStringList scaledAxisTitles(const Document& doc, const Widget& in) {
+    QStringList out;
+    for (const auto& w : in.children()) {
+        const SettingsGroup& s = w->settings();
+        if (settingBool(s, QStringLiteral("hide")))
+            continue;
+        const SettingsGroup* ticks = s.group(QStringLiteral("TickLabels"));
+        if (ticks && canHaveAxisTitle(*w) &&
+            settingNumber(*ticks, QStringLiteral("scale"), 1) != 1 &&
+            settingString(s, QStringLiteral("label")).contains(QLatin1String("AXISTITLE")))
+            for (const QString& path : dataOnAxis(doc, *w))
+                if (!doc.dataAttributes(path).unit.isEmpty()) {
+                    out << QStringLiteral("Axis %1: its numbers are scaled, but AXISTITLE() gives "
+                                          "the unit of the data")
+                               .arg(w->path());
+                    break;
+                }
+        out << scaledAxisTitles(doc, *w);
+    }
+    return out;
+}
 
 class PageRenderer {
 public:
@@ -1037,6 +1063,7 @@ RenderResult renderPage(const Document& doc, const Widget& page, const RenderOpt
         return failed;
     }
     RenderResult result = r.finish();
+    result.warnings << scaledAxisTitles(doc, page);
     result.warnings << problems.messages();
     QStringList old;
     for (const auto& [path, names] : result.outOfDate)

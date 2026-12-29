@@ -4367,6 +4367,31 @@
    }
   ]
  },
+ "root": [
+  {
+   "after": "colorTheme",
+   "items": [
+    {
+     "kind": "setting",
+     "name": "unitStyle",
+     "class": "Choice",
+     "typename": "choice",
+     "default": "parentheses",
+     "usertext": "Units",
+     "descr": "How AXISTITLE() in the label of an axis writes a unit: Time (s), Time / s or Time [s] (Feusz)",
+     "formatting": false,
+     "hidden": false,
+     "readonly": false,
+     "vallist": [
+      "parentheses",
+      "slash",
+      "brackets"
+     ],
+     "uitext": "parentheses"
+    }
+   ]
+  }
+ ],
  "groups": {
   "ShapeFill": [
    {

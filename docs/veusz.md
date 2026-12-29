@@ -159,6 +159,7 @@ wrong. Check your document if it uses one of the features on the left.
 | Automatic range of stacked bars of different lengths | Ends with the shortest dataset | Shows all bars |
 | **Data** | | |
 | Undefined integers in FITS tables (`TNULL`) | Used as numbers, such as `-99` | Missing values |
+| Moving average weighted by errors, near a value with an error of 0 | Leaves the value out | The value itself |
 | `Sort Text` with Reverse | Ignores Reverse | Reverses the order |
 | `ImportFileND()` with `shape` or `encoding` | Ignores both on opening | Uses them |
 
@@ -178,6 +179,7 @@ wrong. Check your document if it uses one of the features on the left.
 | Infinite values in automatic ranges | Can affect the range | Left out |
 | Automatic range of a fit whose data have missing values | Ignores these data | Uses the other values |
 | Labels of a `labels` axis from high to low | None | Shown |
+| Ticks in a short part of a broken axis | As many as in the others, so crowded | Fewer |
 | Values in the gap of a vertical broken axis | Misplaced | In the gap |
 | Labels at values of a reversed broken axis | Not drawn | At the values |
 | Hide on a 3D axis | Ignored | Hides the axis |

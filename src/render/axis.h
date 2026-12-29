@@ -112,7 +112,8 @@ public:
     void setLabels(std::vector<std::pair<double, QString>> labels) { m_labels = std::move(labels); }
 
 private:
-    void computeTicks(bool allowAuto = true);
+    // `fewer`: the share of the ticks asked for to aim at
+    void computeTicks(bool allowAuto = true, double fewer = 1);
     // (Feusz) MajorTicks/step and offset, MinorTicks/divisions
     void fixedTicks(const SettingsGroup& major, const SettingsGroup& minor,
                     const std::array<double, 2>& dataRange, bool extendMin, bool extendMax);

@@ -2725,3 +2725,12 @@ The style stays; I approved it as the base from here on.
   a floating pane: `MainWindow::eventFilter()`. It follows the key chosen in Keyboard
   Shortcuts. Dialogs that must be answered first still close with Esc only.
 - Tests: `dataModeMenus`, `dataNavigatorGroups`, `closeKeyInDialogs`.
+
+## 2026-12-29: ticks of broken axes, and exact values in moving averages
+
+- Veusz #350: `Axis::computeBreaks()` aims at fewer ticks in a part shorter than 0.8 of the
+  average length, in proportion to it and at least 2. Parts of similar lengths keep Veusz'
+  ticks.
+- Veusz #89: in `MovingAverage` with weights, values with an error of 0 have infinite weight,
+  so the average is that of these values. Veusz left them out.
+- Tests: `brokenAxisTicks`, and the moving average in `test_python`.

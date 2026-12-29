@@ -60,7 +60,9 @@ class qtloops:
     @staticmethod
     def rollingAverage(data, weights, width):
         """Average of the finite values within `width` of each point,
-        weighted if weights are given."""
+        weighted if weights are given. (Feusz, Veusz #89) Infinite weights
+        are those of exact values (an error of 0): where there are any, the
+        average is that of them; Veusz left them out."""
         data = N.asarray(data, dtype=N.float64)
         size = len(data)
         if weights is not None:
@@ -69,6 +71,8 @@ class qtloops:
         data = data[:size]
         ct = N.zeros(size)
         tot = N.zeros(size)
+        exactct = N.zeros(size)
+        exacttot = N.zeros(size)
         idx = N.arange(size)
         for di in range(-width, width + 1):
             ri = idx + di
@@ -78,12 +82,17 @@ class qtloops:
             ok &= N.isfinite(vals)
             if weights is not None:
                 w = weights[ri] if size else weights[:0]
+                exact = ok & N.isposinf(w)
+                exactct += exact
+                exacttot += N.where(exact, vals, 0.)
                 ok &= N.isfinite(w)
                 ct += N.where(ok, w, 0.)
-                tot += N.where(ok, w * N.where(ok, vals, 0.), 0.)
+                tot += N.where(ok, N.where(ok, w, 0.) * N.where(ok, vals, 0.), 0.)
             else:
                 ct += ok
                 tot += N.where(ok, vals, 0.)
+        ct = N.where(exactct > 0, exactct, ct)
+        tot = N.where(exactct > 0, exacttot, tot)
         with N.errstate(invalid='ignore', divide='ignore'):
             return N.where(ct != 0., tot / N.where(ct != 0., ct, 1.), N.nan)
 
@@ -1577,10 +1586,11 @@ class MovingAveragePlugin(_OneOutputDatasetPlugin):
         ds_in = helper.getDataset(fields['ds_in'])
         weights = None
         if fields['weighterrors']:
-            if ds_in.serr is not None:
-                weights = 1. / ds_in.serr**2
-            elif ds_in.perr is not None and ds_in.nerr is not None:
-                weights = 1. / ( (ds_in.perr**2+ds_in.nerr**2)/2. )
+            with N.errstate(divide='ignore'):
+                if ds_in.serr is not None:
+                    weights = 1. / ds_in.serr**2
+                elif ds_in.perr is not None and ds_in.nerr is not None:
+                    weights = 1. / ( (ds_in.perr**2+ds_in.nerr**2)/2. )
         width = fields['width']
         data = qtloops.rollingAverage(ds_in.data, weights, width)
         self.dsout.update(data=data)

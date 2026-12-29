@@ -2924,6 +2924,46 @@ private slots:
         QCOMPARE(labels.value(QStringLiteral("0.2")), 2);
     }
 
+    // (Veusz #350) a part of a broken axis much shorter than the others has
+    // fewer ticks, not as many in less room; parts alike keep the number
+    void brokenAxisTicks() {
+        const auto marks = [](const QString& mode, const QString& posn) {
+            Document doc;
+            if (!loadCommandScript(
+                     doc, QStringLiteral(
+                              "Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                              "Set('width', '16cm')\n"
+                              "Add('graph', name='graph1', autoadd=False)\nTo('graph1')\n"
+                              "Set('leftMargin', '0cm')\nSet('rightMargin', '0cm')\n"
+                              "Add('axis-broken', name='x', autoadd=False)\nTo('x')\n"
+                              "Set('mode', '%1')\nSet('min', 0.0)\nSet('max', 1.6e7)\n"
+                              "Set('breakPoints', [1e6, 8e6])\nSet('breakPosns', [%2])\n"
+                              "Set('autoMirror', False)\nSet('Line/hide', True)\n")
+                              .arg(mode, posn))
+                     .ok)
+                return std::pair{-1, -1};
+            const RenderResult r = renderTest(doc, *pages(doc)[0]);
+            // the marks left and right of the break
+            const double at = posn.toDouble() * r.list.pageSize().width();
+            std::set<int> left, right;
+            for (const Item& item : r.list.items())
+                if (const auto* p = std::get_if<PathItem>(&item); p && p->stroke)
+                    for (int i = 0; i < p->path.elementCount(); ++i) {
+                        const double x = p->path.elementAt(i).x;
+                        (x < at ? left : right).insert(qRound(x * 10));
+                    }
+            return std::pair{int(left.size()), int(right.size())};
+        };
+        for (const char* mode : {"numeric", "datetime"}) {
+            const auto [few, many] = marks(QLatin1String(mode), QStringLiteral("0.111"));
+            QVERIFY2(few >= 2 && few <= 8 && many >= 12,
+                     qPrintable(QStringLiteral("%1: %2 %3").arg(QLatin1String(mode)).arg(few).arg(many)));
+            const auto [left, right] = marks(QLatin1String(mode), QStringLiteral("0.5"));
+            QVERIFY2(left >= 12 && right >= 12,
+                     qPrintable(QStringLiteral("%1: %2 %3").arg(QLatin1String(mode)).arg(left).arg(right)));
+        }
+    }
+
     // a broken axis: each part of its range in its own place along the
     // axis, with a gap of 0.05 of its length; plotters are drawn in each
     void brokenAxes() {

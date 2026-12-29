@@ -552,6 +552,13 @@ private slots:
         QVERIFY(dataSaveText(doc).contains(QLatin1String(
             "DatasetPlugin('MovingAverage', {'ds_in': 'x', 'ds_out': 'ma', 'weighterrors': True, "
             "'width': 1})\n")));
+        // (Veusz #89) weighted by the errors, a value with an error of 0
+        // is exact: it was left out of the averages near it
+        ci.SetData(QStringLiteral("ex"), QVariantList{1, 2, 3, 4, 5}, QVariantList{1, 1, 0, 1, 1});
+        ci.DatasetPlugin(QStringLiteral("MovingAverage"),
+                         fields({{"ds_in", QStringLiteral("ex")},
+                                 {"ds_out", QStringLiteral("exma")}}));
+        QCOMPARE(valuesOf(doc, QStringLiteral("exma")), (Column{1.5, 3, 3, 3, 4.5}));
         // binning (Veusz qtloops.binData, here numpy)
         ci.DatasetPlugin(QStringLiteral("RebinXY"),
                          fields({{"ds_y", x}, {"ds_yout", QStringLiteral("rb")},

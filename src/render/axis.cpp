@@ -575,6 +575,13 @@ void Axis::computeBreaks() {
         m_breakStarts.push_back(list[i * 2]);
         m_breakStops.push_back(list[i * 2 + 1]);
     }
+    // (Feusz, Veusz #350) each part gets the number of ticks asked for,
+    // but those much shorter than the others fewer: theirs were crowded
+    computeBreakPositions();
+    const auto length = [&](size_t i) { return std::max(0., m_posStops[i] - m_posStarts[i]); };
+    double average = 0;
+    for (size_t i = 0; i < num; ++i)
+        average += length(i) / double(num);
     // (dates: ticks for every part, or the axis is not drawn)
     bool datesOk = m_dateTicksOk;
     for (size_t i = 0; i < num; ++i) {
@@ -582,7 +589,8 @@ void Axis::computeBreaks() {
         const bool reverse = m_range[0] > m_range[1];
         if (reverse)
             std::swap(m_range[0], m_range[1]);
-        computeTicks(false);
+        const double share = average > 0 ? length(i) / average : 1;
+        computeTicks(false, share < 0.8 ? share : 1);
         datesOk = datesOk && m_dateTicksOk;
         m_breakMajor.push_back(m_major);
         m_breakMinor.push_back(m_minor);
@@ -636,18 +644,22 @@ double Axis::breakParr(double frac) const {
                         : m_bounds.bottom() - m_bounds.height() * frac;
 }
 
-void Axis::computeTicks(bool allowAuto) {
+void Axis::computeTicks(bool allowAuto, double fewer) {
     const SettingsGroup& s = m_w.settings();
     const SettingsGroup& major = group(m_w, QStringLiteral("MajorTicks"));
     const SettingsGroup& minor = group(m_w, QStringLiteral("MinorTicks"));
     const bool nexttick = settingString(s, QStringLiteral("autoRange"),
                                         QStringLiteral("next-tick")) == QLatin1String("next-tick");
+    const auto number = [fewer](const SettingsGroup& g, double usual) {
+        const int n = int(settingNumber(g, QStringLiteral("number"), usual));
+        return fewer < 1 ? std::max(std::min(n, 2), qRound(n * fewer)) : n;
+    };
     if (m_dateMode) {
         DateTicks t;
         t.minval = m_range[0];
         t.maxval = m_range[1];
-        t.numticks = int(settingNumber(major, QStringLiteral("number"), 6));
-        t.numminorticks = int(settingNumber(minor, QStringLiteral("number"), 20));
+        t.numticks = number(major, 6);
+        t.numminorticks = number(minor, 20);
         t.extendmin = nexttick && m_minAuto && allowAuto;
         t.extendmax = nexttick && m_maxAuto && allowAuto;
         m_dateTicksOk = t.compute();
@@ -662,8 +674,8 @@ void Axis::computeTicks(bool allowAuto) {
         AxisTicks t;
         t.minval = m_range[0];
         t.maxval = m_range[1];
-        t.numticks = int(settingNumber(major, QStringLiteral("number"), 6));
-        t.numminorticks = int(settingNumber(minor, QStringLiteral("number"), 20));
+        t.numticks = number(major, 6);
+        t.numminorticks = number(minor, 20);
         t.extendmin = nexttick && m_minAuto && allowAuto;
         t.extendmax = nexttick && m_maxAuto && allowAuto;
         t.logaxis = m_log;

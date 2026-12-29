@@ -741,6 +741,8 @@ reason, and a row here and in `docs/veusz.md`.
 | Automatic range of an axis to which several axes are linked | From the plots on the last of them | From the plots on all |
 | Labels of an axis in the mode `labels` that goes from high to low | None | Shown |
 | The name of a dataset within a string of an expression: `len('a x b')` with a dataset `x` | Replaced, so the expression fails | Text |
+| Ticks in a part of a broken axis under 0.8 of the parts' average length (Veusz #350) | The number asked for | That share of it, at least 2 |
+| Moving average weighted by errors, with an error of 0 in the window (Veusz #89) | That value left out | The average of the values with an error of 0 |
 | Values in the gap of a vertical broken axis | Placed from the top: 5 above 9 | In the gap |
 | Cumulative density histograms. 100 values in 2 bins of 0.5 | The densities are added without the bins' widths: 1 and 2 | The integral of the density, which ends at 1: 0.5 and 1 |
 | Automatic range of `stacked` and `stacked-area` bars whose datasets have different lengths | Up to the end of the shortest dataset, so later bars may be cut off | All the bars |

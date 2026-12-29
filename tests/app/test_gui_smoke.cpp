@@ -15191,9 +15191,16 @@ private slots:
                 a->trigger();
         QCOMPARE(data->topLevelItemCount(), 2);
 
-        // Python programs are refused rather than executed
-        QVERIFY(!w2.openFile(QStringLiteral(FEUSZ_GOLDEN_DIR "/mandelbrot.vsz"), false));
-        QCOMPARE(w2.fileName(), reopen); // the open document is kept
+        // Python programs are refused rather than executed when all locations are not trusted
+        {
+            auto& prefs = feusz::Preferences::instance();
+            const auto restoreTrust = qScopeGuard([&] {
+                prefs.reset(QStringLiteral("trust_all_locations"));
+            });
+            prefs.setValue(QStringLiteral("trust_all_locations"), false);
+            QVERIFY(!w2.openFile(QStringLiteral(FEUSZ_GOLDEN_DIR "/mandelbrot.vsz"), false));
+            QCOMPARE(w2.fileName(), reopen); // the open document is kept
+        }
     }
 
     // a plugin of the user's switched on in the preferences,

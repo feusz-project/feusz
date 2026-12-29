@@ -204,7 +204,7 @@ class TestExcel(unittest.TestCase):
         write(self.file, {"s": ""})
         with zipfile.ZipFile(self.file) as z:
             parts = {n: z.read(n) for n in z.namelist()}
-        with zipfile.ZipFile(self.file, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+        with zipfile.ZipFile(self.file, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
             for name, data in parts.items():
                 with z.open(name, "w") as f:
                     f.write(data)

@@ -1,0 +1,28 @@
+/* the pictures of the front page and of the gallery, in columns */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+.gallery figure {
+  margin: 0;
+  text-align: left;
+}
+.gallery figure img {
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  object-fit: contain;
+  border-radius: 0.4rem;
+}
+.gallery figcaption {
+  font-size: var(--font-size--small);
+  margin: 0.4rem 0 0;
+}
+.gallery figcaption p {
+  margin: 0;
+  text-align: left;
+}
+.gallery .headerlink {
+  display: none;
+}

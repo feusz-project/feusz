@@ -10,8 +10,34 @@ design across experiments.
 Feusz is an independent fork of [Veusz](https://veusz.github.io/).
 
 **[Download Feusz](https://github.com/feusz/feusz/releases)** ·
-[Get started](#get-started) · [Documentation](#documentation) ·
+[Gallery](#gallery) · [Get started](#get-started) · [Documentation](#documentation) ·
 [Report an issue](https://github.com/feusz/feusz/issues)
+
+## Gallery
+
+<table>
+  <tr>
+    <td width="33%"><a href="examples/gallery/30_exoplanet_transit.fsz"><img src="examples/gallery/30_exoplanet_transit.png" alt="A planet crosses its star"></a><br><b>A planet crosses its star</b><br>Stacked panels, a model and its residuals</td>
+    <td width="33%"><a href="examples/gallery/36_xps_peak_fit.fsz"><img src="examples/gallery/36_xps_peak_fit.png" alt="Which bonds does the surface have?"></a><br><b>Which bonds does the surface have?</b><br>Three peaks fitted, with their areas in the labels</td>
+    <td width="33%"><a href="examples/gallery/50_morphometrics_raincloud.fsz"><img src="examples/gallery/50_morphometrics_raincloud.png" alt="Three populations of a bird"></a><br><b>Three populations of a bird</b><br>Distributions, box plots and every measurement</td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="examples/gallery/38_ashby_chart.fsz"><img src="examples/gallery/38_ashby_chart.png" alt="Choosing a material"></a><br><b>Choosing a material</b><br>Labelled points and regions on logarithmic axes</td>
+    <td width="33%"><a href="examples/gallery/40_cylinder_flow.fsz"><img src="examples/gallery/40_cylinder_flow.png" alt="Flow past a cylinder"></a><br><b>Flow past a cylinder</b><br>An image, contours and arrows in one graph</td>
+    <td width="33%"><a href="examples/gallery/19_antenna_radiation_polar.fsz"><img src="examples/gallery/19_antenna_radiation_polar.png" alt="An antenna and its beams"></a><br><b>An antenna and its beams</b><br>A polar graph, with measured points</td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="examples/gallery/22_higgs_potential_3d.fsz"><img src="examples/gallery/22_higgs_potential_3d.png" alt="A potential in 3D"></a><br><b>A potential in 3D</b><br>A surface and a curve on it</td>
+    <td width="33%"><a href="examples/gallery/29_star_cluster_hr_diagram.fsz"><img src="examples/gallery/29_star_cluster_hr_diagram.png" alt="The stars of a cluster"></a><br><b>The stars of a cluster</b><br>Points coloured by temperature, on a dark page</td>
+    <td width="33%"><a href="examples/gallery/27_epidemic_seir_dashboard.fsz"><img src="examples/gallery/27_epidemic_seir_dashboard.png" alt="An epidemic at a glance"></a><br><b>An epidemic at a glance</b><br>Four panels on one page</td>
+  </tr>
+</table>
+
+These figures are made with Feusz. The
+[gallery on the web](https://feusz.github.io/feusz/gallery.html) shows all of
+them, and [examples/gallery](examples/gallery) has their documents and data, to
+open, change and use for figures of your own. The data are simulated or
+illustrative.
 
 ## How Feusz works
 
@@ -115,6 +141,7 @@ document. Two options currently support this workflow.
 
 Read the [manual on the web](https://feusz.github.io/feusz/), or its pages here:
 
+- [Gallery — example figures with their documents and data](examples/gallery/README.md)
 - [Getting started — a decay, its fit and the residuals](docs/getting-started.md)
 - [Reference notes — analysis, shortcuts and export options](docs/reference.md)
 - [Differences from Veusz and document compatibility](docs/veusz.md)

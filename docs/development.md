@@ -133,8 +133,9 @@ Run `bin\feusz_ole.exe -unregserverperuser` before deleting that folder.
 ## Manual
 
 `docs/` is also a manual with search and a page for each widget and each
-command. The descriptions are those in `src/pymodule/feusz` and `spec/`; Feusz
-need not be built:
+command, and a gallery of the figures in `examples/gallery`. The descriptions
+are those in `src/pymodule/feusz` and `spec/`, and the gallery is made from the
+index in `examples/gallery/README.md`; Feusz need not be built:
 
 ```console
 python -m pip install -r docs/requirements.txt

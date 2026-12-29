@@ -24,5 +24,6 @@ Thumbs.db
 docs/plan
 CL*.md
 
-# written from spec/ by docs/_ext/widget_pages.py
+# written by docs/_ext/widget_pages.py and gallery_page.py
 /docs/widgets/
+/docs/gallery.md

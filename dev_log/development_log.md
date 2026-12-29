@@ -2572,3 +2572,12 @@ approved it as the base from here on.
   was put in the row, so Qt opened it as a window of its own for a moment: one for each
   target of a binding. It is now only hidden, where there is one row.
 - `listEditorNoWindows` counts the windows opened while the properties are made.
+
+## 2026-12-29: the gallery on the web
+
+- The manual has a page of all the figures in `examples/gallery`, by science, with
+  their documents and data to download. `docs/_ext/gallery_page.py` writes it from the
+  index in `examples/gallery/README.md`; a file missing there, or a document not in the
+  index, ends the build.
+- Nine of the figures are on the manual's front page and in the README. These are named
+  in `docs/index.md` and `README.md`: change them there if the files are renumbered.

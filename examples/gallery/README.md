@@ -11,13 +11,15 @@ Every example consists of:
 >
 > The Getting Started tutorial files ([`decay.fsz`](../decay.fsz), [`decay-1.csv`](../decay-1.csv), [`decay-2.csv`](../decay-2.csv)) are in the directory above; plugin examples and generator scripts live in [`../plugins`](../plugins) and [`../source`](../source).
 
+All the figures at a glance: [the gallery on the web](https://feusz.github.io/feusz/gallery.html).
+
 ## Colors Set in One Place
 
-What belongs together has its color from one place: a curve, its points and error bars, its fit, its band and its label. In 36 of the figures a `binding` widget holds the colors of the series as a list, and gives them to all these parts in turn. To recolor a series, select the binding (such as `series_colors`) in the widget tree and edit **Values**; every part follows.
+What belongs together has its color from one place: a curve, its points and error bars, its fit, its band and its label. In 35 of the figures `binding` widgets hold the colors, and give them to all these parts. To recolor a series, select the binding (such as `foams_color`) in the widget tree and edit **Values**; every part follows.
 
-Good ones to try: `38_ashby_chart` (one list for 28 settings), `50_morphometrics_raincloud`, `32_supernova_hubble_diagram` (across two panels) and `42_nmr_spectrum`.
+Good ones to try: `38_ashby_chart` (one binding for each family of materials), `50_morphometrics_raincloud`, `32_supernova_hubble_diagram` (across two panels) and `42_nmr_spectrum`.
 
-With bindings: 01, 02, 03, 04, 05, 06, 08, 10, 12, 13, 14, 15, 16, 19, 20, 22, 25, 26, 27, 28, 30, 31, 32, 36, 37, 38, 39, 41, 42, 43, 44, 45, 47, 48, 49, 50.
+With bindings: 02, 03, 04, 05, 06, 08, 10, 12, 13, 14, 15, 16, 19, 20, 22, 25, 26, 27, 28, 30, 31, 32, 36, 37, 38, 39, 41, 42, 43, 44, 45, 47, 48, 49, 50.
 
 ## Gallery Index
 

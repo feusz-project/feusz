@@ -13,10 +13,12 @@ copyright = "the Feusz and Veusz contributors"
 release = version = re.search(r'^version = "(.+)"', (HERE.parent / "pyproject.toml").read_text(
     encoding="utf-8"), re.M).group(1)
 
-extensions = ["myst_parser", "sphinx.ext.autodoc", "widget_pages"]
+extensions = ["myst_parser", "sphinx.ext.autodoc", "widget_pages", "gallery_page"]
 # (veusz.md is read in the repository only)
-exclude_patterns = ["_ext", "requirements.txt", "veusz.md"]
+exclude_patterns = ["_ext", "_static", "requirements.txt", "veusz.md"]
 html_theme = "furo"
+html_static_path = ["_static"]
+html_css_files = ["gallery.css"]
 html_title = "Feusz"
 html_baseurl = "https://feusz.github.io/feusz/"
 html_favicon = "../src/app/appicon/feusz.svg"

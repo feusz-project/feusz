@@ -36,6 +36,11 @@ def _plain(text):
     return re.sub(r"\$([^$]*)\$", maths, text.replace("**", "")).strip()
 
 
+def _escaped(text):
+    """`text` as it is in Markdown (the * of Z* would end the bold)."""
+    return re.sub(r"([\\`*_\[\]<>])", r"\\\1", text)
+
+
 def figures():
     """[(name of the files, title, field, [(what, data file)])] of the index."""
     out, others, shown = [], set(), True
@@ -84,7 +89,7 @@ def page():
                 (("data" if t.startswith(".") else t), f) for t, f in data]
             lines += [f"```{{figure}} ../examples/gallery/{stem}.png",
                       f":alt: {title}", f":target: _images/{stem}.png", ":loading: lazy", "",
-                      f"**{title}**", "", field + "<br>" +
+                      f"**{_escaped(title)}**", "", field + "<br>" +
                       " · ".join(f"[{t}](../examples/gallery/{f})" for t, f in files),
                       "```", ""]
         lines += ["````", ""]

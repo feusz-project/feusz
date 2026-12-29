@@ -18,10 +18,10 @@ Stacked panels, a model and its residuals
 ```
 
 ```{figure} ../examples/gallery/36_xps_peak_fit.png
-:alt: Which bonds does the surface have?
+:alt: Chemical bonds at a surface
 :target: gallery.html
 
-**Which bonds does the surface have?**
+**Chemical bonds at a surface**
 
 Three peaks fitted, with their areas in the labels
 ```

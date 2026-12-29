@@ -18,7 +18,7 @@ Feusz is an independent fork of [Veusz](https://veusz.github.io/).
 <table>
   <tr>
     <td width="33%"><a href="examples/gallery/30_exoplanet_transit.fsz"><img src="examples/gallery/30_exoplanet_transit.png" alt="A planet crosses its star"></a><br><b>A planet crosses its star</b><br>Stacked panels, a model and its residuals</td>
-    <td width="33%"><a href="examples/gallery/36_xps_peak_fit.fsz"><img src="examples/gallery/36_xps_peak_fit.png" alt="Which bonds does the surface have?"></a><br><b>Which bonds does the surface have?</b><br>Three peaks fitted, with their areas in the labels</td>
+    <td width="33%"><a href="examples/gallery/36_xps_peak_fit.fsz"><img src="examples/gallery/36_xps_peak_fit.png" alt="Chemical bonds at a surface"></a><br><b>Chemical bonds at a surface</b><br>Three peaks fitted, with their areas in the labels</td>
     <td width="33%"><a href="examples/gallery/50_morphometrics_raincloud.fsz"><img src="examples/gallery/50_morphometrics_raincloud.png" alt="Three populations of a bird"></a><br><b>Three populations of a bird</b><br>Distributions, box plots and every measurement</td>
   </tr>
   <tr>

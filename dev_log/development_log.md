@@ -2617,3 +2617,6 @@ approved it as the base from here on.
   gallery, which `gallery_page.py` does not show.
 - New: 55, the Arctic sea ice, with the years of its curves from a dataset by a binding.
   Each section of the web gallery now has a multiple of three figures.
+
+- Shorter titles, so that each is on one line in the web gallery; a `*` in a title no
+  longer ends its bold text.

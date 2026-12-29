@@ -259,6 +259,11 @@ You can change the keys in Feusz.
 
 - Renaming or moving a dataset or folder updates what uses it, and a copy of a
   folder uses its own datasets.
+- The columns of one file, or those given the same `rows`, are sorted together in the
+  table, and rows are inserted and deleted in all of them, also those not shown.
+- If a column is gone when its file is reloaded, Feusz keeps its last values and
+  asks before it changes anything. Veusz deletes it.
+- A plot whose x and y differ in length gives a warning.
 - `x.unit` and `x.quantity` in labels show what `SetDataAttributes` sets.
 - The commands for a dataset are also in the right-click menus of the table's cells
   and column headers.

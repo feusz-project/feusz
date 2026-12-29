@@ -291,10 +291,13 @@ struct DescriptorPart {
             // folders of the prefix: "run/block1/p_x"
             if (block && blockFolders) {
                 const qsizetype cut = prefix.lastIndexOf(QLatin1Char('/')) + 1;
-                out.datasets[prefix.left(cut) + QStringLiteral("block%1/").arg(*block) +
-                             prefix.mid(cut) + indexedName(index, std::nullopt) + suffix] = ds;
+                const QString full = prefix.left(cut) + QStringLiteral("block%1/").arg(*block) +
+                                     prefix.mid(cut) + indexedName(index, std::nullopt) + suffix;
+                out.datasets[full] = ds;
+                out.order << full;
             } else {
                 out.datasets[prefix + n + suffix] = ds;
+                out.order << prefix + n + suffix;
             }
         }
     }

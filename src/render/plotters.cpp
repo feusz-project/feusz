@@ -5,6 +5,7 @@
 
 #include "core/dataset.h"
 #include "core/document.h"
+#include "core/rowaxis.h"
 #include "core/expression.h"
 #include "core/pyrepr.h"
 #include "core/setting.h"
@@ -158,6 +159,29 @@ PlotData PlotData::select(const std::vector<size_t>& rows) const {
 
 // Veusz DatasetExtended.getData() for 1D numbers. `unknown` is set if
 // an expression could not be evaluated (no Python in this build).
+void warnOfRows(const Context& ctx, const Widget& w,
+                const std::vector<std::pair<const Setting*, size_t>>& data) {
+    const Document& doc = ctx.document();
+    const auto text = [](const Setting* s) { return s ? s->value().toString() : QString(); };
+    const auto& [first, size] = data.front();
+    for (size_t i = 1; i < data.size(); ++i) {
+        const auto& [other, length] = data[i];
+        if (length != size) {
+            ctx.warn(QStringLiteral("%1: '%2' has %3 values and '%4' %5: the first %6 are drawn")
+                         .arg(w.path(), text(first)).arg(size).arg(text(other)).arg(length)
+                         .arg(std::min(size, length)));
+            continue;
+        }
+        const auto axis = [&](const Setting* s) {
+            const QString key = doc.scopedKey(text(s));
+            return key.isEmpty() ? key : rowAxis(doc, key);
+        };
+        if (const QString a = axis(first), b = axis(other); !a.isEmpty() && !b.isEmpty() && a != b)
+            ctx.warn(QStringLiteral("%1: '%2' and '%3' belong to different rows (%4, %5)")
+                         .arg(w.path(), text(first), text(other), a, b));
+    }
+}
+
 std::optional<PlotData> plotData(const Document& doc, const Setting* st, bool& unknown) {
     if (!st)
         return std::nullopt;

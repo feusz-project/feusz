@@ -3,6 +3,8 @@
 // opened, again on request, or whenever the files change.
 #pragma once
 
+#include "core/reload.h"
+
 #include <QDialog>
 #include <QSet>
 
@@ -11,6 +13,7 @@
 #include <vector>
 
 class QCheckBox;
+class QPushButton;
 class QPlainTextEdit;
 class QSpinBox;
 class QTimer;
@@ -30,8 +33,11 @@ public:
                           const QSet<QString>* filenames = nullptr);
     ~ReloadDialog() override;
 
-    // Veusz reloadData(): reload and show what was done
+    // Veusz reloadData(): reload and show what was done. (Feusz) If something
+    // is not in the files any more, or of another kind, it is told first and
+    // the document is left as it is, until the user applies it
     void reload();
+    void applyChanges();
     // Veusz reloadIfChanged()
     void reloadIfChanged();
 
@@ -44,6 +50,10 @@ private:
     std::optional<QSet<QString>> m_filenames;
     int m_count = 1;
     FileStats m_stats;
+    void showResult(const ReloadResult& r, bool applied);
+    ReloadPlan m_plan; // (what waits for the user)
+    QSet<QString> m_accepted; // (what is known to be missing)
+    QPushButton* m_apply;
     QPlainTextEdit* m_output;
     QCheckBox* m_intervalCheck;
     QSpinBox* m_interval;

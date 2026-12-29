@@ -4,7 +4,9 @@
 #include "core/datasetrename.h"
 #include "core/dates.h"
 #include "core/derived.h"
+#include "core/datapath.h"
 #include "core/document.h"
+#include "core/rowaxis.h"
 #include "core/error.h"
 #include "core/expression.h"
 #include "core/linkedfile.h"
@@ -518,6 +520,19 @@ QVariant OperationDatasetUnlink::apply(Document& doc) {
     else
         throw Error(QStringLiteral("Dataset '%1' cannot be unlinked").arg(m_name));
     m_old = it->second;
+    // (Feusz, data_structure.md §5.2) the columns of one file had the same rows:
+    // they say so from now on
+    if (m_old->link)
+        if (const QStringList columns = rowColumns(doc, m_name);
+            columns.size() > 1 && rowAxis(doc, m_name).isEmpty()) {
+            const QString folder = datapath::folderOf(m_name);
+            const QString axis = freeRowAxis(doc, folder);
+            DataTreeState tree = doc.dataTree();
+            for (const QString& name : columns)
+                tree.attributes[name].rows = datapath::reference(
+                    datapath::joined(folder, axis), datapath::folderOf(name));
+            doc.replaceDataTree(std::move(tree));
+        }
     doc.replaceDatasetEntry(m_name, e);
     return {};
 }

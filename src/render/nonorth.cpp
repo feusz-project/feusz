@@ -978,6 +978,8 @@ QString drawPoint(const Context& ctx, DisplayList& out, const NonOrthGraph& g, c
             if (!g.contains(pick->x[i], pick->y[i])) // (not drawn)
                 pick->px[i] = pick->py[i] = std::numeric_limits<double>::quiet_NaN();
     }
+    warnOfRows(ctx, w, {{s.setting(QStringLiteral("data1")), d1->data.size()},
+                        {s.setting(QStringLiteral("data2")), d2->data.size()}});
     if (cv && cv->data.empty())
         cv.reset();
     if (sv && sv->data.empty())

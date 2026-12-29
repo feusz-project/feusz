@@ -5263,6 +5263,35 @@ private slots:
         QVERIFY2(out->toPlainText().startsWith(QLatin1String("Reloaded (3)")),
                  qPrintable(out->toPlainText()));
         QCOMPARE(doc.dataset(QStringLiteral("x"))->size(), 3);
+
+        // (Feusz) a column that is gone: told first, and nothing changed until
+        // it is applied; then it is known
+        write("t,s\n1,5\n");
+        feusz::Document table;
+        feusz::CommandInterface tci(table);
+        feusz::CommandInterface::CsvImport csv;
+        csv.linked = true;
+        tci.ImportFileCSV(dat, csv);
+        tci.SetDataExpression(QStringLiteral("u"), QStringLiteral("s*2"), {}, {}, {}, true);
+        feusz::app::ReloadDialog r(&table);
+        auto* apply = r.findChild<QPushButton*>(QStringLiteral("ReloadApply"));
+        QVERIFY(apply->isHidden());
+        write("t,signal\n2,6\n");
+        r.findChild<QPushButton*>(QStringLiteral("ReloadAgain"))->click();
+        QVERIFY(!apply->isHidden());
+        const QString told =
+            r.findChild<QPlainTextEdit*>(QStringLiteral("Output"))->toPlainText();
+        QVERIFY2(told.contains(QStringLiteral("Not there any more: s.")) &&
+                     told.contains(QStringLiteral("used by dataset u")),
+                 qPrintable(told));
+        QVERIFY(!table.dataset(QStringLiteral("signal")));
+        apply->click();
+        QVERIFY(apply->isHidden());
+        QVERIFY(table.dataset(QStringLiteral("signal")) && table.dataset(QStringLiteral("s")));
+        write("t,signal\n2,7\n3,8\n");
+        r.reloadIfChanged();
+        QVERIFY(apply->isHidden());
+        QCOMPARE(table.dataset(QStringLiteral("signal"))->size(), 2);
     }
 
     // Veusz TreeEditDock widget actions: copy and paste (Veusz' clipboard

@@ -206,6 +206,8 @@ public:
         }
     }
 
+    const QStringList& order() const { return m_order; }
+
     // Veusz setData()
     std::map<QString, std::shared_ptr<const Dataset>> datasets() const {
         std::map<QString, std::shared_ptr<const Dataset>> out;
@@ -330,6 +332,8 @@ private:
             m_nametypes.insert(colname, coltype);
         m_coltypes[size_t(colnum)] = coltype;
         m_colnames.insert(colnum, colname);
+        if (const QString its = colname.section(QChar(0), 0, 0); !m_order.contains(its))
+            m_order << its;
         m_colignore.insert(colnum, m_p.headerIgnore);
         m_colblanks.insert(colnum, 0);
         m_data.try_emplace(colname);
@@ -459,6 +463,7 @@ private:
     QLocale m_locale;
     QRegularExpression m_datere;
     QHash<int, QString> m_colnames;
+    QStringList m_order; // (Feusz) the names, as the columns are
     std::vector<QString> m_coltypes;
     QHash<QString, QString> m_nametypes;
     QHash<int, int> m_colignore, m_colblanks;
@@ -508,7 +513,8 @@ std::shared_ptr<const Dataset> selectRows(const Dataset& ds, const std::vector<s
 }
 
 std::map<QString, std::shared_ptr<const Dataset>>
-splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QString& keyName) {
+splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QString& keyName,
+              QStringList* names) {
     const auto it = read.find(keyName);
     if (it == read.end())
         throw Error(QStringLiteral("No column '%1' to split by").arg(keyName));
@@ -537,6 +543,17 @@ splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QStr
             order.push_back(values[i]);
         g.push_back(i);
     }
+    const auto split = [&](const QString& name, const QString& v) {
+        return datapath::joined(datapath::joined(datapath::folderOf(name), v),
+                                datapath::leafOf(name));
+    };
+    if (names) {
+        QStringList now;
+        for (const QString& v : order)
+            for (const QString& name : std::as_const(*names))
+                now << split(name, v);
+        *names = now;
+    }
     std::map<QString, std::shared_ptr<const Dataset>> out;
     for (const auto& [name, ds] : read) {
         if (!selectRows(*ds, {})) { // (not 1D: as it is)
@@ -544,8 +561,7 @@ splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QStr
             continue;
         }
         for (const QString& v : order)
-            out[datapath::joined(datapath::joined(datapath::folderOf(name), v),
-                                 datapath::leafOf(name))] = selectRows(*ds, groups[v]);
+            out[split(name, v)] = selectRows(*ds, groups[v]);
     }
     return out;
 }
@@ -553,22 +569,25 @@ splitByColumn(std::map<QString, std::shared_ptr<const Dataset>> read, const QStr
 } // namespace
 
 std::map<QString, std::shared_ptr<const Dataset>> readRows(const std::vector<QStringList>& rows,
-                                                           const CsvOptions& options) {
+                                                           const CsvOptions& options,
+                                                           QStringList* order) {
     if (options.headerMode != QLatin1String("multi") && options.headerMode != QLatin1String("1st") &&
         options.headerMode != QLatin1String("none"))
         throw Error(QStringLiteral("Invalid headermode"));
     CsvReader r(options);
     r.readData(rows);
     r.finish();
+    if (order)
+        *order = r.order();
     if (options.splitColumn.trimmed().isEmpty())
         return r.datasets();
     return splitByColumn(r.datasets(), options.prefix + options.splitColumn.trimmed() +
-                                           options.suffix);
+                                           options.suffix, order);
 }
 
-std::map<QString, std::shared_ptr<const Dataset>> readCsv(const QString& text,
-                                                          const CsvOptions& options) {
-    return readRows(CsvReader::split(text, options), options);
+std::map<QString, std::shared_ptr<const Dataset>> readCsv(const QString& text, const CsvOptions& options,
+                                                          QStringList* order) {
+    return readRows(CsvReader::split(text, options), options, order);
 }
 
 } // namespace feusz

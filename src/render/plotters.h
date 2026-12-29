@@ -18,6 +18,8 @@ class Widget;
 
 namespace feusz::render {
 
+class Context;
+
 // Veusz isplotter (from the spec)
 bool isPlotter(const Widget& w);
 bool isAxisWidget(const Widget& w);
@@ -62,6 +64,11 @@ struct PlotData {
 // nullopt if there is nothing; `unknown` is set if Feusz cannot know the
 // values (no Python in this build).
 std::optional<PlotData> plotData(const Document& doc, const Setting* setting, bool& unknown);
+// (Feusz, data_structure.md §5.2) A warning if data that are drawn as points
+// differ in length, or say that they belong to different rows. (Those that all
+// have are drawn, as in Veusz.)
+void warnOfRows(const Context& ctx, const Widget& w,
+                const std::vector<std::pair<const Setting*, size_t>>& data);
 bool settingEmpty(const Setting* setting);
 // Veusz displaytype "date": the setting names a dataset of dates
 bool settingNamesDates(const Document& doc, const Setting* setting);

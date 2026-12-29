@@ -194,6 +194,8 @@ public:
                                   std::shared_ptr<const LinkedFile> link = {}, bool linked = true);
     static std::unique_ptr<OperationDatasetsSet> one(const QString& name,
                                                      std::shared_ptr<const Dataset> ds);
+    // (Feusz) New ones come into the tree of data in this order; without it by name
+    std::unique_ptr<OperationDatasetsSet> inOrder(const QStringList& names) &&;
     static std::unique_ptr<OperationDatasetsSet> remove(const QString& name);
 
     QString description() const override { return m_descr; }
@@ -204,6 +206,7 @@ public:
 
 private:
     Datasets m_new;
+    QStringList m_order;
     QString m_descr;
     QStringList m_tags;
     std::shared_ptr<const LinkedFile> m_link;

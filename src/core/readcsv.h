@@ -39,13 +39,15 @@ std::vector<QStringList> parsePythonCsv(const QString& text, QChar delimiter, QC
                                         bool skipInitialSpace);
 
 // Veusz ReadCSV: datasets by name. Throws feusz::Error for invalid
-// options or input.
+// options or input. (Feusz) `order`: gets the names in the order of the columns
 std::map<QString, std::shared_ptr<const Dataset>> readCsv(const QString& text,
-                                                          const CsvOptions& options);
+                                                          const CsvOptions& options,
+                                                          QStringList* order = nullptr);
 
 // (Feusz) ... from the rows of a table already split into cells, by the
 // same rules (the options of how a text is split are not used)
 std::map<QString, std::shared_ptr<const Dataset>> readRows(const std::vector<QStringList>& rows,
-                                                           const CsvOptions& options);
+                                                           const CsvOptions& options,
+                                                           QStringList* order = nullptr);
 
 } // namespace feusz

@@ -42,8 +42,29 @@ QStringList linksNotRead(const Document& doc) {
     return out;
 }
 
+ReloadPlan::ReloadPlan() = default;
+ReloadPlan::~ReloadPlan() = default;
+ReloadPlan::ReloadPlan(ReloadPlan&&) noexcept = default;
+ReloadPlan& ReloadPlan::operator=(ReloadPlan&&) noexcept = default;
+
+void ReloadPlan::apply(Document& doc) {
+    if (!m_op)
+        return;
+    if (doc.changeset() != m_changeset)
+        throw Error(QStringLiteral("The document has changed since the files were read"));
+    doc.applyOperation(std::move(m_op));
+}
+
 ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames) {
-    ReloadResult result;
+    ReloadPlan plan = planReload(doc, filenames);
+    plan.apply(doc);
+    return std::move(plan.result);
+}
+
+ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
+    ReloadPlan plan;
+    plan.m_changeset = doc.changeset();
+    ReloadResult& result = plan.result;
     OperationDatasetEntriesSet::Entries changes;
     OperationPartsSet::New variables;
     // (names taken by datasets in the document as it will be)
@@ -110,26 +131,37 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
                              : link->problem().isEmpty() ? link
                                                          : link->withProblem({});
         const auto had = variablesOf(doc, link.get()), given = variablesOf(temp, nullptr);
-        // (Feusz) what a plugin gave before and gives no more is kept
-        if (keeps) {
-            QStringList gone;
-            for (const auto& [name, entry] : doc.datasets())
-                if (entry.link == link && !temp.datasets().count(name)) {
-                    DatasetEntry e = entry;
-                    e.link = wasRead;
-                    changes[name] = e;
-                    gone << name;
-                }
-            for (const auto& [name, v] : had)
-                if (!given.count(name)) {
-                    Variable kept = v;
-                    kept.link = wasRead;
-                    variables[name] = kept;
-                    gone << name;
-                }
-            if (!gone.isEmpty())
-                result.warnings << QStringLiteral("'%1' no longer gives %2: the last values are kept")
-                                       .arg(link->filename(), gone.join(QStringLiteral(", ")));
+        // (Feusz) what the file gave before and gives no more is kept
+        QStringList gone;
+        for (const auto& [name, entry] : doc.datasets()) {
+            if (entry.link != link)
+                continue;
+            const auto read = temp.datasets().find(name);
+            if (read == temp.datasets().end()) {
+                DatasetEntry e = entry;
+                e.link = wasRead;
+                changes[name] = e;
+                gone << name;
+            } else if (const Dataset &was = *entry.dataset, &is = *read->second.dataset;
+                       was.dataType() != is.dataType() || was.dimensions() != is.dimensions()) {
+                const auto kind = [](const Dataset& ds) {
+                    return ds.dimensions() == 1 ? ds.dataType()
+                                                : QStringLiteral("%1D").arg(ds.dimensions());
+                };
+                result.changed << QStringLiteral("%1: %2, was %3").arg(name, kind(is), kind(was));
+            }
+        }
+        for (const auto& [name, v] : had)
+            if (!given.count(name)) {
+                Variable kept = v;
+                kept.link = wasRead;
+                variables[name] = kept;
+                gone << name;
+            }
+        if (!gone.isEmpty()) {
+            result.missing << gone;
+            result.warnings << QStringLiteral("'%1' no longer gives %2: the last values are kept")
+                                   .arg(link->filename(), gone.join(QStringLiteral(", ")));
         }
         // _moveReadDatasets(): those not clashing with other datasets
         for (const auto& [name, entry] : temp.datasets()) {
@@ -170,9 +202,9 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
             : QStringList{QStringLiteral("ReloadData()")};
     if (variables.empty()) {
         if (!changes.empty())
-            doc.applyOperation(
-                std::make_unique<OperationDatasetEntriesSet>(std::move(changes), descr, told));
-        return result;
+            plan.m_op =
+                std::make_unique<OperationDatasetEntriesSet>(std::move(changes), descr, told);
+        return plan;
     }
     auto op = std::make_unique<OperationMultiple>(descr);
     // (not as setting the variables, which their links do not allow)
@@ -180,8 +212,8 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
     if (!changes.empty())
         op->add(std::make_unique<OperationDatasetEntriesSet>(std::move(changes), descr, told));
     op->add(std::make_unique<OperationPartsSet>(std::move(variables), descr));
-    doc.applyOperation(std::move(op));
-    return result;
+    plan.m_op = std::move(op);
+    return plan;
 }
 
 } // namespace feusz

@@ -2,10 +2,11 @@
 #include "reloaddialog.h"
 
 #include "core/dataset.h"
+#include "core/datasetrename.h"
 #include "core/document.h"
+#include "core/error.h"
 #include "core/linkedfile.h"
 #include "core/parts.h"
-#include "core/reload.h"
 #include "importdialog.h"
 
 #include <QCheckBox>
@@ -52,6 +53,11 @@ ReloadDialog::ReloadDialog(Document* doc, QWidget* parent, const QSet<QString>* 
     QPushButton* again = buttons->addButton(tr("&Reload again"), QDialogButtonBox::ApplyRole);
     again->setObjectName(QStringLiteral("ReloadAgain"));
     again->setAutoDefault(false);
+    m_apply = buttons->addButton(tr("&Apply changes"), QDialogButtonBox::ApplyRole);
+    m_apply->setObjectName(QStringLiteral("ReloadApply"));
+    m_apply->setAutoDefault(false);
+    m_apply->hide();
+    connect(m_apply, &QPushButton::clicked, this, &ReloadDialog::applyChanges);
     buttons->button(QDialogButtonBox::Close)->setDefault(true);
     connect(again, &QPushButton::clicked, this, &ReloadDialog::reload);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::close);
@@ -103,11 +109,50 @@ void ReloadDialog::reloadIfChanged() {
 }
 
 void ReloadDialog::reload() {
-    QStringList lines;
     // (Veusz notes the files only when it reloads for a change, so
     // reloads again after "Reload again")
     m_stats = statLinkedFiles();
-    const ReloadResult r = reloadLinkedDatasets(*m_doc, m_filenames ? &*m_filenames : nullptr);
+    m_plan = planReload(*m_doc, m_filenames ? &*m_filenames : nullptr);
+    const QStringList& missing = m_plan.result.missing;
+    const bool known = m_plan.result.changed.isEmpty() &&
+                       std::all_of(missing.begin(), missing.end(),
+                                   [&](const QString& n) { return m_accepted.contains(n); });
+    if (m_plan.result.needsConsent() && !known) {
+        showResult(m_plan.result, false);
+        return;
+    }
+    applyChanges();
+}
+
+void ReloadDialog::applyChanges() {
+    try {
+        m_plan.apply(*m_doc);
+    } catch (const Error&) {
+        // (changed in between: with what is there now)
+        reload();
+        return;
+    }
+    for (const QString& name : std::as_const(m_plan.result.missing))
+        m_accepted.insert(name);
+    showResult(m_plan.result, true);
+}
+
+void ReloadDialog::showResult(const ReloadResult& r, bool applied) {
+    m_apply->setVisible(!applied);
+    QStringList lines;
+    if (!applied) {
+        lines << tr("The files are not as before. Nothing is changed yet.");
+        for (const QString& name : r.missing) {
+            lines << tr("Not there any more: %1. It would keep its last values.").arg(name);
+            for (const DatasetReference& use : datasetReferences(*m_doc, name))
+                lines << QStringLiteral("    ") + tr("used by %1").arg(use.where);
+        }
+        for (const QString& name : r.changed)
+            lines << tr("Of another kind: %1").arg(name);
+        lines << r.problems;
+        m_output->setPlainText(lines.join(QLatin1Char('\n')));
+        return;
+    }
     // (Veusz logs these to its console)
     for (const QString& p : r.problems)
         lines << tr("Error reading file: %1").arg(p);

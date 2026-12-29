@@ -2799,3 +2799,22 @@ The style stays; I approved it as the base from here on.
 - Until stage 3, documents save quantities, units and empty folders, but not the order.
 - Tests: `test_tree`, a small document of two runs, a shared constant, unequal sampling and
   two panels.
+
+## 2026-12-30: rows of samples, and reloading in two steps
+
+- Stage 2c of `data_structure.md`. `core/rowaxis.h`: `rowColumns()` gives the columns with
+  the same rows as one. Columns say so by `rows`; those of one file with the same number of
+  rows need not. Equal lengths alone mean nothing.
+- The sheet inserts, deletes and sorts rows in all of them, shown or not, in one step. A new
+  row of a sample has no values (`nan`, an empty text); a column alone gets zeros, as in
+  Veusz. It refuses if one of the columns is linked to a file.
+- Unlinking a column of a file gives all columns of it a row axis, `points`, so that they
+  stay together. "Unlink and edit" unlinks all of them.
+- `planReload()` reads the files without changing the document. Columns that are gone keep
+  their last values, where they were deleted before. If one is gone or of another kind, the
+  dialog shows that and what uses it, and waits for **Apply changes**. The command
+  `ReloadData()` does not wait.
+- xy plots, points in 3D and points in polar and ternary graphs warn if their data differ in
+  length or say that they belong to different rows. They draw the points that all have.
+- Imported columns come into the tree in the order of the file.
+- Tests: `rows` and `rowsOfFiles` in `test_tree`, `reloadDialog` in the window.

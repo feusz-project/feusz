@@ -15,6 +15,7 @@
 
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSet>
 #include <array>
 #include <algorithm>
 #include <functional>
@@ -724,6 +725,11 @@ void OperationDatasetsSet::heldDatasets(std::vector<const Dataset*>& out) const 
             out.push_back(kv.second->dataset.get());
 }
 
+std::unique_ptr<OperationDatasetsSet> OperationDatasetsSet::inOrder(const QStringList& names) && {
+    m_order = names;
+    return std::make_unique<OperationDatasetsSet>(std::move(*this));
+}
+
 QVariant OperationDatasetsSet::apply(Document& doc) {
     m_old.clear();
     QStringList names;
@@ -743,7 +749,20 @@ QVariant OperationDatasetsSet::apply(Document& doc) {
         named[key] = ds;
     }
     m_new = std::move(named);
-    for (const auto& [name, ds] : m_new) {
+    std::vector<QString> all;
+    QSet<QString> seen;
+    const auto next = [&](const QString& key) {
+        if (m_new.count(key) && !seen.contains(key)) {
+            seen.insert(key);
+            all.push_back(key);
+        }
+    };
+    for (const QString& name : std::as_const(m_order))
+        next(datapath::canonical(name));
+    for (const auto& [name, ds] : m_new)
+        next(name);
+    for (const QString& name : all) {
+        const auto& ds = m_new.at(name);
         auto it = doc.datasets().find(name);
         m_old[name] = it == doc.datasets().end() ? std::nullopt
                                                   : std::optional<DatasetEntry>(it->second);
@@ -763,6 +782,7 @@ QVariant OperationDatasetsSet::apply(Document& doc) {
                 m_derived << text;
         }
     m_untold = derived && m_derived.isEmpty();
+    names.sort();
     return names;
 }
 

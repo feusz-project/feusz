@@ -15,6 +15,7 @@ namespace feusz {
 
 class Document;
 class LinkedFile;
+class Operation;
 
 // Veusz Document.getLinkedFiles(): the files datasets (and variables) are linked to, each
 // once, only those named in `filenames` if given
@@ -26,12 +27,39 @@ struct ReloadResult {
     QMap<QString, int> errors; // conversions failed, by dataset
     QStringList problems;      // files that could not be read again
     QStringList warnings;      // of files that were (by plugins)
+    // (Feusz, data_structure.md §5.7) those whose place in the file is gone
+    // (a column's header), which keep the last values, and those that are of
+    // another kind now ("T: text, was numeric")
+    QStringList missing, changed;
+
+    // Whether what refers to the data may not mean the same any more
+    bool needsConsent() const { return !missing.isEmpty() || !changed.isEmpty(); }
 };
+
+// What reloading would do. Nothing of the document is changed until apply().
+class ReloadPlan {
+public:
+    ReloadPlan();
+    ~ReloadPlan();
+    ReloadPlan(ReloadPlan&&) noexcept;
+    ReloadPlan& operator=(ReloadPlan&&) noexcept;
+
+    ReloadResult result;
+    // Throws feusz::Error if the document was changed since
+    void apply(Document& doc);
+
+private:
+    friend ReloadPlan planReload(const Document&, const QSet<QString>*);
+    std::unique_ptr<Operation> m_op; // (nullptr: nothing to change)
+    quint64 m_changeset = 0;
+};
+ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames = nullptr);
 
 // Each linked file imported again with its parameters into an empty
 // document; the datasets linked to it are replaced by those read (with
 // their tags kept), except where an unlinked dataset has the name. A
-// file that fails leaves its datasets, which count one error each. One
+// file that fails leaves its datasets, which count one error each. (Feusz)
+// What the file no longer has keeps its last values, and is named. One
 // undoable step ("reload linked datasets"), if anything changed. (Feusz)
 // Variables read by a user's plugin are among them.
 ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames = nullptr);

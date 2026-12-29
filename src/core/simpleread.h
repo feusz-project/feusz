@@ -30,6 +30,7 @@ struct SimpleReadOptions {
 struct SimpleReadResult {
     // datasets by final name (sorted, as Veusz reports them)
     std::map<QString, std::shared_ptr<const Dataset>> datasets;
+    QStringList order; // (Feusz) their names, as the columns are
     // number of values that could not be converted, by descriptor name
     QHash<QString, int> invalidConversions;
 };

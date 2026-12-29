@@ -584,7 +584,7 @@ made-up data. What to look for:
 | 1 | No more saving for Veusz (D38). Done 2026-12-30 | Small |
 | 2a | One data tree in the core: order, names, attributes; rename, move, copy, delete; undo. Done 2026-12-30 | Large |
 | 2b | References: fixed and relative, scopes, repair of links. Done 2026-12-30 | Large |
-| 2c | Sources and origins, reload by origin; row axes | Medium |
+| 2c | Sources and origins, reload by origin; row axes. Done 2026-12-30 | Medium |
 | 3 | The new `.fsz` and `.fszh5`, the examples converted; `doc.data` and `doc.figure` | Large |
 | 4 | Key texts and `AXISTITLE()` | Medium |
 | 5 | The window: lists that are the filtered tree, "Sheets" with quantity and unit, then the new Data mode | Medium |

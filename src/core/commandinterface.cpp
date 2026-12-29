@@ -1041,7 +1041,7 @@ QStringList CommandInterface::ImportString(const QString& descriptor, const QStr
     SimpleReadResult r = simpleRead(descriptor, dstring, opts);
     OperationDatasetsSet::Datasets sets(r.datasets.begin(), r.datasets.end());
     const QVariant names = m_doc.applyOperation(
-        std::make_unique<OperationDatasetsSet>(std::move(sets), QStringLiteral("import data")));
+        OperationDatasetsSet(std::move(sets), QStringLiteral("import data")).inOrder(r.order));
     return names.toStringList();
 }
 
@@ -1188,6 +1188,12 @@ OperationDatasetsSet::Datasets renamed(std::map<QString, std::shared_ptr<const D
     return out;
 }
 
+QStringList renamedOrder(QStringList names, const QVariantMap& renames) {
+    for (QString& n : names)
+        n = renames.value(n, n).toString();
+    return names;
+}
+
 QVariant noneIfEmpty(const QVariantMap& m) { return m.isEmpty() ? QVariant() : QVariant(m); }
 
 } // namespace
@@ -1231,15 +1237,17 @@ QStringList CommandInterface::ImportFile(const QString& filename, const QString&
                                             defaults, params);
     }
     return m_doc
-        .applyOperation(std::make_unique<OperationDatasetsSet>(
-            renamed(std::move(r.datasets), renames), QStringLiteral("import data"), m_importTags,
-            std::move(link), linked))
+        .applyOperation(OperationDatasetsSet(renamed(std::move(r.datasets), renames),
+                                             QStringLiteral("import data"), m_importTags,
+                                             std::move(link), linked)
+                            .inOrder(renamedOrder(r.order, renames)))
         .toStringList();
 }
 
 QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvImport& a) {
     const QString realname = findFileOnImportPath(filename);
-    auto read = readCsv(readTextFile(realname, a.encoding), a.csv);
+    QStringList order;
+    auto read = readCsv(readTextFile(realname, a.encoding), a.csv, &order);
 
     std::shared_ptr<const LinkedFile> link; // (or only how it was read)
     {
@@ -1290,9 +1298,10 @@ QStringList CommandInterface::ImportFileCSV(const QString& filename, const CsvIm
                                    {QStringLiteral("suffix"), QStringLiteral("dssuffix")}});
     }
     return m_doc
-        .applyOperation(std::make_unique<OperationDatasetsSet>(
-            renamed(std::move(read), a.renames), QStringLiteral("import CSV data"), m_importTags,
-            std::move(link), a.linked))
+        .applyOperation(OperationDatasetsSet(renamed(std::move(read), a.renames),
+                                             QStringLiteral("import CSV data"), m_importTags,
+                                             std::move(link), a.linked)
+                            .inOrder(renamedOrder(order, a.renames)))
         .toStringList();
 }
 
@@ -1300,7 +1309,8 @@ QStringList CommandInterface::ImportFileXLSX(const QString& filename, const Xlsx
     const QString realname = findFileOnImportPath(filename);
     const CsvOptions& t = a.table;
     XlsxFile file(realname);
-    auto read = readRows(file.read(a.sheet), t);
+    QStringList order;
+    auto read = readRows(file.read(a.sheet), t, &order);
     const QVariantMap defaults{{QStringLiteral("filename"), QVariant()},
                                {QStringLiteral("sheet"), QString()},
                                {QStringLiteral("readrows"), false},
@@ -1329,9 +1339,10 @@ QStringList CommandInterface::ImportFileXLSX(const QString& filename, const Xlsx
                                              QStringList{QStringLiteral("filename")}, defaults,
                                              params);
     return m_doc
-        .applyOperation(std::make_unique<OperationDatasetsSet>(
-            renamed(std::move(read), a.renames), QStringLiteral("import Excel data"),
-            m_importTags, std::move(link), a.linked))
+        .applyOperation(OperationDatasetsSet(renamed(std::move(read), a.renames),
+                                             QStringLiteral("import Excel data"), m_importTags,
+                                             std::move(link), a.linked)
+                            .inOrder(renamedOrder(order, a.renames)))
         .toStringList();
 }
 

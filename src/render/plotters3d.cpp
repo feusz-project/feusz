@@ -206,6 +206,9 @@ Object* point3D(DrawTarget& t, const Widget& p, Axis3D* const axes[3], QString& 
     for (const auto& d : data)
         if (!d || d->data.empty())
             return nullptr;
+    warnOfRows(t.ctx, p, {{s.setting(kPointData[0]), data[0]->data.size()},
+                          {s.setting(kPointData[1]), data[1]->data.size()},
+                          {s.setting(kPointData[2]), data[2]->data.size()}});
 
     ValVector coord[3];
     for (int i = 0; i < 3; ++i)

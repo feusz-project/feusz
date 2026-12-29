@@ -4,6 +4,7 @@
 #include "core/commandinterface.h"
 #include "core/datapath.h"
 #include "core/datasetedit.h"
+#include "core/rowaxis.h"
 #include "core/datasetrename.h"
 #include "core/dates.h"
 #include "core/document.h"
@@ -346,8 +347,8 @@ public:
         if (!v)
             return false;
         try {
-            return apply(std::make_unique<OperationDatasetEdit>(
-                m_name, datasetedit::withValue(*ds, index.column(), index.row(), *v),
+            return apply(columnEditOperation(
+                *m_doc, m_name, datasetedit::withValue(*ds, index.column(), index.row(), *v),
                 tr("set value")));
         } catch (const Error&) {
             return false;
@@ -357,9 +358,7 @@ public:
         const auto ds = stored(m_name);
         try {
             return ds && editable(m_name) &&
-                   apply(std::make_unique<OperationDatasetEdit>(
-                       m_name, datasetedit::withRowsInserted(*ds, row, count),
-                       tr("insert dataset row")));
+                   apply(insertRowsOperation(*m_doc, {m_name}, row, count));
         } catch (const Error&) {
             return false;
         }
@@ -368,9 +367,7 @@ public:
         const auto ds = stored(m_name);
         try {
             return ds && editable(m_name) &&
-                   apply(std::make_unique<OperationDatasetEdit>(
-                       m_name, datasetedit::withRowsDeleted(*ds, row, count),
-                       tr("delete dataset row")));
+                   apply(deleteRowsOperation(*m_doc, {m_name}, row, count));
         } catch (const Error&) {
             return false;
         }
@@ -462,8 +459,9 @@ public:
         try {
             if (index.row() > ds->size())
                 ds = datasetedit::withRowsInserted(*ds, ds->size(), index.row() - ds->size());
-            return apply(std::make_unique<OperationDatasetEdit>(
-                c.name, datasetedit::withValue(*ds, c.column, index.row(), *v), tr("set value")));
+            return apply(columnEditOperation(
+                *m_doc, c.name, datasetedit::withValue(*ds, c.column, index.row(), *v),
+                tr("set value")));
         } catch (const Error&) {
             return false;
         }
@@ -504,21 +502,23 @@ private:
     bool valid(const QModelIndex& index) const {
         return index.isValid() && index.column() < int(m_columns.size());
     }
-    // Veusz insertRows(), removeRows(): the datasets reaching `row`
+    // Veusz insertRows(), removeRows(): the datasets reaching `row`, ((Feusz)
+    // and those that have the same rows as one of them, shown or not)
     bool editRows(int row, int count, bool insert) {
-        auto op =
-            std::make_unique<OperationMultiple>(insert ? tr("insert rows") : tr("delete rows"));
+        QStringList names;
         for (const QString& name : m_names) {
             const auto ds = stored(name);
-            if (!ds || ds->dimensions() != 1 || !editable(name) || ds->size() < row)
-                continue;
-            op->add(std::make_unique<OperationDatasetEdit>(
-                name,
-                insert ? datasetedit::withRowsInserted(*ds, row, count)
-                       : datasetedit::withRowsDeleted(*ds, row, count),
-                op->description()));
+            if (ds && ds->dimensions() == 1 && editable(name) && ds->size() >= row)
+                names << name;
         }
-        return !op->isEmpty() && apply(std::move(op));
+        if (names.isEmpty())
+            return false;
+        try {
+            return apply(insert ? insertRowsOperation(*m_doc, names, row, count)
+                                : deleteRowsOperation(*m_doc, names, row, count));
+        } catch (const Error&) {
+            return false;
+        }
     }
 
     QStringList m_names;
@@ -1456,7 +1456,8 @@ DataEditor::DataEditor(Document* doc, DataBrowser* browser, QWidget* parent)
     unlinkEdit->setObjectName(QStringLiteral("UnlinkEditButton"));
     connect(unlinkEdit, &QPushButton::clicked, this, [this] {
         auto op = std::make_unique<OperationMultiple>(tr("unlink datasets"));
-        for (const QString& n : m_names)
+        // (Feusz) with those of the same rows, which are edited with them
+        for (const QString& n : rowColumns(*m_doc, m_names))
             if (const auto it = m_doc->datasets().find(n);
                 it != m_doc->datasets().end() && it->second.link)
                 op->add(std::make_unique<OperationDatasetUnlink>(n));
@@ -1682,30 +1683,22 @@ bool DataEditor::sortRows(bool descending) {
         if (!n.isEmpty() && !shown.contains(n))
             shown << n;
     }
-    qsizetype length = -1;
-    for (const QString& n : shown) {
-        const auto ds = m_doc->dataset(n);
-        if (!ds || ds->dimensions() != 1 || !datasetEditable(*ds) || m_doc->datasets().at(n).link) {
-            emit message(tr("Not sorted: '%1' cannot be edited.").arg(n));
-            return false;
-        }
-        if (length >= 0 && ds->size() != length) {
-            emit message(tr("Not sorted: the datasets shown differ in length."));
-            return false;
-        }
-        length = ds->size();
-    }
     const DataTableModel::Source key = model->source(at);
     try {
-        const auto order =
-            datasetedit::sortOrder(*m_doc->dataset(key.name), key.column, descending);
-        auto op = std::make_unique<OperationMultiple>(tr("sort rows"));
-        for (const QString& n : shown)
-            op->add(std::make_unique<OperationDatasetEdit>(
-                n, datasetedit::withRowsOrdered(*m_doc->dataset(n), order), op->description()));
+        // (Feusz, data_structure.md §5.2) and those with the same rows that
+        // are not shown
+        for (const QString& n : std::as_const(shown))
+            if (m_doc->dataset(n)->dimensions() != 1 ||
+                (!datasetEditable(*m_doc->dataset(n)) && rowAxis(*m_doc, n).isEmpty()))
+                throw Error(tr("Not sorted: '%1' cannot be edited.").arg(n));
+        auto op = sortRowsOperation(*m_doc, shown, key.name, key.column, descending);
+        const QStringList all = rowColumns(*m_doc, shown);
         m_doc->applyOperation(std::move(op));
+        if (all.size() > shown.size())
+            emit message(tr("Also sorted: %1, which have the same rows.")
+                             .arg(all.mid(shown.size()).join(QStringLiteral(", "))));
     } catch (const Error& e) {
-        emit message(tr("Not sorted: %1").arg(e.message()));
+        emit message(e.message());
         return false;
     }
     return true;

@@ -88,6 +88,7 @@ public:
             xv = indexes(yv->data.size());
         if (empty(xv) || empty(yv))
             return {};
+        warnOfRows(m_ctx, m_w, {{xs, xv->data.size()}, {ys, yv->data.size()}});
         // Veusz s.Color.get('points').getData()
         std::optional<PlotData> cv;
         if (const SettingsGroup* c = m_s.group(QStringLiteral("Color")))

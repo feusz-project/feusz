@@ -11,6 +11,8 @@
 #include "core/error.h"
 #include "core/expression.h"
 #include "core/operations.h"
+#include "core/reload.h"
+#include "core/rowaxis.h"
 #include "core/vszreader.h"
 #include "core/vszwriter.h"
 #include "core/widget.h"
@@ -304,6 +306,115 @@ private slots:
         QVERIFY_THROWS_EXCEPTION(Error, f.ci.AddFolder(q("run3/s2/in")));
         f.ci.RemoveData({q("run3/s2")});
         QVERIFY(!f.doc.part(q("run3/s2/mean")));
+    }
+
+    // Rows are those of a sample: they are changed in all its columns
+    void rows() {
+        Fixture f;
+        QCOMPARE(rowAxis(f.doc, q("run1/raw")), q("run1/time"));
+        QCOMPARE(rowColumns(f.doc, q("run1/time")), (QStringList{q("run1/time"), q("run1/raw")}));
+        QCOMPARE(rowColumns(f.doc, q("run1/bath")), QStringList{q("run1/bath")});
+        f.ci.SetData(q("run1/fit/residual"), QVariantList{0, 1, 2, 3, 4, 5});
+        f.ci.SetDataText(q("run1/name"), QVariantList{q("a"), q("b"), q("c"), q("d"), q("e"), q("f")});
+        f.ci.SetDataAttributes(q("run1/fit/residual"), {}, {}, q("../time"));
+        f.ci.SetDataAttributes(q("run1/name"), {}, {}, q("time"));
+        f.ci.SetData(q("run1/fit/line"), QVariantList{9, 8, 7});
+        const QStringList all{q("run1/time"), q("run1/raw"), q("run1/fit/residual"), q("run1/name")};
+        QCOMPARE(rowColumns(f.doc, q("run1/raw")), all);
+
+        // sorted by one: errors, texts and what is calculated from them follow
+        const int steps = int(f.doc.undoDescriptions().size());
+        f.doc.applyOperation(sortRowsOperation(f.doc, {q("run1/time")}, q("run1/time"), 0, true));
+        QCOMPARE(int(f.doc.undoDescriptions().size()), steps + 1);
+        QCOMPARE(f.values("run1/raw"), (Column{5, 4, 3, 2, 1, 0}));
+        QCOMPARE(f.values("run1/x"), (Column{10, 8, 6, 4, 2, 0}));
+        QCOMPARE(f.values("run1/fit/residual"), (Column{5, 4, 3, 2, 1, 0}));
+        QCOMPARE(f.values("run1/fit/line"), (Column{9, 8, 7})); // (rows of its own)
+        QCOMPARE(std::dynamic_pointer_cast<const DatasetText>(f.doc.dataset(q("run1/name")))
+                     ->data().first(), q("f"));
+        f.doc.applyOperation(deleteRowsOperation(f.doc, {q("run1/fit/residual")}, 0, 2));
+        QCOMPARE(f.values("run1/time"), (Column{3, 2, 1, 0}));
+        QCOMPARE(f.values("run1/bath").size(), size_t(3));
+        // a new row has no values, not zeros
+        f.doc.applyOperation(insertRowsOperation(f.doc, {q("run1/time")}, 1, 1));
+        QCOMPARE(f.values("run1/raw").size(), size_t(5));
+        QVERIFY(std::isnan(f.values("run1/raw").at(1)) && std::isnan(f.values("run1/time").at(1)));
+        f.doc.undo();
+        f.doc.applyOperation(columnEditOperation(
+            f.doc, q("run1/time"),
+            std::make_shared<Dataset1D>(Column{3, 2, 1, 0, 7}), q("set value")));
+        QCOMPARE(f.values("run1/raw").size(), size_t(5));
+        QVERIFY(std::isnan(f.values("run1/raw").at(4)));
+        f.doc.undo();
+        f.doc.undo();
+        f.doc.undo();
+        QCOMPARE(f.values("run1/time"), (Column{0, 1, 2, 3, 4, 5}));
+
+        // one that differs in length: not sorted, nor one that is linked
+        f.ci.SetData(q("run1/fit/residual"), QVariantList{1, 2});
+        QVERIFY_THROWS_EXCEPTION(Error, sortRowsOperation(f.doc, {q("run1/time")},
+                                                          q("run1/time"), 0, false));
+        // the copy has rows of its own
+        f.ci.CopyData(q("run1"), q("run3"));
+        QCOMPARE(rowAxis(f.doc, q("run3/fit/residual")), q("run3/time"));
+        QVERIFY(!rowColumns(f.doc, q("run3/raw")).contains(q("run1/raw")));
+    }
+
+    // Columns of one file share rows, and still do when it is forgotten
+    void rowsOfFiles() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(q("a.csv"));
+        const auto write = [&](const char* text) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(text);
+        };
+        write("t,s\n1,5\n2,4\n3,3\n");
+        Document doc;
+        doc.setTrusted(true);
+        CommandInterface ci(doc);
+        ci.SetData(q("run/other"), QVariantList{1, 2, 3});
+        ScriptRunner live(doc, ScriptRunner::Live{});
+        for (const ScriptStatement& st : parseCommandScript(
+                 q("ImportFileCSV('%1', linked=True, dsprefix='run/')\n").arg(path)))
+            live.run(st);
+        QCOMPARE(rowColumns(doc, q("run/t")), (QStringList{q("run/t"), q("run/s")}));
+        QVERIFY(rowAxis(doc, q("run/t")).isEmpty());
+        QVERIFY_THROWS_EXCEPTION(Error, deleteRowsOperation(doc, {q("run/t")}, 0, 1));
+        ci.UnlinkDatasets(QVariantList{q("run/t")});
+        QCOMPARE(rowAxis(doc, q("run/t")), q("run/points"));
+        QCOMPARE(rowColumns(doc, q("run/s")), (QStringList{q("run/t"), q("run/s")}));
+        // (one of them would be read again without the change)
+        QVERIFY_THROWS_EXCEPTION(Error, deleteRowsOperation(doc, {q("run/t")}, 0, 1));
+        doc.undo();
+        QVERIFY(rowAxis(doc, q("run/t")).isEmpty());
+
+        // a header that is gone: told, nothing else takes its place, and the
+        // document is as it was until the plan is carried out
+        ci.SetDataExpression(q("run/u"), q("s*2"), {}, {}, {}, true);
+        write("t,signal\n1,50\n2,40\n3,30\n");
+        const QString before = documentSaveText(doc).section(QLatin1Char('\n'), 3);
+        ReloadPlan plan = planReload(doc);
+        QCOMPARE(plan.result.missing, QStringList{q("run/s")});
+        QVERIFY(plan.result.needsConsent());
+        QCOMPARE(documentSaveText(doc).section(QLatin1Char('\n'), 3), before);
+        plan.apply(doc);
+        const auto values = [&](const char* name) {
+            return std::dynamic_pointer_cast<const Dataset1D>(doc.evaluated(q(name)))->data();
+        };
+        QCOMPARE(values("run/signal"), (Column{50, 40, 30}));
+        QCOMPARE(values("run/u"), (Column{10, 8, 6}));
+        doc.undo();
+        QVERIFY(!doc.dataset(q("run/signal")));
+        // another kind of values
+        write("t,s\n1,a\n2,b\n3,c\n");
+        QVERIFY(planReload(doc).result.needsConsent());
+        // a plan made before a change is not carried out
+        write("t,s\n1,6\n2,4\n3,3\n");
+        ReloadPlan late = planReload(doc);
+        QVERIFY(!late.result.needsConsent());
+        ci.SetData(q("w"), QVariantList{1});
+        QVERIFY_THROWS_EXCEPTION(Error, late.apply(doc));
     }
 
     // Names of Veusz documents are from the top level, whatever they have in them

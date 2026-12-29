@@ -14,7 +14,7 @@ What the owner asked for on 2026-12-29. The designs are proposals until agreed.
   account there with `wheels.yml` as trusted publisher), winget (the installer is what it
   needs), then Linux. For apt, a PPA or a repository of our own is possible; Debian's
   own takes a sponsor and long. Flathub reaches more distributions with one package.
-- **The application's icon.** Four ideas were drawn; the owner chooses.
+- **The application's icon:** done.
 - Faults found in 0.2.0, and the disk image for arm64 if GitHub has a machine.
 - Proposed, not decided: one font for the whole document, in the default styles
   (single settings back to default, one undo step); Alt+click and dragging on the eyes.

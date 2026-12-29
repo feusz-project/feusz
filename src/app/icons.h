@@ -29,8 +29,7 @@ QColor accentColor();
 // chosen: filled and bold; the others flat, in one frame
 QString choiceStyle(const QString& name);
 
-// Feusz' application icon (src/app/appicon/feusz.svg; provisional until the
-// final icon is made)
+// Feusz' application icon (src/app/appicon/feusz.svg)
 QIcon appIcon();
 
 } // namespace feusz::app

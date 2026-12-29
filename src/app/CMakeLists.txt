@@ -71,7 +71,7 @@ endif()
 file(GLOB feusz_icons RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.svg")
 qt_add_resources(feusz_gui "feusz_icons" PREFIX "/" FILES ${feusz_icons})
-# Feusz' own application icon (provisional)
+# Feusz' own application icon
 qt_add_resources(feusz_gui "feusz_appicon" PREFIX "/" FILES appicon/feusz.svg)
 # the licence and those of what Feusz includes, shown by Help > About
 file(GLOB feusz_licenses CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/LICENSES/*.txt")

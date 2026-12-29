@@ -10772,7 +10772,7 @@ private slots:
         QVERIFY(text.contains(QLatin1String("Feusz 0.0.1")));
         QVERIFY(text.contains(QLatin1String("2003-2025 Jeremy Sanders and contributors")));
         QVERIFY(!text.contains(QLatin1String("Graham Bell")));
-        // Feusz' (provisional) icon, drawn
+        // Feusz' icon, drawn
         const QPixmap logo = d.findChild<QLabel*>(QStringLiteral("AboutLogo"))->pixmap();
         QCOMPARE(logo.size(), QSize(64, 64));
         const QImage image = logo.toImage();

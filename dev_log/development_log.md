@@ -2669,3 +2669,9 @@ The style stays; I approved it as the base from here on.
 - Tests: `test_excel.py` (files written as Excel does), `importExcel` (the dialog),
   `book.xlsx` in the fuzzer. Files saved by Excel were read too: the usual and the
   strict format, dates from 1904, a password and `.xls`.
+
+## 2026-12-29: the application's icon
+
+- The owner chose an F whose upper arm is the curve of a plot, white and amber on
+  indigo, in place of the provisional icon. It is `feusz.svg`; `make_icon.py` makes
+  `feusz.ico` of it.

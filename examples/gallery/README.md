@@ -5,7 +5,7 @@ A curated gallery of **54 publication-quality scientific figures** demonstrating
 Every example consists of:
 - an editable **Feusz document** (`.fsz`) that opens directly in Feusz without requiring `--unsafe-mode`,
 - its linked **scientific data file(s)** (`.csv` or `.dat`, so the figure automatically updates when the data file changes — except purely analytical figures such as `36_dirac_cones_3d`), and
-- its rendered **output figure** (`.png`, 200 or 300 DPI, exported with `strict=True`).
+- its rendered **output figure** (`.png`, 200 DPI, exported with `strict=True`).
 
 > **Note on data:** The data in this gallery are simulated, typical, or illustrative values created to show how scientific figures look in Feusz; they are not experimental results to cite.
 >

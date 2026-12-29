@@ -1787,7 +1787,9 @@ QWidget* PropertyEditor::listEditor(const QString& path, const SettingSpec& sp,
             set(list);
         });
         auto* handle = new DragHandle(cell, row);
-        handle->setVisible(shown.size() > 1);
+        // (not setVisible(true): without a parent yet, it would be a window)
+        if (shown.size() < 2)
+            handle->hide();
         grid->addWidget(handle, row, 0);
         grid->addWidget(control, row, 1);
         grid->addWidget(add, row, 2);

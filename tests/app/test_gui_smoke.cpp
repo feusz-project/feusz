@@ -12069,6 +12069,46 @@ private slots:
         QCOMPARE(rename->shortcut(), QKeySequence(Qt::Key_F2));
     }
 
+    // (Feusz) the rows of a list (a binding's targets) are never windows of
+    // their own while the properties are made: they flashed on the screen
+    void listEditorNoWindows() {
+        struct Windows : QObject {
+            QStringList shown;
+            bool eventFilter(QObject* o, QEvent* e) override {
+                if (e->type() == QEvent::Show && o->isWidgetType() &&
+                    static_cast<QWidget*>(o)->isWindow())
+                    shown << QString::fromLatin1(o->metaObject()->className());
+                return false;
+            }
+        };
+        MainWindow w;
+        feusz::CommandInterface ci(*w.document());
+        const QString page = QLatin1Char('/') + ci.Add(QStringLiteral("page"));
+        ci.To(page);
+        const QString label = page + QLatin1Char('/') + ci.Add(QStringLiteral("label"));
+        const QString binding = page + QLatin1Char('/') + ci.Add(QStringLiteral("binding"));
+        QVariantList targets;
+        for (int i = 0; i < 5; ++i)
+            targets << QStringLiteral("../") + label.section(QLatin1Char('/'), -1) +
+                           QStringLiteral("/Text/color");
+        ci.Set(binding + QStringLiteral("/targets"),
+               QVariant::fromValue(feusz::PyTuple{targets}));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.selectWidget(label, QStringLiteral("new"));
+        QTRY_VERIFY(editorOf(w, label + QStringLiteral("/label")));
+        Windows windows;
+        qApp->installEventFilter(&windows);
+        w.selectWidget(binding, QStringLiteral("new"));
+        QTRY_VERIFY(editorOf(w, binding + QStringLiteral("/targets")));
+        QTest::qWait(50);
+        qApp->removeEventFilter(&windows);
+        QCOMPARE(windows.shown, QStringList{});
+        const auto rows = editorOf(w, binding + QStringLiteral("/targets"))
+                              ->findChildren<QLineEdit*>(QStringLiteral("ListItem"));
+        QCOMPARE(rows.size(), 5);
+    }
+
     // (Feusz) a label's text has the colour modes of a plot, as do the
     // texts beside points; at first it follows the style sheet
     void labelColorModes() {

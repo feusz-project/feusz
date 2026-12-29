@@ -2565,3 +2565,10 @@ approved it as the base from here on.
   before this one show them right.
 - Bar colors (`BarFill/fills`) are one setting for all the bars, so a binding cannot
   give a color to one of them.
+
+## 2026-12-29: small windows that flashed on selecting a binding
+
+- Each row of a list setting has a handle to drag it by. It was made visible before it
+  was put in the row, so Qt opened it as a window of its own for a moment: one for each
+  target of a binding. It is now only hidden, where there is one row.
+- `listEditorNoWindows` counts the windows opened while the properties are made.

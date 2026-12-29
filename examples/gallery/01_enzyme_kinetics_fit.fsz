@@ -1,5 +1,5 @@
 # Feusz saved document (version 0.1.0, Veusz 4.2.1 compatible)
-# Saved at 2026-12-28T23:37:37.331Z
+# Saved at 2026-12-29T04:08:12.787Z
 
 SetCompatLevel(1)
 ImportFileCSV('01_enzyme_kinetics_fit.csv', linked=True)
@@ -274,11 +274,5 @@ Set('yPos', [0.97])
 Set('alignHorz', 'centre')
 Set('alignVert', 'top')
 Set('Text/size', '11.2pt')
-To('..')
-Add('binding', name='series_colors', autoadd=False)
-To('series_colors')
-Set('values', 'cobalt, coral')
-Set('targets', ('../grid1/main/ctrl_fit/Line/color', '../grid1/main/inh_fit/Line/color', '../grid1/main/ctrl_fit/Band/color', '../grid1/main/inh_fit/Band/color', '../grid1/main/ctrl_data/MarkerFill/color', '../grid1/main/inh_data/MarkerFill/color', '../grid1/main/ctrl_data/ErrorBarLine/color', '../grid1/main/inh_data/ErrorBarLine/color', '../grid1/residuals/res_ctrl/MarkerFill/color', '../grid1/residuals/res_inh/MarkerFill/color', '../grid1/residuals/res_ctrl/ErrorBarLine/color', '../grid1/residuals/res_inh/ErrorBarLine/color', '../grid1/main/param_ctrl/Text/color', '../grid1/main/param_inh/Text/color', '../grid1/main/ctrl_pred/Band/color'))
-Set('onShort', 'cycle')
 To('..')
 To('..')

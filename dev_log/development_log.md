@@ -2689,3 +2689,15 @@ The style stays; I approved it as the base from here on.
 - Updated `docs/reference.md`, `tests/app/test_gui_smoke.cpp` (`trustDocument`,
   `trustMore`, `trustedContents`) and `tests/app/test_batch.cpp` (`pythonDocuments`,
   `unsafeModeWindow`, `commandLine`, `plugins`) for the new default; all passed.
+
+## 2026-12-29: Veusz' new issues and pull requests
+
+- `veusz_issues_triage.csv` has 13 more issues (#855-#857, #847 and closed ones from
+  #780) and 35 pull requests: open, closed without merging, or merged after Veusz 4.2.1.
+- Run in Feusz and right there: encoding and shape of `ImportFile2D`/`ImportFileND`
+  (#855-#857), direction of axes after saving (#852), errors of density histograms (#853),
+  histograms with an automatic range (#854), blank cells at the top of CSV columns (#851),
+  size of a PDF at 72 and 600 dpi (#832), the binary import plugin (#780).
+- Found with #823: the "N% dense" fills of shapes and areas are drawn solid in every
+  format (`Context::fillPath()` in `src/render/style.cpp`). Veusz draws dots. Not yet
+  changed, and not in `docs/veusz.md`.

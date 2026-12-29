@@ -67,12 +67,17 @@ the others are kept on purpose (`knowledge.md` §7).
 
 ## 3. Veusz' open issues
 
-`veusz_issues_triage.csv` has the status of each issue (2026-12-23: 63
-fixed, 106 resolved, 137 open, 9 open but not verified, 91 not
-relevant). Every open issue is listed below.
+`veusz_issues_triage.csv` has the status of each issue (2026-12-29: 63
+fixed, 112 resolved, 141 open, 8 open but not verified, 95 not
+relevant) and of the 35 pull requests which are open, were closed
+without merging, or were merged after Veusz 4.2.1 (their links have
+`/pull/`). Every open one is listed below.
 
-- **macOS:** #837 (stay open after the last window), #836 (Cmd+W closes
-  tool windows), and the unverified #548, #665, #666, #801, #833. Check
+- **To do next, small:** #823 (the "N% dense" fills of shapes and areas
+  are drawn solid), #847 (show a linked file in the file manager), #836
+  (Ctrl+W/Cmd+W closes dialogs).
+
+- **macOS:** #837 (stay open after the last window), and the unverified #548, #665, #666, #801, #833. Check
   them on a Mac.
 - **Need reporters' files or a special setup:** #249, #444, #477.
 - **Features, by group.** When choosing, count duplicate requests
@@ -85,15 +90,16 @@ relevant). Every open issue is listed below.
 | Keys | #434, #517, #582 |
 | Plot types | #117, #199/#325, #270, #289, #309, #359, #376, #387, #467, #474, #481, #580, #586, #591, #637, #650, #651, #709, #784, #800 |
 | Drawing on the page | #45, #81, #106, #183, #337, #448, #500, #576, #624, #698, #726, #805 |
-| Text | #66, #175, #222/#792, #273, #460, #506, #716 |
+| Text | #66, #175, #222/#789/#792/PR #819, #273, #460, #506, #716 |
 | Data import | #19, #146, #200, #203, #303, #321, #349, #398, #403/#802, #543, #557, #704, #817, #828 |
-| Data and analysis | #97, #137, #138, #139, #195, #225, #265, #290, #296, #402, #411, #530, #579, #584, #647, #717, #718, #742/#827 (partly met by folders), #820 |
+| Data and analysis | #97, #137/#139/PR #161/PR #164, #138, #195, #225, #265, #290, #296, #402, #411, #530, #579, #584, #647, #717, #718, PR #554, #742/#827 (partly met by folders), #820 |
 | Documents and scripting | #85, #167, #169, #193, #343, #346, #384, #392, #397, #515, #588, #668, #678, #776, #777, #778 |
 | Export and integration | #274, #287, #560, #612, #631, #681, #825 |
 | Plugins | #34, #89, #153, #489, #614, #664, #764 |
 | SVG pictures and 3D | #65/#571 (QtSvg), #295, #317, #442 |
 | Packaging | #722, #734, #755 (a user's own Python), #831 (signing and notarising) |
 | Documentation | #735 |
+| Translations (last) | PR #815, #816, #826, #841: sources of translated texts |
 | Other | #497 (z-order of shared axes), #807 (the fit's X and Y data first among its settings) |
 
 ## 4. Stages E–G (from the plan)

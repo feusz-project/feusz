@@ -160,6 +160,7 @@ Single values are expressed well. What fails is everything about the folder as a
 | F7 | Nothing works on several measurements: `[r.T for r in (run1, run2)]` and `peak(run1)` fail, as `run1` is no value; each new measurement has to be added to each expression | Missing |
 | F8 | Texts cannot be collected into a column: `[run1.sample, run2.sample]` | Missing |
 | F9 | The unit of a variable is not found with dots: `run1.T.unit` is an error ("no attribute 'unit'"), as `run1.T` is found first and is a number. `` `run1/T/unit` `` works, and so does `run1.y.unit` below a dataset | Blocks units of conditions |
+| F10 | A variable or function in a folder does not find the others there by their short names: with `run1/k`, the variable `run1/w` = `k*2` and the function `run1/dec` = `k*t` are errors. Only `run1.k` works, so a copy of a folder still refers to the first one | Missing |
 
 ## 5. Design
 
@@ -195,7 +196,7 @@ the document.
 | Name | What | In expressions |
 |---|---|---|
 | `R` | A constant of the document | `R` |
-| `run1/T` | A condition | `run1.T`; in its own folder `T` |
+| `run1/T` | A condition | `run1.T`; in its own folder `T`, once F10 is fixed |
 | `run1/y` | A column | `run1.y` |
 | `run1/y/unit` | Its unit | `run1.y.unit` |
 | `run1/T/unit` | The unit of a condition | `run1.T.unit`, once F9 is fixed |
@@ -423,7 +424,7 @@ Each stage can be released alone.
 
 | Stage | Contents | Size | Answers |
 |---|---|---|---|
-| 1 | Folders and datasets take all their parts along (F1–F3); names (F4, F9); texts for Veusz (F5) | Medium | Faults |
+| 1 | Folders and datasets take all their parts along (F1–F3); names (F4, F9, F10); texts for Veusz (F5) | Medium | Faults |
 | 2 | Key texts look where the data are (F6); `AXISTITLE()` and its style; names as first key texts | Medium | #139, #397, the display part of #138 |
 | 3 | Data and Variables in one mode: the page of a folder, the table to compare, details | Large | #138 |
 | 4 | Import of quantities and units | Medium | #543 |

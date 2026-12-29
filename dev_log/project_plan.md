@@ -1,6 +1,6 @@
 # Feusz project plan
 
-Updated 2026-12-29. This is the plan as it stands now. It merges:
+Updated 2026-12-30. This is the plan as it stands now. It merges:
 - the owner's first request (2026-12-02);
 - plan v3 (2026-12-02, written in Japanese);
 - the decisions the owner made after v3.
@@ -74,6 +74,8 @@ What need not be kept:
 - Compatibility with very old Veusz versions.
 - Veusz' plugin compatibility, as few plugins exist.
 - Forward compatibility: Veusz does not have to read `.fsz` (D20).
+- **Backward compatibility within Feusz, until v1.0.0 (D37).** It is not considered at
+  all. See principle 7 in §3.
 
 ## 2. Settled decisions
 
@@ -117,6 +119,8 @@ These are the owner's decisions. Do not re-open them.
 | D34 | What Feusz is for (2026-12-27) | A figure as a document that can be reproduced (§1). This gives the order of the remaining work (`future_plan.md` §4) |
 | D35 | Migration from Veusz (2026-12-27) | No migration guide. `docs/veusz.md` lists the differences and is kept up to date |
 | D36 | Default trust (2026-12-29) | `trust_all_locations` (**Trust documents in all locations**) is on by default, without "(not recommended)", and also covers documents embedded in images. Switching it off restores folder- (`secure_dirs`) and hash-based trust checks (§5) |
+| D37 | No backward compatibility within Feusz before v1.0.0 (2026-12-30) | Until v1.0.0 is released, compatibility with earlier versions of Feusz is not considered at all: file formats, commands, settings and the Python API may change in any version (§3, principle 7). Opening Veusz' documents (D20) is not affected |
+| D38 | No saving for Veusz (2026-12-30) | Saving as `.vsz` and `.vszh5` is dropped; opening them stays. Not done yet (`future_plan.md` §0) |
 
 Later decisions on single features are listed in `knowledge.md`, with
 their designs. These cover the dataset editor (E1–E12), dataset folders
@@ -142,6 +146,12 @@ their designs. These cover the dataset editor (E1–E12), dataset folders
    Exception (D23): where Veusz' own numbers are wrong, such as the
    errors of density histograms, Feusz corrects them one by one and
    records each as a known difference (`knowledge.md` §7).
+7. **Until v1.0.0, backward compatibility within Feusz is not considered at all
+   (D37).** `.fsz` and `.fszh5` files, commands, settings, preferences,
+   plugins and the Python API of an earlier version of Feusz need not work in
+   a later one. No design is chosen, and no code is kept or written, for their
+   sake. This is about Feusz' own versions only: Veusz' documents still open
+   and keep their meaning (D20, principle 6).
 
 ## 4. Architecture
 
@@ -256,11 +266,12 @@ Also:
   PNG files. Saves `.fsz` and `.fszh5`. Veusz files are never
   overwritten without asking.
 - `.fsz` is a Python command script. New commands and settings may be
-  added, but existing commands keep their meaning. When saving for
+  added, but Veusz' commands keep their meaning in Veusz' documents; Feusz'
+  own may change until v1.0.0 (D37). When saving for
   Veusz, Feusz-only content is reported or written as `#feusz:`
   comments (`Palette` customs are saved as `#feusz:` comments while
   Veusz reads the colormap of the same name; the save notice does not
-  name them).
+  name them). Saving for Veusz will be dropped (D38).
 - Unknown items and missing data give diagnostics. A document opened
   only in part is opened with warnings that say what is missing, and
   what could not be applied is saved again.

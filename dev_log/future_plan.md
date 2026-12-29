@@ -1,6 +1,6 @@
 # Feusz future plan
 
-Updated 2026-12-29. Work still to do, roughly in order of priority. What is
+Updated 2026-12-30. Work still to do, roughly in order of priority. What is
 done is in `development_log.md`, background in `knowledge.md`, the plan in
 `project_plan.md`.
 
@@ -15,6 +15,18 @@ What the owner asked for on 2026-12-29. The designs are proposals until agreed.
   needs), then Linux. For apt, a PPA or a repository of our own is possible; Debian's
   own takes a sponsor and long. Flathub reaches more distributions with one package.
 - **The application's icon:** done.
+- **Drop saving as `.vsz` and `.vszh5`** (owner's decision, 2026-12-30;
+  `project_plan.md` D38). Opening them stays.
+  - To remove: the two choices in **Save As**; the extensions in `Save()` of the
+    Python API and of scripts, which then give an error that names `.fsz` and `.fszh5`;
+    `Dialect::Veusz` and what serves only it in `vszwriter.cpp` (`feuszOnlyFeatures()`,
+    the nearest value of Veusz, variables as `AddCustom`, `#feusz:` comments), and the
+    notice of what Veusz will ignore; exporting definitions as `.vsz`.
+  - Reading `#feusz:` comments can go too (D37).
+  - Tests that save for Veusz go or save as `.fsz`. Those that open Veusz' documents
+    and compare them with Veusz' output stay.
+  - `docs/veusz.md` has to say that there is no way back to Veusz.
+  - To be decided: style sheets (`.vst`), which are written for Veusz as well.
 - Faults found in 0.2.0, and the disk image for arm64 if GitHub has a machine.
 - Proposed, not decided: one font for the whole document, in the default styles
   (single settings back to default, one undo step); Alt+click and dragging on the eyes.

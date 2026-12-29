@@ -1,9 +1,9 @@
 # Data, figures and reproducible documents
 
-Design proposal, 2026-12-30. Start with §2 for the recommendation and §5 for the contract.
+Design, 2026-12-30. Start with §2 for the recommendation and §5 for the contract.
 The owner chose two trees written as nested dictionaries with typed values, read without
-execution (D3). D25 retains specialised editors. The detailed rules below are proposals
-to test before changing the core. Only stage 1 of §9 is complete.
+execution (D3). D25 retains specialised editors. All stages of §9 were built on 2026-12-30;
+where the result differs from this text, `development_log.md` says so for each stage.
 
 [Window prototype](data_mode_prototype.html) illustrates an earlier design (§5.9).
 

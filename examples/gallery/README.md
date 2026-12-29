@@ -1,15 +1,15 @@
 # Feusz Showcase Gallery
 
-A curated gallery of **55 publication-quality scientific figures** demonstrating Feusz's plotting, analysis, layout, and styling capabilities across physics, astronomy, chemistry, biology, medicine, earth & climate science, materials science, and engineering.
+A curated gallery of **54 publication-quality scientific figures** demonstrating Feusz's plotting, analysis, layout, and styling capabilities across physics, astronomy, chemistry, biology, medicine, earth & climate science, materials science, and engineering.
 
 Every example consists of:
 - an editable **Feusz document** (`.fsz`) that opens directly in Feusz without requiring `--unsafe-mode`,
 - its linked **scientific data file(s)** (`.csv` or `.dat`, so the figure automatically updates when the data file changes — except purely analytical figures such as `36_dirac_cones_3d`), and
-- its rendered **output figure** (`.png`, 200 DPI, exported with `strict=True`).
+- its rendered **output figure** (`.png`, 200 or 300 DPI, exported with `strict=True`).
 
 > **Note on data:** The data in this gallery are simulated, typical, or illustrative values created to show how scientific figures look in Feusz; they are not experimental results to cite.
 >
-> The Getting Started tutorial files (`decay.fsz`, `decay-1.csv`, `decay-2.csv`) remain unnumbered in this directory; plugin examples and generator scripts live in [`../plugins`](../plugins) and [`../source`](../source).
+> The Getting Started tutorial files ([`decay.fsz`](../decay.fsz), [`decay-1.csv`](../decay-1.csv), [`decay-2.csv`](../decay-2.csv)) are in the directory above; plugin examples and generator scripts live in [`../plugins`](../plugins) and [`../source`](../source).
 
 ## Colors Set in One Place
 
@@ -21,6 +21,8 @@ With bindings: 01, 02, 03, 04, 05, 06, 09, 11, 13, 14, 15, 16, 17, 20, 21, 23, 2
 
 ## Gallery Index
 
+The numbers are those of the file names; there is no 07.
+
 | # | Example | Scientific Field | Key Feusz Features Showcased | Files |
 |---|---|---|---|---|
 | 01 | **Michaelis–Menten Enzyme Kinetics** | Biochemistry | `AddOperation('Fit')` (`update='auto'`), 95% confidence & prediction `Band`, linked `%{{ fit.param }}%` labels, asymmetric `grid` + residuals | [`.fsz`](01_enzyme_kinetics_fit.fsz) · [`.csv`](01_enzyme_kinetics_fit.csv) · [`.png`](01_enzyme_kinetics_fit.png) |
@@ -29,7 +31,6 @@ With bindings: 01, 02, 03, 04, 05, 06, 09, 11, 13, 14, 15, 16, 17, 20, 21, 23, 2
 | 04 | **DSC Polymer Melting Enthalpy** | Polymer Thermodynamics | `AddOperation('Integral')` (`baseline='ends'`), live `%{{ melt_int.area }}%`, `FillBelow/toData` vertical gradient, twin right Y-axis | [`.fsz`](04_dsc_calorimetry_integral.fsz) · [`.csv`](04_dsc_calorimetry_integral.csv) · [`.png`](04_dsc_calorimetry_integral.png) |
 | 05 | **Kinase Inhibitor IC₅₀ Screening** | Pharmacology | `binding` widget synchronizing colors & markers across curves/points/errors, `SetVariable`, `SetFunction` (4PL Hill), log axis, asymmetric error bars | [`.fsz`](05_dose_response_binding.fsz) · [`.csv`](05_dose_response_binding.csv) · [`.png`](05_dose_response_binding.png) |
 | 06 | **Binary Star Roche Equipotentials** | Astrophysics | `implicit` widget ($F(x, y) = 0$, `precision='quadtree'`), `SetVariable`, `SetFunction`, square `aspect`, `outside-right` key, Lagrange point labels | [`.fsz`](06_roche_potential_implicit.fsz) · [`.csv`](06_roche_potential_implicit.csv) · [`.png`](06_roche_potential_implicit.png) |
-| 07 | **Mean-Motion Orbital Resonances** | Celestial Mechanics | Parametric `function` (`variable='t'`) via `SetFunction` with domain, fixed `aspect`, `outside-right` key, co-rotating resonant nodes | [`.fsz`](07_orbital_resonance_parametric.fsz) · [`.csv`](07_orbital_resonance_parametric.csv) · [`.png`](07_orbital_resonance_parametric.png) |
 | 08 | **Global Temperature Anomaly (1880–2025)** | Climate Science | Dual-sided `FillBelow/toData` & `FillAbove/toData` gradient shading, uncertainty band, `Smooth` decadal trend, `Statistics` live summary, `rect` baseline band | [`.fsz`](08_climate_anomaly_fillbetween.fsz) · [`.csv`](08_climate_anomaly_fillbetween.csv) · [`.png`](08_climate_anomaly_fillbetween.png) |
 | 09 | **Hertzsprung–Russell Diagram** | Stellar Astronomy | Points color mode (`Color/points`), custom blackbody colormap, `scalePoints`, per-point `markers`, dark-observatory theme, inverted Y-axis, `fullLength` colorbar | [`.fsz`](09_hr_diagram_pointcolors.fsz) · [`.csv`](09_hr_diagram_pointcolors.csv) · [`.png`](09_hr_diagram_pointcolors.png) |
 | 10 | **RNA-Seq Volcano Plot** | Genomics / Bioinformatics | `AddOperation('Filter')` partitioning Up/Down/NS/Hub subsets, `SetVariable` + `SetToExpression`, `Statistics` live counts, `dataScope` hub gene labels | [`.fsz`](10_volcano_plot_filter.fsz) · [`.csv`](10_volcano_plot_filter.csv) · [`.png`](10_volcano_plot_filter.png) |

@@ -151,9 +151,11 @@ public:
             for (const QString& why :
                  drawNonOrthGraph(m_ctx, m_out, w, withMargins(w.settings(), parent), &m_pickSets))
                 m_skipped.insert(why);
+            numberAutoColors(w);
             const auto& children = w.children();
             for (auto it = children.rbegin(); it != children.rend(); ++it)
-                if ((*it)->typeName() == QLatin1String("colorbar"))
+                if ((*it)->typeName() == QLatin1String("colorbar") ||
+                    (*it)->typeName() == QLatin1String("key"))
                     draw(**it, withMargins(w.settings(), parent), outer);
             return;
         }
@@ -782,6 +784,8 @@ private:
                 drawContourKeySymbol(m_ctx, out, p, num, x, y, width, height);
             else if (p.typeName() == QLatin1String("xy"))
                 why = drawXYKeySymbol(m_ctx, out, p, x, y, width, height);
+            else if (isNonOrthPlotter(p))
+                drawNonOrthKeySymbol(m_ctx, out, p, x, y, width, height);
             // (others: no symbol, as Veusz GenericPlotter.drawKeySymbol())
             m_ctx.setAutoColor(QStringLiteral("foreground"));
             return why;
@@ -797,7 +801,7 @@ private:
     void numberAutoColors(const Widget& graph) {
         std::vector<std::pair<const Widget*, int>> plotters;
         for (const auto& c : graph.children())
-            if (isPlotter(*c) && !m_autoNames.count(c.get()))
+            if ((isPlotter(*c) || isNonOrthPlotter(*c)) && !m_autoNames.count(c.get()))
                 plotters.emplace_back(c.get(), c->typeName() == QLatin1String("bar")
                                                    ? barAutoColors(m_ctx.document(), *c)
                                                    : 1);

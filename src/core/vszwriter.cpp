@@ -264,6 +264,12 @@ QString settingSaveTextImpl(const Setting& s, const QString& rootname, bool save
 
 } // namespace
 
+// Whether Veusz has no such widget, or not where it is
+static bool onlyInFeusz(const Widget& w) {
+    return w.type().feuszOnly ||
+           (w.parent() && w.type().feuszParents.contains(w.parent()->typeName()));
+}
+
 Dialect dialectOfFile(const QString& filename) {
     const QString ext = QFileInfo(filename).suffix().toLower();
     return ext == QLatin1String("vsz") || ext == QLatin1String("vszh5") ||
@@ -295,8 +301,8 @@ QString widgetSaveText(const Widget& widget, bool saveAll, Dialect dialect) {
         const QString ctext = widgetSaveText(*c, saveAll, dialect);
         if (!ctext.isEmpty())
             child += QStringLiteral("To(%1)\n%2To('..')\n").arg(name, ctext);
-        // (a widget of Feusz' own type: all of it, for Feusz only)
-        if (dialect == Dialect::Veusz && c->type().feuszOnly)
+        // (a widget of Feusz' own: all of it, for Feusz only)
+        if (dialect == Dialect::Veusz && onlyInFeusz(*c))
             child = commentedForVeusz(child);
         text += child;
     }
@@ -316,7 +322,7 @@ QStringList feuszOnlyFeatures(const Document& doc) {
         }
     };
     std::function<void(const Widget&)> widget = [&](const Widget& w) {
-        if (w.type().feuszOnly) {
+        if (onlyInFeusz(w)) {
             out << w.path();
             return;
         }

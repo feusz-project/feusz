@@ -67,8 +67,8 @@ the others are kept on purpose (`knowledge.md` §7).
 
 ## 3. Veusz' open issues
 
-`veusz_issues_triage.csv` has the status of each issue (2026-12-29: 69
-fixed, 117 resolved, 128 open, 8 open but not verified, 97 not
+`veusz_issues_triage.csv` has the status of each issue (2026-12-29: 74
+fixed, 117 resolved, 123 open, 8 open but not verified, 97 not
 relevant) and of the 35 pull requests which are open, were closed
 without merging, or were merged after Veusz 4.2.1 (their links have
 `/pull/`). Every open one is listed below.
@@ -83,9 +83,9 @@ without merging, or were merged after Veusz 4.2.1 (their links have
 
 | Group | Open issues |
 |---|---|
-| Axes and ticks | #128/#495, #544, #561, #686, #791 (probability axis), #352/#549 (polar angle range), #803 |
+| Axes and ticks | #544, #561, #686, #791 (probability axis), #803 |
 | Broken axes | #285, #370, #416, #490, #701 |
-| Keys | #434, #517, #582 |
+| Keys | #434, #517 |
 | Plot types | #117, #199/#325, #270, #289, #309, #359, #376, #387, #467, #474, #481, #580, #586, #591, #637, #650, #651, #709, #784, #800 |
 | Drawing on the page | #45, #81, #106, #183, #337, #448, #500, #576, #624, #698, #726, #805 |
 | Text | #66, #175, #222/#789/#792/PR #819, #273, #460, #506, #716 |

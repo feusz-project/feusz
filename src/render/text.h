@@ -109,6 +109,11 @@ public:
     // Moves the text into the box (Veusz ensureInBox)
     void ensureInBox(double minx = -32767, double maxx = 32767, double miny = -32767,
                      double maxy = 32767, bool extraSpace = false);
+    // (Feusz, Veusz #128, #495) Moves a turned text along the axis it labels
+    // so that its end nearer the axis is at `along` of it, not its centre.
+    // `toAxis`: the direction of the axis from the text, up, down, left or
+    // right. A text parallel to the axis stays.
+    void anchorEnd(QPointF toAxis, double along);
     QSizeF dimensions(); // Veusz getDimensions(): width + 1, height + 1
     RotatedRect tightBounds();
     // Draws the text; returns bounds()

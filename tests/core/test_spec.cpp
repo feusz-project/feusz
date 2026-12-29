@@ -134,6 +134,13 @@ private slots:
         QVERIFY(implicit->allowUserCreation);
         QCOMPARE(implicit->allowedParents, QStringList{QStringLiteral("graph")});
         QVERIFY(!spec->widgetType(QStringLiteral("function"))->feuszOnly);
+        // a widget of Veusz' put in others than there
+        const WidgetTypeSpec* key = spec->widgetType(QStringLiteral("key"));
+        QVERIFY(!key->feuszOnly);
+        QVERIFY(spec->isAllowedParent(QStringLiteral("key"), QStringLiteral("graph")));
+        QVERIFY(spec->isAllowedParent(QStringLiteral("key"), QStringLiteral("polar")));
+        QCOMPARE(key->feuszParents,
+                 (QStringList{QStringLiteral("polar"), QStringLiteral("ternary")}));
         // a choice value of Feusz' own (the bar's relative stacking)
         const WidgetTypeSpec* bar = spec->widgetType(QStringLiteral("bar"));
         for (const SpecNode& n : bar->settings.children)

@@ -2,6 +2,12 @@
  "format": "feusz-spec-extensions",
  "format_version": 1,
  "comment": "Settings Feusz adds to Veusz' widget types (plan 8.2, 8.3). \"after\" names the setting they follow, as \"Group/setting\" inside a group. Saved only when not at their defaults.",
+ "addParents": {
+  "key": [
+   "polar",
+   "ternary"
+  ]
+ },
  "newWidgets": {
   "implicit": {
    "class": "ImplicitPlotter",
@@ -1313,6 +1319,28 @@
       "uitext": ""
      }
     ]
+   },
+   {
+    "after": "TickLabels/rotate",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "anchor",
+      "class": "Choice",
+      "typename": "choice",
+      "default": "centre",
+      "usertext": "Anchor",
+      "descr": "The part of a rotated label put at its tick: its centre, or its end nearer the axis (Feusz)",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "vallist": [
+       "centre",
+       "end"
+      ],
+      "uitext": "centre"
+     }
+    ]
    }
   ],
   "fit": [
@@ -2007,6 +2035,28 @@
       "uitext": ""
      }
     ]
+   },
+   {
+    "after": "TickLabels/rotate",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "anchor",
+      "class": "Choice",
+      "typename": "choice",
+      "default": "centre",
+      "usertext": "Anchor",
+      "descr": "The part of a rotated label put at its tick: its centre, or its end nearer the axis (Feusz)",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "vallist": [
+       "centre",
+       "end"
+      ],
+      "uitext": "centre"
+     }
+    ]
    }
   ],
   "axis-function": [
@@ -2058,6 +2108,28 @@
       "hidden": false,
       "readonly": false,
       "uitext": ""
+     }
+    ]
+   },
+   {
+    "after": "TickLabels/rotate",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "anchor",
+      "class": "Choice",
+      "typename": "choice",
+      "default": "centre",
+      "usertext": "Anchor",
+      "descr": "The part of a rotated label put at its tick: its centre, or its end nearer the axis (Feusz)",
+      "formatting": true,
+      "hidden": false,
+      "readonly": false,
+      "vallist": [
+       "centre",
+       "end"
+      ],
+      "uitext": "centre"
      }
     ]
    }
@@ -3699,6 +3771,24 @@
       ]
      }
     ]
+   },
+   {
+    "after": "max",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "key",
+      "class": "Str",
+      "typename": "str",
+      "default": "",
+      "usertext": "Key text",
+      "descr": "Description of the plotted data to appear in key (Feusz)",
+      "formatting": false,
+      "hidden": false,
+      "readonly": false,
+      "uitext": ""
+     }
+    ]
    }
   ],
   "nonorthpoint": [
@@ -3857,6 +3947,24 @@
       "uitext": "False"
      }
     ]
+   },
+   {
+    "after": "data2",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "key",
+      "class": "Str",
+      "typename": "str",
+      "default": "",
+      "usertext": "Key text",
+      "descr": "Description of the plotted data to appear in key (Feusz)",
+      "formatting": false,
+      "hidden": false,
+      "readonly": false,
+      "uitext": ""
+     }
+    ]
    }
   ],
   "page": [
@@ -3991,6 +4099,49 @@
       "hidden": false,
       "readonly": false,
       "uitext": ""
+     }
+    ]
+   },
+   {
+    "after": "maxradius",
+    "items": [
+     {
+      "kind": "setting",
+      "name": "minangle",
+      "class": "FloatOrAuto",
+      "typename": "float-or-auto",
+      "default": "Auto",
+      "usertext": "Min angle",
+      "descr": "Angle at which the graph starts, in the angular units: with the maximum, for a part of the circle (Feusz)",
+      "formatting": false,
+      "hidden": false,
+      "readonly": false,
+      "minval": {
+       "float": "-1e+200"
+      },
+      "maxval": {
+       "float": "1e+200"
+      },
+      "uitext": "Auto"
+     },
+     {
+      "kind": "setting",
+      "name": "maxangle",
+      "class": "FloatOrAuto",
+      "typename": "float-or-auto",
+      "default": "Auto",
+      "usertext": "Max angle",
+      "descr": "Angle at which the graph ends, in the angular units: with the minimum, for a part of the circle (Feusz)",
+      "formatting": false,
+      "hidden": false,
+      "readonly": false,
+      "minval": {
+       "float": "-1e+200"
+      },
+      "maxval": {
+       "float": "1e+200"
+      },
+      "uitext": "Auto"
      }
     ]
    }

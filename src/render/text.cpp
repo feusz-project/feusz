@@ -861,6 +861,23 @@ void TextRenderer::ensureInBox(double minx, double maxx, double miny, double max
     }
 }
 
+void TextRenderer::anchorEnd(QPointF toAxis, double along) {
+    const auto b = bounds();
+    const double a = m_angle * std::numbers::pi / 180.0;
+    const QPointF dir(std::cos(a), std::sin(a));
+    const double toward = QPointF::dotProduct(dir, toAxis);
+    if (std::abs(toward) < 1e-6)
+        return;
+    const QPointF end = QPointF(0.5 * (b[0] + b[2]), 0.5 * (b[1] + b[3])) +
+                        dir * (std::copysign(0.5, toward) * measure().width);
+    const bool horizontal = toAxis.x() == 0;
+    const double by = along - (horizontal ? end.x() : end.y());
+    (horizontal ? m_xi : m_yi) += by;
+    auto& cb = *m_bounds;
+    for (const size_t i : {size_t(0), size_t(2)})
+        cb[i + (horizontal ? 0 : 1)] += by;
+}
+
 QSizeF TextRenderer::dimensions() {
     const auto cb = bounds();
     return {cb[2] - cb[0] + 1, cb[3] - cb[1] + 1};

@@ -340,8 +340,9 @@ See [Variables, functions and analysis](reference.md#variables-functions-and-ana
 | Widget | Added in Feusz |
 | --- | --- |
 | XY plots | Lines, marker borders and error bars coloured by data; a marker for each point; fills between two curves; a choice of what is cut at the axes; line cap styles; points outside the colour range hidden |
-| Axes | Exact tick step and offset, minor divisions, extra and suppressed ticks, a label at every *n*th tick; thousands separators |
-| Keys | Placed outside the graph; title font; column and symbol gaps; empty plots left out |
+| Axes | Exact tick step and offset, minor divisions, extra and suppressed ticks, a label at every *n*th tick; rotated labels placed by their end; thousands separators |
+| Polar graphs | Part of the circle, such as a half or a sector |
+| Keys | In polar and ternary graphs; placed outside the graph; title font; column and symbol gaps; empty plots left out |
 | Contours | One entry in the key for the whole plot |
 | Bar charts | `stacked-relative` mode; reversed key order |
 | Colour bars | The full length of the graph |

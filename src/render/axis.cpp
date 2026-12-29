@@ -1139,6 +1139,8 @@ void Axis::draw(DisplayList& out, const QRectF& bounds, const std::optional<QRec
                 ax = -ax;
                 ay = -ay;
             }
+            const bool anchorEnd =
+                settingString(tl, QStringLiteral("anchor")) == QLatin1String("end");
             const double scale = settingNumber(tl, QStringLiteral("scale"), 1);
             m_deltaAxis += m_ctx.distance(tl, QStringLiteral("offset"));
             QString format = settingString(tl, QStringLiteral("format"), QStringLiteral("Auto"));
@@ -1167,6 +1169,8 @@ void Axis::draw(DisplayList& out, const QRectF& bounds, const std::optional<QRec
                 const double x = m_horizontal ? parlposn : perpposn;
                 const double y = m_horizontal ? perpposn : parlposn;
                 TextRenderer r(m_ctx, font, color, x, y, text, ax, ay, angle);
+                if (anchorEnd)
+                    r.anchorEnd(m_horizontal ? QPointF(0, -ay) : QPointF(ax, 0), parlposn);
                 if (outer) {
                     if (!m_horizontal)
                         r.ensureInBox(-32767, 32767, outer->top(), outer->bottom(), true);

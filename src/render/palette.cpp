@@ -497,7 +497,7 @@ std::optional<AutoColors> graphAutoColors(const Context& ctx, const Widget& plot
     auto counts = [&](const Widget& c) -> int {
         const QString t = c.typeName();
         if (isNonOrthGraph(*graph))
-            return t == QLatin1String("nonorthpoint") || t == QLatin1String("nonorthfunc") ? 1 : 0;
+            return isNonOrthPlotter(c) ? 1 : 0;
         if (gt == QLatin1String("graph3d"))
             return d3::isPlotter3D(c) ? 1 : 0;
         if (!isPlotter(c))

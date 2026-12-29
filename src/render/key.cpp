@@ -5,6 +5,7 @@
 #include "core/widget.h"
 #include "render/barplot.h"
 #include "render/contour.h"
+#include "render/nonorth.h"
 #include "render/plotters.h"
 #include "render/style.h"
 #include "render/text.h"
@@ -123,16 +124,21 @@ std::vector<Placed> layout(const std::vector<Entry>& entries, int totallines, in
 // (Feusz, Veusz #518) whether xy plot `w` has no point to plot: no data,
 // or no row with both values finite (false if Feusz cannot tell)
 bool xyEmpty(const Context& ctx, const Widget& w) {
-    if (w.typeName() != QLatin1String("xy"))
+    const bool nonorth = w.typeName() == QLatin1String("nonorthpoint");
+    if (!nonorth && w.typeName() != QLatin1String("xy"))
         return false;
     bool unknown = false;
-    const Setting* xs = w.settings().setting(QStringLiteral("xData"));
-    const Setting* ys = w.settings().setting(QStringLiteral("yData"));
+    const Setting* xs =
+        w.settings().setting(nonorth ? QStringLiteral("data1") : QStringLiteral("xData"));
+    const Setting* ys =
+        w.settings().setting(nonorth ? QStringLiteral("data2") : QStringLiteral("yData"));
     const auto x = plotData(ctx.document(), xs, unknown);
     const auto y = plotData(ctx.document(), ys, unknown);
     if (unknown)
         return false;
     const auto finite = [](double v) { return std::isfinite(v); };
+    if (nonorth && (!x || !y))
+        return true;
     if (!x || !y) {
         // (as xy: one plotted against its indexes when the other setting
         // is blank)
@@ -150,7 +156,7 @@ bool xyEmpty(const Context& ctx, const Widget& w) {
 // Veusz getNumberKeys() and getKeyText() of the plotters (-1 if Feusz
 // cannot tell)
 int numberKeys(const Context& ctx, const Widget& w) {
-    if (!isPlotter(w))
+    if (!isPlotter(w) && !isNonOrthPlotter(w))
         return 0;
     if (w.typeName() == QLatin1String("bar"))
         return barKeyCount(ctx.document(), w);

@@ -2734,3 +2734,20 @@ The style stays; I approved it as the base from here on.
 - Veusz #89: in `MovingAverage` with weights, values with an error of 0 have infinite weight,
   so the average is that of these values. Veusz left them out.
 - Tests: `brokenAxisTicks`, and the moving average in `test_python`.
+
+## 2026-12-29: keys and sectors in polar graphs, and the anchor of rotated labels
+
+- Veusz #582: a key can be put in a polar or ternary graph. `nonorthpoint` and `nonorthfunc`
+  got the setting `key`. "addParents" in `spec/feusz-extensions.json` lets a widget into
+  others than in Veusz; there it is saved to `.vsz` files as a comment, as widgets of Feusz'
+  own.
+- Veusz #352, #549: `minangle` and `maxangle` of a polar graph, in its units. With either
+  set, `Polar` draws the sector as large as fits and always round, with the radii outside its
+  first edge. A minimum above the maximum goes over 0 (330 to 30). A whole turn, or no angle
+  at all, is the circle as Veusz draws it.
+- In a sector, points outside are not drawn, and the markers and labels of those at its edge
+  are whole: many lie on 0. The whole circle cuts them, as in Veusz.
+- Veusz #128, #495: `TickLabels/anchor` of axes. With "end" the end of a rotated label nearer
+  the axis is at the tick, not its middle (`TextRenderer::anchorEnd()`). The distance from
+  the axis stays, and labels along the axis do not move.
+- Tests: `nonOrthKey`, `polarSector`, `rotatedLabelAnchor`.

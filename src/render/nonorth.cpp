@@ -131,6 +131,11 @@ public:
     // Veusz drawFillPts(): the fill of a line through the points
     virtual void drawFillPts(DisplayList& out, const SettingsGroup& fill, const QRectF& clip,
                              const Vec& x, const Vec& y) const = 0;
+    // (Feusz) whether to draw the markers and labels of the points in the
+    // graph whole, rather than all cut at its edge
+    virtual bool wholeMarkers() const { return false; }
+    // (then) whether a point is in the graph, by its coordinates
+    virtual bool contains(double, double) const { return true; }
 
 protected:
     // Veusz brushExtFillPolygon()
@@ -177,7 +182,8 @@ std::pair<int, int> radianToAlign(double a) {
     return {-1, -1};
 }
 
-// Veusz Polar
+// Veusz Polar. (Feusz, Veusz #352, #549) With minangle or maxangle, a sector of
+// the circle, as large as fits and always round.
 class Polar final : public NonOrthGraph {
 public:
     using NonOrthGraph::NonOrthGraph;
@@ -202,30 +208,48 @@ public:
         if (m_minr == m_maxr)
             m_maxr = m_minr + 1;
 
+        m_bounds = b;
+        findSector();
+        if (m_sector) {
+            placeSector(b);
+            background(out, sectorPath());
+            return;
+        }
+
         m_xscale = (b.right() - b.left()) * 0.5;
         m_yscale = (b.bottom() - b.top()) * 0.5;
         m_xc = 0.5 * (b.left() + b.right());
         m_yc = 0.5 * (b.bottom() + b.top());
-        m_bounds = b;
 
         QPainterPath path;
         path.addEllipse(b);
         background(out, path);
     }
 
+    bool wholeMarkers() const override { return m_sector.has_value(); }
+    bool contains(double r, double angle) const override {
+        if (!m_sector)
+            return true;
+        const double full = fullCircle(), eps = 1e-9;
+        double from = std::fmod(angle - m_sector->from, full);
+        if (from < 0)
+            from += full;
+        const double fr = plotRadius(r);
+        return fr <= 1 + eps && (from <= m_sector->span + eps * full || from >= full * (1 - eps));
+    }
+
     QPainterPath clipPath() const override {
+        if (m_sector)
+            return sectorPath();
         QPainterPath p;
         p.addEllipse(m_bounds);
         return p;
     }
 
     std::array<std::array<double, 2>, 2> coordRanges() const override {
-        const QString u = units();
-        const double full = u == QLatin1String("radians")       ? 2 * pi
-                            : u == QLatin1String("fractions")   ? 1.
-                            : u == QLatin1String("percentages") ? 100.
-                                                                : 360.;
-        return {{{m_minr, m_maxr}, {0., full}}};
+        if (m_sector)
+            return {{{m_minr, m_maxr}, {m_sector->from, m_sector->from + m_sector->span}}};
+        return {{{m_minr, m_maxr}, {0., fullCircle()}}};
     }
 
     void toPlot(const Vec& a, const Vec& b, Vec& x, Vec& y) const override {
@@ -250,7 +274,10 @@ public:
         } else if (type == QLatin1String("outside")) {
             QPainterPath pp;
             pp.moveTo(m_xc, m_yc);
-            pp.arcTo(clip, 0, 360);
+            if (m_sector)
+                pp = sectorPath();
+            else
+                pp.arcTo(clip, 0, 360);
             pp.addPolygon(pts);
             m_ctx.fillPath(out, fill, pp);
         } else if (type == QLatin1String("polygon")) {
@@ -281,9 +308,15 @@ public:
                     const double radius = plotRadius(tick);
                     if (radius > 0) {
                         QPainterPath p;
-                        p.addEllipse(QRectF(
+                        const QRectF box(
                             QPointF(m_xc - radius * m_xscale, m_yc - radius * m_yscale),
-                            QPointF(m_xc + radius * m_xscale, m_yc + radius * m_yscale)));
+                            QPointF(m_xc + radius * m_xscale, m_yc + radius * m_yscale));
+                        if (m_sector) {
+                            p.arcMoveTo(box, qtStart());
+                            p.arcTo(box, qtStart(), qtSweep());
+                        } else {
+                            p.addEllipse(box);
+                        }
                         out.strokePath(p, *pen);
                     }
                 }
@@ -297,6 +330,15 @@ public:
         const Font font = m_ctx.font(tl);
         const QColor color = m_ctx.textColor(tl);
 
+        if (m_sector) {
+            drawSectorSpokes(out, spokes, tl, font, color);
+            if (!settingBool(tl, QStringLiteral("hideradial")))
+                for (double tick : majtick)
+                    sectorRadialLabel(out, font, color, plotRadius(tick),
+                                      formatNumber(tick * scale, fmt, m_ctx.decimalPoint()));
+            return;
+        }
+
         if (!settingBool(tl, QStringLiteral("hideradial")))
             for (double tick : majtick) {
                 const QString num = formatNumber(tick * scale, fmt, m_ctx.decimalPoint());
@@ -306,42 +348,8 @@ public:
 
         const int numspokes = std::max(1, int(settingNumber(spokes, QStringLiteral("number"), 12)));
         QStringList labels;
-        const QString u = units();
-        for (int i = 0; i < numspokes; ++i) {
-            if (u == QLatin1String("radians")) {
-                // as Python's fractions module, then '%iπ/%i'
-                const int g = std::gcd(2 * i, numspokes);
-                const int num = 2 * i / g, den = numspokes / g;
-                if (num == 0) {
-                    labels << QStringLiteral("0");
-                } else {
-                    // (Veusz strips every leading '1' with lstrip('1'),
-                    // which makes 11π/6 "π/6": Veusz #848; Feusz drops
-                    // only a coefficient of 1)
-                    QString txt = num == 1 ? QStringLiteral("π")
-                                           : QStringLiteral("%1π").arg(num);
-                    if (den != 1)
-                        txt += QStringLiteral("/%1").arg(den);
-                    labels << txt;
-                }
-            } else if (u == QLatin1String("fractions")) {
-                QString txt = QString::number(double(i) / numspokes, 'f', 2);
-                while (txt.endsWith(QLatin1Char('0')))
-                    txt.chop(1);
-                while (txt.endsWith(QLatin1Char('.')))
-                    txt.chop(1);
-                labels << txt;
-            } else if (u == QLatin1String("percentages")) {
-                QString txt = QString::number(100. * i / numspokes, 'f', 1);
-                if (txt.endsWith(QLatin1String(".0")))
-                    txt.chop(2);
-                labels << txt;
-            } else {
-                // numpy.linspace(0, 360, numspokes + 1), as '%g°'
-                const double v = double(i) * (360. / numspokes);
-                labels << QString::number(v, 'g', 6) + QChar(0xb0);
-            }
-        }
+        for (int i = 0; i < numspokes; ++i)
+            labels << spokeLabel(i, numspokes);
         if (settingString(m_s, QStringLiteral("direction"), QStringLiteral("anticlockwise")) ==
             QLatin1String("anticlockwise"))
             std::reverse(labels.begin() + 1, labels.end());
@@ -385,6 +393,171 @@ public:
     }
 
 private:
+    // The angle of spoke `i` of `numspokes`, as text in the units
+    QString spokeLabel(int i, int numspokes) const {
+        const QString u = units();
+        if (u == QLatin1String("radians")) {
+            // as Python's fractions module, then '%iπ/%i'
+            const int g = std::gcd(2 * i, numspokes);
+            const int num = 2 * i / g, den = numspokes / g;
+            if (num == 0)
+                return QStringLiteral("0");
+            // (Veusz strips every leading '1' with lstrip('1'),
+            // which makes 11π/6 "π/6": Veusz #848; Feusz drops
+            // only a coefficient of 1)
+            QString txt = num == 1    ? QStringLiteral("π")
+                          : num == -1 ? QStringLiteral("-π")
+                                      : QStringLiteral("%1π").arg(num);
+            if (den != 1)
+                txt += QStringLiteral("/%1").arg(den);
+            return txt;
+        }
+        if (u == QLatin1String("fractions")) {
+            QString txt = QString::number(double(i) / numspokes, 'f', 2);
+            while (txt.endsWith(QLatin1Char('0')))
+                txt.chop(1);
+            while (txt.endsWith(QLatin1Char('.')))
+                txt.chop(1);
+            return txt;
+        }
+        if (u == QLatin1String("percentages")) {
+            QString txt = QString::number(100. * i / numspokes, 'f', 1);
+            if (txt.endsWith(QLatin1String(".0")))
+                txt.chop(2);
+            return txt;
+        }
+        // numpy.linspace(0, 360, numspokes + 1), as '%g°'
+        const double v = double(i) * (360. / numspokes);
+        return QString::number(v, 'g', 6) + QChar(0xb0);
+    }
+
+    // (Feusz) the angles shown, in the units: `from` and the `span` after it
+    struct Sector {
+        double from, span;
+    };
+
+    double fullCircle() const {
+        const QString u = units();
+        return u == QLatin1String("radians")       ? 2 * pi
+               : u == QLatin1String("fractions")   ? 1.
+               : u == QLatin1String("percentages") ? 100.
+                                                   : 360.;
+    }
+
+    void findSector() {
+        m_sector.reset();
+        const auto mn = floatOrAuto(m_s, QStringLiteral("minangle"));
+        const auto mx = floatOrAuto(m_s, QStringLiteral("maxangle"));
+        if (!mn && !mx)
+            return;
+        const double full = fullCircle();
+        const double from = mn.value_or(0.), to = mx.value_or(full);
+        if (!std::isfinite(from) || !std::isfinite(to))
+            return;
+        double span = to - from;
+        // (from 330 to 30: over 0)
+        if (span < 0)
+            span = std::fmod(span, full) + full;
+        // a whole circle, or nothing: the circle
+        if (span < full * 1e-6 || span > full * (1 - 1e-6))
+            return;
+        m_sector = Sector{from, span};
+    }
+
+    // The angles of the page where it starts, and goes from there, as
+    // QPainterPath takes them (degrees, anticlockwise)
+    double qtStart() const { return -plotAngle(m_sector->from) * 180 / pi; }
+    double qtSweep() const {
+        return -(plotAngle(m_sector->from + m_sector->span) - plotAngle(m_sector->from)) * 180 / pi;
+    }
+
+    // Its centre and radius, for the largest that fits `b`
+    void placeSector(const QRectF& b) {
+        QPainterPath unit;
+        unit.moveTo(0, 0);
+        unit.arcTo(QRectF(-1, -1, 2, 2), qtStart(), qtSweep());
+        unit.closeSubpath();
+        const QRectF box = unit.boundingRect();
+        const double scale = std::min(b.width() / box.width(), b.height() / box.height());
+        m_xscale = m_yscale = scale;
+        m_xc = b.center().x() - box.center().x() * scale;
+        m_yc = b.center().y() - box.center().y() * scale;
+    }
+
+    QPainterPath sectorPath() const {
+        QPainterPath p;
+        p.moveTo(m_xc, m_yc);
+        p.arcTo(QRectF(m_xc - m_xscale, m_yc - m_yscale, 2 * m_xscale, 2 * m_yscale), qtStart(),
+                qtSweep());
+        p.closeSubpath();
+        return p;
+    }
+
+    // Out of the sector at a right angle to the edge it starts with
+    QPointF outOfStart() const {
+        const double t = plotAngle(m_sector->from);
+        const double turn = qtSweep() > 0 ? 1 : -1; // (anticlockwise)
+        return {-turn * std::sin(t), turn * std::cos(t)};
+    }
+
+    // The alignment (-1, 0 or 1) of a text beside a point in a direction
+    static int alignTo(double d) { return d > 0.3 ? -1 : d < -0.3 ? 1 : 0; }
+
+    // The radii along the edge the sector starts with, outside it
+    void sectorRadialLabel(DisplayList& out, const Font& font, const QColor& color,
+                           double radius, const QString& text) const {
+        const double t = plotAngle(m_sector->from);
+        const QPointF n = outOfStart();
+        const double gap = 0.2 * m_ctx.metrics().height(font);
+        TextRenderer(m_ctx, font, color, m_xc + radius * std::cos(t) * m_xscale + gap * n.x(),
+                     m_yc + radius * std::sin(t) * m_yscale + gap * n.y(), text, alignTo(n.x()),
+                     -alignTo(n.y()), 0, true)
+            .render(out);
+    }
+
+    // The spokes of the whole circle that are in the sector, with labels
+    void drawSectorSpokes(DisplayList& out, const SettingsGroup& spokes, const SettingsGroup& tl,
+                          const Font& font, const QColor& color) const {
+        const int number = std::max(1, int(settingNumber(spokes, QStringLiteral("number"), 12)));
+        const double step = fullCircle() / number, eps = 1e-6;
+        const bool labels = !settingBool(tl, QStringLiteral("hidetangential"));
+        const double first = std::ceil(m_sector->from / step - eps);
+        const QPointF n = outOfStart();
+        const double gap = 0.2 * m_ctx.metrics().height(font);
+        Vec x1, y1, x2, y2;
+        for (int k = 0; k <= number; ++k) {
+            const double i = first + k, along = i * step - m_sector->from;
+            if (along > m_sector->span + eps * step)
+                break;
+            const double t = plotAngle(i * step), c = std::cos(t), s = std::sin(t);
+            const double x = m_xc + c * m_xscale, y = m_yc + s * m_yscale;
+            const bool atStart = along < eps * step;
+            // (the edges have the border)
+            if (!atStart && along < m_sector->span - eps * step) {
+                x1.push_back(m_xc);
+                y1.push_back(m_yc);
+                x2.push_back(x);
+                y2.push_back(y);
+            }
+            if (!labels)
+                continue;
+            int ah = alignTo(c), av = -alignTo(s);
+            if (atStart) {
+                // away from the radii's labels, on the other side of the edge
+                ah = ah ? ah : alignTo(-n.x());
+                av = av ? av : -alignTo(-n.y());
+            }
+            // (in the range given: -90 stays so, but no 390)
+            const double label = i >= number ? i - number : i;
+            TextRenderer(m_ctx, font, color, x + gap * c, y + gap * s,
+                         spokeLabel(int(label), number), ah, av, 0, true)
+                .render(out);
+        }
+        if (!hidden(spokes) && !x1.empty())
+            if (const auto pen = m_ctx.stroke(spokes))
+                lines(out, x1, y1, x2, y2, *pen);
+    }
+
     bool log() const { return settingBool(m_s, QStringLiteral("log")); }
     QString units() const {
         return settingString(m_s, QStringLiteral("units"), QStringLiteral("degrees"));
@@ -425,6 +598,7 @@ private:
     double m_minr = 0, m_maxr = 1;
     double m_xscale = 1, m_yscale = 1, m_xc = 0, m_yc = 0;
     QRectF m_bounds;
+    std::optional<Sector> m_sector; // (none: the whole circle)
 };
 
 // Veusz ternary trigonometric constants
@@ -800,6 +974,9 @@ QString drawPoint(const Context& ctx, DisplayList& out, const NonOrthGraph& g, c
         pick->x.assign(d1->data.begin(), d1->data.begin() + qsizetype(n));
         pick->y.assign(d2->data.begin(), d2->data.begin() + qsizetype(n));
         g.toPlot(pick->x, pick->y, pick->px, pick->py);
+        for (size_t i = 0; i < n; ++i)
+            if (!g.contains(pick->x[i], pick->y[i])) // (not drawn)
+                pick->px[i] = pick->py[i] = std::numeric_limits<double>::quiet_NaN();
     }
     if (cv && cv->data.empty())
         cv.reset();
@@ -837,17 +1014,46 @@ QString drawPoint(const Context& ctx, DisplayList& out, const NonOrthGraph& g, c
         if (!hidden(line))
             if (const auto pen = ctx.stroke(line, true))
                 clippedPolyline(out, posn, polygonFrom({&px, &py}), *pen);
-        const Vec cpart = cv ? Vec(cv->data.begin() + qsizetype(from),
+        Vec cpart = cv ? Vec(cv->data.begin() + qsizetype(from),
                                    cv->data.begin() + qsizetype(to))
                              : Vec();
-        const Vec spart = sv ? Vec(sv->data.begin() + qsizetype(from),
+        Vec spart = sv ? Vec(sv->data.begin() + qsizetype(from),
                                    sv->data.begin() + qsizetype(to))
                              : Vec();
+        QStringList part = texts.mid(qsizetype(from), qsizetype(to - from));
+        const bool whole = g.wholeMarkers();
+        if (whole) {
+            // (those outside the graph not at all)
+            out.endClip();
+            size_t kept = 0;
+            for (size_t i = 0; i < px.size(); ++i) {
+                if (!g.contains(v1[i], v2[i]))
+                    continue;
+                px[kept] = px[i];
+                py[kept] = py[i];
+                if (cv)
+                    cpart[kept] = cpart[i];
+                if (sv)
+                    spart[kept] = spart[i];
+                if (!part.isEmpty())
+                    part[qsizetype(kept)] = part[qsizetype(i)];
+                ++kept;
+            }
+            px.resize(kept);
+            py.resize(kept);
+            if (cv)
+                cpart.resize(kept);
+            if (sv)
+                spart.resize(kept);
+            if (!part.isEmpty())
+                part.resize(qsizetype(kept));
+        }
         drawPointMarkers(ctx, out, w, px, py, cv ? &cpart : nullptr, sv ? &spart : nullptr,
-                         posn);
-        const QStringList part = texts.mid(qsizetype(from), qsizetype(to - from));
+                         whole ? posn.adjusted(-1, -1, 1, 1) : posn);
         if (!part.isEmpty() && !hidden(group(w, QStringLiteral("Label"))))
             drawPointLabels(ctx, out, w, px, py, part, cv ? &cpart : nullptr);
+        if (whole)
+            out.beginClip(g.clipPath());
     };
     // Veusz generateValidDatasetParts(): broken at invalid points
     size_t n = std::min(d1->data.size(), d2->data.size());
@@ -949,8 +1155,35 @@ QString drawFunction(const Context& ctx, DisplayList& out, const NonOrthGraph& g
 
 } // namespace
 
+void drawNonOrthKeySymbol(const Context& ctx, DisplayList& out, const Widget& w, double x,
+                          double y, double width, double height) {
+    const double yp = y + height / 2;
+    QPainterPath box;
+    box.addRect(QRectF(x, y, width, height));
+    out.beginClip(box);
+    // (as an xy plot's fills below and above)
+    for (const auto& [name, top] : {std::pair{"Fill1", yp}, std::pair{"Fill2", y + 0.05 * height}})
+        if (const SettingsGroup& fill = group(w, QLatin1String(name)); !hidden(fill)) {
+            QPainterPath p;
+            p.addRect(QRectF(x, top, width, height * 0.45));
+            ctx.fillPath(out, fill, p);
+        }
+    const SettingsGroup& line = group(w, QStringLiteral("PlotLine"));
+    if (!hidden(line))
+        if (const auto pen = ctx.stroke(line, true))
+            lines(out, {x}, {yp}, {x + width}, {yp}, *pen);
+    if (w.typeName() == QLatin1String("nonorthpoint"))
+        drawPointMarkers(ctx, out, w, {x + width / 2}, {yp}, nullptr, nullptr, std::nullopt);
+    out.endClip();
+}
+
 bool isNonOrthGraph(const Widget& w) {
     return w.typeName() == QLatin1String("polar") || w.typeName() == QLatin1String("ternary");
+}
+
+bool isNonOrthPlotter(const Widget& w) {
+    return w.typeName() == QLatin1String("nonorthpoint") ||
+           w.typeName() == QLatin1String("nonorthfunc");
 }
 
 QStringList drawNonOrthGraph(Context& ctx, DisplayList& out, const Widget& graph,
@@ -992,8 +1225,7 @@ QStringList drawNonOrthGraph(Context& ctx, DisplayList& out, const Widget& graph
     // automatic colours, in order of the children
     std::vector<std::pair<const Widget*, int>> plotters;
     for (const auto& c : graph.children())
-        if (c->typeName() == QLatin1String("nonorthpoint") ||
-            c->typeName() == QLatin1String("nonorthfunc"))
+        if (isNonOrthPlotter(*c))
             plotters.emplace_back(c.get(), 1);
     const AutoColors autoColors(ctx, plotters);
 
@@ -1015,7 +1247,8 @@ QStringList drawNonOrthGraph(Context& ctx, DisplayList& out, const Widget& graph
                 pick.bounds = bounds;
                 picks->push_back(std::move(pick));
             }
-        } else if (c.typeName() != QLatin1String("colorbar")) { // (the renderer's)
+        } else if (c.typeName() != QLatin1String("colorbar") &&
+                   c.typeName() != QLatin1String("key")) { // (the renderer's)
             why = c.typeName();
         }
         if (!why.isEmpty())

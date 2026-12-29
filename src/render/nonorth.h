@@ -23,11 +23,19 @@ struct PickSet;
 // A polar or ternary graph
 bool isNonOrthGraph(const Widget& w);
 
+// A plotter of such graphs
+bool isNonOrthPlotter(const Widget& w);
+
 // Veusz NonOrthGraph.draw(): the graph `graph` in `bounds` (its parent's
 // bounds less its margins): background, axes and children. Returns what
 // Feusz could not draw. The points of its plotters for the data picker are
 // added to `picks` (Veusz NonOrthPoint and NonOrthFunction pickPoint())
 QStringList drawNonOrthGraph(Context& ctx, DisplayList& out, const Widget& graph,
                              const QRectF& bounds, std::vector<PickSet>* picks = nullptr);
+
+// (Feusz, Veusz #582) The symbol of plotter `w` in the key of such a graph, in
+// the box (x, y, width, height)
+void drawNonOrthKeySymbol(const Context& ctx, DisplayList& out, const Widget& w, double x,
+                          double y, double width, double height);
 
 } // namespace feusz::render

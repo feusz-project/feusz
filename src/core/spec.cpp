@@ -272,6 +272,17 @@ void Spec::addExtensions(const QByteArray& json) {
         }
         m_widgets.insert(t.name, std::move(t));
     }
+    // widgets Veusz has put in others than there
+    const QJsonObject parents = doc.object().value(QStringLiteral("addParents")).toObject();
+    for (auto it = parents.begin(); it != parents.end(); ++it) {
+        const auto w = m_widgets.find(it.key());
+        if (w == m_widgets.end())
+            throw Error(QStringLiteral("Spec extensions: no widget type '%1'").arg(it.key()));
+        for (const QJsonValue& p : it.value().toArray()) {
+            w->allowedParents.append(p.toString());
+            w->feuszParents.append(p.toString());
+        }
+    }
     const QJsonObject widgets = doc.object().value(QStringLiteral("widgets")).toObject();
     for (auto it = widgets.begin(); it != widgets.end(); ++it) {
         auto w = m_widgets.find(it.key());

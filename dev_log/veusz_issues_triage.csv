@@ -35,7 +35,7 @@ issue,title,url,status,muse_v3,note
 122,Veusz SIP API version conflicting with qtmml in version 1.23.1 (ok in version 1.23),https://github.com/veusz/veusz/issues/122,not relevant,U2,sip
 124,Make _linearInterpolWarning vals argument iterable,https://github.com/veusz/veusz/pull/124,resolved,R2,PR closed. Checked: a shape placed on an axis-function
 126,"None, NaN in data files",https://github.com/veusz/veusz/issues/126,fixed,R2,Fixed: in CSV files None/null are missing values (NaN in numeric and date columns) instead of text or headers; NaN and Inf were numbers already
-128,Define anchor for rotated labels,https://github.com/veusz/veusz/issues/128,open,R1,rotated tick label anchor
+128,Define anchor for rotated labels,https://github.com/veusz/veusz/issues/128,fixed,R1,Fixed: TickLabels/anchor end
 135,Feature Request: Error bands for fits,https://github.com/veusz/veusz/issues/135,resolved,U5,fit Band (confidence/prediction)
 137,Extensible Dataset Attributes,https://github.com/veusz/veusz/issues/137,open,R1,dataset attributes
 138,Measurement units for datasets,https://github.com/veusz/veusz/issues/138,open,R1,units
@@ -129,7 +129,7 @@ issue,title,url,status,muse_v3,note
 349,Feature request/idea: Import of zarr,https://github.com/veusz/veusz/issues/349,open,R1,zarr
 350,"different parts of axis-broken in datetime mode have different frequency of ticks, although the scale of each part is same",https://github.com/veusz/veusz/issues/350,fixed,R2,"Fixed: a short part of a broken axis gets fewer ticks, dates and numbers alike"
 351,Windows Wheels?,https://github.com/veusz/veusz/issues/351,resolved,U5,Windows wheel
-352,Feature: polar diagram with min/max values for the angles,https://github.com/veusz/veusz/issues/352,open,R1,polar angle range
+352,Feature: polar diagram with min/max values for the angles,https://github.com/veusz/veusz/issues/352,fixed,R1,Fixed: minangle and maxangle
 355,Data points on the axis,https://github.com/veusz/veusz/issues/355,fixed,R1,"Fixed: xy clip = points draws the markers of points inside the axes whole (lines, fills and error bars still cut)"
 359,chemical reaction energy level diagrams,https://github.com/veusz/veusz/issues/359,open,R1,energy level diagram
 361,Surface graph problem,https://github.com/veusz/veusz/issues/361,not relevant,R3,question
@@ -208,7 +208,7 @@ issue,title,url,status,muse_v3,note
 491,Icons are not visible with dark themes,https://github.com/veusz/veusz/issues/491,resolved,U5,Checked on Breeze dark: Veusz' icons have white outlines and read on a dark background (turning their greys over made several worse)
 493,Warning when loading data linked to plugin,https://github.com/veusz/veusz/issues/493,not relevant,R2,Plugins are not loaded from files yet
 494,background and border formatting for the Page widget ,https://github.com/veusz/veusz/issues/494,resolved,R1,The page has Background settings
-495,suggestion: change rotation center of axis labels,https://github.com/veusz/veusz/issues/495,open,R1,axis label rotation anchor (=128)
+495,suggestion: change rotation center of axis labels,https://github.com/veusz/veusz/issues/495,fixed,R1,Fixed: TickLabels/anchor end (=128)
 496,centre text in multiline axis labels on both axes,https://github.com/veusz/veusz/issues/496,fixed,R2,"Fixed: the lines of a vertical axis' label are centred along it, as on a horizontal axis"
 497,Bug: the common axis is always shown at the top,https://github.com/veusz/veusz/issues/497,open,R2,"Axes from outside the graph (shared) are drawn after its children, as in Veusz: no z-order for them"
 498,"suggestion: SETTING() argument relative paths, option to evaluate argument if it is an expression",https://github.com/veusz/veusz/issues/498,fixed,R1,Fixed: SETTING() takes paths relative to the widget drawn (e.g. ../x/min); its other suggestion (evaluating a setting's expression) not done
@@ -241,7 +241,7 @@ issue,title,url,status,muse_v3,note
 543,multiple headers,https://github.com/veusz/veusz/issues/543,open,R1,multiple header rows
 544,APS exponents style for axis labels,https://github.com/veusz/veusz/issues/544,open,R1,APS exponent style
 548,Superscript on Mac does not seem to work,https://github.com/veusz/veusz/issues/548,open (not verified),R2,macOS only
-549,Feature Request: Modify Angles (theta) in Polar Graph,https://github.com/veusz/veusz/issues/549,open,R1,polar angle range (=352)
+549,Feature Request: Modify Angles (theta) in Polar Graph,https://github.com/veusz/veusz/issues/549,fixed,R1,Fixed: minangle and maxangle (=352)
 550,How Filter datetime,https://github.com/veusz/veusz/issues/550,not relevant,R3,question
 553,Ctrl+PageUp/Down is not working,https://github.com/veusz/veusz/issues/553,resolved,R2,"Move up/down are Ctrl+Shift+PgUp/PgDown, not shared with paging"
 554,Fitting limits exdata,https://github.com/veusz/veusz/pull/554,open,R1,"PR open. a flag column that leaves points out of fits and histograms. The discussion prefers choosing the points in the fit or by an expression, which exist"
@@ -262,7 +262,7 @@ issue,title,url,status,muse_v3,note
 579,Need modification to least squares regression?,https://github.com/veusz/veusz/issues/579,open,R1,linear least-squares/polyfit
 580,[FR] Option for covariance ellipse to plot as rotated error bars,https://github.com/veusz/veusz/issues/580,open,R1,covariance ellipse as error bars
 581,Is it possible to export the figure to python code?,https://github.com/veusz/veusz/issues/581,not relevant,R3,.vsz is already Python
-582,Feature Request: insert key for polar plots,https://github.com/veusz/veusz/issues/582,open,R1,"Keys are allowed only in graphs, not polar graphs"
+582,Feature Request: insert key for polar plots,https://github.com/veusz/veusz/issues/582,fixed,R1,Fixed: keys in polar and ternary graphs
 584,(FR) Peak Locating Functionality,https://github.com/veusz/veusz/issues/584,resolved,R1,Peaks can be found as an operation in Analysis
 585,NameError: name 'SetCompatLevel' is not defined,https://github.com/veusz/veusz/issues/585,resolved,R2,SetCompatLevel works
 586,"3rd variable on a ternary plot/ Option to change ""Mode"" of ternary plot",https://github.com/veusz/veusz/issues/586,open,R1,ternary third variable

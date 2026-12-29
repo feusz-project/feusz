@@ -3510,6 +3510,208 @@ private slots:
         QVERIFY(red); // (lit, so not exactly red)
     }
 
+    // (Feusz, Veusz #582) a key in a polar or ternary graph shows its
+    // plotters, in the colours they are drawn in
+    void nonOrthKey() {
+        for (const QString type : {QStringLiteral("polar"), QStringLiteral("ternary")}) {
+            Document doc;
+            QVERIFY(loadCommandScript(
+                        doc, QStringLiteral(
+                                 "Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                                 "Add('%1', name='g', autoadd=False)\nTo('g')\n"
+                                 "Add('nonorthpoint', name='p', autoadd=False)\nTo('p')\n"
+                                 "Set('data1', [0.2, 0.4])\nSet('data2', [0.3, 0.1])\n"
+                                 "Set('key', 'measured')\nTo('..')\n"
+                                 "Add('nonorthpoint', name='none', autoadd=False)\nTo('none')\n"
+                                 "Set('data1', [0.2])\nSet('data2', [0.3])\nTo('..')\n"
+                                 "Add('nonorthfunc', name='f', autoadd=False)\nTo('f')\n"
+                                 "Set('function', '0.5')\nSet('key', 'model')\n"
+                                 "Set('PlotLine/color', 'red')\nTo('..')\n"
+                                 "Add('key', name='key1', autoadd=False)\n")
+                                 .arg(type))
+                        .ok);
+            const RenderResult r = renderTest(doc, *pages(doc)[0]);
+            QCOMPARE(r.skippedTypes, QStringList{});
+            QStringList texts;
+            for (const Item& item : r.list.items())
+                if (const auto* t = std::get_if<TextItem>(&item))
+                    texts << t->text;
+            QVERIFY(texts.contains(QStringLiteral("measured")));
+            QVERIFY(texts.contains(QStringLiteral("model")));
+            // (the key can be moved with the mouse)
+            QCOMPARE(r.keyBoxes.size(), size_t(1));
+            // the line of the function in its symbol
+            int red = 0;
+            for (const Item& item : r.list.items())
+                if (const auto* p = std::get_if<PathItem>(&item);
+                    p && p->stroke && p->stroke->color == QColor(Qt::red) &&
+                    p->path.boundingRect().height() < 1e-6)
+                    ++red;
+            QCOMPARE(red, 1);
+            // for Veusz, which has no key there, as a comment
+            QVERIFY(feuszOnlyFeatures(doc).contains(QStringLiteral("/page1/g/key1")));
+            const QString vsz = widgetSaveText(*doc.root(), false, Dialect::Veusz);
+            QVERIFY(!vsz.contains(QStringLiteral("\nAdd('key'")));
+            QVERIFY(vsz.contains(QStringLiteral("Add('key'")));
+            QVERIFY(widgetSaveText(*doc.root(), false, Dialect::Feusz)
+                        .contains(QStringLiteral("\nAdd('key'")));
+        }
+    }
+
+    // (Feusz, Veusz #352, #549) part of the circle of a polar graph
+    void polarSector() {
+        const double w = 100 * 72 / 25.4;
+        auto draw = [&](const QString& sets, RenderResult& r) {
+            Document doc;
+            const auto l = loadCommandScript(
+                doc, QStringLiteral("Set('width', '10cm')\nSet('height', '10cm')\n"
+                                    "Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                                    "Add('polar', name='g', autoadd=False)\nTo('g')\n"
+                                    "Set('leftMargin', '0cm')\nSet('rightMargin', '0cm')\n"
+                                    "Set('topMargin', '0cm')\nSet('bottomMargin', '0cm')\n"
+                                    "Set('maxradius', 2.0)\n") +
+                         sets +
+                         QStringLiteral("Add('nonorthpoint', name='p', autoadd=False)\nTo('p')\n"
+                                        "Set('data1', [2.0, 2.0, 2.0])\n"
+                                        "Set('data2', [0.0, 90.0, 270.0])\n"
+                                        "Set('MarkerFill/color', 'red')\n"
+                                        "Set('PlotLine/hide', True)\n"));
+            QVERIFY(l.ok);
+            r = renderTest(doc, *pages(doc)[0]);
+            QCOMPARE(r.skippedTypes, QStringList{});
+        };
+        auto markers = [](const RenderResult& r) {
+            std::vector<QPointF> out;
+            const DisplayList flat = r.list.expanded();
+            for (const Item& item : flat.items())
+                if (const auto* p = std::get_if<PathItem>(&item);
+                    p && p->fill && p->fill->color == QColor(Qt::red))
+                    out.push_back(p->path.boundingRect().center());
+            return out;
+        };
+        auto spokes = [](const RenderResult& r) {
+            QStringList out;
+            for (const Item& item : r.list.items())
+                if (const auto* t = std::get_if<TextItem>(&item); t && t->text.contains(QChar(0xb0)))
+                    out << t->text;
+            return out;
+        };
+        const auto near = [](QPointF a, QPointF b) {
+            return std::hypot(a.x() - b.x(), a.y() - b.y()) < 0.01;
+        };
+
+        // the upper half: as wide as the page, in the middle of its height
+        RenderResult half;
+        draw(QStringLiteral("Set('minangle', 0.0)\nSet('maxangle', 180.0)\n"), half);
+        const auto hm = markers(half);
+        QCOMPARE(hm.size(), size_t(2)); // (not the one below)
+        QVERIFY(near(hm[0], {w, 0.75 * w}));
+        QVERIFY(near(hm[1], {w / 2, 0.25 * w}));
+        QCOMPARE(spokes(half),
+                 (QStringList{QStringLiteral("0°"), QStringLiteral("30°"), QStringLiteral("60°"),
+                              QStringLiteral("90°"), QStringLiteral("120°"),
+                              QStringLiteral("150°"), QStringLiteral("180°")}));
+
+        // a quarter fills the page, from its corner
+        RenderResult quarter;
+        draw(QStringLiteral("Set('maxangle', 90.0)\n"), quarter);
+        const auto qm = markers(quarter);
+        QCOMPARE(qm.size(), size_t(2));
+        QVERIFY(near(qm[0], {w, w}));
+        QVERIFY(near(qm[1], {0, 0}));
+
+        // over 0, from either side of it; clockwise from the top
+        RenderResult over;
+        draw(QStringLiteral("Set('minangle', 330.0)\nSet('maxangle', 30.0)\n"), over);
+        QCOMPARE(spokes(over), (QStringList{QStringLiteral("330°"), QStringLiteral("0°"),
+                                            QStringLiteral("30°")}));
+        QCOMPARE(markers(over).size(), size_t(1));
+        RenderResult front;
+        draw(QStringLiteral("Set('minangle', -90.0)\nSet('maxangle', 90.0)\n"
+                            "Set('position0', 'top')\nSet('direction', 'clockwise')\n"),
+             front);
+        QCOMPARE(spokes(front).first(), QStringLiteral("-90°"));
+        const auto fm = markers(front);
+        QCOMPARE(fm.size(), size_t(3)); // (270 is -90)
+        QVERIFY(near(fm[0], {w / 2, 0.25 * w}));
+        QVERIFY(near(fm[1], {w, 0.75 * w}));
+        QVERIFY(near(fm[2], {0, 0.75 * w}));
+
+        // a whole turn is the circle, as without the settings
+        RenderResult whole, plain;
+        draw(QStringLiteral("Set('minangle', 0.0)\nSet('maxangle', 360.0)\n"), whole);
+        draw(QString(), plain);
+        QCOMPARE(spokes(whole), spokes(plain));
+        QCOMPARE(whole.list.items().size(), plain.list.items().size());
+    }
+
+    // (Feusz, Veusz #128, #495) rotated tick labels with their end at the
+    // tick, instead of their middle
+    void rotatedLabelAnchor() {
+        // the ends of the label "abcdef" on the page, along its direction
+        auto ends = [](const QString& axis, const QString& rotate, const QString& anchor,
+                       double& tick) {
+            Document doc;
+            loadCommandScript(
+                doc, QStringLiteral(
+                         "Add('page', name='page1', autoadd=False)\nTo('page1')\n"
+                         "Add('graph', name='g', autoadd=False)\nTo('g')\n"
+                         "Set('leftMargin', '4cm')\nSet('bottomMargin', '4cm')\n"
+                         "Add('axis', name='x', autoadd=False)\n"
+                         "Add('axis', name='y', autoadd=False)\n"
+                         "Set('y/direction', 'vertical')\n"
+                         "Set('x/min', 0.0)\nSet('x/max', 2.0)\n"
+                         "Set('y/min', 0.0)\nSet('y/max', 2.0)\n"
+                         "Set('%1/MajorTicks/manualTicks', [1.0])\n"
+                         "Set('%1/TickLabels/format', 'abcdef')\n"
+                         "Set('%1/TickLabels/rotate', '%2')\n"
+                         "Set('%1/TickLabels/anchor', '%3')\n")
+                         .arg(axis, rotate, anchor));
+            RenderOptions fixed;
+            fixed.metrics = &selfTestMetrics();
+            const RenderResult r = renderTest(doc, *pages(doc)[0], fixed);
+            const QRectF box = r.marginBoxes.empty() ? QRectF() : r.marginBoxes.back().bounds;
+            tick = axis == QLatin1String("x") ? box.center().x() : box.center().y();
+            for (const Item& item : r.list.items())
+                if (const auto* t = std::get_if<TextItem>(&item);
+                    t && t->text == QLatin1String("abcdef")) {
+                    const double a = t->angle * std::numbers::pi / 180;
+                    const double width = selfTestMetrics().advance(Font{}, t->text);
+                    const QPointF to = t->origin + QPointF(std::cos(a), std::sin(a)) * width;
+                    return std::pair{t->origin, to};
+                }
+            return std::pair{QPointF(), QPointF()};
+        };
+        const QString x = QStringLiteral("x"), y = QStringLiteral("y");
+        const QString centre = QStringLiteral("centre"), end = QStringLiteral("end");
+        double tick = 0;
+        // half a line of text, turned
+        const double slack = 8;
+        // below the axis: the end of a rising text, the start of a falling one
+        for (const QString angle : {QStringLiteral("-45"), QStringLiteral("45")}) {
+            const auto c = ends(x, angle, centre, tick);
+            const auto e = ends(x, angle, end, tick);
+            QVERIFY(!c.first.isNull());
+            QVERIFY(std::abs((c.first.x() + c.second.x()) / 2 - tick) < slack);
+            const QPointF nearest = e.first.y() < e.second.y() ? e.first : e.second;
+            QVERIFY2(std::abs(nearest.x() - tick) < slack, qPrintable(angle));
+            QCOMPARE(e.first.y(), c.first.y()); // (as far from the axis)
+        }
+        // left of the axis
+        for (const QString angle : {QStringLiteral("-45"), QStringLiteral("45")}) {
+            const auto e = ends(y, angle, end, tick);
+            const QPointF nearest = e.first.x() > e.second.x() ? e.first : e.second;
+            QVERIFY2(std::abs(nearest.y() - tick) < slack, qPrintable(angle));
+        }
+        // a label along the axis has no such end; one across it is there
+        // already
+        for (const QString angle : {QStringLiteral("0"), QStringLiteral("180"),
+                                    QStringLiteral("90"), QStringLiteral("-90")}) {
+            const auto c = ends(x, angle, centre, tick), e = ends(x, angle, end, tick);
+            QVERIFY(QLineF(c.first, e.first).length() < 1e-6);
+        }
+    }
+
     void nonOrthGraphs() {
         const double w = 100 * 72 / 25.4, c = w / 2;
         auto markers = [](const RenderResult& page) {

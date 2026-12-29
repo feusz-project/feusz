@@ -91,6 +91,7 @@ struct WidgetTypeSpec {
     bool isPlotter = false;
     bool feuszOnly = false; // (a type of Feusz' own, not Veusz')
     QStringList allowedParents;
+    QStringList feuszParents; // (those of them only Feusz allows)
     SpecNode settings; // root settings group
     std::vector<DefaultChild> defaultChildren;
     // Defaults changed by Veusz Widget.addSettingsCompatLevel(), by level

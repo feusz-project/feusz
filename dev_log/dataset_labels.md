@@ -4,7 +4,79 @@ Written 2026-12-29. A proposal; nothing is built. It answers Veusz #137, #139, P
 PR #164, and touches #138 (units), #397 (automatic axis titles) and #543 (several header
 rows). The questions for the owner are in §7.
 
-## 1. In short
+**Under revision:** §2 to §7 are the first proposal. In the discussion since, a folder with its
+datasets and variables is seen as one measurement; the label of a dataset may then not be
+needed, only its quantity and unit.
+
+## 1. What was asked and discussed in Veusz
+
+Read on 2026-12-29 from the issues and pull requests of `veusz/veusz` on GitHub. None of
+it is in Veusz: the requests are still open.
+
+### 1.1 The issues and pull requests
+
+| Item | Opened | State | Asks for |
+|---|---|---|---|
+| #137 Extensible Dataset Attributes | 2016-02-09 | Open | A dictionary `attrs` for each dataset, for units, labels, hierarchy and so on, with `SetDatasetAttr` and `GetDatasetAttr`, saved in the document |
+| #138 Measurement units for datasets | 2016-02-09 | Open | A unit for each dataset, a module of units, plugins that convert. Later: the unit in the data editor, and axes that list the units of their curves ("Temperature (°C)") |
+| #139 Dataset label attribute for automatic curve key generation | 2016-02-09 | Open | A label for each dataset, and "Auto" as key text of xy plots that shows the label of the y data. Later: other plotters |
+| PR #161 Added dataset label attribute and use it for auto plot key | 2017-01-19 | Closed 2017-01-23, not merged | An implementation of #137 and #139, with changes that have nothing to do with them |
+| PR #164 Data attrs | 2017-01-23 | Open | The part of PR #161 for the attributes alone: 5 commits, 8 files |
+| #397 Automatic Axis legends and default value of 'Key Text' | 2020-04-12 | Open | The column headers as axis titles when the first xy plot is added, and the header of the y column as key text |
+| #543 multiple headers | 2021-07-13 | Open | Files with several header rows: names, comments, units |
+
+The first five are by one contributor, whose own program, misura.client, is built on Veusz and had
+these features already. #397 and #543 are by two other users, who do not refer to them.
+
+### 1.2 The discussion
+
+**2016: agreement on the idea.** On 2016-02-20 Veusz' maintainer answered all three
+issues:
+- #137: a good idea, with no objection; attributes might be read from formats such as HDF5
+  later.
+- #138: units would be a great addition. An external module would be considered if there is
+  a great one, and plugins that multiply or divide might pass units on some day.
+- #139: a good idea, and the right approach.
+
+In May a user proposed the module PhysicalQuantity for #138, which reads units from text but
+does not know percentages. No module was chosen. In December another user asked where to
+find the automatic key; it was not there yet.
+
+**January 2017: PR #161.** It brought a label that fills in the key text of an xy plot, a
+second tab in the data editor with a table of attributes, and also continuous integration,
+zoom buttons and an undo icon. Another contributor objected to its size, 67 commits in
+18 files: one idea, one commit. The author held that an attribute touches many files by
+its nature. The maintainer asked for it to be split, to be able to understand and review it.
+It became #162 (continuous integration), #163 (zoom) and #164 (attributes).
+
+**February 2017: the review of PR #164.** "A very nice feature", but at a first glance:
+
+1. **Contours no longer work**, and the self tests fail. The change seems to drop the `key`
+   setting, as contours have a key for each level.
+2. **A setting should not change by itself.** The PR writes the label into `key` when
+   the data change. Only the fit widget does such a thing in Veusz. The text could be made
+   when the key is drawn instead (`getKeyText`).
+3. **How to have no key text?** If empty means "automatic", the user cannot leave a plot out.
+4. **The automatic key did not show** when the maintainer tried it with an example.
+5. **The saved document is broken:** `SaveDataAttr` comes before the `ImportString` that
+   makes the dataset. Tags avoid this.
+
+There was no reply and no further review. The PR was written for Python 2 and Qt 4.
+
+**2020 and 2021.** #397 had no answer. In #543 a contributor said that Veusz has no such
+feature, but that an import plugin can do it.
+
+### 1.3 What can be learned from it
+
+- Nobody spoke against labels or units. The work stopped over one implementation: its size,
+  its faults, and then silence.
+- The key was discussed, axis titles hardly at all: only as an idea in #138, and in #397.
+- Two questions were never settled: how "automatic" and "none" are told apart (point 3), and
+  how far units should go, from a text on the axis to calculation.
+- The discussion takes for granted that one label serves both a key and an axis. Whether it does
+  was not asked.
+
+## 2. In short
 
 **Yes, in a narrow form.** A dataset gets three texts: a *label*, a *quantity* and a *unit*.
 Keys and axis titles can show them and follow them.
@@ -17,25 +89,6 @@ Keys and axis titles can show them and follow them.
 The reason is the purpose of Feusz (D34, D25): what a column is should be written once,
 beside the data, and what shows it should follow. Today "Absorbance (a.u.)" is typed again
 for every graph, and a second graph of the same data can say something else.
-
-## 2. What was asked, and what Veusz' maintainer said
-
-| Item | Asks for | Answer in 2016–17 |
-|---|---|---|
-| #137 | A dictionary of attributes for each dataset, saved with the document | A good idea; perhaps read from HDF5 later |
-| #138 | A unit, conversions by plugins, units in axis titles | Welcome, with a good external module |
-| #139 | A label, and "Auto" key text that shows it | A good idea and approach |
-| PR #161, #164 | `SetDataAttr(name, attr, value)`, a table of attributes in the editor, key text filled in from the label | Closed (split up); open, with the problems below |
-| #397 | Axis title and key text from the column header | None |
-| #543 | Rows of names, units and comments | Discussed only |
-
-The review of PR #164 names four problems, which the design has to avoid:
-
-1. It wrote the label into the `key` setting when the data changed. That broke contours,
-   and Veusz avoids settings that change themselves.
-2. If an empty key text means "automatic", how does one get no entry?
-3. The automatic key did not show in the maintainer's test.
-4. The command was saved above the one that makes the dataset, so the file did not load.
 
 ## 3. Is it worth it?
 
@@ -111,7 +164,7 @@ GetDataDescription('run1/y')   # {'label': …, 'quantity': …, 'unit': …}
 
 Arguments left out stay as they are; `''` clears one.
 
-- **Order:** written after all datasets, beside `TagDatasets()` (problem 4).
+- **Order:** written after all datasets, beside `TagDatasets()` (§1.2, point 5).
 - **`.fszh5`:** as commands in the script part, so that the data layout does not change.
 - **`.vsz`:** as a `#feusz:` comment, which Veusz skips. Texts that use the functions of
   §5.3 are written with what they show now, as for variables. `partsForVeusz()` has to
@@ -133,7 +186,7 @@ Three functions for texts, all following the data:
 | `AXISTITLE()` | In an axis or colour bar: quantity and unit, "Absorbance (a.u.)" |
 
 They mix with other text: `%{{ LABEL() }}%, 25 °C`. An empty key text still means no entry
-(problem 2), and no setting changes itself (problem 1). A plot whose data are exchanged
+(§1.2, point 3), and no setting changes itself (§1.2, point 2). A plot whose data are exchanged
 shows the new label by itself.
 
 **Whose data `LABEL()` means:** xy: y data; polar and ternary points: the second dataset;

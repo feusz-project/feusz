@@ -85,7 +85,7 @@ These are the owner's decisions. Do not re-open them.
 |---|---|---|
 | D1 | Architecture | A new C++ application: a C++ core, a Qt Widgets GUI and an embedded CPython. No PyQt and no sip |
 | D2 | Python binding | nanobind for the public API. The CPython C API starts and stops the interpreter and sets up imports |
-| D3 | Loading `.vsz` | Documents keep being run as Python, outside modules included, as in Veusz. `.fsz` stays a Python command script. Safety comes from the trust model (§5). **Changed 2026-12-30** for `.fsz`, not built yet: two trees, data and figure, as nested dicts with typed values in Python's syntax, which are read and not run (`dataset_labels.md` §5.7) |
+| D3 | Loading `.vsz` | Documents keep being run as Python, outside modules included, as in Veusz. `.fsz` stays a Python command script. Safety comes from the trust model (§5). **Changed 2026-12-30** for `.fsz`, not built yet: two trees, data and figure, as nested dicts with typed values in Python's syntax, which are read and not run (`data_structure.md` §5.7) |
 | D4 | Python use | The Python built into the application, and `pip install feusz` |
 | D5 | Way of working | Mainly one person with AI. GUI first. Windows, macOS and Linux together from the start |
 | D6 | Upstream | No contact with Veusz and no approval sought. Copyright notices that the GPL requires are kept |
@@ -107,7 +107,7 @@ These are the owner's decisions. Do not re-open them.
 | D22 | Trust in the Python API (2026-12-23) | Documents made with `import feusz` or `feusz.embed` are trusted |
 | D23 | Wrong numbers inherited from Veusz (2026-12-23) | Corrected one by one. Each is recorded as a known difference |
 | D24 | Python programs in `Load()` (2026-12-23) | The Python API refuses a file that is a Python program unless `trusted=True` is given. Veusz always runs it |
-| D25 | Variables, functions and analysis (2026-12-25) | Three modes join Plot and Data: Variables, Functions and Analysis. Each part of a document is edited in one place only, and what depends on it follows (§7.6). **To change** (2026-12-30, not built yet): values, columns, functions and operations are kept in one tree of data. A new mode, Data, shows it as a whole; the present Data mode is called Sheets; the others stay. "Edited in one place" becomes "kept in one place" (`dataset_labels.md` §5.9) |
+| D25 | Variables, functions and analysis (2026-12-25) | Three modes join Plot and Data: Variables, Functions and Analysis. Each part of a document is edited in one place only, and what depends on it follows (§7.6). **To change** (2026-12-30, not built yet): values, columns, functions and operations are kept in one tree of data. A new mode, Data, shows it as a whole; the present Data mode is called Sheets; the others stay. "Edited in one place" becomes "kept in one place" (`data_structure.md` §5.9) |
 | D26 | Variables (2026-12-25) | One value: a number with an optional error, a text or a date and time. A constant is a variable that refers to nothing. Arrays stay datasets |
 | D27 | Fitting (2026-12-25) | An operation of the Analysis mode, giving variables and a function. The fit widget can no longer be added. Old ones open and work unchanged, and are converted only when the user asks |
 | D28 | Fit results (2026-12-25) | **Changed:** saved in the document (before, they were not) |

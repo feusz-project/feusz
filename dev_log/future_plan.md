@@ -78,7 +78,7 @@ without merging, or were merged after Veusz 4.2.1 (their links have
 
 - **The structure of data: measurements, conditions, quantities and units**
   (#137/#139/PR #161/PR #164, and parts of #138, #397, #543): proposal in
-  `dataset_labels.md`, with a sketch to try (`data_mode_prototype.html`). A document becomes two
+  `data_structure.md`, with a sketch to try (`data_mode_prototype.html`). A document becomes two
   trees, data and figure, with a new `.fsz` and `.fszh5`. A new Data mode shows the tree of
   data; the present one is called Sheets, and the other modes stay. The form of the file was chosen by the owner (2026-12-30); stages and open questions are in its §9. It also
   removes present faults, such as variables left behind when a folder is renamed or deleted.

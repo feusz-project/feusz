@@ -2754,7 +2754,7 @@ The style stays; I approved it as the base from here on.
 
 ## 2026-12-30: no more saving for Veusz
 
-- Stage 1 of `dataset_labels.md` (D38). `saveDocumentFile()` refuses names ending in
+- Stage 1 of `data_structure.md` (D38). `saveDocumentFile()` refuses names ending in
   `.vsz` or `.vszh5`, with an error that names `.fsz` and `.fszh5`, and leaves a file
   already there as it is. **Save As** and **Save definitions** no longer offer them. The
   `mode` of `Save()` is `'fsz'` or `'hdf5'`; `'vsz'` is an error.

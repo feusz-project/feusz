@@ -1,12 +1,11 @@
-# The structure of data: measurements, conditions, quantities and units
+# Data, figures and reproducible documents
 
-Written 2026-12-29, revised 2026-12-30 after discussion with the owner, who chose the form of the
-file: nested dicts with typed values, two trees, read and not run. Nothing is built. It
-began with Veusz' requests for labels and units of datasets (§1) and led to a wider question: what
-structure data should have in Feusz. The questions left are in §9.
+Design proposal, 2026-12-30. Start with §2 for the recommendation and §5 for the contract.
+The owner chose two trees written as nested dictionaries with typed values, read without
+execution (D3). D25 retains specialised editors. The detailed rules below are proposals
+to test before changing the core. Only stage 1 of §9 is complete.
 
-**To try it:** open [data_mode_prototype.html](data_mode_prototype.html) in a browser. It is a
-sketch with made-up data, not a part of Feusz, and shows an earlier form of the window (§5.9).
+[Window prototype](data_mode_prototype.html) illustrates an earlier design (§5.9).
 
 ## 1. What was asked and discussed in Veusz
 
@@ -76,29 +75,32 @@ feature, but that an import plugin can do it.
 - The discussion takes for granted that one label serves both a key and an axis. Whether it does
   was not asked.
 
-## 2. In short
+## 2. Design for the next experiment
 
-- **A document is two trees: data and figure.** The figure refers to the data, never the other
-  way round.
-- **The data are a tree of folders**, written as nested dicts. In a folder are values, columns,
-  functions and other folders. A measurement is a folder; so are a calibration and the results
-  of a fit.
-- **The parts are typed values, not dicts:** `Value`, `Column`, `Function`. Keys of a dict are
-  always things in a folder; what describes a thing (unit, error) is an argument of its type.
-- **Functions and operations belong to the data tree** as values and columns do. A calibration
-  curve belongs to its calibration, a general model to the document.
-- **A folder has a source:** none (made by hand), a file, or an operation.
-- **`.fsz` is this structure, written in Python's syntax** but read, not run. `.fszh5` is the
-  same with the arrays in HDF5.
-- **Quantity and unit are attributes** of a column, the unit of a value too. There is no label.
-  They are for display: Feusz does not convert units.
-- **The window keeps its modes and gets one more.** A new Data mode shows the whole tree and
-  compares measurements. The spreadsheet of today stays as it is and is called Sheets; Variables,
-  Functions and Analysis stay too.
+Take a published page with observations, a fit, residuals and a caption quoting the rate.
+Replace run 1 with run 2 once. All four should follow, the calibration should stay fixed,
+and a missing temperature should be visible before export. Send the page to a colleague
+without the CSV or fit plugin. They should be able to see which numbers produced it and
+which parts they can recompute. These are the tests for D34.
 
-The reason is the purpose of Feusz (D34): the figure is a document that can be reproduced, and
-what the data are should be written once, with the data. No backward compatibility within Feusz
-is needed before v1.0.0 (D37), so the structure can be chosen for itself.
+Keep **two ordered trees**. The data tree owns reusable scientific objects. The figure
+tree owns presentation. Use three independent relationships across those trees:
+
+| Question | Representation | Example |
+|---|---|---|
+| What changes together when a measurement is replaced? | A scope on a figure subtree with relative inputs | One graph binds to `/run1`, its plots request `time`, `absorbance` and `fit/model` |
+| What must be recalculated? | Dependencies derived from typed references and expressions | One calibration feeds many runs. Each fit supplies several outputs |
+| Which observations must stay together? | An optional shared row axis on columns | Time, signal and point labels share rows. A dense fitted curve has its own sampling |
+
+A folder is cheap. Use it for one run, a calibration, a table or a set of results.
+A single CSV can live at the root. Keep a wide table wide and a long table long.
+Use a filter to select a series from a long table. Do not require a folder per category,
+a rectangular workbook per document or a copy of the data per plot. Tags and sheets
+select existing objects. They confer neither ownership nor row correspondence.
+
+Keep one authoritative model in C++. GUI, Python and command line apply the same
+validated edits. Store the definitions and the evidence needed to reproduce the page.
+Rebuild lookup indexes, dependency edges and screen views when opening the file.
 
 ## 3. What belongs where
 
@@ -137,7 +139,7 @@ two flat lists with `/` in their names; a folder is only a part of a name.
 | F1 | Renaming a folder moves its datasets only; its variables, and what uses them, keep the old name | One tree (§5.1) |
 | F2 | Deleting a folder leaves its variables | One tree |
 | F3 | Renaming a dataset leaves `y/unit`, `y/quantity` behind | They are attributes (§5.2) |
-| F4 | A variable cannot be below a name that is not an identifier (`sample-1/T`), though the import makes such folders by default | Any text is a key |
+| F4 | A variable cannot be below a name that is not an identifier (`sample-1/T`), though the import makes such folders by default | Quoted paths (§5.3) |
 | F5 | Saved as `.vsz`, a text with `%{{ run1.y.unit }}%` keeps the expression, which Veusz cannot read | Gone with D38 |
 | F6 | `%{{ sample }}%` in the key text of a plot with the data scope `run1` is an error: it is looked up where the key is | §5.6 |
 | F7 | Nothing works on several measurements; each new one has to be added to each expression | Rules, Collect (§5.5) |
@@ -145,7 +147,7 @@ two flat lists with `/` in their names; a folder is only a part of a name.
 | F9 | `run1.T.unit` is an error, as `run1.T` is found first and is a number | Attributes |
 | F10 | A variable or function in a folder does not find the others there by short names: with `run1/k`, the variable `run1/w` = `k*2` is an error. A copy of a folder still refers to the first one | §5.3 |
 
-What works and stays: expressions carry errors (`run1.T - 273.15` gives 24.9 ± 0.5), labels show
+What works and stays: expressions carry errors (`run1.T - 273.15` gives 25.0 ± 0.5), labels show
 values with `%{{ ... }}%`, and a function can be in a folder (`SetFunction('run1/dec', ...)`);
 only the window keeps them apart.
 
@@ -192,36 +194,67 @@ data                              figure
 - **Rename, move, copy and delete** work on anything in the tree with all that is in it, in one
   undo step. What refers to it follows a rename.
 
-| Source of a folder | Example | Its contents |
+| Sources of a folder | Example | Its contents |
 |---|---|---|
 | None | `calib` | All can be edited |
-| A file | `run1` | Columns from the file, renewed by Reload; conditions and others beside them are the user's |
+| One or more files | `run1` | Columns from the file, renewed by Reload; conditions and others beside them are the user's |
 | An operation | `run1/fit` | Results, renewed when calculated; not edited, except units and names |
 
-What came from the source has `origin`, its name there. So a column can be renamed and still be
-read again from the file, and what the user added is never overwritten. A folder has one source.
-A second file goes into a second folder. Veusz' documents may read several files into the top
-level, so there `source` can be a list and `origin` a pair of its number and the name.
+**Ownership of imported data.** Generalise a folder's single source to a local list of
+named sources, including at the root. `source=` abbreviates a single default source.
+An imported item records `(source key, origin)`, where origin identifies a field in the
+source independently of its local name. For one source the key can be omitted. Retain
+the import options, field selection and mapping. Two CSVs may thus contribute to one
+measurement without merging their rows. Give each operation its own output folder: a folder
+filled by an operation has that source only.
 
-**What belongs to no folder** is at the top of the tree, which is a folder too. It belongs to
-the document: constants, general models, and the columns of a figure with one table.
+Keep payloads immutable and share unchanged arrays with undo and worker snapshots.
+Use opaque handles within the open document for selection, references and history.
+Save readable paths. A handle survives a move. A copy gets fresh handles and remaps
+internal links. External links keep their targets. A copied source keeps its file path
+until explicitly relinked, which the copy dialog should show.
 
 ### 5.2 The parts
 
 | Type | First argument | Others |
 |---|---|---|
 | `Value` | A number, a text, a date, or `Expression` | `error`, `unit`, `format` |
-| `Column` | A list of numbers, texts or dates, or `Expression` | `error` (or `error_plus`, `error_minus`), `quantity`, `unit` |
+| `Column` | A list of numbers, texts or dates, or `Expression` | `error` (or `error_plus`, `error_minus`), `quantity`, `unit`, `rows` |
 | `Grid` | Rows of numbers (2D), or `Expression` | `x`, `y` (ranges or positions), `quantity`, `unit` |
 | `Function` | Its expression | `over`, `params` |
 | `Rule` | A kind of operation | Its settings, `each`, `into`, `units` |
-| `Folder` | | `source`, `items` |
+| `Folder` | | `source` or `sources`, `items` |
 
-- **Short forms:** a number or a text stands for a `Value` without attributes, a dict for a
-  `Folder` without source.
-- **`Expression` is only the contents** of a value or a column. `Value(Expression('T - 273.15'),
-  unit='K')` says without calculating anything that it is one value, so a document can be shown
-  and checked without Python (principle 2).
+Include `Array(shape, values)` for numeric N-dimensional datasets, preserving rank,
+shape and element order even for empty dimensions. Keep `Grid` for the common 2D case
+with axis ranges, centres or edges and axis quantities and units. Preserve range generators
+as definitions. A number or string abbreviates a literal `Value`, a bare dict a plain folder.
+Use explicit date/time literals. A string such as `'k*2'` is text unless wrapped in
+`Expression`. Declare the result kind and element type even when no values are available.
+
+**Rows.** For example, `Column([0, 1], rows='points')` and
+`Column([3, 5], rows='points')` in one folder share an ordered row axis. A plain key belongs
+to the folder. A path names the axis of another folder: the residuals in `run1/fit` have
+`rows='../points'`, as they belong to the observations of `run1`. Such a path is a fixed
+reference (§5.3) and follows a rename or copy. Columns of one rectangular source share its
+rows without saying so in the file. `rows` is written for the others only. Independent
+columns may have any lengths. Equal length alone never establishes a shared axis. A fit sampled at
+500 points can live beside 12 observations. Error arrays always
+follow their parent, including asymmetric errors with the existing sign convention.
+
+- A sheet sort or filter changes the view. Committing a row edit permutes, inserts or
+  removes complete observations, including hidden members. Recompute dependent columns.
+  Offer a derived selection for read-only inputs. Never reorder just one member.
+- Pointwise operations preserve a common axis. Filtering produces a new one shared by
+  the selected outputs. Choosing two columns as x and y of a plot is an explicit choice to
+  pair them by position; nothing more is asked. If their lengths or axes differ, warn, and
+  draw the points that both have, as Veusz does. Never silently truncate, pad or join by
+  value.
+- `nan` is a missing number, as now. A validity mask that tells a missing cell from `nan`
+  or from empty text is left until an example needs it: it would reach into drawing,
+  expressions and plugins. A missing field, a failed calculation and a missing cell require
+  different diagnostics. Blank sheet space beyond a column's end is outside the data.
+
 - **Quantity and unit** are texts with Veusz' markup (`cm^{-1}`, `\Delta T`). Without a quantity
   the name of the column is used. They are display only.
 
@@ -229,31 +262,45 @@ the document: constants, general models, and the columns of a figure with one ta
 |---|---|
 | Change of values, reload, new calculation | Kept |
 | Rename, move, copy, delete | Go with the thing |
-| Import over an existing name | Those in the file replace them. If it has none they are kept, and the dialog says so |
-| Expression, filter, operation | None of their own, as Feusz cannot know them. The user gives them; a rule has `units` for all its results |
+| Reload | Keep explicit user overrides. Preview changes to source metadata and flag conflicts |
+| Copy or filter preserving the measured quantity | Carry quantity and unit through |
+| General expression or calculation | Require an explicit unit if desired. A rule can supply output units |
 
-### 5.3 Names in expressions
+Changing a unit edits text only. Show the old and new unit when replacing data.
+For example, `Value(Expression('T - 273.15'), unit='°C')` performs the numerical
+conversion explicitly. Preserve the existing propagation of uncertainty and shared
+inputs. Reusing one uncertain constant twice must not create two independent errors.
 
-- A name is looked up **in the folder of what uses it, then in the folders around it**, up to
-  the top. In `run1`, `T - 273.15` is its own temperature, `R` the document's constant. A copy
-  of `run1` then means its own `T` by itself.
-- **Columns are the exception:** only those in the same folder are found by a short name. A
-  missing `y` must not become another folder's `y` silently (H-D5, "scopes are strict"). From
-  elsewhere one writes `run1.y`, or `` `../y` `` from a folder inside.
-- Dots go into folders: `run1.fit.k`. At the end `.unit`, `.quantity` and `.error` give
-  attributes. Names that are no identifiers are written as a path in backquotes: `` `sample-1/T`
-  ``.
-- Any text can be a name, except those with `/` or a backquote, `.`, `..` and an empty one. New
-  values and functions should be identifiers; the window asks for it.
-- The arguments and parameters of a function come before everything else.
+### 5.3 References and substitution
 
-| Path | What | In expressions |
-|---|---|---|
-| `R` | A constant of the document | `R` |
-| `run1/T` | A condition | `run1.T`; in and below its folder `T` |
-| `run1/y` | A column | `run1.y`; in its folder `y` |
-| `run1/fit/k` | A result | `run1.fit.k`; in `run1` `fit.k` |
-| `calib/conc_of` | A function of the calibration | `calib.conc_of(y)` |
+Use two binding behaviours. The editor shows the resolved path and kind for each input.
+
+1. **Fixed references** in data definitions bind to a particular object. Resolve function
+   arguments first, then local names. Permit explicit `../` and absolute `/` paths for
+   shared values. Offer completion for enclosing names and save them qualified: `k*R` typed
+   in `run1` is saved as `` k*`/R` ``. That reads worse, but a local `R` added later cannot
+   take its place. The window may show the short name. Functions
+   capture their definition scope. A missing local `T` never silently becomes a global `T`.
+2. **Relative inputs** in a scoped figure or rule describe what each target must provide.
+   Inherit the nearest figure scope, with an explicit override for a child. Absolute
+   references such as `/calib/gain` stay fixed. Check all required paths, types and
+   row relationships before switching the scope in one undo step.
+   List affected widgets and unresolved inputs. Switching is still possible after that: what
+   lacks its input is not drawn and says why. Never leave one curve on the previous run.
+   Units are texts for display, so a difference in them is a warning only.
+
+Use dots for descent (`run1.fit.k`), backquoted paths for names such as
+`` `sample-1/T` `` and `.unit`, `.quantity`, `.error` for attributes of leaves.
+A folder's `unit` child remains a child. Disallow empty names, `.` and `..`, slash and
+backquote. Resolve references after constructing both trees so forward links work.
+
+Rewrite parsed references on rename or move, including labels, settings, functions
+and operation inputs. Qualify paths to avoid capture. Never replace substrings in
+literal text. For a shared relative input, preview a coordinated rename across targets
+or flag the broken binding (§5.5). Report opaque Python dependencies for review.
+Before deletion list consumers. Require explicit repair or removal of affected links
+so recreating the same path cannot silently reconnect a broken fixed reference.
+Undo restores the entire edit.
 
 ### 5.4 Functions
 
@@ -275,17 +322,20 @@ A list of all functions, or all operations, is a filter of the tree.
   into='fit')`. It makes `run1/fit`, `run2/fit` and so on, whose source is the rule. A new
   `run6` is fitted too. Names in its settings are looked up in each folder. `each` is a pattern
   among the folders beside the rule.
-- **Collect** is an operation that gives columns with a row for each folder: `sample`, `T`,
-  `fit/k`, with errors and units. A folder that lacks a value keeps its row, with a gap.
-- If a calculation fails there are no results, and it is said why. Old numbers are never shown
-  as new ones.
-- A rename is followed by a rule if it holds in all its folders (the model `decay`). If a column
-  is renamed in one folder only, the rule stays, and tells which folder it does not work in.
+- **Collect** visits matching folders in saved order. Include the source path per row.
+  Collect text, dates and numeric values with errors on one row axis. Keep gaps with
+  reasons. Report conflicting types or units by folder before combining results.
+- Preview membership. Exclude generated folders and refuse destination collisions.
+  Renaming one run's input must not rewrite the rule for all runs.
+- Report dependency cycles with the path around the loop. Invalidate downstream
+  results on input, membership or definition changes. Compute each fit once per input
+  revision and publish all outputs together. Discard late worker results. A failed
+  run invalidates only its dependants. Report failures beside the run and on export.
 
 ### 5.6 Key texts and axis titles
 
-- **Names in the key text of a plot** are looked up where its data are: in its folder, then
-  outwards. `%{{ sample }}%` works in every plot, and follows when the plot is given another
+- **Names in the key text of a plot** are looked up where its data are: in its folder, using
+  the plot scope (§5.3). `%{{ sample }}%` works in every plot, and follows when the plot is given another
   folder. This is the answer to #139 and #397.
 - **`AXISTITLE()`** in the title of an axis or colour bar gives quantity and unit of the data on
   it. With several plots it never picks one silently:
@@ -301,8 +351,6 @@ A list of all functions, or all operations, is a filter of the tree.
 ### 5.7 The file
 
 ```python
-from feusz.document import *
-
 document = {'format': 1, 'units': '()'}
 
 data = {
@@ -312,13 +360,13 @@ data = {
         'sample': 'Sample A',
         'T': Value(298.15, error=0.5, unit='K'),
         'T_C': Value(Expression('T - 273.15')),
-        'time': Column([0, 1, 2], quantity='Time', unit='s', origin='Time'),
-        'absorbance': Column([1.012, 0.8867, 0.8318], quantity='Absorbance', unit='a.u.', origin='Abs'),
+        'time': Column([0, 1, 2], quantity='Time', unit='s', rows='points', origin='Time'),
+        'absorbance': Column([1.012, 0.8867, 0.8318], quantity='Absorbance', unit='a.u.', rows='points', origin='Abs'),
         'fit': Folder(source=From('/fit_runs'), items={
             'k': Value(0.1006, error=0.0023, unit='s^{-1}', origin='k'),
         }),
     }),
-    'fit_runs': Rule('Fit', {'x': 'time', 'y': 'absorbance', 'model': 'decay'},
+    'fit_runs': Rule('Fit', {'x': 'time', 'y': 'absorbance', 'model': '/decay'},
                      each='run*', into='fit', units={'k': 's^{-1}'}),
 }
 
@@ -337,7 +385,7 @@ figure = Widget('document', items={
   three names, `document`, `data` and `figure`, literals (with `nan` and `inf`) and the types of
   §5.2 with `File`, `Operation`, `From`, `Widget`, `Reference` and `Expression`. Anything else
   is an error with its line. Programs that make documents are `.py` files which use the API.
-  With the first line it is also a valid Python module, so other tools can read it.
+  Resolve links in a temporary model before replacing the open document.
 - **Kinds are texts, not names of types:** `Operation('Fit peaks', ...)`, `File('csv', ...)`,
   `Widget('xy', ...)`. Plugins bring kinds of their own, and the reader does not have to know
   them to keep them.
@@ -347,20 +395,33 @@ figure = Widget('document', items={
   would be lost.
 - **`format`** is one number. A file with another is refused with a clear message, not misread.
   There is no conversion before v1.0.0 (D37).
-- **Values from files and operations are saved** with a digest of what they were made from. A
-  document then opens complete without its files, and it is seen whether they have changed.
-- **The same document gives the same text:** no time of saving, no version of the program.
+- **Save definitions and snapshots.** Embed imported data and computed outputs needed
+  for offline display, including errors and coordinates. The example omits these
+  records for brevity. Record relative source paths, options and content digests. Identify
+  computations by their inputs, settings and seed where relevant. The version of the
+  operation or plugin is recorded for information; another version alone does not make
+  results out of date. Keep this information once per producer.
+- Open the saved page without refreshing sources. Show missing or changed files separately.
+  If a plugin is unavailable, show matching results as frozen. On input changes, exclude
+  stale results from drawing and export until recalculated. Operations set to update by
+  hand are the exception, as now: their last results stay in use, marked as out of date in
+  the window and reported on export.
+- Stage Reload by origin. Preview missing fields, changed types or units and affected
+  plots. Preserve local additions. Commit accepted changes and invalidations together
+  or leave the document untouched.
+- **The same document gives the same text:** no time of saving, no version of the program that saved it.
   Numbers are the shortest that give the same value.
 - `document` also holds imports for Python, named colours and colour maps, and the definitions
   of Veusz' documents that fit nowhere else.
 - Trust (§5 of `project_plan.md`) is still needed for functions, imports and plugins, but no
   longer for a file's own statements.
 
-**`.fszh5`** has the same text in one HDF5 dataset, with `Column(Stored(), unit='s')` in place
-of long lists. The array is at the same path, `/data/run1/time`: folders are HDF5 groups. So
-there is one reader and one meaning. Units are written as attributes too, for other programs;
-Feusz reads those in the text. Documents in images and in Office, and the clipboard, use the
-text.
+**Two encodings, one model.** In `.fszh5` store the same text at `/manifest`.
+Replace large lists by `Stored('/data/run1/time/values')` references. Each array
+has a group with datasets for values, errors and coordinates as applicable.
+Validate type and shape. Mirror units as attributes for other readers. The manifest
+is authoritative. Images, Office and clipboard transfers use self-contained text
+including required dependencies.
 
 ### 5.8 Python
 
@@ -378,9 +439,8 @@ for the figure and to read `.vsz` files.
 
 ### 5.9 The window
 
-**The document is one tree, but the window is not one page.** Editing a thousand rows, a formula
-and the start values of a fit need different tools, and Feusz has them. The modes of today stay,
-with all they can do. A new one shows the tree as a whole.
+**One selection across views.** Data answers “what feeds this figure?” and Sheets
+answers “which points were measured?”. Keep the specialist editors. Shortcuts are provisional.
 
 | Key | Mode | Shows | For |
 |---|---|---|---|
@@ -444,8 +504,10 @@ each mode shows a part of it.
 **For one table nothing changes:** import, look at it in Sheets, plot. An import does not change
 the mode, as now, and nobody has to make a folder or open the Data mode.
 
-**With the figure:** choosing another folder for a curve changes it, its fitted line, its key
-and the titles together. A folder dropped on a graph adds plots like those there.
+**With the figure:** jump from a plot to its inputs and back to their consumers.
+Show inherited scope, fixed references, missing inputs and frozen results. Dropping a
+folder on a graph previews adding a series or switching scope. Show affected curves,
+residuals, keys and titles. For several panels choose their common parent as scope.
 
 **The sketch** (`data_mode_prototype.html`) was made for an earlier window with two modes only,
 in which one page edited everything. Its tree, folder page, comparing table, rules, figure and
@@ -479,7 +541,7 @@ made-up data. What to look for:
 | A label for datasets (#139) | §3 |
 | Free attributes of a column (#137) | A value beside it does it: `y_detector`. To be seen whether that is enough |
 | Folders as values in expressions, `peak(run1)` | They hide what an expression depends on. Rules and Collect do it |
-| JSON, TOML or a zip as the file | JSON and TOML have no place for types and expressions, a zip cannot be compared |
+| Other encodings | Tagged JSON could encode the model. The chosen syntax keeps typed expressions close to the Python API |
 
 ## 7. Risks
 
@@ -492,8 +554,8 @@ made-up data. What to look for:
 - **A wrong unit is worse than none.** `TickLabels/scale`, changed values and a file with
   another unit do not change it. An axis with a scale other than 1 and `AXISTITLE()` gets a
   warning on export.
-- **Names looked up outwards** can find something unexpected, for example `T` of the document
-  where `run4` has none. The details show what a name means. Columns are excluded.
+- **A scope can bind the wrong series** even when lengths match. Show quantity, unit,
+  source and a preview of each binding. Warn on changed metadata.
 - **Seven modes are many**, and "Data" means something else than before. The gaps in the bar and
   the shared choice of the folder have to make clear that they show one thing. The first trial
   has to tell; the manual and the pictures in it change with the names.
@@ -520,16 +582,31 @@ made-up data. What to look for:
 | Stage | Contents | Size |
 |---|---|---|
 | 1 | No more saving for Veusz (D38). Done 2026-12-30 | Small |
-| 2 | One data tree in the core: order, names, attributes, sources; rename, copy, delete; names looked up outwards | Large |
+| 2a | One data tree in the core: order, names, attributes; rename, move, copy, delete; undo | Large |
+| 2b | References: fixed and relative, scopes, repair of links | Large |
+| 2c | Sources and origins, reload by origin; row axes | Medium |
 | 3 | The new `.fsz` and `.fszh5`, the examples converted; `doc.data` and `doc.figure` | Large |
 | 4 | Key texts and `AXISTITLE()` | Medium |
 | 5 | The window: lists that are the filtered tree, "Sheets" with quantity and unit, then the new Data mode | Medium |
 | 6 | Rules, Collect, import of quantities and units | Large |
 
-Stage 3 comes before the window, so that no document of the new structure is ever saved in the
-old format. Between stages 2 and 3 there is no release. Tests that matter most: Veusz' documents
-drawn as before; the same text after reading and writing; undo; each kind of reference to a
-renamed thing.
+Do not release between stages 2a and 3. Before 2a, build a small fixture with two runs,
+one shared calibration, unequal sampling, a fit and a two-panel figure. Each stage is done
+when the tests below that it can meet pass.
+
+| Test | Pass condition |
+|---|---|
+| Change scope and undo | All relative inputs follow together. Calibration stays fixed. Missing local temperature is reported even if the root has one |
+| Copy, move, rename and delete | Internal links follow the copy, external links retain targets, undo restores order and references (F1–F4, F9–F10) |
+| Sort and filter observations | Labels, residuals in `run1/fit` and both errors follow. The dense fit grid stays unchanged |
+| Reload after a header disappears | No silent remapping. Cancel preserves the page. Late fits cannot overwrite new results |
+| Add a run with a failed fit | Collect retains its sample and a gap. Other runs remain usable (F7–F8) |
+| Render hidden curves, contours and mixed units | Keys resolve in plot scope, blanks stay blank, contour levels retain keys (F6) |
+| Round-trip text, HDF5 and embedded files offline | Same figure, types, ND shapes and errors. Second text save identical. Parsing executes no statements |
+| Load Veusz examples including name collisions | Compare rendering with current reader. Preserve legacy name resolution during conversion. Refuse Veusz save targets (F5) |
+
+Measure load time and peak memory on the same 300,000-value fixture in both formats
+in release builds. Test single-table and batch workflows before settling shortcuts.
 
 | # | Question | Proposed |
 |---|---|---|

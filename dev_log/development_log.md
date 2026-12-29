@@ -2588,3 +2588,8 @@ approved it as the base from here on.
   directly; where the series differ by a quantity, the Series mode with a colormap and
   one binding of numbers or a dataset on `Color/value` (08, 10, 26, 28, 37, 41, 44).
 - The labels in 08, 26 and 37 use the color modes of labels, which 0.1.0 does not have.
+
+## 2026-12-29: the texts of the specs
+
+- CI failed as `src/app/spectexts.cpp` was not made again after the color settings of
+  labels were added. It is now, and `test_spec_texts` finds this in CTest, too.

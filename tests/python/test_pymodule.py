@@ -149,6 +149,18 @@ class TestModule(unittest.TestCase):
             again = feusz.Document(file)
             self.assertEqual(list(again.GetData("y")[0]), [1.0, 4.0, 9.0])
 
+    # src/app/spectexts.cpp is made again when spec/ changes (as CI checks)
+    def test_spec_texts(self):
+        top = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        sys.path.insert(0, os.path.join(top, "tools", "spec_extract"))
+        try:
+            import extract_spec_texts
+        finally:
+            del sys.path[0]
+        with open(os.path.join(top, "src", "app", "spectexts.cpp"), encoding="utf-8") as f:
+            self.assertTrue(f.read() == extract_spec_texts.generated()[0],
+                            "run tools/spec_extract/extract_spec_texts.py")
+
     # the manual's pages of widgets: the settings there are
     def test_widget_pages(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",

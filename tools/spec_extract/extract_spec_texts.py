@@ -37,7 +37,8 @@ def cpp_string(text):
     return '"%s"' % escaped
 
 
-def main():
+def generated():
+    """The text of the file, and how many texts are in it."""
     found = set()
     for spec in SPECS:
         data = json.loads((ROOT / spec).read_text(encoding="utf-8"))
@@ -58,8 +59,13 @@ def main():
     for text in sorted(found):
         lines.append('    QT_TRANSLATE_NOOP("VeuszSpec", %s),' % cpp_string(text))
     lines += ["};", "} // namespace", "// clang-format on", ""]
-    OUT.write_text("\n".join(lines), encoding="utf-8", newline="\n")
-    print("%d texts written to %s" % (len(found), OUT.relative_to(ROOT)))
+    return "\n".join(lines), len(found)
+
+
+def main():
+    text, count = generated()
+    OUT.write_text(text, encoding="utf-8", newline="\n")
+    print("%d texts written to %s" % (count, OUT.relative_to(ROOT)))
     return 0
 
 

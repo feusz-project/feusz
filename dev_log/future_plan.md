@@ -73,8 +73,10 @@ relevant) and of the 35 pull requests which are open, were closed
 without merging, or were merged after Veusz 4.2.1 (their links have
 `/pull/`). Every open one is listed below.
 
-- **Labels and units of datasets** (#137/#139/PR #161/PR #164, and parts of #138, #397,
-  #543): proposal in `dataset_labels.md`, to be decided by the owner.
+- **The structure of data: measurements, conditions, quantities and units**
+  (#137/#139/PR #161/PR #164, and parts of #138, #397, #543): proposal in
+  `dataset_labels.md`, to be decided by the owner. Its stage 1 has faults to fix in any
+  case: renaming or deleting a folder leaves its variables behind.
 - **Bugs left, seen in Feusz too:** #295 (diagonals in the faces of
   translucent 3D cubes), #497 (shared axes always on top).
 - **macOS:** #837 (stay open after the last window), and the unverified #548, #665, #666, #801, #833. Check

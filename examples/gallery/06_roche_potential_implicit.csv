@@ -1,0 +1,8 @@
+x,y,label,kind
+-0.2800,0.0000,M1 (Primary),star
+0.7200,0.0000,M2 (Donor),star
+0.3157,0.0000,L1,lagrange
+1.2608,0.0000,L2,lagrange
+-1.1152,0.0000,L3,lagrange
+0.2200,0.8660,L4,lagrange
+0.2200,-0.8660,L5,lagrange

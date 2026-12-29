@@ -179,6 +179,12 @@ Set('yPos', [1.04])
 Set('Text/size', '9.5pt')
 To('..')
 
+Add('binding', name='model_color', autoadd=False)
+To('model_color')
+Set('values', 'coral')
+Set('targets', ('../fit_curve/Line/color', '../fit_curve/Band/color', '../fit_lbl/Text/color'))
+Set('onShort', 'cycle')
+To('..')
 To('..')
 
 Add('graph', name='g_res', autoadd=False)
@@ -356,6 +362,12 @@ Set('yPos', [1.05])
 Set('Text/size', '9.5pt')
 To('..')
 
+Add('binding', name='band_colors', autoadd=False)
+To('band_colors')
+Set('values', 'teal, cobalt, amber, coral')
+Set('targets', ('../b_g/PlotLine/color', '../b_r/PlotLine/color', '../b_i/PlotLine/color', '../b_z/PlotLine/color', '../b_g/MarkerFill/color', '../b_r/MarkerFill/color', '../b_i/MarkerFill/color', '../b_z/MarkerFill/color', '../b_g/ErrorBarLine/color', '../b_r/ErrorBarLine/color', '../b_i/ErrorBarLine/color', '../b_z/ErrorBarLine/color'))
+Set('onShort', 'cycle')
+To('..')
 To('..')
 
 # Panel (d): MCMC Posterior Distribution of Planet-to-Star Radius Ratio Rp/R*
@@ -429,6 +441,12 @@ Set('yPos', [1.07])
 Set('Text/size', '9.5pt')
 To('..')
 
+Add('binding', name='posterior_color', autoadd=False)
+To('posterior_color')
+Set('values', 'violet')
+Set('targets', ('../post_h/Line/color', '../post_h/Fill1/color', '../post_lbl/Text/color'))
+Set('onShort', 'cycle')
+To('..')
 To('..')
 To('..')  # end right_col
 

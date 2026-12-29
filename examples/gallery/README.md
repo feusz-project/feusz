@@ -11,6 +11,14 @@ Every example consists of:
 >
 > The Getting Started tutorial files (`decay.fsz`, `decay-1.csv`, `decay-2.csv`) remain unnumbered in this directory; plugin examples and generator scripts live in [`../plugins`](../plugins) and [`../source`](../source).
 
+## Colors Set in One Place
+
+What belongs together has its color from one place: a curve, its points and error bars, its fit, its band and its label. In 36 of the figures a `binding` widget holds the colors of the series as a list, and gives them to all these parts in turn. To recolor a series, select the binding (such as `series_colors`) in the widget tree and edit **Values**; every part follows.
+
+Good ones to try: `39_ashby_chart` (one list for 28 settings), `51_morphometrics_raincloud`, `33_supernova_hubble_diagram` (across two panels) and `43_nmr_spectrum`.
+
+With bindings: 01, 02, 03, 04, 05, 06, 09, 11, 13, 14, 15, 16, 17, 20, 21, 23, 26, 27, 28, 29, 31, 32, 33, 37, 38, 39, 40, 42, 43, 44, 45, 46, 48, 49, 50, 51.
+
 ## Gallery Index
 
 | # | Example | Scientific Field | Key Feusz Features Showcased | Files |

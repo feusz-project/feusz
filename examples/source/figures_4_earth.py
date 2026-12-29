@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The earth, engineering and mathematics."""
 
+import datetime
+
 import numpy as np
 
 from common import *
@@ -41,6 +43,59 @@ def climate_scenarios(Figure):
         f.text(g, name + "_value", r"%%{{ '%%+.1f' %% DATA('future/%s')[-1] }}%% °C" % name, 1.015, (end + 0.6) / 6.6 - 0.032, size=8, color=color, alignVert="centre")
     f.add(g, "function", "paris", function="1.5", Line__color=MUTED, Line__style="dashed", Line__width="0.7pt")
     f.text(g, "paris_name", "1.5 °C", 1852, 1.56, True, 8, MUTED)
+    return f
+
+
+@figure
+def arctic_sea_ice(Figure):
+    f = Figure("arctic_sea_ice", 16, 9.5)
+    r = rng(3)
+    # the year's course, from monthly means of the 1980s and of the 2020s
+    middle = np.array([15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349])
+    early = [14.6, 15.6, 15.8, 15.0, 13.6, 12.1, 9.9, 7.9, 7.1, 9.1, 11.4, 13.3]
+    late = [13.3, 14.4, 14.6, 13.8, 12.5, 10.7, 7.6, 5.4, 4.5, 6.0, 9.0, 11.8]
+    days = np.arange(365)
+
+    def course(means):
+        turn = 2 * np.pi * np.arange(-4, 5)
+        a = np.exp(1j * np.outer(middle / 365, turn))
+        c = np.linalg.lstsq(a, np.array(means, complex), rcond=None)[0]
+        return (np.exp(1j * np.outer(days / 365, turn)) @ c).real
+
+    years, september, daily = np.arange(1980, 2025), [], {}
+    for y in years:
+        k = (y - 1985) / 38
+        slow = np.convolve(r.normal(0, 1, 365 + 60), np.ones(61) / 61 ** 0.5, "valid")
+        v = course(early) * (1 - k) + course(late) * k + 0.09 * slow + r.normal(0, 0.42) * np.exp(-((days - 255) / 45) ** 2)
+        september.append(v[243:273].mean())
+        daily[y] = v
+    shown = np.arange(1980, 2025, 5)
+    dates = [(datetime.date(2001, 1, 1) + datetime.timedelta(days=int(i))).isoformat() for i in days[::4]]
+    f.csv({"day (date)": dates, **{"extent_%d" % y: daily[y][::4] for y in shown}})
+    f.csv({"year": years, "september": september, "curve_year": shown}, "-september", 4)
+    f.colormap("years", ["#1e3a8a", "#2563eb", "#22b8cf", "#f59e0b", "#e11d48"])
+    f.title("The summer ice of the Arctic Ocean shrinks", "Simulated extent of the sea ice; the color of a curve or a point is its year")
+    place = dict(Color__min=1980, Color__max=2024)
+
+    g = f.graph("seasons", margins=(1.4, 7.0, 1.8, 1.0))
+    f.axes(g, "", "Sea ice extent (million km^{2})", ("2001-01-01", "2002-01-01"), (0, 18), dict(mode="datetime", TickLabels__format="%VDb", MajorTicks__number=6), dict(grid=True, MajorTicks__manualTicks=[0, 5, 10, 15]))
+    for y in shown:
+        f.add(g, "xy", "y%d" % y, xData="day", yData="extent_%d" % y, marker="none", PlotLine__color="auto:years", PlotLine__width="1.5pt", Color__value=float(y), **place)
+    f.add(g, "binding", "year_of_curves", values="curve_year", targets=tuple("../y%d/Color/value" % y for y in shown))
+    f.text(g, "first", "1980", 0.70, 0.52, size=9, color="auto:years", Text__bold=True, alignHorz="centre", Color__value=1980.0, **place)
+    f.text(g, "last", "2020", 0.70, 0.17, size=9, color="auto:years", Text__bold=True, alignHorz="centre", Color__value=2020.0, **place)
+    f.text(g, "a", "The course of the year", 0.03, 1.03, size=9, Text__bold=True)
+
+    d = f.doc
+    d.AddOperation("trend", "Fit", {"x": "year", "y": "september", "model": "a + b*(x - 2000)/10", "start": {"a": 6, "b": -0.5}})
+    d.RunOperation("trend")
+    h = f.graph("september", margins=(10.6, 0.5, 1.8, 1.0))
+    f.axes(h, "", "September mean (million km^{2})", (1978, 2026), (0, 9), dict(TickLabels__format="%d", MajorTicks__manualTicks=[1980, 1990, 2000, 2010, 2020]), dict(grid=True))
+    f.add(h, "function", "trend", function="trend.model", Line__color=INK, Line__width="1.3pt", Band__hide=False, Band__color=INK, Band__transparency=85, Band__sigma=2)
+    f.add(h, "xy", "means", xData="year", yData="september", PlotLine__hide=True, markerSize="2.6pt", Color__points="year", MarkerFill__colorMap="years", MarkerLine__color="white",
+          MarkerLine__width="0.5pt", **place)
+    f.text(h, "rate", r"%{{ trend.b }}% million km^{2}\\per decade", 0.06, 0.12, size=9, alignVert="centre")
+    f.text(h, "b", "Every September", 0.03, 1.03, size=9, Text__bold=True)
     return f
 
 

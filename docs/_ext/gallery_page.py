@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The manual's page of the example figures, written from the index in
 examples/gallery/README.md into docs/gallery.md (not in git) before Sphinx
-reads it. What is wrong with the index ends the build."""
+reads it. The examples under "More Examples" there are not shown. What is wrong with the index ends the build."""
 
 import re
 from pathlib import Path
@@ -38,8 +38,9 @@ def _plain(text):
 
 def figures():
     """[(name of the files, title, field, [(what, data file)])] of the index."""
-    out = []
+    out, others, shown = [], set(), True
     for line in (GALLERY / "README.md").read_text(encoding="utf-8").splitlines():
+        shown = shown and line != "## More Examples"
         if not re.match(r"\| \d+ \|", line):
             continue
         cells = [c.strip() for c in line.strip("|").split(" | ")]
@@ -48,10 +49,13 @@ def figures():
         for _, file in links:
             if not (GALLERY / file).is_file():
                 raise FileNotFoundError(f"in the index of the gallery, but not there: {file}")
+        if not shown:
+            others.add(name)
+            continue
         out.append((name, _plain(cells[1]), _plain(cells[2]),
                     [(_plain(t).strip("`"), f) for t, f in links
                      if not f.endswith((".fsz", ".png"))]))
-    missing = {f.stem for f in GALLERY.glob("*.fsz")} - {f[0] for f in out}
+    missing = {f.stem for f in GALLERY.glob("*.fsz")} - {f[0] for f in out} - others
     if missing:
         raise ValueError(f"not in the index of the gallery: {', '.join(sorted(missing))}")
     return out

@@ -71,11 +71,11 @@ A polar graph, with measured points
 A surface and a curve on it
 ```
 
-```{figure} ../examples/gallery/29_star_cluster_hr_diagram.png
-:alt: The stars of a cluster
+```{figure} ../examples/gallery/08_hr_diagram_pointcolors.png
+:alt: The stars around the Sun
 :target: gallery.html
 
-**The stars of a cluster**
+**The stars around the Sun**
 
 Points coloured by temperature, on a dark page
 ```

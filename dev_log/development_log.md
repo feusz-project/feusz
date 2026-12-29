@@ -2607,3 +2607,13 @@ approved it as the base from here on.
   30 exoplanet transit light curve. The 51 left are numbered 01–51 again (10–28 one
   less, 31–54 three less), so numbers in older entries here are the former ones.
 - The front pages show the other H–R diagram and the multi-band transit in their place.
+
+## 2026-12-29: the choice of the gallery's figures
+
+- The owner took the removal above back: 09, 29 and 30 and the former numbers are there
+  again. In the web gallery is only 30 of them, which is among the nine figures of the
+  front pages again (the multi-band transit is too complex for the first one).
+- 05, 09, 24 and 29 keep their files, but are under "More Examples" in the README of the
+  gallery, which `gallery_page.py` does not show.
+- New: 55, the Arctic sea ice, with the years of its curves from a dataset by a binding.
+  Each section of the web gallery now has a multiple of three figures.

@@ -28,7 +28,7 @@ Feusz is an independent fork of [Veusz](https://veusz.github.io/).
   </tr>
   <tr>
     <td width="33%"><a href="examples/gallery/22_higgs_potential_3d.fsz"><img src="examples/gallery/22_higgs_potential_3d.png" alt="A potential in 3D"></a><br><b>A potential in 3D</b><br>A surface and a curve on it</td>
-    <td width="33%"><a href="examples/gallery/29_star_cluster_hr_diagram.fsz"><img src="examples/gallery/29_star_cluster_hr_diagram.png" alt="The stars of a cluster"></a><br><b>The stars of a cluster</b><br>Points coloured by temperature, on a dark page</td>
+    <td width="33%"><a href="examples/gallery/08_hr_diagram_pointcolors.fsz"><img src="examples/gallery/08_hr_diagram_pointcolors.png" alt="The stars around the Sun"></a><br><b>The stars around the Sun</b><br>Points coloured by temperature, on a dark page</td>
     <td width="33%"><a href="examples/gallery/27_epidemic_seir_dashboard.fsz"><img src="examples/gallery/27_epidemic_seir_dashboard.png" alt="An epidemic at a glance"></a><br><b>An epidemic at a glance</b><br>Four panels on one page</td>
   </tr>
 </table>

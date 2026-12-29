@@ -2631,3 +2631,9 @@ The style stays; I approved it as the base from here on.
 - Re-running the failed jobs of the tag's run, or a run by hand with the tag, adds one
   later. A push to `main` tries Windows, Linux and Intel, but not arm64.
 - Checked with actionlint; it has not run on GitHub yet.
+
+## 2026-12-29: About Feusz, and the plan of 0.2.1
+
+- About Feusz names Takuro Hosomi and contributors, and Veusz' copyright. The list of
+  Veusz' authors is gone from it (owner's wish).
+- Version 0.2.1 is in `future_plan.md` §0.

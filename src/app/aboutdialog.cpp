@@ -86,18 +86,14 @@ QString AboutDialog::thirdPartyText() {
 AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     setObjectName(QStringLiteral("AboutDialog"));
     setWindowTitle(tr("About Feusz"));
-    // (Veusz' text, for Feusz: its authors and the code and resources it
+    // (Veusz' text, for Feusz: whose it is and the code and resources it
     // contains that others wrote)
     auto* text = new QLabel(
         tr("<p><span style=\"font-size:14pt; font-weight:600;\">Feusz %1</span><br/>"
            "<a href=\"%2\">%2</a></p>"
-           "<p>Copyright &copy; 2026 the Feusz contributors.</p>"
+           "<p>Copyright &copy; 2026 Takuro Hosomi and contributors.</p>"
            "<p>Feusz is a rewrite of Veusz, Copyright &copy; 2003-2025 Jeremy Sanders and "
            "contributors.</p>"
-           "<p>Veusz' main author:<br/>Jeremy Sanders<br/><br/>"
-           "Other authors and contributors to Veusz:<br/>Graham Bell, James Graham, "
-           "Takuro Hosomi, Bryan Harris, Dave Hughes, Sebastian Koenig, Valerio Mussi, "
-           "Benjamin K. Stuhl</p>"
            "<p>Contains the following external resources: "
            "Veusz' settings, icon motifs, examples and dataset plugins.</p>"
            "<p>Feusz comes with ABSOLUTELY NO WARRANTY. Feusz is Free Software and you are "

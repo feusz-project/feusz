@@ -10575,7 +10575,8 @@ private slots:
         feusz::app::AboutDialog d;
         const QString text = d.findChild<QLabel*>(QStringLiteral("AboutText"))->text();
         QVERIFY(text.contains(QLatin1String("Feusz 0.0.1")));
-        QVERIFY(text.contains(QLatin1String("Jeremy Sanders")));
+        QVERIFY(text.contains(QLatin1String("2003-2025 Jeremy Sanders and contributors")));
+        QVERIFY(!text.contains(QLatin1String("Graham Bell")));
         // Feusz' (provisional) icon, drawn
         const QPixmap logo = d.findChild<QLabel*>(QStringLiteral("AboutLogo"))->pixmap();
         QCOMPARE(logo.size(), QSize(64, 64));
@@ -10588,7 +10589,7 @@ private slots:
         QVERIFY(!feusz::app::appIcon().isNull());
         QVERIFY(feusz::app::AboutDialog::licenseText().contains(
             QLatin1String("GNU GENERAL PUBLIC LICENSE")));
-        QVERIFY(text.contains(QLatin1String("the Feusz contributors")));
+        QVERIFY(text.contains(QLatin1String("Takuro Hosomi and contributors")));
         // and the licences of what Feusz includes
         const QString others = feusz::app::AboutDialog::thirdPartyText();
         for (const char* part : {"Third-party components", "The HDF Group", "Mathis Rosenhauer",

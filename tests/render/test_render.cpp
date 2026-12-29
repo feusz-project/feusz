@@ -2766,7 +2766,7 @@ private slots:
     }
 
     // Veusz MarkerFill with a Qt fill style: drawn (they were skipped),
-    // the patterns as hatching within each marker, the dense ones solid
+    // the patterns as hatching within each marker, the dense ones as dots
     void patternedMarkers() {
         auto render = [](const QString& extra) {
             Document doc;
@@ -2809,11 +2809,11 @@ private slots:
         QCOMPARE(hatched.skippedTypes, QStringList{});
         QVERIFY(hatchLines(hatched) >= 3); // (one set per marker)
         QCOMPARE(redFills(hatched), 0);
-        // a dense pattern: solid
+        // a dense pattern: dots, lines 1 device pixel wide too
         const RenderResult dense = render(xy.arg(QStringLiteral("50% dense")));
         QCOMPARE(dense.skippedTypes, QStringList{});
-        QCOMPARE(hatchLines(dense), 0);
-        QCOMPARE(redFills(dense), 3);
+        QVERIFY(hatchLines(dense) >= 3);
+        QCOMPARE(redFills(dense), 0);
 
         const RenderResult histo = render(QStringLiteral(
             "Add('histo', name='h', autoadd=False)\nTo('h')\nSet('data', 'd')\n"
@@ -2826,6 +2826,67 @@ private slots:
             "Set('MarkersFill/color', 'red')\nSet('MarkersFill/style', 'forward diagonals')\n"));
         QCOMPARE(box.skippedTypes, QStringList{});
         QVERIFY(hatchLines(box) >= 1);
+    }
+
+    // The "N% dense" fills of shapes cover as much as Qt's patterns Veusz draws
+    // with, are the same at every size of the output, keep to the page, and
+    // have no background (they were solid)
+    void denseFills() {
+        const auto covered = [](const QString& style, double dpi, const QString& size) {
+            Document doc;
+            if (!loadCommandScript(doc, QStringLiteral(
+                                            "Add('page', name='page1', autoadd=False)\n"
+                                            "To('page1')\nSet('width', '72pt')\n"
+                                            "Set('height', '72pt')\n"
+                                            "Add('rect', name='r', autoadd=False)\nTo('r')\n"
+                                            "Set('width', [%2])\nSet('height', [%2])\n"
+                                            "Set('Fill/hide', False)\nSet('Fill/color', 'black')\n"
+                                            "Set('Fill/backhide', False)\n"
+                                            "Set('Fill/backcolor', 'red')\n"
+                                            "Set('Border/hide', True)\nSet('Fill/style', '%1')\n")
+                                            .arg(style, size))
+                     .ok)
+                return -1.0;
+            const RenderResult r = renderTest(doc, *pages(doc)[0]);
+            for (const Item& item : r.list.items())
+                if (const auto* p = std::get_if<PathItem>(&item);
+                    p && p->stroke && !QRectF(-5, -5, 82, 82).contains(p->path.boundingRect()))
+                    return -2.0;
+            const int n = int(dpi);
+            QImage image(n, n, QImage::Format_RGB32);
+            image.fill(Qt::white);
+            {
+                QPainter p(&image);
+                p.setRenderHint(QPainter::Antialiasing);
+                p.scale(dpi / 72, dpi / 72);
+                replay(r.list, p);
+            }
+            double sum = 0;
+            for (int y = n / 4; y < n * 3 / 4; ++y)
+                for (int x = n / 4; x < n * 3 / 4; ++x) {
+                    const QColor c = image.pixelColor(x, y);
+                    if (c.red() > c.green() + 5)
+                        return -3.0;
+                    sum += 1 - c.lightnessF();
+                }
+            return sum / (n / 2) / (n / 2);
+        };
+        const std::vector<std::pair<QString, double>> styles = {
+            {QStringLiteral("6% dense"), 4 / 64.0},   {QStringLiteral("12% dense"), 8 / 64.0},
+            {QStringLiteral("37% dense"), 24 / 64.0}, {QStringLiteral("50% dense"), 0.5},
+            {QStringLiteral("63% dense"), 40 / 64.0}, {QStringLiteral("88% dense"), 56 / 64.0},
+            {QStringLiteral("94% dense"), 60 / 64.0}, {QStringLiteral("solid"), 1.0}};
+        for (const auto& [style, share] : styles)
+            for (const double dpi : {80.0, 180.0, 260.0})
+                for (const char* size : {"0.8", "50"}) {
+                    const double c = covered(style, dpi, QLatin1String(size));
+                    // (exact where a dot is whole pixels; at screen sizes Qt's
+                    // antialiasing of dots that touch is not)
+                    const double off = dpi == 180 ? 0.005 : dpi > 180 ? 0.025 : 0.11;
+                    QVERIFY2(std::abs(c - share) < off,
+                             qPrintable(QStringLiteral("%1 %2 %3: %4")
+                                            .arg(style).arg(dpi).arg(QLatin1String(size)).arg(c)));
+                }
     }
 
     // Veusz Axis "match": an axis takes the plotted range of another, in

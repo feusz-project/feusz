@@ -6477,11 +6477,11 @@ private slots:
         QCOMPARE(fstyle->findData(QStringLiteral("solid")), -1);
         QCOMPARE(fstyle->currentData().toString(), QStringLiteral("forward diagonals"));
         choose("style", fstyle->findText(QStringLiteral("dense"), Qt::MatchContains));
-        QCOMPARE(offered(), QStringLiteral("color transparency style backhide hide"));
-        popup->findChild<QCheckBox*>(QStringLiteral("backhide"))->setChecked(false);
-        QCOMPARE(offered(), QStringLiteral("color transparency style backhide backcolor hide"));
-        popup->findChild<QCheckBox*>(QStringLiteral("backhide"))->setChecked(true);
+        QCOMPARE(offered(), QStringLiteral("color transparency style hide"));
         choose("style", fstyle->findData(QStringLiteral("forward diagonals")));
+        popup->findChild<QCheckBox*>(QStringLiteral("backhide"))->setChecked(false);
+        QCOMPARE(offered(), QStringLiteral("color transparency style linewidth backhide backcolor hide"));
+        popup->findChild<QCheckBox*>(QStringLiteral("backhide"))->setChecked(true);
         popup->findChild<QLineEdit*>(QStringLiteral("patternspacing"))
             ->setText(QStringLiteral("3pt"));
         popup->findChild<QSpinBox*>(QStringLiteral("transparency"))->setValue(20);

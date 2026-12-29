@@ -171,6 +171,7 @@ wrong. Check your document if it uses one of the features on the left.
 | Last bin of an automatic histogram | Rounding can leave out the largest value | Always counts it |
 | Lines with steps under 0.01 pt | Cut, or not drawn | Drawn whole |
 | Contour fill of a flat area at the lowest level | Empty | Filled |
+| Fills named "50% dense" and so on | Dots of one pixel, so their size depends on the resolution of the output | Dots of the same size (0.8 pt) in every format |
 | Translucent, patterned or unfilled stacked bars | A bar's fill reaches down to the base | Each starts on the one below |
 | Bar chart with a single group | Can be cropped | Fits the plotting area |
 | **Axes** | | |

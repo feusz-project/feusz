@@ -498,6 +498,77 @@ QPainterPath hatchLines(const QRectF& bb, double spacing,
     return lines;
 }
 
+// Qt's 8x8 patterns (4x4, really) for Veusz' "N% dense" fills, as the pixels
+// {first, every} of each of four rows (every 0: none): those drawn, or, for the
+// darker ones, those left out
+struct DotPattern {
+    std::array<std::array<int, 2>, 4> rows;
+    bool leftOut = false;
+};
+
+const QHash<QString, DotPattern>& dotPatterns() {
+    using Rows = std::array<std::array<int, 2>, 4>;
+    static const Rows few{{{0, 0}, {2, 4}, {0, 0}, {0, 0}}};
+    static const Rows some{{{3, 4}, {0, 0}, {1, 4}, {0, 0}}};
+    static const Rows more{{{1, 2}, {2, 4}, {1, 2}, {0, 4}}};
+    static const Rows half{{{1, 2}, {0, 2}, {1, 2}, {0, 2}}};
+    static const QHash<QString, DotPattern> map = {
+        {QStringLiteral("6% dense"), {few}},         {QStringLiteral("12% dense"), {some}},
+        {QStringLiteral("37% dense"), {more}},       {QStringLiteral("50% dense"), {half}},
+        {QStringLiteral("63% dense"), {more, true}}, {QStringLiteral("88% dense"), {some, true}},
+        {QStringLiteral("94% dense"), {few, true}},
+    };
+    return map;
+}
+
+// The dots over `bb` (the caller clips them to the shape). Qt's are pixels of
+// the device; these are those of Veusz' 90 dpi exports in every format, on
+// one grid for the page. As dashed lines, which stay small and fast for a whole
+// page (each row of dots is one line).
+void drawDots(DisplayList& out, const QRectF& bb, const DotPattern& pattern, const QColor& color) {
+    constexpr double px = 72.0 / 90.0;
+    constexpr double period = 4 * px;
+    const double x0 = (std::floor(bb.left() / period) - 1) * period;
+    const double x1 = std::ceil(bb.right() / period) * period;
+    const int top = int(std::floor(bb.top() / period)) * 4;
+    const int bottom = int(std::ceil(bb.bottom() / period)) * 4;
+    // the rows alike in one path: no dash, every second pixel, or one or
+    // three of every four
+    bool full = false; // whether there are rows without a gap
+    for (const int every : {0, 2, 4}) {
+        if (!every && !pattern.leftOut)
+            continue;
+        QPainterPath lines;
+        for (int row = top; row < bottom; ++row) {
+            const auto& [first, step] = pattern.rows[size_t(row & 3)];
+            if (step != every)
+                continue;
+            // (after a pixel left out come those drawn)
+            const double x = x0 + (every && pattern.leftOut ? first + 1 : first) * px;
+            const double y = (row + 0.5) * px;
+            lines.moveTo(x, y);
+            lines.lineTo(x1, y);
+        }
+        if (lines.isEmpty())
+            continue;
+        Stroke s;
+        s.color = color;
+        s.width = px;
+        s.cap = Cap::Flat;
+        if (!every)
+            full = true;
+        else {
+            // (over the full rows at both sides, so that no seams show;
+            // a translucent colour would show twice there)
+            if (full && color.alpha() == 255)
+                s.width = 3 * px;
+            const int drawn = pattern.leftOut ? every - 1 : 1;
+            s.dashes = {drawn * px, (every - drawn) * px};
+        }
+        out.strokePath(lines, s);
+    }
+}
+
 } // namespace
 
 Stroke Context::pen(const QColor& color, double width, const QString& style) const {
@@ -537,9 +608,25 @@ void Context::fillPath(DisplayList& out, const BrushStyle& brush, const QPainter
     const QString& style = brush.style;
     const int transparency = brush.transparency;
     const auto& hatches = hatchMap();
+    if (const auto dots = dotPatterns().constFind(style); dots != dotPatterns().constEnd()) {
+        if (transparency >= 100)
+            return; // as Veusz: not even the outline
+        // (only what can be seen of a shape reaching far outside)
+        QRectF bb = path.boundingRect();
+        if (const QPainterPath* clip = out.currentClip())
+            bb &= clip->boundingRect();
+        if (!out.pageSize().isEmpty())
+            bb &= QRectF(QPointF(), out.pageSize());
+        if (!bb.isEmpty()) {
+            out.beginClip(path);
+            drawDots(out, bb, *dots, withTransparency(color(brush.color), transparency));
+            out.endClip();
+        }
+        if (outline)
+            out.strokePath(path, *outline);
+        return;
+    }
     if (!hatches.contains(style)) {
-        // solid (Qt's "N% dense" patterns depend on device pixels and have
-        // no vector equivalent: drawn solid for now)
         if (transparency >= 100) {
             return; // as Veusz: not even the outline
         }

@@ -2701,3 +2701,15 @@ The style stays; I approved it as the base from here on.
 - Found with #823: the "N% dense" fills of shapes and areas are drawn solid in every
   format (`Context::fillPath()` in `src/render/style.cpp`). Veusz draws dots. Not yet
   changed, and not in `docs/veusz.md`.
+
+## 2026-12-29: dots for the "N% dense" fills
+
+- `drawDots()` in `src/render/style.cpp` draws Qt's 8x8 patterns, which repeat every four
+  pixels, as dashed lines: one for each row of dots, 0.8 pt high (a pixel of Veusz' 90 dpi
+  exports). Shapes, areas, bars, keys and markers get them, in every format.
+- Tried first and dropped: one area with holes for the darker ones. A page of A4 took 20 s
+  as PNG and 19 MB as SVG; dashed lines take under 1 s and 27 KB.
+- The rows of the two darkest overlap where the colour is opaque, so that no seams show.
+- As in Veusz these fills have no background, so the editor no longer offers its settings
+  for them.
+- Tests: `denseFills`, `patternedMarkers`, `settingEditors`.

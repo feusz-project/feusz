@@ -418,7 +418,7 @@ issue,title,url,status,muse_v3,note
 820,Feature Request,https://github.com/veusz/veusz/issues/820,open,R1,fit label with function and errors
 821,Feature Request: Export Multi-page PDFs Using Page Names as Filenames,https://github.com/veusz/veusz/issues/821,resolved,R1,%PAGENAME% in the name of the exported file
 822,Bug Report: Window continuously and uncontrollably expands horizontally when opening specific project file,https://github.com/veusz/veusz/issues/822,not relevant,R2,"Veusz layout bug, no file"
-823,4.2.1 Shading of a rectangle (output as a PDF) is MASSIVELY BROKEN,https://github.com/veusz/veusz/issues/823,open,R2,"The 'N% dense' fills of shapes and areas are drawn solid in every format; Veusz draws Qt's dot patterns, too fine in a PDF of high resolution. Needs a vector pattern of a fixed size"
+823,4.2.1 Shading of a rectangle (output as a PDF) is MASSIVELY BROKEN,https://github.com/veusz/veusz/issues/823,fixed,R2,Fixed: the 'N% dense' fills are dots of the same size in every format (they were drawn solid)
 824,"Shapes positions react to axes/relative modes, but widths/heights don't",https://github.com/veusz/veusz/issues/824,resolved,U5,sizeMode
 825,feat: is it possible to create a skill for AI agent?,https://github.com/veusz/veusz/issues/825,open,R1,AI skill/CLI
 826,Translations update from Hosted Weblate,https://github.com/veusz/veusz/pull/826,open,,"PR merged 2026-12-19. translations from Weblate. A source for Feusz' translations, which come last"

@@ -252,7 +252,7 @@ void setMarkerFill(const Context& ctx, MarkerStyle& style, const SettingsGroup& 
                                      QStringLiteral("forward diagonals"),
                                      QStringLiteral("backward diagonals"),
                                      QStringLiteral("diagonal cross")};
-    if (!hatched.contains(pattern)) {
+    if (!hatched.contains(pattern) && !pattern.contains(QLatin1String("dense"))) {
         style.fill = Fill{c};
         return;
     }

@@ -57,7 +57,7 @@ struct MarkerStyle {
 // (or `patternFill`) of `style` from the brush settings. Qt's fill
 // patterns are drawn as hatching, as BrushExtended's of the same names:
 // lines 1 device pixel wide, 8 apart (Qt's 8x8 patterns), at the 90 dpi
-// of Veusz' exports; its "N% dense" ones solid, as BrushExtended's.
+// of Veusz' exports; its "N% dense" ones as BrushExtended's.
 void setMarkerFill(const Context& ctx, MarkerStyle& style, const SettingsGroup& brush);
 
 // Veusz plotMarkers(): markers at the points inside `clip` (if given),

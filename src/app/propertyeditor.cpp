@@ -271,13 +271,15 @@ bool hiddenByFillKind(const Setting& s) {
         return false;
     if (n == QLatin1String("gradient") || n == QLatin1String("gradientColor"))
         return kind != 1;
+    // (Veusz' "dense" ones have no lines and no background)
+    if (n != QLatin1String("style") &&
+        fillValue(*g, "style").contains(QLatin1String("dense")))
+        return true;
     if (n == QLatin1String("backcolor") || n == QLatin1String("backtransparency")) {
         const Setting* off = g->setting(QStringLiteral("backhide"));
         return kind != 2 || (off && off->value().toBool());
     }
-    // (Veusz FillStyleExtended: the "dense" ones have no lines)
-    return kind != 2 || (n != QLatin1String("style") &&
-                         fillValue(*g, "style").contains(QLatin1String("dense")));
+    return kind != 2;
 }
 
 // Names that say more once the kind is chosen; empty for the usual one
@@ -1361,13 +1363,13 @@ private:
         const QString style = m_row[0].toString();
         const bool pattern = style != QLatin1String("solid");
         const bool lines = pattern && !style.contains(QLatin1String("dense"));
-        const bool back = pattern && !m_row[9].toBool();
+        const bool back = lines && !m_row[9].toBool();
         for (const auto& [name, on] :
              std::initializer_list<std::pair<const char*, bool>>{{"style", pattern},
                                                                   {"linewidth", lines},
                                                                   {"linestyle", lines},
                                                                   {"patternspacing", lines},
-                                                                  {"backhide", pattern},
+                                                                  {"backhide", lines},
                                                                   {"backcolor", back},
                                                                   {"backtransparency", back}})
             m_form->setRowVisible(m_rows.value(QLatin1String(name)), on);

@@ -1163,8 +1163,10 @@ QString MainWindow::graphFor(const QString& type, CommandInterface& ci) {
     return join(path, ci.Add(flat ? QStringLiteral("graph") : QStringLiteral("graph3d")));
 }
 
-void MainWindow::showPlotDataDialog() {
-    PlotDataDialog d(document(), m_data->selectedNames(), graphPaths(QStringLiteral("xy")),
+void MainWindow::showPlotDataDialog() { showPlotDataDialogFor(m_data->selectedNames()); }
+
+void MainWindow::showPlotDataDialogFor(const QStringList& names) {
+    PlotDataDialog d(document(), names, graphPaths(QStringLiteral("xy")),
                      targetGraph(QStringLiteral("xy")), this);
     if (d.exec() == QDialog::Accepted)
         plotDatasets(d.x(), d.y(), d.graph());

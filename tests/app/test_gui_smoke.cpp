@@ -5975,8 +5975,10 @@ private slots:
         browser->select({QStringLiteral("a")});
         std::unique_ptr<QMenu> menu(browser->createContextMenu());
         QStringList expected{QStringLiteral("Edit data"), QStringLiteral("Rename"),
+                             QStringLiteral("Duplicate"),
                              QStringLiteral("Delete"), QStringLiteral("Move to folder…"),
-                             QStringLiteral("Tags"), QStringLiteral("Copy"),
+                             QStringLiteral("Tags"), QStringLiteral("Plot…"),
+                             QStringLiteral("Copy"), QStringLiteral("Copy name"),
                              QStringLiteral("Create text dataset of names"),
                              QStringLiteral("Export as CSV…")};
         if (feusz::hdf5Supported())
@@ -6002,9 +6004,9 @@ private slots:
         // a range: made again in its dialog, or unlinked
         browser->select({QStringLiteral("r")});
         menu.reset(browser->createContextMenu());
-        QCOMPARE(texts(menu.get()).mid(0, 5),
+        QCOMPARE(texts(menu.get()).mid(0, 6),
                  QStringList({QStringLiteral("Edit"), QStringLiteral("Rename"),
-                              QStringLiteral("Delete"),
+                              QStringLiteral("Duplicate"), QStringLiteral("Delete"),
                               QStringLiteral("Move to folder…"), QStringLiteral("Unlink relation")}));
         QSignalSpy edit(browser, &DataBrowser::editRequested);
         find(menu.get(), QStringLiteral("Edit"))->trigger();
@@ -6046,6 +6048,108 @@ private slots:
         QCOMPARE(w.document()->undoDescription(), QStringLiteral("paste data"));
         QCOMPARE(w.document()->datasets().size(), size_t(2));
         QApplication::clipboard()->clear();
+    }
+
+    // (Feusz) the menus where no dataset is, of the cells and of the headers
+    void dataModeMenus() {
+        QApplication::clipboard()->clear();
+        QTemporaryDir tmp;
+        const QString csv = tmp.filePath(QStringLiteral("in.csv"));
+        {
+            QFile f(csv);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("lx\n1\n2\n");
+        }
+        MainWindow w;
+        w.show();
+        w.setDataMode(true);
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        auto* browser = w.findChild<DataBrowser*>();
+        auto* editor = w.findChild<DataEditor*>();
+        const auto action = [](QMenu* m, const QString& text) -> QAction* {
+            for (QAction* a : m->actions())
+                if (a->text() == text)
+                    return a;
+            return nullptr;
+        };
+        // nothing there: in the list and in the table
+        for (QMenu* m : {browser->createBlankMenu(), editor->createTableMenu(QPoint(5, 5))}) {
+            const std::unique_ptr<QMenu> menu(m);
+            QVERIFY(action(m, QStringLiteral("New dataset")));
+            QVERIFY(action(m, QStringLiteral("New dataset"))->menu());
+            QVERIFY(m->findChild<QAction*>(QStringLiteral("BlankImport")));
+            QVERIFY(!m->findChild<QAction*>(QStringLiteral("BlankReload")));
+        }
+        // a new one from the list's menu, in the Plot mode: shown to be edited
+        w.setDataMode(false);
+        QVERIFY(editor->newMenu()->findChild<QAction*>(QStringLiteral("NewNumeric")));
+        editor->newMenu()->findChild<QAction*>(QStringLiteral("NewNumeric"))->trigger();
+        QVERIFY(w.dataMode());
+        QCOMPARE(doc.datasets().size(), size_t(1));
+        w.document()->undo();
+
+        ci.SetData(QStringLiteral("a"), QVariantList{3.0, 1.0, 2.0});
+        ci.SetData(QStringLiteral("b"), QVariantList{30.0, 10.0, 20.0});
+        feusz::CommandInterface::CsvImport import;
+        import.linked = true;
+        ci.ImportFileCSV(csv, import);
+        std::unique_ptr<QMenu> menu(browser->createBlankMenu());
+        QVERIFY(menu->findChild<QAction*>(QStringLiteral("BlankReload")));
+
+        // the headers: sorted by b, though the current cell is elsewhere
+        editor->selectDatasets({QStringLiteral("a"), QStringLiteral("b")});
+        QCOMPARE(editor->table()->model()->columnCount(), 2);
+        menu.reset(editor->createHeaderMenu(1));
+        QVERIFY(menu);
+        QVERIFY(action(menu.get(), QStringLiteral("Type")));
+        QVERIFY(action(menu.get(), QStringLiteral("Rename")));
+        QVERIFY(!action(menu.get(), QStringLiteral("Edit data"))); // (they are here)
+        QVERIFY(menu->findChild<QAction*>(QStringLiteral("HeaderSortUp")));
+        menu->findChild<QAction*>(QStringLiteral("HeaderSortUp"))->trigger();
+        const auto values = [&](const char* n) {
+            return dynamic_cast<const feusz::Dataset1D&>(*doc.dataset(QLatin1String(n))).data();
+        };
+        QCOMPARE(values("a"), (feusz::Column{1.0, 2.0, 3.0}));
+        QCOMPARE(values("b"), (feusz::Column{10.0, 20.0, 30.0}));
+
+        // it is the dataset clicked on, not those chosen in the Data pane
+        QVERIFY(action(menu.get(), QStringLiteral("Duplicate")));
+        action(menu.get(), QStringLiteral("Duplicate"))->trigger();
+        QVERIFY(doc.dataset(QStringLiteral("b_2")));
+        QVERIFY(!doc.dataset(QStringLiteral("a_2")));
+        QVERIFY(menu->findChild<QAction*>(QStringLiteral("DataCopyName")));
+        menu->findChild<QAction*>(QStringLiteral("DataCopyName"))->trigger();
+        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("b"));
+        QApplication::clipboard()->clear();
+
+        // the cells: the table's own commands, and the dataset's below them
+        editor->selectDatasets({QStringLiteral("a"), QStringLiteral("b")});
+        QTableView* table = editor->table();
+        const QModelIndex cell = table->model()->index(1, 0);
+        table->setCurrentIndex(cell);
+        const qsizetype own = table->actions().size();
+        menu.reset(editor->createTableMenu(table->visualRect(cell).center()));
+        QVERIFY(action(menu.get(), QStringLiteral("Fill down")));
+        auto* of = menu->findChild<QMenu*>(QStringLiteral("CellDatasetMenu"));
+        QVERIFY(of);
+        QCOMPARE(of->title(), QStringLiteral("Dataset “a”"));
+        action(of, QStringLiteral("Delete"))->trigger();
+        QVERIFY(!doc.dataset(QStringLiteral("a")));
+        QVERIFY(doc.dataset(QStringLiteral("b")));
+        menu.reset();
+        QCOMPARE(table->actions().size(), own); // (not deleted with the menu)
+
+        // one linked to a file: read again
+        editor->selectDatasets({QStringLiteral("lx")});
+        menu.reset(editor->createHeaderMenu(0));
+        QSignalSpy again(browser, &DataBrowser::reloadRequested);
+        QVERIFY(menu->findChild<QAction*>(QStringLiteral("DataReload")));
+        menu->findChild<QAction*>(QStringLiteral("DataReload"))->trigger();
+        QCOMPARE(again.size(), 1);
+        QCOMPARE(again[0][0].toStringList().size(), 1);
+        for (QDialog* d : w.findChildren<QDialog*>())
+            d->close();
     }
 
     // Veusz controls WidgetChoice (the widgets a setting may name) and

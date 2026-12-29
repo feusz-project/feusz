@@ -389,6 +389,8 @@ void MainWindow::createDocks() {
         d->show();
     });
     connect(m_data, &DataBrowser::editDataRequested, this, showData);
+    connect(m_data, &DataBrowser::importRequested, this, &MainWindow::showImportDialog);
+    connect(m_data, &DataBrowser::plotRequested, this, &MainWindow::showPlotDataDialogFor);
 
     // Feusz (dataset_editor.md E1): the dataset editor, shown in the Data
     // mode; the Data pane chooses its datasets

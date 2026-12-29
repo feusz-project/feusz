@@ -1222,7 +1222,12 @@ DataEditor::DataEditor(Document* doc, DataBrowser* browser, QWidget* parent)
             m->setLowFirst(on);
     });
     m_table->addAction(lowFirst);
-    m_table->setContextMenuPolicy(Qt::ActionsContextMenu);
+    // (Feusz) these, and what can be done with the cells' dataset
+    m_table->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_table, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+        const std::unique_ptr<QMenu> menu(createTableMenu(pos));
+        menu->exec(m_table->viewport()->mapToGlobal(pos));
+    });
 
     // Feusz (dataset_editor.md §4): the buttons under the Data pane
     // (Veusz' dataset dialog had them beside its list); deleting,
@@ -1340,7 +1345,13 @@ DataEditor::DataEditor(Document* doc, DataBrowser* browser, QWidget* parent)
     header->plus()->setMenu(m_newMenu);
     header->m_edit = [this](int logical, int line) { editBand(logical, line); };
     header->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(header, &QHeaderView::customContextMenuRequested, this, &DataEditor::headerMenu);
+    connect(header, &QHeaderView::customContextMenuRequested, this,
+            [this, header](const QPoint& pos) {
+                const std::unique_ptr<QMenu> menu(createHeaderMenu(header->logicalIndexAt(pos)));
+                if (menu)
+                    menu->exec(header->mapToGlobal(pos));
+            });
+    m_browser->setNewMenu(m_newMenu);
     connect(m_doc, &Document::changed, this, &DataEditor::documentChangedWhileAdopting);
     auto* top = new QHBoxLayout;
     top->addWidget(m_formula, 3);
@@ -1519,6 +1530,7 @@ DataEditor::DataEditor(Document* doc, DataBrowser* browser, QWidget* parent)
     // (knowledge.md §3.1) nothing yet: what to begin with
     m_begin = new QLabel(m_table->viewport());
     m_begin->setObjectName(QStringLiteral("BeginHere"));
+    m_begin->setContextMenuPolicy(Qt::NoContextMenu); // (the table's)
     m_begin->setAlignment(Qt::AlignCenter);
     m_begin->setText(tr("<p>There are no data yet.</p>"
                         "<p><a href=\"import\">Import a file…</a></p>"
@@ -1875,22 +1887,7 @@ void DataEditor::apply(std::unique_ptr<Operation> op) {
     }
 }
 
-void DataEditor::duplicateDatasets() {
-    // Veusz slotDatasetDuplicate(): copies named name_2, name_3, ...
-    // without links or tags
-    OperationDatasetsSet::Datasets sets;
-    for (const QString& n : m_browser->selectedNames()) {
-        QString copy;
-        for (int i = 2;; ++i) {
-            copy = QStringLiteral("%1_%2").arg(n).arg(i);
-            if (!m_doc->datasets().count(copy))
-                break;
-        }
-        sets[copy] = datasetCopy(*m_doc, n);
-    }
-    if (!sets.empty())
-        apply(std::make_unique<OperationDatasetsSet>(std::move(sets), tr("duplicate datasets")));
-}
+void DataEditor::duplicateDatasets() { m_browser->duplicate(m_browser->selectedNames()); }
 
 void DataEditor::newDataset(int kind) {
     // Veusz newDataset(): "new dataset", "new dataset 1", ...
@@ -2458,6 +2455,8 @@ QString DataEditor::addDataset(int kind) {
         emit message(e.message());
         return {};
     }
+    // (made from the Data pane's menu: in any mode)
+    emit editorRequested();
     showAdded({name});
     editDatasetName(name);
     return name;
@@ -2559,21 +2558,80 @@ QMenu* DataEditor::typeMenu(const QString& name, QWidget* parent) {
     return menu;
 }
 
-void DataEditor::headerMenu(const QPoint& pos) {
+QMenu* DataEditor::createHeaderMenu(int logical) {
     auto* model = qobject_cast<DataTableModel*>(m_table->model());
-    QHeaderView* header = m_table->horizontalHeader();
-    const int logical = header->logicalIndexAt(pos);
     if (!model || logical < 0)
-        return;
-    const QString name = model->source(model->index(0, logical)).name;
+        return nullptr;
+    const QModelIndex top = model->index(0, logical);
+    const QString name = model->source(top).name;
     if (name.isEmpty())
-        return;
-    QMenu menu(this);
-    menu.addAction(tr("Rename dataset…"), this, [this, name] { editDatasetName(name); });
-    menu.addMenu(typeMenu(name, &menu));
-    menu.addSeparator();
-    menu.addMenu(m_newMenu)->setText(tr("New dataset"));
-    menu.exec(header->mapToGlobal(pos));
+        return nullptr;
+    auto* menu = new QMenu(this);
+    // (the datasets of the columns selected, if this is one of them)
+    QStringList names;
+    for (const QModelIndex& i : m_table->selectionModel()->selectedColumns())
+        if (const QString n = model->source(i).name; !n.isEmpty() && !names.contains(n))
+            names << n;
+    if (!names.contains(name))
+        names = {name};
+    if (names.size() == 1)
+        menu->addMenu(typeMenu(name, menu));
+    if (const auto ds = m_doc->dataset(name); top.isValid() && ds && ds->dimensions() == 1) {
+        // (sorted by this column, wherever the current cell is)
+        const auto sort = [this, logical](bool descending) {
+            if (const QAbstractItemModel* m = m_table->model())
+                m_table->selectionModel()->setCurrentIndex(m->index(0, logical),
+                                                           QItemSelectionModel::NoUpdate);
+            sortRows(descending);
+        };
+        menu->addAction(tr("Sort ascending"), this, [sort] { sort(false); })
+            ->setObjectName(QStringLiteral("HeaderSortUp"));
+        menu->addAction(tr("Sort descending"), this, [sort] { sort(true); })
+            ->setObjectName(QStringLiteral("HeaderSortDown"));
+    }
+    menu->addSeparator();
+    addDatasetEntries(menu, names);
+    menu->addSeparator();
+    menu->addMenu(m_newMenu)->setText(tr("New dataset"));
+    return menu;
+}
+
+void DataEditor::addDatasetEntries(QMenu* menu, const QStringList& names) {
+    std::function<void()> rename;
+    if (names.size() == 1 && static_cast<GroupHeader*>(m_table->horizontalHeader())->grouped())
+        rename = [this, name = names.front()] { editDatasetName(name); };
+    m_browser->addDatasetEntries(menu, names, rename, true);
+}
+
+QMenu* DataEditor::createTableMenu(const QPoint& pos) {
+    auto* model = qobject_cast<DataTableModel*>(m_table->model());
+    const QModelIndex at = m_table->indexAt(pos);
+    if (!model)
+        return m_browser->createBlankMenu();
+    auto* menu = new QMenu(this);
+    menu->addActions(m_table->actions());
+    menu->addSeparator();
+    if (!at.isValid()) {
+        menu->addMenu(m_newMenu)->setText(tr("New dataset"));
+        menu->addAction(tr("Import…"), this, &DataEditor::importRequested);
+        return menu;
+    }
+    // the datasets of the cells selected
+    QStringList names;
+    for (const auto& [column, rows] : selectedColumns())
+        if (const QString n = model->source(model->index(0, column)).name;
+            !n.isEmpty() && !names.contains(n))
+            names << n;
+    if (!names.isEmpty()) {
+        QMenu* sub = menu->addMenu(names.size() == 1
+                                       ? tr("Dataset “%1”").arg(names.front())
+                                       : tr("%n dataset(s)", nullptr, int(names.size())));
+        sub->setObjectName(QStringLiteral("CellDatasetMenu"));
+        if (names.size() == 1)
+            sub->addMenu(typeMenu(names.front(), sub));
+        addDatasetEntries(sub, names);
+    }
+    return menu;
 }
 
 bool DataEditor::setDatasetType(const QString& name, int kind) {

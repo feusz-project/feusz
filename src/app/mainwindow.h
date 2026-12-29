@@ -216,6 +216,7 @@ public:
     void plotDatasets(const QString& x, const QStringList& y, const QString& graph);
     // the dialog asking for these, starting with the datasets chosen
     void showPlotDataDialog();
+    void showPlotDataDialogFor(const QStringList& names);
     // the manual operations to be calculated again, and that done, each
     // after those it uses
     QStringList outOfDateOperations() const;

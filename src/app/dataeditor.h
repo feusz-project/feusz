@@ -118,6 +118,10 @@ public:
     // Feusz: the "+" after the last column: its menu, of new datasets of a
     // type, of a value or an expression, and of operations
     QMenu* newMenu() const { return m_newMenu; }
+    // (Feusz) the menus of the table at `pos` (in its viewport), and of the
+    // header of column `logical` (none: null). The caller owns them.
+    QMenu* createTableMenu(const QPoint& pos);
+    QMenu* createHeaderMenu(int logical);
     // Feusz: a new dataset of `kind` (0 numbers, 1 text, 2 date/times) as
     // long as the longest dataset shown, named "new dataset" (1, 2, ...),
     // tagged as the sheet is (sheetTag()) and shown with the others; its
@@ -184,7 +188,7 @@ private:
     void showAdded(const QStringList& names);
     // the header's band double-clicked: the name (line 0) or type edited
     void editBand(int logical, int line);
-    void headerMenu(const QPoint& pos);
+    void addDatasetEntries(QMenu* menu, const QStringList& names);
     QMenu* typeMenu(const QString& name, QWidget* parent);
     // datasets made by an operation chosen from the "+"
     void operationChosen();

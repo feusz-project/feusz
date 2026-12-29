@@ -4,9 +4,12 @@
 // The Data dock: datasets of the document with their dimensions, type,
 // size and tags (cf. Veusz' data navigator).
 
+#include <QPointer>
 #include <QSet>
 #include <QStringList>
 #include <QWidget>
+
+#include <functional>
 
 class QLineEdit;
 class QMenu;
@@ -84,6 +87,19 @@ public:
     // Veusz showContextMenu(): the menu for the selected datasets (the
     // caller owns it; null if none is selected)
     QMenu* createContextMenu();
+    // (Feusz) the menu where there is no dataset: a new one, an import,
+    // Paste, and the linked files read again (the caller owns it)
+    QMenu* createBlankMenu();
+    // (Feusz) what can be done with datasets `names`, put in `menu`: in the
+    // list, and in the editor's cells and headers (`inEditor`, where their
+    // values are shown already). `rename` edits the name of the only one
+    // where the menu is (none: not offered).
+    void addDatasetEntries(QMenu* menu, const QStringList& names,
+                           const std::function<void()>& rename, bool inEditor = false);
+    // (Feusz) the menu of new datasets (the editor's)
+    void setNewMenu(QMenu* menu);
+    // (Feusz) copies of datasets, named name_2, name_3, ...
+    void duplicate(const QStringList& names);
     // Veusz getMenuUseAs(): the dataset settings in the document that
     // dataset `name` could be used in (their paths, the style sheet's left
     // out)
@@ -91,6 +107,7 @@ public:
     // the selected datasets deleted (Delete); if anything uses them, asks
     // first (dataset_editor.md §7.4)
     void deleteSelected();
+    void deleteDatasets(const QStringList& names, const QStringList& folders = {});
     // Feusz (dataset_editor.md E9, E11): dataset `from` renamed `to`.
     // If anything refers to `from`, asks whether to change it too; tells
     // (message()) how many references to `to` now find the dataset.
@@ -116,9 +133,14 @@ signals:
     // Feusz (dataset_editor.md §8.3): Paste with a table as text on the
     // clipboard (not datasets), to paste as new datasets
     void pasteTextRequested();
+    // (Feusz) the menu's Import… and Plot…
+    void importRequested();
+    void plotRequested(const QStringList& names);
 
 private:
     void rebuild();
+    void copyDatasets(const QStringList& names);
+    void addPaste(QMenu* menu);
 
     void emitSelected();
 
@@ -139,6 +161,7 @@ private:
     // (Feusz, dataset hierarchy H2) a folder asked for (the top level "/")
     QString askFolder(const QString& title, bool* ok);
     bool m_checkable;
+    QPointer<QMenu> m_newMenu;
     QStringList m_checked;
 };
 

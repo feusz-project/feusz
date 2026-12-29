@@ -2637,3 +2637,15 @@ The style stays; I approved it as the base from here on.
 - About Feusz names Takuro Hosomi and contributors, and Veusz' copyright. The list of
   Veusz' authors is gone from it (owner's wish).
 - Version 0.2.1 is in `future_plan.md` §0.
+
+## 2026-12-29: right-click in the Data mode
+
+- `DataBrowser::addDatasetEntries()` makes the entries for datasets, for the list, the
+  table's cells (in a submenu under the table's own commands) and the headers. New among
+  them: Duplicate, Reload file, Plot… and Copy name.
+- Where the list is empty: New dataset, Import…, Paste and Reload linked files. The empty
+  table has the same. There is no "New folder": a folder is only in the names of datasets.
+- A header's menu is for the dataset clicked on, or the columns selected. It sorts by
+  that column wherever the current cell is.
+- A new dataset made from the list shows the Data mode.
+- Test: `dataModeMenus`.

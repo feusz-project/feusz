@@ -378,7 +378,10 @@ DataBrowser::DataBrowser(Document* doc, QWidget* parent, bool checkable)
         // Veusz showContextMenu()
         m_view->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(m_view, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
-            if (QMenu* menu = createContextMenu()) {
+            QMenu* menu = m_view->itemAt(pos) ? createContextMenu() : nullptr;
+            if (!menu)
+                menu = createBlankMenu();
+            if (menu) {
                 menu->exec(m_view->viewport()->mapToGlobal(pos));
                 delete menu;
             }
@@ -926,6 +929,43 @@ QMenu* DataBrowser::createContextMenu() {
             menu->addAction(tr("Paste as new datasets…"), this, &DataBrowser::pasteTextRequested);
         return menu;
     }
+    addDatasetEntries(menu, names, [this] { editName(); });
+    addPaste(menu);
+    return menu;
+}
+
+void DataBrowser::setNewMenu(QMenu* menu) { m_newMenu = menu; }
+
+void DataBrowser::addPaste(QMenu* menu) {
+    const QMimeData* clip = QGuiApplication::clipboard()->mimeData();
+    if (clip && clip->hasFormat(QLatin1String(kDataMimeType)))
+        menu->addAction(tr("Paste"), this, &DataBrowser::paste);
+    else if (!m_checkable && clip && clip->hasText())
+        menu->addAction(tr("Paste as new datasets…"), this, &DataBrowser::pasteTextRequested);
+}
+
+QMenu* DataBrowser::createBlankMenu() {
+    auto* menu = new QMenu(this);
+    if (m_newMenu)
+        menu->addMenu(m_newMenu)->setText(tr("New dataset"));
+    menu->addAction(tr("Import…"), this, &DataBrowser::importRequested)
+        ->setObjectName(QStringLiteral("BlankImport"));
+    addPaste(menu);
+    QStringList linked;
+    for (const auto& [n, entry] : m_doc->datasets())
+        if (entry.link && !linked.contains(entry.link->filename()))
+            linked << entry.link->filename();
+    if (!linked.isEmpty()) {
+        menu->addSeparator();
+        menu->addAction(tr("Reload linked files"), this,
+                        [this, linked] { emit reloadRequested(linked); })
+            ->setObjectName(QStringLiteral("BlankReload"));
+    }
+    return menu;
+}
+
+void DataBrowser::addDatasetEntries(QMenu* menu, const QStringList& names,
+                                    const std::function<void()>& rename, bool inEditor) {
     auto apply = [this](std::unique_ptr<Operation> op) {
         try {
             m_doc->applyOperation(std::move(op));
@@ -943,11 +983,13 @@ QMenu* DataBrowser::createContextMenu() {
             for (const QString& n : recreate)
                 emit editRequested(n);
         });
-    if (!plain.isEmpty())
+    if (!plain.isEmpty() && !inEditor)
         menu->addAction(tr("Edit data"), this, [this, plain] { emit editDataRequested(plain); });
-    if (names.size() == 1)
-        menu->addAction(tr("Rename"), QKeySequence(Qt::Key_F2), this, &DataBrowser::editName);
-    menu->addAction(tr("Delete"), this, &DataBrowser::deleteSelected);
+    if (names.size() == 1 && rename)
+        menu->addAction(tr("Rename"), inEditor ? QKeySequence() : QKeySequence(Qt::Key_F2), this,
+                        rename);
+    menu->addAction(tr("Duplicate"), this, [this, names] { duplicate(names); });
+    menu->addAction(tr("Delete"), this, [this, names] { deleteDatasets(names); });
     // (Feusz, dataset hierarchy H2)
     if (!m_checkable)
         menu->addAction(tr("Move to folder…"), this, [this, names] {
@@ -958,6 +1000,15 @@ QMenu* DataBrowser::createContextMenu() {
             })->setObjectName(QStringLiteral("DataMoveToFolder"));
 
     // linking
+    QStringList files;
+    for (const QString& n : names)
+        if (const auto it = m_doc->datasets().find(n);
+            it != m_doc->datasets().end() && it->second.link &&
+            !files.contains(it->second.link->filename()))
+            files << it->second.link->filename();
+    if (!files.isEmpty())
+        menu->addAction(tr("Reload file"), this, [this, files] { emit reloadRequested(files); })
+            ->setObjectName(QStringLiteral("DataReload"));
     QStringList unlinkFile, unlinkRelation;
     for (const QString& n : names) {
         const auto it = m_doc->datasets().find(n);
@@ -1006,7 +1057,12 @@ QMenu* DataBrowser::createContextMenu() {
         if (ok && !tag.isEmpty())
             apply(std::make_unique<OperationDataTag>(tag, names));
     });
-    menu->addAction(tr("Copy"), this, &DataBrowser::copySelected);
+    menu->addAction(tr("Plot…"), this, [this, names] { emit plotRequested(names); })
+        ->setObjectName(QStringLiteral("DataPlot"));
+    menu->addAction(tr("Copy"), this, [this, names] { copyDatasets(names); });
+    menu->addAction(names.size() == 1 ? tr("Copy name") : tr("Copy names"), this, [names] {
+        QGuiApplication::clipboard()->setText(names.join(QLatin1Char('\n')));
+    })->setObjectName(QStringLiteral("DataCopyName"));
     // (Feusz, colour design §2) a text dataset of their names, for a
     // binding to give dataset settings
     menu->addAction(tr("Create text dataset of names"), this, [this, names] {
@@ -1057,16 +1113,34 @@ QMenu* DataBrowser::createContextMenu() {
             });
         }
     }
-    if (canPaste)
-        menu->addAction(tr("Paste"), this, &DataBrowser::paste);
-    if (canPasteText)
-        menu->addAction(tr("Paste as new datasets…"), this, &DataBrowser::pasteTextRequested);
-    return menu;
 }
 
-void DataBrowser::copySelected() {
+void DataBrowser::duplicate(const QStringList& names) {
+    // Veusz slotDatasetDuplicate(): copies named name_2, name_3, ...
+    // without links or tags
+    OperationDatasetsSet::Datasets sets;
+    try {
+        for (const QString& n : names) {
+            QString copy;
+            for (int i = 2;; ++i) {
+                copy = QStringLiteral("%1_%2").arg(n).arg(i);
+                if (!m_doc->datasets().count(copy) && !sets.count(copy))
+                    break;
+            }
+            sets[copy] = datasetCopy(*m_doc, n);
+        }
+        if (!sets.empty())
+            m_doc->applyOperation(
+                std::make_unique<OperationDatasetsSet>(std::move(sets), tr("duplicate datasets")));
+    } catch (const Error& e) {
+        emit errorMessage(e.message());
+    }
+}
+
+void DataBrowser::copySelected() { copyDatasets(selectedNames()); }
+
+void DataBrowser::copyDatasets(const QStringList& names) {
     // Veusz _copy(): generateDatasetsMime()
-    const QStringList names = selectedNames();
     if (names.isEmpty())
         return;
     auto* mime = new QMimeData;
@@ -1206,12 +1280,13 @@ bool DataBrowser::renameDataset(const QString& from, const QString& to) {
     }
 }
 
-void DataBrowser::deleteSelected() {
+void DataBrowser::deleteSelected() { deleteDatasets(selectedNames(), selectedFolders()); }
+
+void DataBrowser::deleteDatasets(const QStringList& names, const QStringList& folders) {
     OperationDatasetsSet::Datasets sets;
-    for (const QString& n : selectedNames())
+    for (const QString& n : names)
         sets[n] = nullptr;
     // (Feusz, dataset hierarchy H2) a folder: the datasets in it
-    const QStringList folders = selectedFolders();
     for (const auto& kv : m_doc->datasets())
         if (std::any_of(folders.begin(), folders.end(),
                         [&](const QString& f) { return datapath::isWithin(kv.first, f); }))

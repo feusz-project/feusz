@@ -431,7 +431,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent) : QDialog(parent) {
     auto* dirRow = new QHBoxLayout;
     dirRow->addWidget(m_secureDirs, 1);
     dirRow->addLayout(dirButtons);
-    m_trustAll = new QCheckBox(tr("Trust documents in all locations (not recommended)"), security);
+    m_trustAll = new QCheckBox(tr("Trust documents in all locations"), security);
     m_trustAll->setObjectName(QStringLiteral("SecurityTrustAll"));
     m_trustAll->setToolTip(tr("The folder of a document is not checked: any document you open can "
                               "run Python code without a question"));

@@ -215,11 +215,13 @@ feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
   or from a trusted folder; Veusz runs any document exported
   from the command line as Python. `--unsafe-mode` also trusts every
   document opened in a window, as in Veusz.
-- Trusted folders are listed under **Edit > Preferences > Security**. If a document
-  opens with limitations and is not trusted, the message offers to trust its folder,
-  and the folders in it, then opens it again. **Trust documents in all locations**
-  switches the check off, also for exports from the command line: any document you
-  open can then run programs. A document in a picture is never trusted by its place.
+- Trusted folders are listed under **Edit > Preferences > Security**. **Trust
+  documents in all locations** is on by default and switches the check off,
+  including for documents in pictures and exports from the command line: any
+  document you open can then run programs. When it is off, if a document opens
+  with limitations and is not trusted, the message offers to trust its folder,
+  and the folders in it, then opens it again; a document in a picture is not
+  trusted by its folder.
 - Expressions in documents you have not trusted are also limited in what
   they can compute. Each evaluation stops after 10 seconds; set
   `FEUSZ_UNTRUSTED_TIMEOUT` before starting Feusz to change this. Arrays,

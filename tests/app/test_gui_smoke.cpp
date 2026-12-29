@@ -10063,6 +10063,10 @@ private slots:
     // "Untrusted mode" label while not
     void trustDocument() {
         auto& prefs = feusz::Preferences::instance();
+        const auto restoreTrust = qScopeGuard([&] {
+            prefs.reset(QStringLiteral("trust_all_locations"));
+        });
+        prefs.setValue(QStringLiteral("trust_all_locations"), false);
         QTemporaryDir tmp;
         QDir(tmp.path()).mkdir(QStringLiteral("sub"));
         const QString file = tmp.filePath(QStringLiteral("sub/a.vsz"));
@@ -10254,9 +10258,61 @@ private slots:
         timer.start(10);
         const auto all = [] { return QStringLiteral("trust_all_locations"); };
         const auto dirs = [&] { return prefs.value(QStringLiteral("secure_dirs")).toStringList(); };
+        const auto restoreTrust = qScopeGuard([&] {
+            prefs.reset(all());
+            prefs.setValue(QStringLiteral("secure_dirs"), QStringList());
+        });
+
+        // all locations: on by default, and re-enabling asks a question
+        QVERIFY(prefs.value(all()).toBool());
+        QVERIFY(MainWindow::isTrustedLocation(program));
+        {
+            feusz::app::PreferencesDialog d;
+            d.show();
+            auto* box = d.findChild<QCheckBox*>(QStringLiteral("SecurityTrustAll"));
+            auto* list = d.findChild<QListWidget*>(QStringLiteral("SecurityDirList"));
+            QVERIFY(box && box->isChecked() && !list->isEnabled());
+            box->click();
+            QVERIFY(!box->isChecked() && list->isEnabled());
+            presses = {{{}, QMessageBox::No}, {{}, QMessageBox::Yes}};
+            box->click();
+            QVERIFY(!box->isChecked() && list->isEnabled());
+            box->click();
+            QVERIFY(box->isChecked() && !list->isEnabled());
+            if (const QString to = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !to.isEmpty()) {
+                for (auto* tabs : d.findChildren<QTabWidget*>())
+                    for (int i = 0; i < tabs->count(); ++i)
+                        if (tabs->widget(i)->isAncestorOf(box))
+                            tabs->setCurrentIndex(i);
+                d.grab().save(QFileInfo(to).path() + QStringLiteral("/security.png"));
+            }
+            d.accept();
+        }
+        QVERIFY(prefs.value(all()).toBool());
+        QVERIFY(MainWindow::isTrustedLocation(program));
 
         MainWindow w;
         w.show();
+        QVERIFY(w.openFile(program)); // (no question)
+        QCOMPARE(w.document()->root()->children().size(), size_t(2));
+        QVERIFY(w.document()->isTrusted());
+        // (a document in an image is trusted too when all locations are trusted)
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        QImage(4, 4, QImage::Format_RGB32).save(&buffer, "PNG");
+        const QString image = write(
+            "c.png", feusz::embedDocumentInPng(png, QStringLiteral("Add('page')\n")));
+        QVERIFY(w.openFile(image, false));
+        QVERIFY(w.document()->isTrusted());
+
+        // with all locations off: folder-trust prompts and secure_dirs apply
+        // (and an image is not trusted by location)
+        prefs.setValue(all(), false);
+        QVERIFY(!MainWindow::isTrustedLocation(program));
+        QVERIFY(w.openFile(image, false));
+        QVERIFY(!w.document()->isTrusted());
+        seen.clear();
         // not taken, or not confirmed
         presses = {{{}, QMessageBox::Ok}};
         QVERIFY(w.openFile(limited));
@@ -10276,45 +10332,6 @@ private slots:
         QCOMPARE(dirs().size(), 1);
         QVERIFY(MainWindow::isTrustedLocation(program));
         prefs.setValue(QStringLiteral("secure_dirs"), QStringList());
-
-        // all locations: off at first, and only after a question
-        QVERIFY(!prefs.value(all()).toBool());
-        QVERIFY(!MainWindow::isTrustedLocation(program));
-        {
-            feusz::app::PreferencesDialog d;
-            d.show();
-            auto* box = d.findChild<QCheckBox*>(QStringLiteral("SecurityTrustAll"));
-            auto* list = d.findChild<QListWidget*>(QStringLiteral("SecurityDirList"));
-            QVERIFY(box && !box->isChecked() && list->isEnabled());
-            presses = {{{}, QMessageBox::No}, {{}, QMessageBox::Yes}};
-            box->click();
-            QVERIFY(!box->isChecked() && list->isEnabled());
-            box->click();
-            QVERIFY(box->isChecked() && !list->isEnabled());
-            if (const QString to = qEnvironmentVariable("FEUSZ_SMOKE_SCREENSHOT"); !to.isEmpty()) {
-                for (auto* tabs : d.findChildren<QTabWidget*>())
-                    for (int i = 0; i < tabs->count(); ++i)
-                        if (tabs->widget(i)->isAncestorOf(box))
-                            tabs->setCurrentIndex(i);
-                d.grab().save(QFileInfo(to).path() + QStringLiteral("/security.png"));
-            }
-            d.accept();
-        }
-        QVERIFY(prefs.value(all()).toBool());
-        QVERIFY(MainWindow::isTrustedLocation(program));
-        QVERIFY(w.openFile(program)); // (no question)
-        QCOMPARE(w.document()->root()->children().size(), size_t(2));
-        QVERIFY(w.document()->isTrusted());
-        // (a document in an image is not)
-        QByteArray png;
-        QBuffer buffer(&png);
-        buffer.open(QIODevice::WriteOnly);
-        QImage(4, 4, QImage::Format_RGB32).save(&buffer, "PNG");
-        const QString image = write(
-            "c.png", feusz::embedDocumentInPng(png, QStringLiteral("Add('page')\n")));
-        QVERIFY(w.openFile(image, false));
-        QVERIFY(!w.document()->isTrusted());
-        prefs.setValue(all(), false);
         QVERIFY(!MainWindow::isTrustedLocation(program));
 #endif
     }
@@ -10386,9 +10403,11 @@ private slots:
 #ifdef FEUSZ_WITH_PYTHON
         auto& prefs = feusz::Preferences::instance();
         const auto reset = qScopeGuard([&] {
+            prefs.reset(QStringLiteral("trust_all_locations"));
             prefs.setValue(QStringLiteral("secure_dirs"), QStringList());
             prefs.setValue(QStringLiteral("trusted_documents"), QStringList());
         });
+        prefs.setValue(QStringLiteral("trust_all_locations"), false);
         prefs.setValue(QStringLiteral("trusted_documents"), QStringList());
         QTemporaryDir tmp;
         const auto write = [&](const char* name, const QByteArray& text) {

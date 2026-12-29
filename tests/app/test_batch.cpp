@@ -181,6 +181,11 @@ private slots:
     // plan §6: a Python program runs only in unsafe mode (or from a
     // trusted folder); Veusz' export runs any document as Python
     void pythonDocuments() {
+        auto& prefs = feusz::Preferences::instance();
+        const auto restoreTrust = qScopeGuard([&] {
+            prefs.reset(QStringLiteral("trust_all_locations"));
+        });
+        prefs.setValue(QStringLiteral("trust_all_locations"), false);
         QTemporaryDir dir;
         const QString png = dir.filePath(QStringLiteral("m.png"));
         const QString refused = exportDocument(kMandelbrot, png, {}, false);
@@ -195,6 +200,11 @@ private slots:
     // --unsafe-mode in the window: documents are trusted, their Python run
     // without asking
     void unsafeModeWindow() {
+        auto& prefs = feusz::Preferences::instance();
+        const auto restoreTrust = qScopeGuard([&] {
+            prefs.reset(QStringLiteral("trust_all_locations"));
+        });
+        prefs.setValue(QStringLiteral("trust_all_locations"), false);
         MainWindow w;
         QVERIFY(!w.openFile(kMandelbrot, false));
         QVERIFY(w.openFile(kSin, false));
@@ -247,8 +257,23 @@ private slots:
                      &err),
                  2);
         QVERIFY(err.contains("Unknown export option size"));
-        QCOMPARE(run({QStringLiteral("--export"), png, kMandelbrot}, &err), 1);
-        QVERIFY(err.contains("--unsafe-mode"));
+        {
+            const QString name = QCoreApplication::applicationName();
+            const QString organization = QCoreApplication::organizationName();
+            QCoreApplication::setApplicationName(QStringLiteral("Feusz"));
+            QCoreApplication::setOrganizationName(QStringLiteral("Feusz"));
+            const QString prefsFile =
+                QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
+                    .filePath(QStringLiteral("preferences.json"));
+            QCoreApplication::setApplicationName(name);
+            QCoreApplication::setOrganizationName(organization);
+            const auto restoreTrust = qScopeGuard([&] {
+                feusz::Preferences(prefsFile).reset(QStringLiteral("trust_all_locations"));
+            });
+            feusz::Preferences(prefsFile).setValue(QStringLiteral("trust_all_locations"), false);
+            QCOMPARE(run({QStringLiteral("--export"), png, kMandelbrot}, &err), 1);
+            QVERIFY(err.contains("--unsafe-mode"));
+        }
         // Veusz options Feusz does not have
         QCOMPARE(run({QStringLiteral("--listen")}, &err), 2);
         QVERIFY(err.contains("feusz.embed"));
@@ -393,9 +418,15 @@ private slots:
         QCOMPARE(run(goodDoc, {unsafe}), 1);
         QVERIFY2(err.contains("not available"), err.constData());
         // not for a document that is not trusted: its values
-        QCOMPARE(run(goodDoc, {use, good}), 1);
-        QVERIFY2(err.contains("not trusted"), err.constData());
-        QCOMPARE(run(goodDoc, {use, good}, false), 0);
+        {
+            const auto restoreTrust = qScopeGuard([&] {
+                feusz::Preferences(file).reset(QStringLiteral("trust_all_locations"));
+            });
+            feusz::Preferences(file).setValue(QStringLiteral("trust_all_locations"), false);
+            QCOMPARE(run(goodDoc, {use, good}), 1);
+            QVERIFY2(err.contains("not trusted"), err.constData());
+            QCOMPARE(run(goodDoc, {use, good}, false), 0);
+        }
 
         // switched on, beside faulty ones
         enable({broken, dir.filePath(QStringLiteral("missing.py")), good});

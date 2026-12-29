@@ -1458,6 +1458,8 @@ bool MainWindow::isTrustedLocation(const QString& filename) {
 }
 
 bool MainWindow::isTrustedFile(const QString& filename) {
+    if (Preferences::instance().value(QStringLiteral("trust_all_locations")).toBool())
+        return true;
     if (!isImageFile(filename) && isTrustedLocation(filename))
         return true;
     // (the file is read only if there is one of its size)
@@ -1634,8 +1636,8 @@ bool MainWindow::openFile(const QString& filename, bool interactive) {
         return true;
     }
     // (plan §7.4) a document from an image: a new one, saved elsewhere,
-    // not into the image; never trusted by its place (plan §6: its Python
-    // is not run without asking)
+    // not into the image (plan §5.3: trusted when trust_all_locations is on,
+    // never by secure_dirs alone)
     const bool fromImage = isImageFile(filename);
     // Veusz updateSecurityFromPath(): documents in trusted folders are
     // trusted, and with Veusz --unsafe-mode any document

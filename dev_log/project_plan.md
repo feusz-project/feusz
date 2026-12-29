@@ -1,6 +1,6 @@
 # Feusz project plan
 
-Updated 2026-12-27. This is the plan as it stands now. It merges:
+Updated 2026-12-29. This is the plan as it stands now. It merges:
 - the owner's first request (2026-12-02);
 - plan v3 (2026-12-02, written in Japanese);
 - the decisions the owner made after v3.
@@ -116,6 +116,7 @@ These are the owner's decisions. Do not re-open them.
 | D33 | Variables in plot settings (2026-12-25) | Axis ranges, line widths and so on may use variables, as the last stage of this work |
 | D34 | What Feusz is for (2026-12-27) | A figure as a document that can be reproduced (§1). This gives the order of the remaining work (`future_plan.md` §4) |
 | D35 | Migration from Veusz (2026-12-27) | No migration guide. `docs/veusz.md` lists the differences and is kept up to date |
+| D36 | Default trust (2026-12-29) | `trust_all_locations` (**Trust documents in all locations**) is on by default, without "(not recommended)", and also covers documents embedded in images. Switching it off restores folder- (`secure_dirs`) and hash-based trust checks (§5) |
 
 Later decisions on single features are listed in `knowledge.md`, with
 their designs. These cover the dataset editor (E1–E12), dataset folders
@@ -230,6 +231,12 @@ user together.
    500). Saving an untrusted document does not make it trusted: one saves
    without having looked at the expressions. A document opened from an
    image is never trusted by its folder.
+   - **Changed 2026-12-29 (D36):** `trust_all_locations` (**Trust
+     documents in all locations** in Preferences → Security, without
+     "(not recommended)") is on by default and covers documents from any
+     folder as well as documents embedded in images. Switching it off
+     restores `secure_dirs` (which still does not trust images by folder)
+     and per-document hash approvals.
    - *Python API (D22, D24):* documents made by a program with
      `import feusz` or `feusz.embed` are trusted. Files read with
      `Load()` are trusted only with `trusted=True`. Without it, a file

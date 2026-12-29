@@ -2675,3 +2675,17 @@ The style stays; I approved it as the base from here on.
 - The owner chose an F whose upper arm is the curve of a plot, white and orange on
   the blue of the provisional icon, in its place. It is `feusz.svg`; `make_icon.py` makes
   `feusz.ico` of it.
+
+## 2026-12-29: trust all locations by default
+
+- By the owner's decision (D36), `trust_all_locations` in `src/core/preferences.cpp` now
+  defaults to `true`, so **Preferences > Security > Trust documents in all locations**
+  (`m_trustAll`) is checked by default, and "(not recommended)" was removed from its label
+  in `src/app/preferencesdialog.cpp`.
+- `MainWindow::isTrustedFile()` now also trusts documents embedded in images (PNG/SVG)
+  when `trust_all_locations` is on. Switching the option off restores folder-
+  (`secure_dirs`, which still excludes images by folder) and hash-based trust checks
+  (re-enabling still asks for confirmation).
+- Updated `docs/reference.md`, `tests/app/test_gui_smoke.cpp` (`trustDocument`,
+  `trustMore`, `trustedContents`) and `tests/app/test_batch.cpp` (`pythonDocuments`,
+  `unsafeModeWindow`, `commandLine`, `plugins`) for the new default; all passed.

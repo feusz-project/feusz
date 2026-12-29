@@ -10,7 +10,7 @@ sections 1.4 and 1.5 are now 7 and 8 of `knowledge.md`.
 
 ## 2026-12-02: plan
 
-- The owner wrote the first request.
+- I wrote the first request.
 - Claude wrote plans v1 and v2, and GPT wrote two plans. Each of GPT's
   claims was checked against Veusz' source before it was used.
 - After four rounds of questions, plan v3 settled D1–D19.
@@ -96,7 +96,7 @@ sections 1.4 and 1.5 are now 7 and 8 of `knowledge.md`.
   parameters and bounds (e6338c6–d6e0dd8).
 - Implicit functions and relative bar stacking (f5e4543, 98e2c9c).
 - OLE: an ActiveQt prototype (b5462e2). Word refused in-place
-  activation and showed a blank object. The owner approved replacing it
+  activation and showed a blank object. I approved replacing it
   with a small native COM server (a76f85d).
 - Startup documents are loaded after the event loop starts, which fixed
   a crash when OLE started Feusz (248c8df).
@@ -162,7 +162,7 @@ sections 1.4 and 1.5 are now 7 and 8 of `knowledge.md`.
   (0fa7a47).
 - Checked on Windows 11: EMF playback in Word and PowerPoint, OLE round
   trips, cancelling print, export and fits (d4bf89b, a962220, 85c7041).
-- The owner accepted the risk of untrusted Python in process (237a804).
+- I accepted the risk of untrusted Python in process (237a804).
 - Feusz 0.0.2.
 
 ## 2026-12-14: side-by-side check with Veusz
@@ -203,8 +203,8 @@ sections 1.4 and 1.5 are now 7 and 8 of `knowledge.md`.
 
 ## 2026-12-22: dataset folders, bindings, palettes
 
-- The owner's memo about colours, assigning settings in bulk, and
-  dataset hierarchy was checked and turned into designs. The owner chose
+- My memo about colours, assigning settings in bulk, and
+  dataset hierarchy was checked and turned into designs. I chose
   the recommended answers. The designs are summarised in
   `knowledge.md`.
 - Dataset folders, in stages H1–H5:
@@ -226,7 +226,7 @@ sections 1.4 and 1.5 are now 7 and 8 of `knowledge.md`.
   - `auto:<palette>` per part (0bc5b19);
   - error bars coloured by point (b5d383e);
   - palettes in bar fills and lines (2273b75, 400e5ea).
-- The owner asked twice for the colour settings to be simplified. Each
+- I asked twice for the colour settings to be simplified. Each
   colour choice now has one place, and the Color tab shows only what the
   parts use (e1354e4, f4793ed).
 
@@ -469,7 +469,7 @@ source code was changed.
 - **Not Feusz' porting errors:** the density histogram's errors, the
   broken-axis lookup, 3D functions on log axes, `transformFromAxis`, the
   text sort plugin and the date tick sign are the same in Veusz 4.2.1.
-  They are now a separate list that needs the owner's decision.
+  They are now a separate list that needs the my decision.
 - **Corrected claims of the review above:**
   - `numpy.fft.test` is not an open escape: it needs `pytest`, which the
     packages do not include;
@@ -487,7 +487,7 @@ source code was changed.
 - Reordered `future_plan.md` §1 by this evidence, and corrected
   `knowledge.md` and `project_plan.md`.
 
-### Owner's decisions after the verification
+### my decisions after the verification
 
 - D21: documents may read local files, network paths and devices without
   being trusted. The suggestion to refuse network paths and devices was
@@ -714,7 +714,7 @@ source code was changed.
 
 ### TIFF and WebP export
 
-- Owner's decision: TIFF and WebP in every package, transparent where
+- my decision: TIFF and WebP in every package, transparent where
   nothing is drawn if the background colour is, as for PNG. Veusz makes
   both opaque: a known difference. As the default background is
   transparent, so are these files by default.
@@ -738,7 +738,7 @@ source code was changed.
 
 ### Python programs in `Load()`, and fuzzing of the data readers
 
-- Owner's decision (D24): Python `Load()` and `Document(filename)` refuse
+- my decision (D24): Python `Load()` and `Document(filename)` refuse
   a file that is a Python program unless `trusted=True` is given; the
   error says so. Before, such a file was always run, as in Veusz. Also a
   document that calls `BASENAME()`, for example, is such a program.
@@ -1080,7 +1080,7 @@ These dialogs stay open while the document is worked on.
   Veusz' (`knowledge.md` §7). Test: `brokenAxisGap`.
 - Date axes: the case for the sign of `deltamin` is in the test `dateTicks`: data
   from 1 January 01:00 make the axis start on 31 December. It adds an empty
-  interval, not a wrong number, so it waits for the owner's decision.
+  interval, not a wrong number, so it waits for the my decision.
 
 ### Cumulative densities, and the range of stacked bars (2026-12-24)
 
@@ -2081,8 +2081,7 @@ Items 1–4 of the next-stage defects from the UI review.
 
 ## 2026-12-27: The icons of parts and settings drawn anew
 
-After the opinions of Opus, Astra and Neon (in Git's history, 1cf361c): the
-icons from Veusz were of several styles, and seen in dark schemes only by white
+The icons from Veusz were of several styles, and seen in dark schemes only by white
 outlines.
 
 - **89 icons redrawn** (39 of parts, 24 of settings, 26 of error bars), and the
@@ -2105,8 +2104,7 @@ outlines.
 
 ## 2026-12-27: The new icons, after two reviews
 
-From the reviews of Astra and Neon (in Git's history, 90def97). The style stays; the owner
-approved it as the base from here on.
+The style stays; I approved it as the base from here on.
 
 - **Seen at 16 px:** fills between contours, above and below a curve, and of
   error bars are wider or more opaque; those of error bars are clearly tall or
@@ -2240,7 +2238,7 @@ approved it as the base from here on.
   their web sites say, `project_plan.md` §1 says what Feusz is for (D34).
 - `future_plan.md` §4 is in order of priority: documentation and
   `pip install feusz` first.
-- Owner's decision: no migration guide (D35). Stage F is now the general
+- my decision: no migration guide (D35). Stage F is now the general
   release, with the same conditions.
 - `docs/veusz.md` tells its date and the versions compared.
 - The first guide, `docs/getting-started.md`: points, a fit, its result in a
@@ -2321,7 +2319,7 @@ approved it as the base from here on.
   the styles come from Veusz' specification. Feusz' own plotters now get one
   (`StyleSheet/implicit/...`); in a `.vsz` it is a comment for Veusz.
 - The styles are listed in the groups of the Insert menu, not by name.
-- The owner's ideas on SVG files with their document, dropped files, plugins and
+- The my ideas on SVG files with their document, dropped files, plugins and
   custom definitions are in `future_plan.md` §4 and §5.
 
 ## 2026-12-27: custom definitions in the modes
@@ -2532,8 +2530,8 @@ approved it as the base from here on.
 
 ## 2026-12-29: a gallery of examples, and what it brought to light
 
-- `examples/gallery-opus` has 34 figures from different sciences, each with its
-  document, linked data and picture. The scripts that make them are in its `source`.
+- 34 figures from different sciences, each with its document, linked data and picture. 
+  The scripts that make them are in its `source`.
 - Covariance ellipses were never drawn, only reported as skipped. `covariance.cpp` does
   it now, and the ellipses count for automatic ranges. Of two covariances (x, y) and
   (y, x) that differ, the mean is taken.
@@ -2584,7 +2582,7 @@ approved it as the base from here on.
 
 ## 2026-12-29: the gallery's bindings made simpler
 
-- By the owner's wish: one small binding for each series where its color is given
+- By the my wish: one small binding for each series where its color is given
   directly; where the series differ by a quantity, the Series mode with a colormap and
   one binding of numbers or a dataset on `Color/value` (08, 10, 26, 28, 37, 41, 44).
 - The labels in 08, 26 and 37 use the color modes of labels, which 0.1.0 does not have.
@@ -2602,7 +2600,7 @@ approved it as the base from here on.
 
 ## 2026-12-29: three figures fewer in the gallery
 
-- By the owner's wish, figures whose role another one has are gone, with their data,
+- By the my wish, figures whose role another one has are gone, with their data,
   pictures and generators: 09 RNA-seq volcano plot, 29 star cluster H–R diagram,
   30 exoplanet transit light curve. The 51 left are numbered 01–51 again (10–28 one
   less, 31–54 three less), so numbers in older entries here are the former ones.
@@ -2625,7 +2623,7 @@ approved it as the base from here on.
 
 - Windows: the installer is the main download, the zip stays.
 - macOS: a tag tries Intel and Apple silicon, and the release has what could be built
-  (the owner's decision). GitHub gave no Intel runner for the last two runs of
+  (the my decision). GitHub gave no Intel runner for the last two runs of
   `release.yml`, and with the workflow as it was one missing disk image kept the whole
   draft from being made. The steps are in `package.yml` now, called for Windows and
   Linux, for Intel and for arm64. The draft needs only the first; each disk image is

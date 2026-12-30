@@ -4,29 +4,17 @@ Updated 2026-12-30. Work still to do, roughly in order of priority. What is
 done is in `development_log.md`, background in `knowledge.md`, the plan in
 `project_plan.md`.
 
-## 0. Version 0.3.0
+## 0. After version 0.3.0
 
-The next release (owner, 2026-12-30). There is no 0.2.1: its fixes, small ones too, go into
-0.3.0. 0.2.0 is published. Its documents still open (all 55 of its gallery, drawn as before),
-but nothing keeps this so (D37); 0.2.0 does not open those of 0.3.0. Release notes:
-`release_notes_0.3.0.md` (draft).
+0.3.0 was released on 2026-12-30 (`release_notes_0.3.0.md`). The number of the next version is not
+decided.
 
-- **The tree of data, the new files and modes, rules and units:** done (`data_structure.md`).
-  Left is the owner's trial.
-
-- **About Feusz:** done.
-- **Right-click in the Data mode, and import of Excel files:** done.
+- **Faults found in 0.3.0** come first.
 - **Repositories.** In this order: PyPI (`pip install feusz`: needs the owner's
   account there with `wheels.yml` as trusted publisher), winget (the installer is what it
   needs), then Linux. For apt, a PPA or a repository of our own is possible; Debian's
   own takes a sponsor and long. Flathub reaches more distributions with one package.
-- **The application's icon:** done.
-- **Data linked to files are only in the files** (`project_plan.md` D40): done.
-- **Drop saving for Veusz:** done, with style sheets (`project_plan.md` D38).
-- Faults found in 0.2.0 or in the trial, and the disk image for arm64 if GitHub has a machine.
-- **Start values and limits of a fit as expressions** of what is in the folder: done
-  (`data_structure.md` §5.5).
-- **One font for the whole document:** done (`core/documentfont.h`).
+- **Example plugins** with real files of the instruments: they were tested with made-up ones.
 - Proposed, not decided: Alt+click and dragging on the eyes.
 
 ## 1. Checks on real systems and in the CI
@@ -166,8 +154,6 @@ themselves.
   one flat pass), matplotlib-style norms (symlog, centred, boundaries)
   and shared named colour scales.
 - **Data formats:** Parquet and SQLite, after demand is checked.
-- **Icons:** new application, splash and menu icons. The application icon
-  is provisional.
 - **Veusz' slow start (D15):** find the cause on three systems and
   write a workaround for Veusz users.
 

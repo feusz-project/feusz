@@ -1,4 +1,4 @@
-# Release notes for 0.3.0 (draft)
+# Release notes for 0.3.0
 
 What is new since 0.2.0. To put above the list of changes that GitHub makes for the draft of the
 release.

@@ -56,7 +56,7 @@ Goals:
 - Requested plotting features. Better fitting and bar charts.
 - More image formats, documents embedded in images, and editable plots
   in Word and PowerPoint (OLE).
-- Later: new icons, a web site (feusz.github.io), a manual and an
+- Later: new icons, a web site (feusz-project.github.io), a manual and an
   official plugin catalogue.
 
 What must be kept:
@@ -542,7 +542,7 @@ helps but is never assumed in estimates.
 - Translations: Veusz' `.ts` files carried over and matched to Feusz'
   keys. Translators' credits kept.
 - Documentation in Sphinx, with the API generated. The web site is
-  feusz.github.io/feusz.
+  feusz-project.github.io/feusz.
 
 ## 11. Licence
 

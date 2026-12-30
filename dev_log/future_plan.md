@@ -109,9 +109,9 @@ themselves.
 
 ### High
 
-- **Documentation:** the manual is on feusz.github.io/feusz, made from `main`
+- **Documentation:** the manual is on feusz-project.github.io/feusz, made from `main`
   (without `docs/veusz.md`, as the owner decided). To do: a manual for each release, when they differ much; a front
-  page at feusz.github.io itself (a repository of that name). The first
+  page at feusz-project.github.io itself (a repository of that name). The first
   guide is there (`docs/getting-started.md` with `examples/getting_started/`, from
   the tree of widgets to a second measurement in the same figure); others can follow it,
   each with a folder in `examples/`.

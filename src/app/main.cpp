@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
         QStandardPaths::setTestModeEnabled(true);
     QApplication::setApplicationName(QStringLiteral("Feusz"));
     QApplication::setOrganizationName(QStringLiteral("Feusz"));
-    QApplication::setOrganizationDomain(QStringLiteral("feusz.github.io"));
+    QApplication::setOrganizationDomain(QStringLiteral("feusz-project.github.io"));
     QApplication::setApplicationVersion(QStringLiteral(FEUSZ_VERSION));
     QApplication::setWindowIcon(feusz::app::appIcon());
 

@@ -29,7 +29,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/feusz/feusz"
-Documentation = "https://feusz.github.io/feusz/"
+Documentation = "https://feusz-project.github.io/feusz/"
 Issues = "https://github.com/feusz/feusz/issues"
 
 [tool.scikit-build]

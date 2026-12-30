@@ -20,7 +20,7 @@ html_theme = "furo"
 html_static_path = ["_static"]
 html_css_files = ["gallery.css"]
 html_title = "Feusz"
-html_baseurl = "https://feusz.github.io/feusz/"
+html_baseurl = "https://feusz-project.github.io/feusz/"
 html_favicon = "../src/app/appicon/feusz.svg"
 html_theme_options = {
     # (the site has the manual of the main branch, ahead of the releases)

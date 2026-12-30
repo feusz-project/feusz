@@ -11,7 +11,7 @@ Every example consists of:
 >
 > The files of the Getting Started tutorial are in [`../getting_started`](../getting_started), and examples of plugins in [`../plugins`](../plugins).
 
-The figures of the gallery at a glance: [the gallery on the web](https://feusz.github.io/feusz/gallery.html).
+The figures of the gallery at a glance: [the gallery on the web](https://feusz-project.github.io/feusz/gallery.html).
 
 ## Colors Set in One Place
 
@@ -24,7 +24,7 @@ With bindings: 02, 03, 04, 05, 06, 08, 10, 12, 13, 14, 15, 16, 19, 20, 22, 25, 2
 
 ## Several Measurements: a Folder for Each
 
-`56`, `57` and `58` show what [folders of data](https://feusz.github.io/feusz/reference.html#data-in-folders) are for. A folder holds one measurement: its columns, its conditions with their units, and its results. Open one and look at the **Data** mode (Alt+2).
+`56`, `57` and `58` show what [folders of data](https://feusz-project.github.io/feusz/reference.html#data-in-folders) are for. A folder holds one measurement: its columns, its conditions with their units, and its results. Open one and look at the **Data** mode (Alt+2).
 
 - **What is plotted is the same for all.** `run1` to `run6` have the same names in them, such as `time` and `absorbance`. A curve names its folder (**Data scope**) and nothing else is different; in `57` a whole graph does. Change the folder, and the points, the fit and the texts are those of another film.
 - **One rule does the analysis.** Its settings are in one place. Import another `run7` into `56`, give it its `T`, run the rule `decays`, and the point is in the Arrhenius plot.
@@ -92,7 +92,7 @@ With bindings: 02, 03, 04, 05, 06, 08, 10, 12, 13, 14, 15, 16, 19, 20, 22, 25, 2
 
 ## More Examples
 
-These are not in [the gallery on the web](https://feusz.github.io/feusz/gallery.html), as others there show much the same or a more usual figure.
+These are not in [the gallery on the web](https://feusz-project.github.io/feusz/gallery.html), as others there show much the same or a more usual figure.
 
 | # | Example | Scientific Field | Key Feusz Features Showcased | Files |
 |---|---|---|---|---|

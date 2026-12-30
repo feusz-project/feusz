@@ -18,8 +18,8 @@ doc.Export("figure.pdf")
 doc.Save("figure.fsz")
 ```
 
-- [Using Feusz from Python](https://feusz.github.io/feusz/python.html)
-- [The manual](https://feusz.github.io/feusz/)
+- [Using Feusz from Python](https://feusz-project.github.io/feusz/python.html)
+- [The manual](https://feusz-project.github.io/feusz/)
 - [Source code and issues](https://github.com/feusz/feusz)
 
 Feusz is an independent fork of [Veusz](https://veusz.github.io/), whose documents
@@ -29,4 +29,4 @@ later.
 The wheels have the Qt and HDF5 libraries they need. Without a wheel for your
 system, pip builds the package from its source. That needs a C++20 compiler,
 CMake, Qt 6.8 or newer and HDF5: see
-[Development](https://feusz.github.io/feusz/development.html).
+[Development](https://feusz-project.github.io/feusz/development.html).

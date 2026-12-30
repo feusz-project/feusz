@@ -3,7 +3,7 @@ name: Manual
 
 # The manual (docs/): built, with warnings as errors. The HTML pages are an
 # artifact of the run, and those of the main branch are put on
-# https://feusz.github.io/feusz/ (GitHub Pages, whose source is to be "GitHub
+# https://feusz-project.github.io/feusz/ (GitHub Pages, whose source is to be "GitHub
 # Actions" in the settings of the repository).
 on:
   workflow_dispatch:

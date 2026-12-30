@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE / "_ext"), str(HERE.parent / "src" / "pymodule")]
 
 project = "Feusz"
-copyright = "Takuro Hosomi and Feusz contributors"
+copyright = "Takuro Hosomi and Feusz / Veusz contributors"
 release = version = re.search(r'^version = "(.+)"', (HERE.parent / "pyproject.toml").read_text(
     encoding="utf-8"), re.M).group(1)
 

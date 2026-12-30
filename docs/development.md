@@ -2,7 +2,7 @@
 
 Feusz uses C++20 and Qt 6 for the desktop application and embeds CPython.
 Run the commands below from the repository root. For the desktop application
-packages, see [Releases](https://github.com/feusz/feusz/releases).
+packages, see [Releases](https://github.com/feusz-project/feusz/releases).
 
 [Build and test](#building) · [Packaging](#program-packages) ·
 [Python](#python-package-prototype) · [Windows OLE](#ole-plots-windows-prototype) ·

@@ -3039,3 +3039,16 @@ The style stays; I approved it as the base from here on.
   replaced. The workflow itself may be newer: v0.3.0 has no such job, and is published from `main`.
 - Files that are there already are skipped. macOS on arm64 can be left out of a run and added by another.
 - Checked with actionlint; it has not run on GitHub yet.
+## 2026-12-30: the project is at feusz-project on GitHub
+
+- The owner moved the repository from `feusz/feusz` to `feusz-project/feusz`; the manual is on
+  https://feusz-project.github.io/feusz/. Links of the repository lead on from the old address, for as
+  long as nobody makes a `feusz/feusz`; those of the old manual do not.
+- `docs.yml` put the manual on the web only from `feusz/feusz`, and so did not any more. All other
+  addresses are the new ones too, also that where the program looks for a newer version. A build
+  directory made before keeps the old one in its cache (`FEUSZ_UPDATE_URL`).
+- **Not changed, and never to be:** `kSvgDocumentNamespace` in `svgembed.h`
+  (`https://github.com/feusz/feusz/ns/document`), by which documents in SVG files are found; and the
+  name `io.github.feusz.Feusz` of the application on macOS and Linux.
+- The check before publishing on PyPI takes the two addresses for the same, so 0.3.0 can be published.
+- PyPI knows the owner of the repository: the trusted publisher has to be `feusz-project`.

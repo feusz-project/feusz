@@ -14,7 +14,7 @@ Plugins written for Veusz are not loaded. Their code can usually be moved into a
 function as below.
 
 There are plugins to use or to start from in
-[examples/plugins](https://github.com/feusz/feusz/tree/main/examples/plugins): for EC-Lab,
+[examples/plugins](https://github.com/feusz-project/feusz/tree/main/examples/plugins): for EC-Lab,
 OMNIC, Ocean Optics, Tektronix, Touchstone, VASP, JSON and SQLite.
 
 ```{warning}

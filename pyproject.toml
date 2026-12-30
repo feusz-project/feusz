@@ -28,9 +28,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/feusz/feusz"
+Homepage = "https://github.com/feusz-project/feusz"
 Documentation = "https://feusz-project.github.io/feusz/"
-Issues = "https://github.com/feusz/feusz/issues"
+Issues = "https://github.com/feusz-project/feusz/issues"
 
 [tool.scikit-build]
 cmake.build-type = "Release"

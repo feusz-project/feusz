@@ -66,10 +66,18 @@ jobs:
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           echo "Version $version"
-          git diff --exit-code --stat "refs/tags/v$version" HEAD -- \
-            CMakeLists.txt LICENSE LICENSES THIRD_PARTY_LICENSES.md pyproject.toml vcpkg.json \
-            cmake spec src/core src/pymodule src/python src/render tests/python tools/wheel \
-            examples/plugins
+          paths="CMakeLists.txt LICENSE LICENSES THIRD_PARTY_LICENSES.md pyproject.toml vcpkg.json
+            cmake spec src/core src/pymodule src/python src/render tests/python tools/wheel
+            examples/plugins"
+          for ref in "refs/tags/v$version" HEAD; do
+            mkdir -p "$RUNNER_TEMP/$ref"
+            git archive "$ref" $paths | tar -x -C "$RUNNER_TEMP/$ref"
+            # (0.3.0 has the addresses from before the project moved to feusz-project)
+            find "$RUNNER_TEMP/$ref" -type f -exec sed -i \
+              -e 's#github\.com/feusz/#github.com/feusz-project/#g' \
+              -e 's#feusz\.github\.io#feusz-project.github.io#g' {} +
+          done
+          diff -r "$RUNNER_TEMP/refs/tags/v$version" "$RUNNER_TEMP/HEAD"
 
   windows:
     name: Windows, Python ${{ matrix.python }}

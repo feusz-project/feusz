@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # (not of a branch, a pull request or a fork)
-      SITE: ${{ github.repository == 'feusz/feusz' && github.ref == 'refs/heads/main' }}
+      SITE: ${{ github.repository == 'feusz-project/feusz' && github.ref == 'refs/heads/main' }}
     outputs:
       site: ${{ env.SITE }}
     steps:

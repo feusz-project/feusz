@@ -38,9 +38,9 @@ default_role = "code"  # (`name` in the docstrings)
 # the pages link to others of the repository, for reading them there
 def _outside(app, docname, source):
     source[0] = re.sub(r"\]\(\.\./((?!examples/)[^)]+)\)",
-                       r"](https://github.com/feusz/feusz/blob/main/\1)", source[0])
+                       r"](https://github.com/feusz-project/feusz/blob/main/\1)", source[0])
     source[0] = source[0].replace(
-        "](veusz.md", "](https://github.com/feusz/feusz/blob/main/docs/veusz.md")
+        "](veusz.md", "](https://github.com/feusz-project/feusz/blob/main/docs/veusz.md")
 
 
 def setup(app):

@@ -3,7 +3,7 @@
 Feusz makes publication-quality scientific figures. This package makes, changes
 and exports its documents from Python, without a screen. The same documents can be
 edited by hand in the application, for Windows, macOS and Linux, which is
-[downloaded separately](https://github.com/feusz/feusz/releases).
+[downloaded separately](https://github.com/feusz-project/feusz/releases).
 
 ```python
 import feusz
@@ -20,7 +20,7 @@ doc.Save("figure.fsz")
 
 - [Using Feusz from Python](https://feusz-project.github.io/feusz/python.html)
 - [The manual](https://feusz-project.github.io/feusz/)
-- [Source code and issues](https://github.com/feusz/feusz)
+- [Source code and issues](https://github.com/feusz-project/feusz)
 
 Feusz is an independent fork of [Veusz](https://veusz.github.io/), whose documents
 it opens. It is free software under the GNU General Public License, version 3 or

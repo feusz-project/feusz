@@ -9,9 +9,9 @@ design across experiments.
 
 Feusz is an independent fork of [Veusz](https://veusz.github.io/).
 
-**[Download Feusz](https://github.com/feusz/feusz/releases)** ·
+**[Download Feusz](https://github.com/feusz-project/feusz/releases)** ·
 [Gallery](https://feusz-project.github.io/feusz/gallery.html) · [Get started](#get-started) · [Documentation](#documentation) ·
-[Report an issue](https://github.com/feusz/feusz/issues)
+[Report an issue](https://github.com/feusz-project/feusz/issues)
 
 ## Gallery
 
@@ -125,7 +125,7 @@ document. Two options currently support this workflow.
 
 ## Get started
 
-1. [Download the desktop package](https://github.com/feusz/feusz/releases)
+1. [Download the desktop package](https://github.com/feusz-project/feusz/releases)
    for your system. Python and NumPy are included. On Windows, use the
    installer (`windows-x64-setup.exe`); the zip runs without installing.
 2. Follow [Getting started](docs/getting-started.md) to make a figure with a

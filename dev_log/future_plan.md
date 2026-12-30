@@ -144,7 +144,7 @@ themselves.
 
 - **Plugins:** readers and operations are done (`docs/plugins.md`, `knowledge.md`). Commands are left until someone has a use for
   them; functions as results, `DataND` and progress for operations too. Then a
-  signed static catalogue in `feusz/plugins`, searchable and installable from
+  signed static catalogue in `feusz-project/plugins`, searchable and installable from
   the application, which needs users first.
 - **Linux packages:** Flatpak, and an APT repository or PPA.
 - **Later scientific features**, when asked for: wind roses, streamlines,

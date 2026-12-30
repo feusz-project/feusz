@@ -3,8 +3,8 @@
 Feusz makes figures for science from measured data, functions and fits. A figure
 is a document that you can open, change and make again with other data. It is
 free software for Windows, macOS and Linux:
-[download](https://github.com/feusz/feusz/releases) it, or see the
-[source code](https://github.com/feusz/feusz).
+[download](https://github.com/feusz-project/feusz/releases) it, or see the
+[source code](https://github.com/feusz-project/feusz).
 
 ````{container} gallery
 

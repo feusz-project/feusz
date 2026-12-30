@@ -24,8 +24,8 @@ of them.
 - **Windows:** `feusz-0.3.0-windows-x64-setup.exe` installs over 0.2.0.
   `feusz-0.3.0-windows-x64.zip` runs without installing.
 - **Linux:** `feusz-0.3.0-linux-x86_64.AppImage`
-- **macOS:** `feusz-0.3.0-macos-arm64.dmg` for Apple silicon, `feusz-0.3.0-macos-x86_64.dmg` for Intel.
-  <!-- Delete what is not among the files below, and say that it will be added. -->
+- **macOS:** `feusz-0.3.0-macos-x86_64.dmg` for Intel. The package for Apple silicon will be added when
+  GitHub has the machines to build it.
 
 ## New
 

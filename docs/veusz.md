@@ -2,7 +2,7 @@
 
 > **As of 2026-12-30**, comparing:
 >
-> - **Feusz:** commit [`5638ebd`](https://github.com/feusz/feusz/commit/5638ebd),
+> - **Feusz:** commit [`5638ebd`](https://github.com/feusz-project/feusz/commit/5638ebd),
 >   shortly after release 0.2.0.
 > - **Veusz:** release [4.2.1](https://github.com/veusz/veusz/tree/veusz-4.2.1).
 >
@@ -17,7 +17,7 @@ reference. Each category lists its **major** differences first, then the
 - **Minor:** you may notice it, but can usually carry on as before.
 
 Feusz is developed independently. Please report its problems to the
-[Feusz project](https://github.com/feusz/feusz/issues), not to Veusz.
+[Feusz project](https://github.com/feusz-project/feusz/issues), not to Veusz.
 
 **Contents:**
 [Summary](#summary) ·

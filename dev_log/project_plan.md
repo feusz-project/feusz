@@ -100,7 +100,7 @@ These are the owner's decisions. Do not re-open them.
 | D15 | Veusz' slow start | The cause is not known. The owner suspects unreachable folders in the recent-files list. Feusz never checks files at startup (§4.3) |
 | D16 | Supported systems | The versions each vendor supports now |
 | D17 | Bundled Python | The latest stable Python, as long as numpy and the other wheels exist for it |
-| D18 | Git | **Changed 2026-12-13:** work is committed and pushed directly to `main` of `feusz/feusz`. At first, each topic had a branch and a PR from the `korintje/feusz` fork |
+| D18 | Git | **Changed 2026-12-13:** work is committed and pushed directly to `main` of `feusz-project/feusz` (`feusz/feusz` until 2026-12-30). At first, each topic had a branch and a PR from the `korintje/feusz` fork |
 | D19 | Private documents | The owner's own `.vsz` files stay outside the repository (`corpus_private/`, git-ignored). Public CI uses only Veusz' and its web site's examples |
 | D20 | Compatibility direction (2026-12-07) | Veusz documents must open in Feusz. Veusz need not open Feusz' documents. Feusz may add widget types, settings and choices of its own |
 | D21 | Files read by documents (2026-12-23) | A document may read local files, network paths and devices, whether it is trusted or not, as in Veusz. The risk is accepted (`knowledge.md` §5) |
@@ -341,7 +341,7 @@ error bars.
 
 ### 7.5 Plugins
 
-A static, signed catalogue in `feusz/plugins`. Python plugins first.
+A static, signed catalogue in `feusz-project/plugins`. Python plugins first.
 C++ plugins and plugins that add widgets or formats come later.
 
 ### 7.6 Variables, functions and analysis

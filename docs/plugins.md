@@ -13,6 +13,10 @@ This page starts from a reader that works, then lists what a plugin can do.
 Plugins written for Veusz are not loaded. Their code can usually be moved into a
 function as below.
 
+There are plugins to use or to start from in
+[examples/plugins](https://github.com/feusz/feusz/tree/main/examples/plugins): for EC-Lab,
+OMNIC, Ocean Optics, Tektronix, Touchstone, VASP, JSON and SQLite.
+
 ```{warning}
 A plugin is a program: it can do anything you can do on your computer. Use only
 plugins you trust.

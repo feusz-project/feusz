@@ -97,6 +97,7 @@ jobs:
           cd "$RUNNER_TEMP"
           FEUSZ_REQUIRE_IMAGE_FORMATS=1 FEUSZ_REQUIRE_QT_BINDINGS=1 QT_QPA_PLATFORM=offscreen "$py" "$GITHUB_WORKSPACE/tests/python/test_pymodule.py"
           QT_QPA_PLATFORM=offscreen "$py" "$GITHUB_WORKSPACE/tests/python/test_plugins.py"
+          QT_QPA_PLATFORM=offscreen "$py" "$GITHUB_WORKSPACE/tests/python/test_example_plugins.py"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -183,6 +184,7 @@ jobs:
           cd /tmp
           python "$GITHUB_WORKSPACE/tests/python/test_pymodule.py"
           python "$GITHUB_WORKSPACE/tests/python/test_plugins.py"
+          python "$GITHUB_WORKSPACE/tests/python/test_example_plugins.py"
 
   test-linux-bindings:
     name: Test on Linux beside PyQt and PySide
@@ -213,6 +215,7 @@ jobs:
           cd "$RUNNER_TEMP"
           python "$GITHUB_WORKSPACE/tests/python/test_pymodule.py"
           python "$GITHUB_WORKSPACE/tests/python/test_plugins.py"
+          python "$GITHUB_WORKSPACE/tests/python/test_example_plugins.py"
 
   macos:
     name: macOS (${{ matrix.os }})

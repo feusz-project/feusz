@@ -2985,3 +2985,20 @@ The style stays; I approved it as the base from here on.
   views there (Qt has Return for it), although the menu of the data tree says F2. The tree and the
   tables of the data mode have an action for F2 now, as the Datasets pane has. `dataTreeMode` tests it
   with the views' own key switched off, as on macOS.
+## 2026-12-30: more examples of plugins
+
+- `examples/plugins/` has readers for EC-Lab, Ocean Optics, Tektronix, Touchstone, VASP, JSON and
+  SQLite, and operations for decibels and categories. They do what plugins for Veusz did, moved by
+  Neon and then revised here for what Feusz has and Veusz had not.
+- Conditions are variables with units directly in the folder of the import. In a folder `meta/` the
+  Data mode would not compare or collect them, as it takes the values of a folder and the results of
+  its operations only.
+- Wrong values corrected: Touchstone ignored the order of two ports, the triangles and the
+  reference impedances of version 2, and that version 1 divides Z, Y, H and G by the resistance; the
+  density of spin down was negative without a word; `-Im(Z)` was called the imaginary part. The
+  layouts were checked with what scikit-rf and lightr read, not with files of the instruments.
+- Nothing is dropped or replaced silently: names that would become the same stay different (as in
+  Japanese), a cell that is no number is missing, and columns that cannot be read are told.
+- The reader for Tektronix names no extension: the Plugins tab takes a dropped file before the CSV
+  tab, so all CSV files would have come to it.
+- `test_example_plugins` runs them all, also with files made in the test.

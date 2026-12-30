@@ -2977,3 +2977,7 @@ The style stays; I approved it as the base from here on.
 - The build on Linux stopped at warnings that only GCC has (missing initializers in `StoredArray`, a
   dangling `else`), and two more files had others behind them. Found by building all of it on Ubuntu
   (WSL; GCC 13, Qt 6.12, Python 3.15, HDF5, warnings as errors); its 23 tests pass.
+- macOS stopped at two warnings that only Clang has (a variable that is counted and not used, an unused
+  lambda capture). `clang-tidy` of Visual Studio shows them on Windows: checks `clang-diagnostic-*` and
+  one other, with `--extra-arg=/clang:-Wall` and `-Wextra`, on `build/compile_commands.json`. It finds
+  no more in any file that macOS builds.

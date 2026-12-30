@@ -527,8 +527,7 @@ DataPane::DataPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(doc)
     sideScroll->setMinimumWidth(180);
 
     // (keys of the tree)
-    const auto key = [this, action](const char* name, const QString& text, const QKeySequence& k,
-                                    auto fn) {
+    const auto key = [this](const char* name, const QString& text, const QKeySequence& k, auto fn) {
         auto* a = new QAction(text, m_tree);
         a->setObjectName(QLatin1String(name));
         a->setShortcut(k);

@@ -214,7 +214,7 @@ void PutOnGraphDialog::update() {
     m_effects->clear();
     const bool adding = m_add->isChecked();
     const QStringList paths = adding ? m_like->currentData().toStringList() : QStringList{place()};
-    int missing = 0, differ = 0, found = 0, same = 0;
+    int missing = 0, differ = 0, found = 0;
     for (const QString& path : paths) {
         const Widget* w = m_doc->findWidget(path);
         if (!w)
@@ -232,7 +232,6 @@ void PutOnGraphDialog::update() {
                 ++differ;
             } else if (e.was == e.now) {
                 note = tr("the same in every folder");
-                ++same;
             }
             found += e.was != e.now;
             auto* item = new QTreeWidgetItem(

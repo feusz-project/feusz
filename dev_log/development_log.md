@@ -3052,3 +3052,7 @@ The style stays; I approved it as the base from here on.
   name `io.github.feusz.Feusz` of the application on macOS and Linux.
 - The check before publishing on PyPI takes the two addresses for the same, so 0.3.0 can be published.
 - PyPI knows the owner of the repository: the trusted publisher has to be `feusz-project`.
+- `untrustedLimits` failed once on macOS in the CI: twelve joined datasets, computed at once with a
+  deadline of 2 s, were empty. A deadline that passes gives just this (0.05 s here), but the test did not
+  tell the reason, so it is not proven. It computes them one by one now, the deadline is 5 s, and a
+  failure tells what the document says.

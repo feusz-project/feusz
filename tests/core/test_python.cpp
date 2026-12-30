@@ -74,7 +74,7 @@ class TestPython : public QObject {
 private slots:
     void initTestCase() {
         // (untrustedLimits: a short deadline; Python reads it as it starts)
-        qputenv("FEUSZ_UNTRUSTED_TIMEOUT", "2");
+        qputenv("FEUSZ_UNTRUSTED_TIMEOUT", "5");
         QString error;
         QVERIFY2(python::initialize(&error), qPrintable(error));
         python::installExpressionEvaluator();
@@ -1003,7 +1003,17 @@ private slots:
                                 {{QStringLiteral("ds_in"), QStringList{from, from}},
                                  {QStringLiteral("ds_out"), QStringLiteral("j%1").arg(i)}});
             }
-            QCOMPARE(valuesOf(joins, QStringLiteral("j12")).size(), size_t(4096000));
+            // (one by one: computed at once, all have one deadline, which a busy
+            // machine of the CI passed)
+            for (int i = 1; i <= 12; ++i) {
+                const QString name = QStringLiteral("j%1").arg(i);
+                const size_t size = valuesOf(joins, name).size();
+                QVERIFY2(size == size_t(1000) << i,
+                         qPrintable(QStringLiteral("%1: %2 values. %3")
+                                        .arg(name)
+                                        .arg(size)
+                                        .arg(joins.evaluationLog(name).join(QLatin1Char('\n')))));
+            }
             QCOMPARE(valuesOf(joins, QStringLiteral("j14")).size(), size_t(0));
             QVERIFY(joins.evaluationLog(QStringLiteral("j13")).join(QLatin1Char(' ')).contains(
                 QLatin1String("too large")));

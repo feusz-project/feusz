@@ -16,17 +16,21 @@ runs:
       run: |
         baseline=$(python -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
         temp=$(cd "$RUNNER_TEMP" && (pwd -W 2>/dev/null || pwd))
-        # (now and then GitHub is not reached; git removes what it began)
-        for attempt in 1 2 3 4 5; do
-          git clone --quiet https://github.com/microsoft/vcpkg.git "$temp/vcpkg" && break
-          test "$attempt" -lt 5
-          sleep 20
-        done
+        # (now and then GitHub is not reached for a minute or more; git removes
+        # what it began)
+        retry() {
+          for wait in 20 40 60 120 0; do
+            if "$@"; then return 0; fi
+            sleep "$wait"
+          done
+          return 1
+        }
+        retry git clone --quiet https://github.com/microsoft/vcpkg.git "$temp/vcpkg"
         git -C "$temp/vcpkg" checkout --quiet "$baseline"
         if [ "$RUNNER_OS" = Windows ]; then
-          cmd //c "$(cygpath -w "$temp/vcpkg/bootstrap-vcpkg.bat")" -disableMetrics
+          retry cmd //c "$(cygpath -w "$temp/vcpkg/bootstrap-vcpkg.bat")" -disableMetrics
         else
-          "$temp/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          retry "$temp/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
         fi
         mkdir -p "$temp/vcpkg-cache"
         echo "VCPKG_ROOT=$temp/vcpkg" >> "$GITHUB_ENV"

@@ -3069,3 +3069,5 @@ The style stays; I approved it as the base from here on.
   the tests of the package pass and the example of its page is drawn.
 - Windows had wheels for Python 3.12 and 3.13 only, left from the first trial. `wheels.yml` makes them for
   3.14 and 3.15 too, as for Linux and macOS. Tried here with 3.15 before: it builds, and the tests pass.
+- The Windows wheels for 3.14 and 3.15 pass in the CI. The macOS job did not reach GitHub again, now for
+  vcpkg's own program, just after its sources had come: that is retried too, and all for about 4 minutes.

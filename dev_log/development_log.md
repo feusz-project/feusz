@@ -2958,3 +2958,5 @@ The style stays; I approved it as the base from here on.
   data files with the document.
 - Tests: `sources`, `missingColumns` in `test_fsz`; `linksOfPlugins` in `test_datasets`; `linkedData`
   in `test_batch`; `copyWithData` in the window; plugins, Excel and the package in Python.
+- The message for a file that is not there is one sentence ("'a.csv' is not there. Missing: x, y"),
+  without what is about the import command, and `--export` tells it once.

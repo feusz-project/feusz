@@ -239,7 +239,8 @@ private slots:
         QVERIFY(r.sources[0].contains(q("one.csv' has changed")));
         QCOMPARE(r.warnings.size(), 1);
         QVERIFY2(r.warnings[0].contains(q("two.csv")) &&
-                     r.warnings[0].endsWith(q("Missing: run1/b_Bath, run1/b_Time")),
+                     r.warnings[0].endsWith(
+                         q("two.csv' is not there. Missing: run1/b_Bath, run1/b_Time")),
                  qPrintable(r.warnings[0]));
         QCOMPARE(missingData(back), r.warnings);
         // (nothing but what the document has of it)

@@ -338,12 +338,14 @@ QString exportDocument(const QString& document, const QString& output, const Bat
         }
         return QStringLiteral("Could not open %1: %2").arg(document, why);
     }
+    const QStringList none = missingData(*doc);
     for (const QString& w : r.warnings)
-        warn(QStringLiteral("%1: %2").arg(document, w));
+        if (!none.contains(w)) // (told below)
+            warn(QStringLiteral("%1: %2").arg(document, w));
     for (const QString& w : r.sources)
         warn(QStringLiteral("%1: %2").arg(document, w));
     // (a figure without some of its data is not what was asked for)
-    if (const QStringList none = missingData(*doc); !none.isEmpty())
+    if (!none.isEmpty())
         return QStringLiteral("Could not export %1: %2")
             .arg(document, none.join(QStringLiteral("; ")));
 

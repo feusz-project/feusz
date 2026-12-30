@@ -11,6 +11,7 @@
 #include "parts.h"
 #include "vszreader.h"
 
+#include <QRegularExpression>
 #include <QFileInfo>
 
 #include <algorithm>
@@ -152,6 +153,11 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames, bool 
                 variables[name] = now;
             }
         };
+        // (what is not there is told in few words. A plugin's own trouble comes first)
+        if (!link->isByPlugin() && !QFileInfo::exists(link->filename())) {
+            failed(QStringLiteral("'%1' is not there").arg(link->filename()));
+            continue;
+        }
         try {
             const QString text = link->saveText();
             ScriptRunner runner(temp, QFileInfo(link->filename()).absolutePath());
@@ -162,9 +168,18 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames, bool 
             // an import this build cannot do is kept, not run
             LoadResult kept;
             runner.finish(kept);
-            if (kept.preservedCount > 0)
-                throw Error(QStringLiteral("Cannot reload '%1': %2")
-                                .arg(link->filename(), kept.warnings.join(QLatin1Char(' '))));
+            if (kept.preservedCount > 0) {
+                // (why, without what is about the command read here)
+                static const QRegularExpression about(
+                    QStringLiteral("^Line \\d+: data not imported: "));
+                QStringList why;
+                for (const QString& w : std::as_const(kept.warnings))
+                    if (about.match(w).hasMatch())
+                        why << QString(w).remove(about);
+                throw Error(QStringLiteral("'%1' was not read: %2")
+                                .arg(link->filename(), (why.isEmpty() ? kept.warnings : why)
+                                                           .join(QStringLiteral("; "))));
+            }
             if (link->isByPlugin())
                 result.warnings << kept.warnings;
         } catch (const Error& e) {

@@ -229,7 +229,7 @@ private slots:
         write("x,z\n1,5\n2,2\n");
         QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("Missing: y")));
         QVERIFY(QFile::remove(dir.filePath(QStringLiteral("d.csv"))));
-        QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("Missing: x, y")));
+        QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("d.csv' is not there. Missing: x, y")));
         QVERIFY(!QFile::exists(png));
         // a copy with its data needs none
         QCOMPARE(drawn(copy), before);

@@ -16,6 +16,9 @@ class LinkedFile;
 
 namespace fsz {
 
+// The number of the format, the first thing in a document. Rules for it are in
+// dev_log/data_structure.md §5.7: it goes up whenever files are written that an
+// older version would refuse or take for something else.
 inline constexpr int kFormat = 1;
 
 // How File() names what reads a file: "csv" for "ImportFileCSV". Another

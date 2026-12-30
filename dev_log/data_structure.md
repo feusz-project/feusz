@@ -401,8 +401,18 @@ figure = Widget('document', items={
   default are written. A setting can be an `Expression` (D33) or a `Reference`.
 - **A key given twice is an error.** Python itself takes the last one without a word, and data
   would be lost.
-- **`format`** is one number. A file with another is refused with a clear message, not misread.
-  There is no conversion before v1.0.0 (D37).
+- **`format`** is one number, the first thing in the document. A file with another is refused,
+  not misread. There is no conversion before v1.0.0 (D37).
+  - The number is looked at before the rest is parsed, so that a newer file is told as such
+    ("Update Feusz to open it") even if its syntax is new.
+  - What every version has to keep for that: the first statement is `document = {'format': N`,
+    and a `.fszh5` has the text in `/manifest`.
+  - **When it goes up:** in each release whose files an older version would refuse or take for
+    something else: a new type, key or argument, or another meaning of one. Not for a new kind
+    of widget, setting or operation: these are kept or left out with a message. Once for a
+    release, however many changes it has. `kFormat` in `core/fszformat.h`.
+  - 1 is the format of 0.3.0, as released. It may change until then.
+  - The version of Feusz is not written: the same document gives the same text.
 - **Linked data are not saved** (D40), in `.fsz` and `.fszh5` alike, also those that a
   user's plugin read. The document has the path from itself to the file, the options, the
   file's digest, and for each thing its name in the file (`origin`), its kind, and the

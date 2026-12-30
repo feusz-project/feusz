@@ -22,6 +22,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QHash>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
@@ -197,6 +198,32 @@ QString numberOrExpression(const PyNode& n) {
     fail(n, QStringLiteral("a number or an Expression() is expected"));
 }
 
+// Another format than this version reads is told for what it is
+void checkFormat(double format, const QString& written, int line) {
+    if (format == fsz::kFormat)
+        return;
+    throw ScriptSyntaxError(
+        (format > fsz::kFormat
+             ? QStringLiteral("the document was saved by a newer version of Feusz (format %1; this "
+                              "version reads format %2). Update Feusz to open it")
+             : QStringLiteral("the document was saved by an older version of Feusz (format %1; this "
+                              "version reads format %2), and cannot be converted"))
+            .arg(written)
+            .arg(fsz::kFormat),
+        line);
+}
+
+// ... before the rest is read, whose syntax may be new too. (If the format is not
+// the first thing in the document, it is found when all is read)
+void checkFormatFirst(const QString& text) {
+    static const QRegularExpression first(QStringLiteral(
+        "\\A\\x{feff}?(?:\\s|#[^\\n]*\\n)*+document\\s*=\\s*\\{(?:\\s|#[^\\n]*\\n)*+"
+        "(['\"])format\\1\\s*:\\s*(\\d+)\\s*[,}]"));
+    if (const auto m = first.match(text); m.hasMatch())
+        checkFormat(m.captured(2).toDouble(), m.captured(2),
+                    int(QStringView(text).left(m.capturedStart(2)).count(QLatin1Char('\n'))) + 1);
+}
+
 class Reader {
 public:
     Reader(QString directory, const StoredArrays& arrays)
@@ -204,6 +231,7 @@ public:
 
     // Checks all of the text that does not depend on the document
     void read(const QString& text) {
+        checkFormatFirst(text);
         m_text = parsePyAssignments(text);
         for (const auto& [name, node] : m_text) {
             if (name == QLatin1String("document"))
@@ -296,6 +324,7 @@ public:
 
     // The default styles only; what is in the data is not looked at
     void readStyles(const QString& text) {
+        checkFormatFirst(text);
         m_text = parsePyAssignments(text);
         for (const auto& [name, node] : m_text) {
             if (name == QLatin1String("document"))
@@ -341,11 +370,7 @@ private:
         const PyNode* format = node.member("format");
         if (!format || !isNumber(*format))
             fail(node, QStringLiteral("the document does not tell its format"));
-        if (number(*format) != fsz::kFormat)
-            fail(*format, QStringLiteral("the format of the document is %1. This version of Feusz "
-                                         "reads format %2")
-                              .arg(format->name)
-                              .arg(fsz::kFormat));
+        checkFormat(number(*format), format->name, format->line);
         for (const auto& [key, value] : node.members) {
             if (key == QLatin1String("format"))
                 continue;
@@ -1346,6 +1371,7 @@ bool holdsOnlyStyles(const QString& text) {
     if (!isDocumentText(text))
         return true;
     try {
+        checkFormatFirst(text); // (what is in another is not known)
         for (const auto& [name, node] : parsePyAssignments(text))
             if (name == QLatin1String("data") ||
                 (name == QLatin1String("figure") && node.isCall("Widget") &&

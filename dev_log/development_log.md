@@ -2960,3 +2960,10 @@ The style stays; I approved it as the base from here on.
   in `test_batch`; `copyWithData` in the window; plugins, Excel and the package in Python.
 - The message for a file that is not there is one sentence ("'a.csv' is not there. Missing: x, y"),
   without what is about the import command, and `--export` tells it once.
+
+### 2026-12-30: the number of the format
+
+- Owner: should the version of the format stand at the head of a document? It did (`document =
+  {'format': 1`), but it was looked at only after all was parsed, so a newer syntax would have been
+  told as a syntax error. It is looked at first now, and the message says whether a newer or an
+  older version saved the document. When the number goes up is written in `data_structure.md` §5.7.

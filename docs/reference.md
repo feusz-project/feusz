@@ -320,7 +320,9 @@ styles of any `.fsz` or `.fszh5` document in place of those you have, as one ste
 data and pages are not touched. To start new documents with them, choose the file in Edit >
 Preferences, on the tab New documents.
 
-Until version 1.0 the format may change without older files being converted.
+The first line of `document` is the number of the format. If a document has another number
+than your Feusz reads, Feusz tells you whether a newer or an older version saved it, and does
+not open it. Until version 1.0 the format may change without older files being converted.
 
 ## Checking scientific output
 

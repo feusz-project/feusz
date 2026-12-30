@@ -352,7 +352,14 @@ private slots:
         const auto row = [](const char* name, const char* text, int line, const char* why) {
             QTest::newRow(name) << q(text) << line << q(why);
         };
-        row("format", "document = {'format': 2}\n", 1, "the format of the document is 2");
+        row("format", "document = {'format': 2}\n", 1, "newer version of Feusz (format 2; ");
+        row("older format", "document = {'format': 0}\n", 1, "older version of Feusz (format 0; ");
+        row("huge format", "document = {'format': 99999999999999999999}\n", 1, "newer version");
+        // (told also if the rest has a syntax that is not known yet)
+        row("newer syntax", "# x\n\ndocument = {\n    # y\n    'format': 2,\n}\ndata = 1 if 2 else 3\n",
+            5, "newer version of Feusz (format 2; ");
+        row("format not first", "document = {'compat': 0, 'format': 2}\ndata = Tensor(1)\n", 1,
+            "newer version of Feusz (format 2; ");
         row("no format", "document = {}\n", 1, "does not tell its format");
         row("other name", "document = {'format': 1}\nmore = 1\n", 2, "'more' is not a part");
         row("program", "document = {'format': 1}\nimport os\n", 2, "only assignments");

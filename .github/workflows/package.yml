@@ -137,7 +137,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           $inno = "$env:RUNNER_TEMP\inno"
-          Invoke-WebRequest -OutFile "$inno-setup.exe" `
+          Invoke-WebRequest -MaximumRetryCount 5 -RetryIntervalSec 20 -OutFile "$inno-setup.exe" `
             https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe
           if ((Get-FileHash "$inno-setup.exe").Hash -ne `
               '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') {
@@ -190,7 +190,7 @@ jobs:
           # The runtime is the start of the AppImage, which appimagetool would
           # otherwise download itself)
           fetch() {
-            curl -sSfL -o "$tools/$1" "https://github.com/$2"
+            curl -sSfL --retry 5 --retry-delay 20 --retry-all-errors -o "$tools/$1" "https://github.com/$2"
             echo "$3  $tools/$1" | sha256sum --check --strict
           }
           fetch linuxdeploy \

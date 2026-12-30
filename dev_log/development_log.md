@@ -3056,3 +3056,8 @@ The style stays; I approved it as the base from here on.
   deadline of 2 s, were empty. A deadline that passes gives just this (0.05 s here), but the test did not
   tell the reason, so it is not proven. It computes them one by one now, the deadline is 5 s, and a
   failure tells what the document says.
+- The wheels got nanobind from GitHub for every version of Python, though it was installed:
+  `CMAKE_PREFIX_PATH`, given for Qt, takes the place of the one by which scikit-build-core shows it. On
+  macOS GitHub was not reached twice, which stopped the wheels. `wheels.yml` tells CMake where it is
+  (`nanobind_DIR` in the environment); the sources stay those of 0.3.0. vcpkg, Inno Setup and the tools
+  for AppImages are asked for again if GitHub is not reached.

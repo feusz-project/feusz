@@ -2981,3 +2981,7 @@ The style stays; I approved it as the base from here on.
   lambda capture). `clang-tidy` of Visual Studio shows them on Windows: checks `clang-diagnostic-*` and
   one other, with `--extra-arg=/clang:-Wall` and `-Wextra`, on `build/compile_commands.json`. It finds
   no more in any file that macOS builds.
+- The tests on macOS ran for the first time since the new modes: one failed, as F2 does not edit in the
+  views there (Qt has Return for it), although the menu of the data tree says F2. The tree and the
+  tables of the data mode have an action for F2 now, as the Datasets pane has. `dataTreeMode` tests it
+  with the views' own key switched off, as on macOS.

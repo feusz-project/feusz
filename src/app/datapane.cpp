@@ -536,6 +536,11 @@ DataPane::DataPane(Document* doc, QWidget* parent) : QWidget(parent), m_doc(doc)
         m_tree->addAction(a);
     };
     key("TreeDelete", tr("Delete"), QKeySequence::Delete, [this] { deleteSelected(); });
+    // (macOS has another key for it in its views: Return)
+    key("TreeRename", tr("Rename"), QKeySequence(Qt::Key_F2), [this] {
+        if (QTreeWidgetItem* i = m_tree->currentItem())
+            m_tree->editItem(i, 0);
+    });
     key("TreeDuplicate", tr("Duplicate"), QKeySequence(tr("Ctrl+D")),
         [this] { duplicateSelected(); });
     key("TreeUp", tr("Move up"), QKeySequence(tr("Alt+Up")), [this] { moveBy(-1); });
@@ -680,6 +685,16 @@ QTableWidget* DataPane::makeTable(const char* name, const QStringList& headers) 
             select({path});
         else
             open(path);
+    });
+    // (macOS has another key for it in its views: Return)
+    auto* edit = new QAction(tr("Edit"), t);
+    edit->setObjectName(QStringLiteral("CellEdit"));
+    edit->setShortcut(QKeySequence(Qt::Key_F2));
+    edit->setShortcutContext(Qt::WidgetShortcut);
+    t->addAction(edit);
+    connect(edit, &QAction::triggered, this, [t] {
+        if (QTableWidgetItem* i = t->currentItem(); i && (i->flags() & Qt::ItemIsEditable))
+            t->editItem(i);
     });
     // values of all rows chosen, as in a sheet
     auto* clear = new QAction(tr("Clear"), t);

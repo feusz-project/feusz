@@ -14066,6 +14066,19 @@ private slots:
         QTest::keyClick(editor, Qt::Key_Return);
         QTRY_COMPARE(doc.variableValue(q("run1/T"))->number, 300.);
         QTRY_COMPARE(pane->conditions()->currentRow(), 1);
+        // F2 edits with the program's own actions: the views of macOS do not know it
+        for (const auto& [view, name] :
+             {std::pair<QAbstractItemView*, QString>{pane->conditions(), q("CellEdit")},
+              {pane->findChild<QTreeWidget*>(q("DataTree")), q("TreeRename")}}) {
+            view->setEditTriggers(QAbstractItemView::NoEditTriggers);
+            view->setFocus();
+            QCOMPARE(view->findChildren<QLineEdit*>().size(), 0);
+            QTest::keyClick(view, Qt::Key_F2);
+            const auto editors = view->findChildren<QLineEdit*>();
+            QVERIFY2(editors.size() == 1, qPrintable(name));
+            QTest::keyClick(editors.front(), Qt::Key_Escape);
+            QTRY_COMPARE(view->findChildren<QLineEdit*>().size(), 0);
+        }
 
         // renamed, moved, put in order, copied and deleted
         QVERIFY(pane->rename(q("run1/y"), q("signal")));

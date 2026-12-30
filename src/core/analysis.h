@@ -65,7 +65,8 @@ struct AnalysisKind {
     QString description; // what it does, for the user
     // its settings. Types beside those of the plugins' fields: "FieldData",
     // a dataset or an expression of datasets; "FieldFunction", a function or
-    // an expression with parameters; "FieldNumbers", numbers by name.
+    // an expression with parameters; "FieldNumbers", numbers by name;
+    // "FieldExpressions", numbers or expressions by name (without a control).
     std::vector<ExpressionEvaluator::PluginField> fields;
     bool manual = false; // unless told otherwise
     bool plugin = false;

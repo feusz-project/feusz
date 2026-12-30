@@ -29,6 +29,7 @@ add_library(feusz_core STATIC
     definitionfile.h definitionfile.cpp
     analysis.h analysis.cpp
     rules.h rules.cpp
+    documentfont.h documentfont.cpp
     curves.h curves.cpp
     simpleread.h simpleread.cpp
     capture.h capture.cpp

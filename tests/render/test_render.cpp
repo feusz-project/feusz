@@ -5767,6 +5767,41 @@ private slots:
         QVERIFY(std::isnan(doc.variableValue(QStringLiteral("fit3/c"))->error));
         QCOMPARE(doc.function(QStringLiteral("fit3/model"))->over, QStringList{QStringLiteral("t")});
         QVERIFY(!add("no", map({{"y", "yd"}, {"start", map({{"nothing", 1.0}})}})).isEmpty());
+        // starts and limits of what is in the folder, renamed with it
+        ci.SetVariable(QStringLiteral("guess"), 0.5);
+        QCOMPARE(add("fit7", map({{"x", "xd"},
+                                  {"y", "sq"},
+                                  {"model", "r*x**2 + c"},
+                                  {"start", map({{"r", "guess*max(sq)"}, {"c", "2"}})},
+                                  {"upper", map({{"c", "guess"}, {"r", " "}})}})),
+                 QString());
+        const auto seven = [&](const char* key) {
+            return doc.analysis(QStringLiteral("fit7"))->settings.value(QLatin1String(key)).toMap();
+        };
+        QCOMPARE(seven("start"), map({{"r", "guess*max(sq)"}, {"c", 2.0}}));
+        QCOMPARE(seven("upper"), map({{"c", "guess"}}));
+        QVERIFY(near(value("fit7/c"), 0.5)); // (at its limit)
+        ci.AddOperation(QStringLiteral("fit8"), QStringLiteral("Fit"),
+                        doc.analysis(QStringLiteral("fit7"))->settings, QStringLiteral("manual"));
+        ci.RunOperation(QStringLiteral("fit8"));
+        QVERIFY(!doc.outOfDate(QStringLiteral("fit8")));
+        ci.SetVariable(QStringLiteral("guess"), 2);
+        QVERIFY(doc.outOfDate(QStringLiteral("fit8")));
+        QVERIFY(near(value("fit8/c"), 0.5));
+        QVERIFY(near(value("fit7/c"), 1.));
+        renamePart(doc, QStringLiteral("guess"), QStringLiteral("limit"));
+        QCOMPARE(seven("start").value(QStringLiteral("r")).toString(),
+                 QStringLiteral("limit*max(sq)"));
+        QCOMPARE(seven("upper").value(QStringLiteral("c")).toString(), QStringLiteral("limit"));
+        for (const auto& [text, why] : {std::pair{"nothing*2", "the start of 'r': "},
+                                        std::pair{"limit*nan", "is not a finite number"}}) {
+            add("bad", map({{"y", "sq"},
+                            {"model", "r*x**2"},
+                            {"start", map({{"r", QString::fromLatin1(text)}})}}));
+            const QString problem = doc.analysisResult(QStringLiteral("bad"))->problem();
+            QVERIFY2(problem.contains(QLatin1String(why)), qPrintable(problem));
+            ci.RemovePart(QStringLiteral("bad"));
+        }
         // no line: no correlation
         QCOMPARE(add("fit4", map({{"y", "sq"}, {"model", "a*x**2"}})), QString());
         QVERIFY(!doc.variable(QStringLiteral("fit4/r")));

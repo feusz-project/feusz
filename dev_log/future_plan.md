@@ -7,7 +7,8 @@ done is in `development_log.md`, background in `knowledge.md`, the plan in
 ## 0. Version 0.3.0
 
 The next release (owner, 2026-12-30). There is no 0.2.1: its fixes, small ones too, go into
-0.3.0. Documents of 0.2.0 do not open in it (D37), which the release notes have to say first.
+0.3.0. Documents of 0.2.0 do not open in it (D37), which the release notes say first
+(draft: `release_notes_0.3.0.md`).
 
 - **The tree of data, the new files and modes, rules and units:** done (`data_structure.md`).
   Left is the owner's trial.
@@ -22,10 +23,10 @@ The next release (owner, 2026-12-30). There is no 0.2.1: its fixes, small ones t
 - **Data linked to files are only in the files** (`project_plan.md` D40): done.
 - **Drop saving for Veusz:** done, with style sheets (`project_plan.md` D38).
 - Faults found in 0.2.0 or in the trial, and the disk image for arm64 if GitHub has a machine.
-- Proposed, not decided: the start values of a fit in a rule as expressions of what is in each
-  folder (now they are the same numbers for all folders; `Fit peaks` finds its own).
-- Proposed, not decided: one font for the whole document, in the default styles
-  (single settings back to default, one undo step); Alt+click and dragging on the eyes.
+- **Start values and limits of a fit as expressions** of what is in the folder: done
+  (`data_structure.md` §5.5).
+- **One font for the whole document:** done (`core/documentfont.h`).
+- Proposed, not decided: Alt+click and dragging on the eyes.
 
 ## 1. Checks on real systems and in the CI
 

@@ -20,6 +20,7 @@
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
+#include "core/numberformat.h"
 #include "core/operations.h"
 #include "core/pyrepr.h"
 #include "core/rules.h"
@@ -597,9 +598,37 @@ void AnalysisPane::load(const QString& name) {
         const QVariantMap upper = a->settings.value(QStringLiteral("upper")).toMap();
         const QVariantList fixed = a->settings.value(QStringLiteral("fixed")).toList();
         const QStringList names = kind->parameters ? kind->parameters(a->settings) : start.keys();
+        const QStringList folders = rule ? matchingFolders(doc, datapath::folderOf(name), a->each)
+                                         : QStringList{datapath::folderOf(name)};
         m_params->setRowCount(int(names.size()));
         for (int r = 0; r < int(names.size()); ++r) {
             const QString& parameter = names[r];
+            // what an expression gives, in each folder of a rule
+            const auto tell = [&](QTableWidgetItem* item, const QVariant& v) {
+                if (v.typeId() != QMetaType::QString) {
+                    item->setToolTip(tr("A number, or an expression such as max(y) or 2*T of what is "
+                                        "in the folder"));
+                    return;
+                }
+                Variable expression;
+                expression.value = v.toString();
+                QStringList lines;
+                bool failed = false;
+                for (const QString& folder : folders.mid(0, 10)) {
+                    const DataScopeGuard in(folder);
+                    const VariableValue now = computeVariable(doc, expression);
+                    failed = failed || !now.ok;
+                    const QString shown = now.ok ? formatNumber(now.number, QStringLiteral("%.5Vg"))
+                                                 : now.problem();
+                    lines << (rule ? QStringLiteral("%1: %2").arg(folder, shown)
+                                   : QStringLiteral("= %1").arg(shown));
+                }
+                if (folders.size() > 10)
+                    lines << QStringLiteral("…");
+                item->setToolTip(lines.join(QLatin1Char('\n')));
+                if (failed)
+                    item->setForeground(errorTextColor());
+            };
             const auto set = [&](int column, const QString& text, bool edit) {
                 auto* item = new QTableWidgetItem(text);
                 if (!edit)
@@ -609,12 +638,14 @@ void AnalysisPane::load(const QString& name) {
             };
             set(0, parameter, false);
             // (Auto: found from the data)
-            set(1, start.contains(parameter) ? shownNumber(start.value(parameter)) : tr("Auto"), true);
+            tell(set(1, start.contains(parameter) ? shownNumber(start.value(parameter)) : tr("Auto"),
+                     true),
+                 start.value(parameter));
             auto* check = set(2, QString(), false);
             check->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
             check->setCheckState(fixed.contains(parameter) ? Qt::Checked : Qt::Unchecked);
-            set(3, shownNumber(lower.value(parameter)), true);
-            set(4, shownNumber(upper.value(parameter)), true);
+            tell(set(3, shownNumber(lower.value(parameter)), true), lower.value(parameter));
+            tell(set(4, shownNumber(upper.value(parameter)), true), upper.value(parameter));
             const auto v = doc.variableValue(datapath::joined(name, parameter));
             set(5, v && v->ok ? variableText(*v, Variable::Kind::Number, {}) : QString(), false);
         }
@@ -852,24 +883,23 @@ QVariantMap AnalysisPane::settingsShown() const {
     QVariantList fixed;
     for (int r = 0; r < m_params->rowCount(); ++r) {
         const QString n = m_params->item(r, 0)->text();
-        const auto number = [&](int column) -> std::optional<double> {
+        // (a number, or an expression)
+        const auto given = [&](int column) -> std::optional<QVariant> {
             const QString text = m_params->item(r, column)->text().trimmed();
             double v = 0;
             if (text.isEmpty() || (column == 1 && findsStarts &&
                                    (text == tr("Auto") ||
                                     !text.compare(QLatin1String("auto"), Qt::CaseInsensitive))))
                 return std::nullopt;
-            if (!plainNumber(text, &v))
-                throw Error(tr("“%1” is not a number").arg(text));
-            return v;
+            return plainNumber(text, &v) ? QVariant(v) : QVariant(text);
         };
-        if (const auto v = number(1))
+        if (const auto v = given(1))
             start[n] = *v;
         else if (!findsStarts || m_params->item(r, 2)->checkState() == Qt::Checked)
             throw Error(tr("“%1” needs a value to start from").arg(n));
-        if (const auto v = number(3))
+        if (const auto v = given(3))
             lower[n] = *v;
-        if (const auto v = number(4))
+        if (const auto v = given(4))
             upper[n] = *v;
         if (m_params->item(r, 2)->checkState() == Qt::Checked)
             fixed << n;

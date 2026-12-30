@@ -1026,6 +1026,39 @@ double numberOf(const QVariant& v, const QString& what) {
     return out;
 }
 
+// A start or limit as it is kept: a number, or the text of an expression
+QVariant kept(const QVariant& v) {
+    double number = 0;
+    return v.typeId() == QMetaType::QString && plainNumber(v.toString(), &number) ? QVariant(number)
+                                                                                 : v;
+}
+
+bool isGiven(const QVariant& v) {
+    return v.isValid() && !v.isNull() &&
+           (v.typeId() != QMetaType::QString || !v.toString().trimmed().isEmpty());
+}
+
+// ... its value, of what is in the folder of the operation
+double valueOf(const Document& doc, const QVariant& v, const QString& what) {
+    if (v.typeId() != QMetaType::QString || kept(v).typeId() != QMetaType::QString)
+        return numberOf(v, what);
+    Variable expression;
+    expression.value = v.toString();
+    const VariableValue now = computeVariable(doc, expression);
+    if (!now.ok)
+        throw Error(QStringLiteral("%1: %2").arg(what, now.problem()));
+    if (!std::isfinite(now.number))
+        throw Error(QStringLiteral("%1, %2, is not a finite number").arg(what, v.toString()));
+    return now.number;
+}
+
+QVariantMap valuesOf(const Document& doc, const QVariantMap& given, const QString& what) {
+    QVariantMap out;
+    for (const auto& [name, value] : given.asKeyValueRange())
+        out[name] = valueOf(doc, value, what.arg(name));
+    return out;
+}
+
 // the function fitted, with the parameters and what they start from
 struct FitModel {
     Function function;
@@ -1035,7 +1068,11 @@ FitModel fitModel(const Document& doc, const QVariantMap& settings) {
     const QString model = text(settings, "model");
     if (model.isEmpty())
         throw Error(QStringLiteral("there is no function to fit"));
-    const QVariantMap given = settings.value(QStringLiteral("start")).toMap();
+    QVariantMap given;
+    for (const auto& [name, value] :
+         settings.value(QStringLiteral("start")).toMap().asKeyValueRange())
+        if (isGiven(value))
+            given[name] = kept(value);
     FitModel out;
     QString path;
     if (const Function* f = functionNamed(doc, model, &path); f && !model.contains(QLatin1Char('('))) {
@@ -1098,12 +1135,12 @@ QVariantMap completeFit(const Document& doc, QVariantMap settings, bool strict) 
         return m.start.contains(name);
     };
     for (const char* key : {"start", "lower", "upper"}) {
-        QVariantMap kept;
+        QVariantMap those;
         for (const auto& [name, value] :
              settings.value(QLatin1String(key)).toMap().asKeyValueRange())
-            if (known(name) && value.isValid() && !value.isNull())
-                kept[name] = value;
-        settings[QLatin1String(key)] = kept;
+            if (known(name) && isGiven(value))
+                those[name] = kept(value);
+        settings[QLatin1String(key)] = those;
     }
     QVariantList fixed;
     for (const QString& name : textList(settings.value(QStringLiteral("fixed"))))
@@ -1171,8 +1208,10 @@ void readData(const Document& doc, const QVariantMap& settings, FitInput& in) {
             !t.isEmpty() && t.compare(QLatin1String("auto"), Qt::CaseInsensitive) != 0)
             *bound = numberOf(settings.value(QLatin1String(key)), QStringLiteral("the range"));
     in.fixed = textList(settings.value(QStringLiteral("fixed")));
-    in.lower = settings.value(QStringLiteral("lower")).toMap();
-    in.upper = settings.value(QStringLiteral("upper")).toMap();
+    in.lower = valuesOf(doc, settings.value(QStringLiteral("lower")).toMap(),
+                        QStringLiteral("the lowest value of '%1'"));
+    in.upper = valuesOf(doc, settings.value(QStringLiteral("upper")).toMap(),
+                        QStringLiteral("the highest value of '%1'"));
 }
 
 FitInput fitInput(const Document& doc, const QVariantMap& settings) {
@@ -1180,8 +1219,7 @@ FitInput fitInput(const Document& doc, const QVariantMap& settings) {
     FitInput in;
     in.function = text(settings, "model");
     in.variable = m.function.over.first();
-    for (const auto& [name, value] : m.start.asKeyValueRange())
-        in.values[name] = numberOf(value, QStringLiteral("the start of '%1'").arg(name));
+    in.values = valuesOf(doc, m.start, QStringLiteral("the start of '%1'"));
     readData(doc, settings, in);
     return in;
 }
@@ -1450,12 +1488,12 @@ QVariantMap completePeaks(const Document& doc, QVariantMap settings, bool strict
         return names.contains(name);
     };
     for (const char* key : {"start", "lower", "upper"}) {
-        QVariantMap kept;
+        QVariantMap those;
         for (const auto& [name, value] :
              settings.value(QLatin1String(key)).toMap().asKeyValueRange())
-            if (known(name) && value.isValid() && !value.isNull())
-                kept[name] = value;
-        settings[QLatin1String(key)] = kept;
+            if (known(name) && isGiven(value))
+                those[name] = kept(value);
+        settings[QLatin1String(key)] = those;
     }
     QVariantList fixed;
     for (const QString& name : textList(settings.value(QStringLiteral("fixed"))))
@@ -1521,10 +1559,8 @@ AnalysisResult runPeaks(const Document& doc, const QVariantMap& settings) {
     if (m.peaks == 0)
         throw Error(QStringLiteral("the number of peaks is from 1 to %1").arg(kMostPeaks));
     const QStringList names = m.names();
-    QVariantMap given;
-    for (const auto& [name, value] :
-         settings.value(QStringLiteral("start")).toMap().asKeyValueRange())
-        given[name] = numberOf(value, QStringLiteral("the start of '%1'").arg(name));
+    const QVariantMap given = valuesOf(doc, settings.value(QStringLiteral("start")).toMap(),
+                                       QStringLiteral("the start of '%1'"));
     for (const QString& name : std::as_const(in.fixed))
         if (!given.contains(name))
             throw Error(QStringLiteral("'%1' is fixed, but has no value to start from").arg(name));
@@ -1681,10 +1717,10 @@ std::vector<Field> commonFitFields() {
                  {QStringLiteral("auto"), QStringLiteral("yes"), QStringLiteral("no")}),
         fitField("FieldCombo", "fitter", QStringLiteral("Fitter"), QStringLiteral("auto"),
                  {QStringLiteral("auto"), QStringLiteral("lm"), QStringLiteral("iminuit")}),
-        fitField("FieldHidden", "start", QStringLiteral("Start"), QVariantMap{}),
+        fitField("FieldExpressions", "start", QStringLiteral("Start"), QVariantMap{}),
         fitField("FieldHidden", "fixed", QStringLiteral("Fixed"), QVariantList{}),
-        fitField("FieldHidden", "lower", QStringLiteral("Lowest"), QVariantMap{}),
-        fitField("FieldHidden", "upper", QStringLiteral("Highest"), QVariantMap{}),
+        fitField("FieldExpressions", "lower", QStringLiteral("Lowest"), QVariantMap{}),
+        fitField("FieldExpressions", "upper", QStringLiteral("Highest"), QVariantMap{}),
     };
 }
 

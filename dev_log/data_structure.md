@@ -327,6 +327,9 @@ A list of all functions, or all operations, is a filter of the tree.
   into='fit')`. It makes `run1/fit`, `run2/fit` and so on, whose source is the rule. A new
   `run6` is fitted too. Names in its settings are looked up in each folder. `each` is a pattern
   among the folders beside the rule.
+- **The start values and limits of a fit are numbers or expressions** (2026-12-30), read in the
+  folder of each fit: one number for all makes fits fail where measurements differ by orders of
+  magnitude. The rule keeps the text. An expression without a value fails that fit only.
 - **Collect** visits matching folders in saved order. Include the source path per row.
   Collect text, dates and numeric values with errors on one row axis. Keep gaps with
   reasons. Report conflicting types or units by folder before combining results.

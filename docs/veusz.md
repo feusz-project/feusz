@@ -118,6 +118,7 @@ Small differences in fonts and layout are possible.
 - Feusz offers to reload a document that was changed on disk.
 - Opening a document that is already open shows its window.
 - A document that fails to load does not replace the one you have open.
+- **Edit → Font of the document…** changes the font of all texts at once.
 - Default styles are saved as a `.fsz` file (**Edit → Default styles… → Save**). **Load** also
   takes them from any `.fsz` document, and still reads Veusz' `.vst` files.
 - HDF5 documents (`.fszh5`) have the text of a `.fsz` file in `/manifest` and
@@ -323,6 +324,7 @@ You can change the keys in Feusz.
 - Data can have a quantity and a unit, and `%{{ AXISTITLE() }}%` as the label of an
   axis shows them.
 - A fit that fails keeps the previous results.
+- The start values and limits of a fit can be expressions, such as `max(y)`.
 - Function plots can use a dataset with a single value as a constant.
 
 See [Variables, functions and analysis](reference.md#variables-functions-and-analysis).

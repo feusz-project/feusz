@@ -40,6 +40,7 @@
 #include "datacreatedialog.h"
 #include "dataeditor.h"
 #include "exportdialog.h"
+#include "fontdialog.h"
 #include "fileopen.h"
 #include "filterdialog.h"
 #include "fullscreenview.h"
@@ -800,6 +801,13 @@ void MainWindow::createActions() {
     });
     styles->setObjectName(QStringLiteral("EditStylesheet"));
     styles->setStatusTip(tr("Edit the default styles of the document"));
+    // (Feusz) one font in all of it
+    QAction* font = edit->addAction(tr("Font of the document…"), this, [this] {
+        DocumentFontDialog d(document(), this);
+        d.exec();
+    });
+    font->setObjectName(QStringLiteral("EditDocumentFont"));
+    font->setStatusTip(tr("Use one font for all texts of the document"));
     connect(QApplication::clipboard(), &QClipboard::dataChanged, this, &MainWindow::updateActions);
 
     // Veusz PlotWindow's view actions (and shortcuts)

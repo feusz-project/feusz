@@ -304,7 +304,20 @@ void forEachPartText(
                 field.type == QLatin1String("FieldDataset") ||
                 field.type == QLatin1String("FieldDatasetMulti"))
                 each(TextKind::Data);
-            else if (field.type == QLatin1String("FieldFunction"))
+            else if (field.type == QLatin1String("FieldExpressions")) {
+                QVariantMap map = value.toMap();
+                bool changed = false;
+                for (auto [name, v] : map.asKeyValueRange())
+                    if (QString s = v.toString(); v.typeId() == QMetaType::QString && !s.isEmpty()) {
+                        fn(field.name.toUtf8().constData(), s, TextKind::Expression, {});
+                        if (s != v.toString()) {
+                            v = s;
+                            changed = true;
+                        }
+                    }
+                if (changed)
+                    value = map;
+            } else if (field.type == QLatin1String("FieldFunction"))
                 each(TextKind::Expression, kind->ownNames ? kind->ownNames(a->settings) : QStringList{});
         }
         return;

@@ -3008,3 +3008,18 @@ The style stays; I approved it as the base from here on.
 - Removed `examples/source/`, the scripts that first made some of the gallery. They could not make 28
   of its 58 figures, made 8 that are not in it, and most others without their later changes. The
   documents of the gallery are its source.
+## 2026-12-30: start values as expressions, one font for a document
+
+- The settings `start`, `lower` and `upper` of `Fit` and `Fit peaks` take expressions as well as
+  numbers. They are evaluated in the folder of the fit, so that a rule gives each folder its own
+  values. Their fields have the type `FieldExpressions`, which `forEachPartText()` knows: a name in
+  them is qualified, renamed and copied as in any other setting, and what they use makes a manual fit
+  out of date. A text that is a number is kept as one.
+- The table of the Analysis mode takes them; the tooltip of a cell tells what it gives, in each folder
+  of a rule (the first ten), in red if one has no value.
+- With one start for all, fits of amplitudes of 1e4 and 1e-3 did converge here (three exponentials):
+  the fitter copes with much. It is for models where it does not, such as peaks and thresholds.
+- Edit > Font of the document… (`core/documentfont.h`): the font of the default styles, and every
+  setting that names one back to it, in one step to undo. Also a setting with the same font as the
+  default now is put back, or it would not follow. Fonts set by a binding, and `\font{}` in texts,
+  stay and are listed.

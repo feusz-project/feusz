@@ -21,6 +21,7 @@
 #include "databrowser.h"
 #include "putongraph.h"
 #include "ruledialog.h"
+#include "core/documentfont.h"
 #include "datapane.h"
 #include "datasetpicker.h"
 #include "tabletext.h"
@@ -12977,6 +12978,65 @@ private slots:
         w.document()->setModified(false);
     }
 
+    // one font in all of a document, as one step
+    void documentFont() {
+        const auto q = [](const char* t) { return QString::fromLatin1(t); };
+        MainWindow w;
+        feusz::Document& doc = *w.document();
+        feusz::CommandInterface ci(doc);
+        ci.Set(q("/page1/graph1/x/Label/font"), q("Mono"));
+        ci.Set(q("/StyleSheet/axis/TickLabels/font"), q("Sans"));
+        ci.SetToReference(q("/page1/graph1/y/Label/font"), q("/page1/graph1/x/Label/font"));
+        ci.Set(q("/page1/graph1/y/label"), q("\\font{Mono}{A} (%)"));
+        ci.To(q("/page1/graph1"));
+        ci.Add(q("label"), {{q("name"), q("l1")}});
+        ci.Add(q("binding"), {{q("name"), q("b1")},
+                              {q("targets"),
+                               QVariant::fromValue(feusz::PyTuple{{q("../l1/Text/font")}})},
+                              {q("values"), q("Mono, Sans")}});
+        const auto font = [&](const char* path) {
+            return ci.Get(q(path)).toString();
+        };
+        QCOMPARE(font("/page1/graph1/y/Label/font"), q("Mono"));
+        const auto fonts = feusz::documentFonts(doc);
+        QCOMPARE(fonts.font, q("Serif"));
+        QCOMPARE(fonts.own.size(), 3);
+        QCOMPARE(fonts.bound, QStringList{q("/page1/graph1/l1/Text/font")});
+        QCOMPARE(fonts.labels, QStringList{q("/page1/graph1/y/label")});
+
+        const auto dialog = [&](const QString& name, bool accept) {
+            bool seen = false;
+            QTimer::singleShot(0, &w, [&] {
+                auto* d = QApplication::activeModalWidget();
+                QVERIFY(d && d->objectName() == q("DocumentFontDialog"));
+                auto* box = d->findChild<QComboBox*>(q("DocumentFont"));
+                box->setEditText(name);
+                // (not here: told)
+                QVERIFY(!d->findChild<QLabel*>(q("DocumentFontNote"))->text().isEmpty());
+                seen = true;
+                auto* dlg = qobject_cast<QDialog*>(d);
+                accept ? dlg->accept() : dlg->reject();
+            });
+            w.findChild<QAction*>(q("EditDocumentFont"))->trigger();
+            QVERIFY(seen);
+        };
+        dialog(q("No Such Font"), false);
+        QCOMPARE(font("/StyleSheet/Font/font"), q("Serif"));
+        dialog(q("No Such Font"), true);
+        for (const char* path :
+             {"/StyleSheet/Font/font", "/StyleSheet/axis/TickLabels/font",
+              "/page1/graph1/x/Label/font", "/page1/graph1/y/Label/font",
+              "/page1/graph1/x/TickLabels/font", "/page1/graph1/y/TickLabels/font"})
+            QCOMPARE(font(path), q("No Such Font"));
+        QCOMPARE(font("/page1/graph1/l1/Text/font"), q("Mono"));
+        QVERIFY(!feusz::documentFontOperation(doc, q("No Such Font")));
+        doc.undo();
+        QCOMPARE(font("/StyleSheet/Font/font"), q("Serif"));
+        QCOMPARE(font("/page1/graph1/x/Label/font"), q("Mono"));
+        QCOMPARE(font("/StyleSheet/axis/TickLabels/font"), q("Sans"));
+        doc.setModified(false);
+    }
+
     // Veusz StylesheetDialog: the groups listed, the settings of the one
     // chosen shown for editing; saved and loaded again
     void stylesheetDialog() {
@@ -14173,6 +14233,23 @@ private slots:
         units->setText(q("b = V s^{-1}"));
         emit units->editingFinished();
         QCOMPARE(doc.dataAttributes(q("run2/fit/b")).unit, q("V s^{-1}"));
+        // starts of what is in each folder; the one without it is told
+        auto* params = pane->findChild<QTableWidget*>(q("AnalysisParams"));
+        QVERIFY(params->isVisible());
+        params->item(1, 1)->setText(q("(max(y) - 1)/3"));
+        QCOMPARE(doc.analysis(rule)->settings.value(q("start")).toMap().value(q("b")).toString(),
+                 q("(max(y) - 1)/3"));
+        QCOMPARE(doc.analysis(q("run2/fit"))->settings, doc.analysis(rule)->settings);
+        const QStringList tip = params->item(1, 1)->toolTip().split(QLatin1Char('\n'));
+        QCOMPARE(tip.value(0), q("run1: 1"));
+        QCOMPARE(tip.value(1), q("run2: 2"));
+        QVERIFY(tip.value(2).startsWith(q("run3: ")) && tip.value(2).contains(q("y")));
+        pane->calculate();
+        QCOMPARE(doc.variableValue(q("run2/fit/b"))->number, 2.);
+        params->item(1, 1)->setText(q("2"));
+        QCOMPARE(doc.analysis(rule)->settings.value(q("start")).toMap().value(q("b")), QVariant(2.));
+        QVERIFY(params->item(1, 1)->toolTip().contains(q("expression")));
+        pane->calculate();
         // one that it made is changed in the rule
         QVERIFY(pane->select(q("run2/fit")));
         QVERIFY(!pane->nameEdit()->isEnabled());

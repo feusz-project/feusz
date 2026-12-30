@@ -265,7 +265,8 @@ PluginFields::PluginFields(Document* document, const std::vector<Field>& fields,
     // (operations do not say where theirs go: one below the other)
     int nextRow = 0;
     for (const auto& field : fields) {
-        if (field.type == QLatin1String("FieldHidden"))
+        if (field.type == QLatin1String("FieldHidden") ||
+            field.type == QLatin1String("FieldExpressions"))
             continue;
         Control c;
         c.field = field;

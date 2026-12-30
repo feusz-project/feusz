@@ -50,6 +50,12 @@ analysis too, if its name fits the pattern. If it fails in one folder, the other
 keep their results. A result cannot be edited in its folder; copy it to have one of
 your own.
 
+The values that a fit starts from, and its lowest and highest ones, can be expressions
+of what is in each folder. Under **Start**, type `max(rate)` or `2*k0` instead of a
+number: each folder then has its own start, where one number for all would make some fits
+fail. The tooltip of the cell shows what the expression gives in each folder. A folder that
+lacks a name in it says so, and the others are fitted.
+
 **To plot the results against a condition**, choose the document or the folders in the
 Data mode and press **Collect into columns** above the table. This makes columns
 with a row for each folder, such as `T` and `b` with its errors, and `folder` with the
@@ -61,7 +67,8 @@ which folder differs.
 In a script:
 
 ```python
-doc.AddRule("fits", "Fit", {"x": "time", "y": "rate", "model": "a*exp(-k*x)"},
+doc.AddRule("fits", "Fit", {"x": "time", "y": "rate", "model": "a*exp(-k*x)",
+                              "start": {"a": "max(rate)", "k": 0.1}},
             each="run*", into="fit", units={"k": "s^{-1}"})
 doc.RunOperation("fits")
 doc.AddOperation("summary", "Collect", {"folders": "run*", "values": "T, fit/k"})
@@ -132,7 +139,8 @@ function has x and y to one scale, so a circle is round; "Equal scales" turns
 this off.
 
 A fit is made with Insert > Fit… and kept in Analysis. Fit widgets in
-existing documents still work, and can be converted there.
+existing documents still work, and can be converted there. The start values and limits
+of the parameters are numbers or expressions, such as `max(y)`.
 
 ## Files dropped on the window
 
@@ -313,6 +321,11 @@ the document has them.
   other file and no plugin that read one. It records the name and SHA-256 of each file,
   but is not linked to it. A picture or an Office document with a Feusz document in it
   has the data in the same way.
+
+**Edit > Font of the document…** gives all texts one font, as one step to undo. It changes the
+font of the default styles, and takes away the fonts chosen for single texts or kinds of
+widgets, which the dialog lists first. Two kinds stay, and are listed too: a font that a
+binding sets, and one written in a text with `\font{…}{…}`.
 
 **Default styles** can be saved to a file of their own, to use in other documents: **Edit >
 Default styles… > Save**. It is a `.fsz` file with nothing but the styles. **Load** puts the

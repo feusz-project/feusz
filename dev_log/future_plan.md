@@ -7,8 +7,9 @@ done is in `development_log.md`, background in `knowledge.md`, the plan in
 ## 0. Version 0.3.0
 
 The next release (owner, 2026-12-30). There is no 0.2.1: its fixes, small ones too, go into
-0.3.0. Documents of 0.2.0 do not open in it (D37), which the release notes say first
-(draft: `release_notes_0.3.0.md`).
+0.3.0. 0.2.0 is published. Its documents still open (all 55 of its gallery, drawn as before),
+but nothing keeps this so (D37); 0.2.0 does not open those of 0.3.0. Release notes:
+`release_notes_0.3.0.md` (draft).
 
 - **The tree of data, the new files and modes, rules and units:** done (`data_structure.md`).
   Left is the owner's trial.

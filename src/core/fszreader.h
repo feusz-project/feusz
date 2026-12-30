@@ -22,7 +22,8 @@ bool isDocumentText(const QString& text);
 // text itself has a fault, else empty; the result has the line. `directory`: that
 // of the document, where the files it names are.
 LoadResult loadDocumentText(Document& doc, const QString& text, const QString& directory = {},
-                            bool trusted = false, const StoredArrays& arrays = {});
+                            bool trusted = false, const StoredArrays& arrays = {},
+                            bool readFiles = true);
 
 // Whether `text` is a document without data and widgets, or none at all
 bool holdsOnlyStyles(const QString& text);

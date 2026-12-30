@@ -291,7 +291,6 @@ private slots:
         QVERIFY(excerpt);
         const QString text = documentSaveText(*excerpt);
         QVERIFY(!text.contains(QLatin1String("File(")));
-        QVERIFY(!text.contains(QLatin1String("bar_labels.dat")));
         QVERIFY(text.contains(QLatin1String("Column(")));
     }
 

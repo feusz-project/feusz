@@ -276,9 +276,6 @@ public:
         // (a reader of the user's) what it gave with these fields and this
         // encoding, if it ran already
         std::shared_ptr<const ExpressionEvaluator::PluginRead> read = {};
-        // variables of the document that are those it gives (their saved
-        // values, when a document is opened)
-        QStringList replaces = {};
     };
     // A reader of the user's (isUserReader()) runs the plugin's code: only
     // for what the user does, or for a trusted document

@@ -418,6 +418,11 @@ QString expanded(const Document& doc, const QString& text, QStringList& log) {
 
 VariableValue computeVariable(const Document& doc, const Variable& v) {
     VariableValue out;
+    if (!v.missing.isEmpty()) {
+        out.number = out.error = std::numeric_limits<double>::quiet_NaN();
+        out.log << v.missing;
+        return out;
+    }
     if (v.kind == Variable::Kind::Text) {
         out.text = expanded(doc, v.value, out.log);
         out.ok = out.log.isEmpty();

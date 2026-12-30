@@ -19,20 +19,8 @@ data = {
             sha256='9645bd391a5c35d9dd54af5a814360f568c0a99fb925b08859932dffd11cc985',
         ),
         items={
-            'time': Column(
-                [0, 2, 4, 7, 10, 14, 19, 25, 32, 40, 50, 60],
-                quantity='Time',
-                unit='min',
-                origin='time',
-            ),
-            'absorbance': Column(
-                [0.9005, 0.9193, 0.8938, 0.8719, 0.8798, 0.8497, 0.8538, 0.7702, 0.7697, 0.7479,
-                    0.6931, 0.6716],
-                error=[0.01873, 0.01863, 0.01853, 0.01838, 0.01823, 0.01804, 0.0178, 0.01752, 0.01721,
-                    0.01686, 0.01645, 0.01606],
-                quantity='Absorbance',
-                origin='absorbance',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='time'),
+            'absorbance': Column(quantity='Absorbance', origin='absorbance'),
             'T': Value(288.2, error=0.3, unit='K'),
             'fit': Folder(
                 source=From('/decays'),
@@ -48,20 +36,8 @@ data = {
             sha256='1463f2610585a30c6cd7b1a01dd51a9465695bdd25380a32e8f0ae619ac2d6f7',
         ),
         items={
-            'time': Column(
-                [0, 2, 4, 7, 10, 14, 19, 25, 32, 40, 50, 60],
-                quantity='Time',
-                unit='min',
-                origin='time',
-            ),
-            'absorbance': Column(
-                [0.8631, 0.8935, 0.8102, 0.8012, 0.7977, 0.7566, 0.7532, 0.7052, 0.6526, 0.6228,
-                    0.5602, 0.5083],
-                error=[0.01866, 0.01845, 0.01825, 0.01795, 0.01766, 0.01729, 0.01684, 0.01634, 0.01578,
-                    0.01519, 0.01452, 0.01391],
-                quantity='Absorbance',
-                origin='absorbance',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='time'),
+            'absorbance': Column(quantity='Absorbance', origin='absorbance'),
             'T': Value(298.1, error=0.3, unit='K'),
             'fit': Folder(
                 source=From('/decays'),
@@ -77,20 +53,8 @@ data = {
             sha256='7760e090324df6e1b8a3a418fd9c968389edc3884acc6997a8a7fc75c77902db',
         ),
         items={
-            'time': Column(
-                [0, 2, 4, 7, 10, 14, 19, 25, 32, 40, 50, 60],
-                quantity='Time',
-                unit='min',
-                origin='time',
-            ),
-            'absorbance': Column(
-                [0.9321, 0.9121, 0.8792, 0.8187, 0.7689, 0.7171, 0.6565, 0.5858, 0.4868, 0.4222,
-                    0.3593, 0.2895],
-                error=[0.01918, 0.01875, 0.01834, 0.01775, 0.01719, 0.0165, 0.01571, 0.01485, 0.01398,
-                    0.01311, 0.0122, 0.01146],
-                quantity='Absorbance',
-                origin='absorbance',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='time'),
+            'absorbance': Column(quantity='Absorbance', origin='absorbance'),
             'T': Value(308.2, error=0.3, unit='K'),
             'fit': Folder(
                 source=From('/decays'),
@@ -106,20 +70,8 @@ data = {
             sha256='93f96184cc90987132f87c35a46f6baee72548b773a4e43df818249aa455809a',
         ),
         items={
-            'time': Column(
-                [0, 2, 4, 7, 10, 14, 19, 25, 32, 40, 50, 60],
-                quantity='Time',
-                unit='min',
-                origin='time',
-            ),
-            'absorbance': Column(
-                [0.9376, 0.853, 0.8054, 0.6927, 0.6649, 0.5424, 0.4542, 0.3988, 0.3018, 0.2181,
-                    0.1439, 0.09827],
-                error=[0.01903, 0.01825, 0.01753, 0.01654, 0.01565, 0.01461, 0.01351, 0.01242, 0.01142,
-                    0.01056, 0.009773, 0.00923],
-                quantity='Absorbance',
-                origin='absorbance',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='time'),
+            'absorbance': Column(quantity='Absorbance', origin='absorbance'),
             'T': Value(318.0, error=0.3, unit='K'),
             'fit': Folder(
                 source=From('/decays'),
@@ -135,20 +87,8 @@ data = {
             sha256='be41f934b17fc6f2f436e518ec1863615c64ce6b69e6a913a529f32b4da1d43d',
         ),
         items={
-            'time': Column(
-                [0, 2, 4, 7, 10, 14, 19, 25, 32, 40, 50, 60],
-                quantity='Time',
-                unit='min',
-                origin='time',
-            ),
-            'absorbance': Column(
-                [0.8591, 0.7164, 0.6737, 0.5481, 0.4322, 0.3424, 0.2265, 0.1592, 0.106, 0.06856,
-                    0.03359, 0.008913],
-                error=[0.01847, 0.01716, 0.01601, 0.01455, 0.01336, 0.0121, 0.01093, 0.009961,
-                    0.009227, 0.008718, 0.008368, 0.008188],
-                quantity='Absorbance',
-                origin='absorbance',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='time'),
+            'absorbance': Column(quantity='Absorbance', origin='absorbance'),
             'T': Value(328.1, error=0.3, unit='K'),
             'fit': Folder(
                 source=From('/decays'),
@@ -164,20 +104,8 @@ data = {
             sha256='9a48a8268a8a5d7286b3f96999efe49baf53ea8f04b5a1ead246d5c723f4751d',
         ),
         items={
-            'time': Column(
-                [0, 2, 4, 7, 10, 14, 19, 25, 32, 40, 50, 60],
-                quantity='Time',
-                unit='min',
-                origin='time',
-            ),
-            'absorbance': Column(
-                [0.9383, 0.6821, 0.5817, 0.3686, 0.2659, 0.1803, 0.09273, 0.03954, 0.02713,
-                    0.01554, -0.002939, 0.002786],
-                error=[0.01886, 0.01657, 0.01477, 0.01274, 0.01133, 0.01007, 0.009146, 0.008563,
-                    0.008246, 0.008095, 0.008029, 0.008009],
-                quantity='Absorbance',
-                origin='absorbance',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='time'),
+            'absorbance': Column(quantity='Absorbance', origin='absorbance'),
             'T': Value(338.2, error=0.3, unit='K'),
             'fit': Folder(
                 source=From('/decays'),

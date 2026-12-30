@@ -34,9 +34,18 @@ struct DataAttributes {
     // the row axis it shares with other columns: a name in its folder, or a
     // path to that of another ("../points"). Empty: its own, or that of the
     // table it was read from.
-    QString rows;
+    QString rows = {};
+    // What the file it is linked to gave when it was read last. `quantity` and
+    // `unit` follow the file while they are the same as these.
+    QString fileQuantity = {}, fileUnit = {};
+    // Of values that were copied into the document: the file they are from
+    // (LinkedFile::origin()), for the record
+    QString copiedFrom = {};
 
-    bool isEmpty() const { return quantity.isEmpty() && unit.isEmpty() && rows.isEmpty(); }
+    bool isEmpty() const {
+        return quantity.isEmpty() && unit.isEmpty() && rows.isEmpty() && fileQuantity.isEmpty() &&
+               fileUnit.isEmpty() && copiedFrom.isEmpty();
+    }
     bool operator==(const DataAttributes&) const = default;
 };
 

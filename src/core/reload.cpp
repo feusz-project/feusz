@@ -2,6 +2,7 @@
 #include "reload.h"
 
 #include "dataset.h"
+#include "derived.h"
 #include "document.h"
 #include "error.h"
 #include "importunits.h"
@@ -34,12 +35,32 @@ std::vector<std::shared_ptr<const LinkedFile>> linkedFiles(const Document& doc,
     return out;
 }
 
-QStringList linksNotRead(const Document& doc) {
+QStringList missingData(const Document& doc) {
+    // (by why, in turn)
+    std::vector<std::pair<QString, QStringList>> by;
+    const auto note = [&](const QString& name, const QString& why) {
+        if (why.isEmpty())
+            return;
+        const auto it = std::find_if(by.begin(), by.end(), [&](const auto& b) { return b.first == why; });
+        if (it == by.end())
+            by.push_back({why, {name}});
+        else
+            it->second << name;
+    };
+    for (const auto& [name, entry] : doc.datasets())
+        note(name, entry.link ? entry.missing : QString());
+    for (const auto& [name, part] : doc.parts())
+        if (const auto* v = std::get_if<Variable>(&part); v && v->link)
+            note(name, v->missing);
     QStringList out;
-    for (const auto& link : linkedFiles(doc))
-        if (!link->problem().isEmpty())
-            out << QStringLiteral("'%1' was not read: %2. The values saved in the document are used")
-                       .arg(link->filename(), link->problem());
+    constexpr qsizetype kMost = 8;
+    for (const auto& [why, names] : by)
+        out << QStringLiteral("%1. Missing: %2")
+                   .arg(why, names.size() > kMost
+                                 ? QStringLiteral("%1 and %2 more")
+                                       .arg(names.mid(0, kMost).join(QStringLiteral(", ")))
+                                       .arg(names.size() - kMost)
+                                 : names.join(QStringLiteral(", ")));
     return out;
 }
 
@@ -62,7 +83,19 @@ ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames)
     return std::move(plan.result);
 }
 
-ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
+namespace {
+
+QString kindOfDataset(const Dataset& ds) {
+    return ds.dimensions() == 2                         ? QStringLiteral("2d")
+           : ds.dimensions() != 1                       ? QStringLiteral("nd")
+           : ds.dataType() == QLatin1String("text")     ? QStringLiteral("text")
+           : dynamic_cast<const DatasetDateTime*>(&ds) ? QStringLiteral("date")
+                                                       : QStringLiteral("1d");
+}
+
+} // namespace
+
+ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames, bool onlyKnown) {
     ReloadPlan plan;
     plan.m_changeset = doc.changeset();
     ReloadResult& result = plan.result;
@@ -89,13 +122,40 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
         // Veusz reloadLinks(): the import run again in a temporary
         // document, from the command that saves the link
         Document temp;
-        // (a user's plugin runs only for a trusted document)
-        const bool keeps = link->keepsValues();
         QHash<QString, int> invalids;
+        // What was read before stays when a file cannot be read; what was
+        // missing (as when the document is opened) is told why now
+        const auto failed = [&](const QString& why) {
+            result.problems << why;
+            bool any = false, all = true; // (missing)
+            const auto count = [&](const QString& missing) {
+                (missing.isEmpty() ? all : any) = !missing.isEmpty();
+            };
+            for (const auto& [name, entry] : doc.datasets())
+                if (entry.link == link) {
+                    result.errors[name] = 1;
+                    count(entry.missing);
+                }
+            for (const auto& [name, v] : variablesOf(doc, link.get()))
+                count(v.missing);
+            if (!any || !all)
+                return;
+            for (const auto& [name, entry] : doc.datasets())
+                if (entry.link == link) {
+                    DatasetEntry e = entry;
+                    e.missing = why;
+                    changes[name] = e;
+                }
+            for (const auto& [name, v] : variablesOf(doc, link.get())) {
+                Variable now = v;
+                now.missing = why;
+                variables[name] = now;
+            }
+        };
         try {
             const QString text = link->saveText();
             ScriptRunner runner(temp, QFileInfo(link->filename()).absolutePath());
-            temp.setTrusted(keeps && doc.isTrusted());
+            temp.setTrusted(link->isByPlugin() && doc.isTrusted());
             for (const ScriptStatement& st : parseCommandScript(text))
                 runner.run(st);
             invalids = runner.invalidConversions();
@@ -105,19 +165,13 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
             if (kept.preservedCount > 0)
                 throw Error(QStringLiteral("Cannot reload '%1': %2")
                                 .arg(link->filename(), kept.warnings.join(QLatin1Char(' '))));
-            if (keeps)
+            if (link->isByPlugin())
                 result.warnings << kept.warnings;
         } catch (const Error& e) {
-            result.problems << e.message();
-            for (const auto& [name, entry] : doc.datasets())
-                if (entry.link == link)
-                    result.errors[name] = 1;
+            failed(e.message());
             continue;
         } catch (const ScriptSyntaxError& e) {
-            result.problems << e.message();
-            for (const auto& [name, entry] : doc.datasets())
-                if (entry.link == link)
-                    result.errors[name] = 1;
+            failed(e.message());
             continue;
         }
         // _deleteLinkedDatasets(): their tags are kept for those read again
@@ -130,34 +184,40 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
         // (the plugin may be another version now)
         const auto now = linkedFiles(temp);
         const auto wasRead = [&] {
-            if (keeps && !now.empty())
+            if (link->isByPlugin() && !now.empty())
                 return now.front();
-            const auto read = link->problem().isEmpty() ? link : link->withProblem({});
             // (and so may the file)
             const bool same = now.empty() || now.front()->contents().sha256 == link->contents().sha256;
-            return same ? read : read->withContents(now.front()->contents());
+            return same ? link : link->withContents(now.front()->contents());
         }();
+        if (!link->contents().sha256.isEmpty() &&
+            link->contents().sha256 != wasRead->contents().sha256 &&
+            !result.changedFiles.contains(link->filename()))
+            result.changedFiles << link->filename();
         // (what is not known of either cannot be compared)
         const auto differs = [&](const char* key) {
-            const QString k = QLatin1String(key), was = link->saved().value(k).toString();
-            return !was.isEmpty() && was != wasRead->saved().value(k).toString();
+            const QString k = QLatin1String(key), was = link->reader().value(k).toString();
+            return !was.isEmpty() && was != wasRead->reader().value(k).toString();
         };
         const QString file = QFileInfo(link->filename()).fileName();
         const QString plugin = link->params().value(QStringLiteral("plugin")).toString();
         if (differs("version"))
             result.warnings
-                << QStringLiteral("'%1' was read by the plugin '%2' %3, and the values here by its "
-                                  "version %4")
+                << QStringLiteral("'%1' was read by the plugin '%2' %3, and before by its version "
+                                  "%4")
                        .arg(file, plugin,
-                            wasRead->saved().value(QStringLiteral("version")).toString(),
-                            link->saved().value(QStringLiteral("version")).toString());
+                            wasRead->reader().value(QStringLiteral("version")).toString(),
+                            link->reader().value(QStringLiteral("version")).toString());
         else if (differs("sha256"))
             result.warnings << QStringLiteral("The plugin '%1', which read '%2', has changed since "
-                                              "the values here were read")
+                                              "it was read before")
                                    .arg(plugin, file);
         const auto had = variablesOf(doc, link.get()), given = variablesOf(temp, nullptr);
-        // (Feusz) what the file gave before and gives no more is kept
+        // (Feusz) what the file gave before and gives no more has no values: the
+        // last ones do not belong to the others
         QStringList gone;
+        const QString why = QStringLiteral("'%1' does not have all that the document uses of it")
+                                .arg(link->filename());
         for (const auto& [name, entry] : doc.datasets()) {
             if (entry.link != link)
                 continue;
@@ -165,8 +225,11 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
             if (read == temp.datasets().end()) {
                 DatasetEntry e = entry;
                 e.link = wasRead;
+                e.dataset = emptyDatasetOfKind(kindOfDataset(*entry.dataset));
+                e.missing = why;
                 changes[name] = e;
-                gone << name;
+                if (entry.missing.isEmpty())
+                    gone << name;
             } else if (const Dataset &was = *entry.dataset, &is = *read->second.dataset;
                        was.dataType() != is.dataType() || was.dimensions() != is.dimensions()) {
                 const auto kind = [](const Dataset& ds) {
@@ -178,19 +241,23 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
         }
         for (const auto& [name, v] : had)
             if (!given.count(name)) {
-                Variable kept = v;
-                kept.link = wasRead;
-                variables[name] = kept;
-                gone << name;
+                Variable none;
+                none.kind = v.kind;
+                none.format = v.format;
+                none.link = wasRead;
+                none.missing = why;
+                variables[name] = none;
+                if (v.missing.isEmpty())
+                    gone << name;
             }
         if (!gone.isEmpty()) {
             result.missing << gone;
-            result.warnings << QStringLiteral("'%1' no longer gives %2: the last values are kept")
+            result.warnings << QStringLiteral("'%1' no longer gives %2")
                                    .arg(link->filename(), gone.join(QStringLiteral(", ")));
         }
         // _moveReadDatasets(): those not clashing with other datasets
         for (const auto& [name, entry] : temp.datasets()) {
-            if (taken(name))
+            if (taken(name) || (onlyKnown && !tags.contains(name)))
                 continue;
             DatasetEntry e = entry;
             e.link = wasRead;
@@ -199,19 +266,33 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
             changes[name] = e;
             result.read << name;
         }
-        // (Feusz) the unit that a file tells for what it did not give before.
-        // One in the document is kept, and it is told if the file, now
-        // another, has a different one.
-        const bool changed = wasRead->contents().sha256 != link->contents().sha256;
+        // (Feusz) the quantity and unit are those of the file, as the values are,
+        // but where the document has its own. Another unit is told.
         const auto describe = [&](const QString& name, bool had) {
             const DataAttributes is = temp.dataAttributes(name), here = doc.dataAttributes(name);
-            if (!had && !is.isEmpty() && here.isEmpty())
-                described[name] = is;
-            else if (had && changed && !is.unit.isEmpty() && !here.unit.isEmpty() &&
-                     !sameUnit(is.unit, here.unit))
-                result.warnings << QStringLiteral("'%1' gives '%2' in the unit '%3' now, but the "
-                                                  "document has '%4'")
-                                       .arg(file, name, is.unit, here.unit);
+            DataAttributes now = here;
+            now.fileQuantity = is.quantity;
+            now.fileUnit = is.unit;
+            now.copiedFrom.clear();
+            if (here.quantity == here.fileQuantity)
+                now.quantity = is.quantity;
+            if (here.unit == here.fileUnit)
+                now.unit = is.unit;
+            if (had && !sameUnit(is.unit, here.fileUnit)) {
+                const QString was = here.fileUnit.isEmpty()
+                                        ? QStringLiteral("before without one")
+                                        : QStringLiteral("before in '%1'").arg(here.fileUnit);
+                result.warnings
+                    << (is.unit.isEmpty()
+                            ? QStringLiteral("'%1' gives '%2' without a unit now, %3").arg(file, name, was)
+                            : QStringLiteral("'%1' gives '%2' in the unit '%3' now, %4")
+                                  .arg(file, name, is.unit, was)) +
+                           (now.unit == is.unit
+                                ? QString()
+                                : QStringLiteral("; the document has '%1'").arg(now.unit));
+            }
+            if (!(now == here))
+                described[name] = now;
         };
         for (const auto& [name, entry] : temp.datasets())
             if (const auto c = changes.find(name); c != changes.end() && c->second)
@@ -225,6 +306,8 @@ ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames) {
                                        .arg(link->filename(), name);
                 continue;
             }
+            if (onlyKnown && old == had.end())
+                continue;
             Variable read = v;
             read.link = wasRead;
             if (old != had.end() && old->second.kind == v.kind)

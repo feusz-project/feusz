@@ -67,8 +67,8 @@ Document
 
    The **Data** pane now has two datasets, `time` and `intensity`. The `+-`
    column became the error of `intensity`. (With a folder, the names would be
-   `decay-1/time` and so on. A linked dataset stays in its file; here the
-   document keeps the values itself.)
+   `decay-1/time` and so on. A linked dataset stays in its file, which is read
+   whenever the document is opened; here the document has the values itself.)
 3. Select `graph1` in the tree and click **XY** on the toolbar. In
    **Properties**, set **X data** to `time` and **Y data** to `intensity`.
 4. The points are joined by a line. In **Formatting**, open the **Plot line**

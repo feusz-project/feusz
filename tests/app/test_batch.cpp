@@ -181,9 +181,9 @@ private slots:
                     .startsWith(QStringLiteral("Could not open")));
     }
 
-    // (data_structure.md §5.7) the values saved in the document are drawn, or
-    // with --reload those in the files now
-    void reload() {
+    // (data_structure.md §5.7) the data are read from their files, and none is
+    // drawn without them
+    void linkedData() {
         QTemporaryDir dir;
         const auto write = [&](const char* values) {
             QFile f(dir.filePath(QStringLiteral("d.csv")));
@@ -202,31 +202,37 @@ private slots:
             QVERIFY2(r.ok, qPrintable(r.error));
             feusz::saveDocumentFile(doc, file);
         }
-        const auto drawn = [&](bool again) {
-            BatchExport how;
-            how.reload = again;
+        const auto drawn = [&](const QString& document) {
+            const BatchExport how;
             const QString png = dir.filePath(QStringLiteral("a.png"));
             QFile::remove(png);
-            const QString error = exportDocument(file, png, how, false);
+            const QString error = exportDocument(document, png, how, false);
             if (!error.isEmpty())
                 qWarning("%s", qPrintable(error));
             return QImage(png).convertToFormat(QImage::Format_ARGB32);
         };
-        const QImage saved = drawn(false);
-        QVERIFY(!saved.isNull());
+        const QImage before = drawn(file);
+        QVERIFY(!before.isNull());
+        const QString copy = dir.filePath(QStringLiteral("copy.fsz"));
+        {
+            feusz::Document doc;
+            QVERIFY(feusz::loadDocumentFile(doc, file).ok);
+            feusz::saveDocumentFile(doc, copy, feusz::SaveFormat::ByName,
+                                    feusz::LinkedData::Embedded);
+        }
         write("x,y\n1,5\n2,2\n");
-        QCOMPARE(drawn(false), saved);
-        const QImage now = drawn(true);
-        QVERIFY(!now.isNull() && now != saved);
-        // what cannot be read again ends it
-        BatchExport how;
-        how.reload = true;
+        const QImage now = drawn(file);
+        QVERIFY(!now.isNull() && now != before);
+        // what is missing ends it
+        const BatchExport how;
         const QString png = dir.filePath(QStringLiteral("b.png"));
         write("x,z\n1,5\n2,2\n");
-        QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("read the data")));
+        QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("Missing: y")));
         QVERIFY(QFile::remove(dir.filePath(QStringLiteral("d.csv"))));
-        QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("read the data")));
+        QVERIFY(exportDocument(file, png, how, false).contains(QStringLiteral("Missing: x, y")));
         QVERIFY(!QFile::exists(png));
+        // a copy with its data needs none
+        QCOMPARE(drawn(copy), before);
     }
 
     // plan §6: a Python program runs only in unsafe mode (or from a
@@ -402,18 +408,21 @@ private slots:
                                  "@fp.reader('T')\ndef read(file):\n    " +
                                  body + "\n");
         };
-        const auto document = [&](const QString& name) {
+        const auto document = [&](const QString& name, const QByteArray& plugin,
+                                  const QByteArray& reader = "'version': '1'") {
             return writeFile(dir, name + QStringLiteral(".fsz"),
-                             "SetData('x', [1.0, 2.0])\nImportFilePlugin('test." + name.toUtf8() +
-                                 ":read', 'a.foo', linked=True, saved={'datasets': ['x'], "
-                                 "'version': '1'})\nAdd('page')\n");
+                             "document = {'format': 1}\ndata = Folder(source=File('plugin', 'a.foo', "
+                                 "{'plugin': 'test." +
+                                 plugin + ":read'}, reader={" + reader +
+                                 "}), items={'x': Column(origin='x')})\n"
+                                 "figure = Widget('document', {}, items={'p': Widget('page', {})})\n");
         };
         writeFile(dir, QStringLiteral("a.foo"), "1\n");
         const QString good = plugin(QStringLiteral("good"), "return {'x': [3.0, 4.0]}");
         const QString crash = plugin(QStringLiteral("crash"), "os._exit(77)");
         const QString broken = writeFile(dir, QStringLiteral("broken.py"), "def (");
-        const QString goodDoc = document(QStringLiteral("good"));
-        const QString crashDoc = document(QStringLiteral("crash"));
+        const QString goodDoc = document(QStringLiteral("good"), "good");
+        const QString crashDoc = document(QStringLiteral("crash"), "crash");
 
         // Feusz' own preferences (this test has others)
         const QString name = QCoreApplication::applicationName();
@@ -438,12 +447,9 @@ private slots:
             feusz.setProcessEnvironment(env);
             feusz.start(feuszExecutable(), args);
         };
-        // (strict: fails if the file was not read)
-        const auto run = [&](const QString& doc, QStringList args, bool strict = true) {
+        const auto run = [&](const QString& doc, QStringList args) {
             QProcess feusz;
             args << QStringLiteral("--export") << dir.filePath(QStringLiteral("a.svg")) << doc;
-            if (strict)
-                args << QStringLiteral("--export-option") << QStringLiteral("strict=True");
             start(feusz, args);
             if (!feusz.waitForFinished(60000)) {
                 feusz.kill();
@@ -460,15 +466,13 @@ private slots:
         QCOMPARE(run(goodDoc, {unsafe, use, good}), 0);
         QVERIFY2(err.isEmpty(), err.constData());
         // (warnings are told on every system, also by a windowed program)
-        const QString changedDoc = writeFile(
-            dir, QStringLiteral("changed.fsz"),
-            "SetData('x', [1.0, 2.0])\nImportFilePlugin('test.good:read', 'a.foo', linked=True, "
-            "saved={'datasets': ['x'], 'version': '1', 'sha256': '00'})\nAdd('page')\n");
+        const QString changedDoc =
+            document(QStringLiteral("changed"), "good", "'version': '1', 'sha256': '00'");
         QCOMPARE(run(changedDoc, {unsafe, use, good}), 0);
         QVERIFY2(err.contains("has changed since"), err.constData());
         QCOMPARE(run(goodDoc, {unsafe}), 1);
         QVERIFY2(err.contains("not available"), err.constData());
-        // not for a document that is not trusted: its values
+        // not for a document that is not trusted
         {
             const auto restoreTrust = qScopeGuard([&] {
                 feusz::Preferences(file).reset(QStringLiteral("trust_all_locations"));
@@ -476,7 +480,6 @@ private slots:
             feusz::Preferences(file).setValue(QStringLiteral("trust_all_locations"), false);
             QCOMPARE(run(goodDoc, {use, good}), 1);
             QVERIFY2(err.contains("not trusted"), err.constData());
-            QCOMPARE(run(goodDoc, {use, good}, false), 0);
         }
 
         // switched on, beside faulty ones
@@ -490,7 +493,7 @@ private slots:
         // one that ends Feusz does so once
         enable({crash, good});
         QCOMPARE(run(crashDoc, {unsafe}), 77);
-        QCOMPARE(run(crashDoc, {unsafe}, false), 0);
+        QCOMPARE(run(crashDoc, {unsafe}), 1);
         QVERIFY2(err.contains("ended while the plugin") && err.contains("switched off now"),
                  err.constData());
         QCOMPARE(feusz::Preferences(file).value(key).toStringList(), QStringList{good});

@@ -3,6 +3,8 @@
 //
 // The data_cases test replays edge cases recorded from Veusz itself
 // (tests/data/data_cases.txt, made by tools/spec_extract/make_data_cases.py).
+#include "core/fszreader.h"
+#include "core/fszwriter.h"
 #include "core/expression.h"
 #include "core/analysis.h"
 #include "core/arrayimport.h"
@@ -705,6 +707,17 @@ private slots:
         QCOMPARE(datasetLinkedInformation(doc, QStringLiteral("x")),
                  QStringLiteral("Linked file: ") + dat);
 
+        // linked: its values are in the file only
+        QVERIFY_THROWS_EXCEPTION(
+            Error, doc.applyOperation(std::make_unique<OperationDatasetEdit>(
+                       QStringLiteral("x"), withValue(*entry("x").dataset, 0, 1, 5.0),
+                       QStringLiteral("e"))));
+        doc.applyOperation(std::make_unique<OperationDatasetUnlink>(QStringLiteral("x")));
+        QVERIFY(!entry("x").link);
+        QCOMPARE(entry("x").tags, QStringList{QStringLiteral("t")});
+        QCOMPARE(datasetLinkedInformation(doc, QStringLiteral("x")),
+                 QStringLiteral("Linked file: None"));
+
         // a value, then one in a new row and a new column
         doc.applyOperation(std::make_unique<OperationDatasetEdit>(
             QStringLiteral("x"), withValue(*entry("x").dataset, 0, 1, 5.0), QStringLiteral("e")));
@@ -714,7 +727,6 @@ private slots:
         QVERIFY(!one("x")->serr());
         QCOMPARE(*one("x")->nerr(), (Column{0, 0, -0.5})); // (stored negative)
         QCOMPARE(entry("x").tags, QStringList{QStringLiteral("t")});
-        QVERIFY(entry("x").link);
         doc.undo();
         QCOMPARE(one("x")->data(), (Column{1, 5}));
         doc.redo();
@@ -755,18 +767,11 @@ private slots:
         QCOMPARE(z2->rows(), (std::vector<Column>{{3, 9}, {1, 2}}));
         QCOMPARE(z2->xAxis().range, z.xAxis().range);
 
-        // unlinking: from the file, or a derived dataset's values
-        doc.applyOperation(std::make_unique<OperationDatasetUnlink>(QStringLiteral("x")));
-        QVERIFY(!entry("x").link);
-        QCOMPARE(entry("x").tags, QStringList{QStringLiteral("t")});
-        QCOMPARE(datasetLinkedInformation(doc, QStringLiteral("x")),
-                 QStringLiteral("Linked file: None"));
+        // unlinking a derived dataset: its values
         QVERIFY(!datasetCanUnlink(entry("x")));
         const QString x = QStringLiteral("x");
         QVERIFY_THROWS_EXCEPTION(Error,
                                  doc.applyOperation(std::make_unique<OperationDatasetUnlink>(x)));
-        doc.undo();
-        QVERIFY(entry("x").link);
 
         ci.SetDataRange(QStringLiteral("r"), 3, QVariant::fromValue(PyTuple{{0.0, 1.0}}),
                         QVariant::fromValue(PyTuple{{1.0, 1.0}}), {}, {}, true);
@@ -1522,134 +1527,57 @@ private slots:
         QVERIFY(!rb.warnings.isEmpty());
     }
 
-    // (dev_log/knowledge.md) values saved with a link to a file that a plugin of the
-    // user's read: they are there without the plugin
-    void savedValuesOfLinks() {
+    // A file that a plugin of the user's reads, where the plugin cannot run (this
+    // test has no Python): the data are missing, and how to read them is kept
+    void linksOfPlugins() {
         QTemporaryDir tmp;
-        const QString import = QStringLiteral(
-            "ImportFilePlugin('some.one:read', 'sub/run1.foo', background=False, "
-            "channel=0, linked=True, mode='', prefix='r/', saved={%1'sha256': 'ab', 'version': '1.0'})\n");
-        const QString line =
-            import.arg(QStringLiteral("'datasets': ['r/im', 'r/t', 'r/x'], "));
-        const QString text = QStringLiteral("ImportString('`r/x`(numeric)','''\n1\n2\n''')\n"
-                                            "ImportString2D('r/im', '''\n1 2\n3 4\n''')\n"
-                                            "SetDataText('r/t', ['a', 'b'])\n"
-                                            "SetData('own', [5.0])\n") +
-                             line;
-        const auto load = [&](Document& doc, const QString& t) {
-            const LoadResult r = loadCommandScript(doc, t, tmp.path());
-            if (!r.ok)
-                qWarning() << r.error;
-            return r;
-        };
+        const QString text = QStringLiteral(
+            "document = {'format': 1, 'compat': 0}\n"
+            "data = Folder(source=File('plugin', 'sub/run1.foo', "
+            "{'plugin': 'some.one:read', 'background': False, 'prefix': 'r/'}, reader={'sha256': 'ab', 'version': '1.0'}), "
+            "items={'r': Folder(items={'x': Column(origin='r/x', unit='V', tags=['t']), "
+            "'im': Grid(origin='r/im'), 't': Column(origin='r/t', type='text'), "
+            "'v': Value(origin='r/v', format='%.2f'), 'own': Column([5])})})\n");
         const auto x = QStringLiteral("r/x");
-        Document doc;
-        const LoadResult r = load(doc, text);
-        QVERIFY(r.ok);
-        QCOMPARE(r.preservedCount, 0);
-        QCOMPARE(r.warnings.size(), 1);
-        QVERIFY2(r.warnings[0].contains(QStringLiteral("not trusted")), qPrintable(r.warnings[0]));
-        // (trusted: this test has no Python, thus no plugins)
-        Document trusted;
-        const LoadResult rt = loadCommandScript(trusted, text, tmp.path(), true);
-        QVERIFY(rt.ok);
-        QCOMPARE(rt.warnings.size(), 1);
-        QVERIFY(trusted.datasets().at(x).link);
+        for (const bool trusted : {false, true}) {
+            Document doc;
+            const LoadResult r = loadDocumentText(doc, text, tmp.path(), trusted);
+            QVERIFY2(r.ok, qPrintable(r.error));
+            QCOMPARE(r.warnings, missingData(doc));
+            QCOMPARE(r.warnings.size(), 1);
+            QVERIFY2(r.warnings[0].contains(QStringLiteral("some.one:read")) &&
+                         r.warnings[0].endsWith(QStringLiteral("Missing: r/im, r/t, r/x, r/v")),
+                     qPrintable(r.warnings[0]));
+            QVERIFY(!doc.variableValue(QStringLiteral("r/v"))->ok);
+            QCOMPARE(doc.dataset(QStringLiteral("r/t"))->dataType(), QStringLiteral("text"));
+            QCOMPARE(doc.dataset(QStringLiteral("r/im"))->dimensions(), 2);
+            QVERIFY(datasetLinkedInformation(doc, x).contains(QStringLiteral("Missing")));
+            const QString saved = documentSaveText(doc, tmp.path());
+            for (const char* part : {"'x': Column(unit='V', tags=['t'], origin='r/x')",
+                                     "'background': False", "'version': '1.0'", "Grid(origin='r/im')",
+                                     "Value(format='%.2f', origin='r/v')"})
+                QVERIFY2(saved.contains(QLatin1String(part)),
+                         qPrintable(QLatin1String(part) + QLatin1Char('\n') + saved));
+            Document again;
+            QVERIFY(loadDocumentText(again, saved, tmp.path(), trusted).ok);
+            QCOMPARE(documentSaveText(again, tmp.path()), saved);
+            QCOMPARE(reloadLinkedDatasets(doc).problems.size(), 1);
+            // unlinked: ordinary data, and the others stay
+            CommandInterface(doc).UnlinkDatasets(QVariantList{x});
+            QCOMPARE(missingData(doc).size(), 1);
+            QVERIFY(!missingData(doc)[0].contains(x));
+        }
         // nor do plugins run for stylesheets and such files
-        QVERIFY_THROWS_EXCEPTION(Error, runCommandsOnDocument(trusted, line, QString()));
+        Document doc;
+        doc.setTrusted(true);
         try {
-            runCommandsOnDocument(trusted, line, QString());
+            runCommandsOnDocument(
+                doc, QStringLiteral("ImportFilePlugin('some.one:read', 'a.foo', linked=True)\n"),
+                QString());
+            QFAIL("no error");
         } catch (const Error& e) {
             QVERIFY(e.message().contains(QStringLiteral("only for what you run yourself")));
         }
-        QCOMPARE(oneD(doc, x)->data(), (Column{1, 2}));
-        const auto link = doc.datasets().at(x).link;
-        QVERIFY(link);
-        QCOMPARE(doc.datasets().at(QStringLiteral("r/im")).link, link);
-        QVERIFY(!doc.datasets().at(QStringLiteral("own")).link);
-        QCOMPARE(linksNotRead(doc).size(), 1);
-        QVERIFY(datasetLinkedInformation(doc, x).contains(QStringLiteral("Not read")));
-
-        // saved again unchanged: every setting, also those false or 0
-        const QString saved = dataSaveText(doc, tmp.path());
-        QVERIFY2(saved.contains(line), qPrintable(saved));
-        QVERIFY(saved.indexOf(line) > saved.lastIndexOf(QStringLiteral("SetDataText(")));
-        Document again;
-        QVERIFY(load(again, saved).ok);
-        QCOMPARE(dataSaveText(again, tmp.path()), saved);
-        // without links: the values only
-        const QString embedded = dataSaveText(doc, tmp.path(), LinkedData::Embedded);
-        QVERIFY(!embedded.contains(QStringLiteral("ImportFilePlugin")));
-        QVERIFY(embedded.contains(QStringLiteral("SetDataText(")));
-
-        // reading again is not possible, and leaves the values
-        const ReloadResult reload = reloadLinkedDatasets(doc);
-        QCOMPARE(reload.problems.size(), 1);
-        QVERIFY2(reload.problems[0].contains(QStringLiteral("some.one:read")),
-                 qPrintable(reload.problems[0]));
-        QCOMPARE(oneD(doc, x)->data(), (Column{1, 2}));
-
-        // renamed: the link names it anew, and reads it by its old name
-        CommandInterface ci(doc);
-        ci.RenameDataset(x, QStringLiteral("r/y"));
-        const QString renamed = dataSaveText(doc, tmp.path());
-        QVERIFY2(renamed.contains(QStringLiteral("'datasets': ['r/im', 'r/t', 'r/y']")) &&
-                     renamed.contains(QStringLiteral("renames={'r/x': 'r/y'}")),
-                 qPrintable(renamed));
-        Document after;
-        QVERIFY(load(after, renamed).ok);
-        QCOMPARE(dataSaveText(after, tmp.path()), renamed);
-        doc.undo();
-        QCOMPARE(dataSaveText(doc, tmp.path()), saved);
-        // unlinked: ordinary data, and the link of the others stays
-        ci.UnlinkDatasets(QVariantList{x});
-        QVERIFY(dataSaveText(doc, tmp.path())
-                    .contains(QStringLiteral("'datasets': ['r/im', 'r/t']")));
-
-        // saved elsewhere: the file, though missing, is named from there
-        QVERIFY(dataSaveText(again, tmp.filePath(QStringLiteral("other")))
-                    .contains(QStringLiteral("'../sub/run1.foo'")));
-
-        // a value that is missing, and a link that is damaged
-        Document part;
-        QVERIFY(load(part, QStringLiteral("SetData('r/x', [1.0])\n") + line).ok);
-        QVERIFY(part.datasets().at(x).link);
-        for (const auto& bad : {QString(), QStringLiteral("'datasets': 3, "),
-                                QStringLiteral("'datasets': [], "),
-                                QStringLiteral("'datasets': ['r/x', 1], ")}) {
-            Document damaged;
-            const LoadResult rd =
-                load(damaged, QStringLiteral("SetData('r/x', [1.0])\n") + import.arg(bad));
-            QVERIFY(rd.ok);
-            QVERIFY(rd.warnings.join(QLatin1Char('\n')).contains(QStringLiteral("damaged")));
-            QVERIFY(!damaged.datasets().at(x).link);
-        }
-        // as files: with the values in HDF5 too, and a missing one told
-        for (const auto& name : {"a.fsz", "a.fszh5"}) {
-            const QString path = tmp.filePath(QLatin1String(name));
-            try {
-                saveDocumentFile(again, path);
-            } catch (const Error&) {
-                QVERIFY(path.endsWith(QLatin1String("h5"))); // (built without HDF5)
-                continue;
-            }
-            Document file;
-            const LoadResult rf = loadDocumentFile(file, path);
-            QVERIFY2(rf.ok, qPrintable(rf.error));
-            QCOMPARE(rf.warnings.size(), 0);
-            QCOMPARE(rf.sources.size(), 1); // (the file is missing)
-            QCOMPARE(dataSaveText(file, tmp.path()), saved);
-            QVERIFY(!file.isModified());
-            QVERIFY(!file.canUndo());
-        }
-        QFile f(tmp.filePath(QStringLiteral("part.fsz")));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write((QStringLiteral("SetData('r/x', [1.0])\n") + line).toUtf8());
-        f.close();
-        Document partFile;
-        QVERIFY(loadDocumentFile(partFile, f.fileName())
-                    .warnings.join(QLatin1Char('\n'))
-                    .contains(QStringLiteral("r/im, r/t")));
     }
 
     void arraySizes() {

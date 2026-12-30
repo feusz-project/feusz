@@ -77,8 +77,9 @@ doc.AddOperation("summary", "Collect", {"folders": "run*", "values": "T, fit/k"}
 | Plugins | What the plugin gives |
 
 Exponents are raised: `m s-1` becomes "m s^{-1}". They are for display: Feusz does not
-convert units or calculate with them. Reloading a file keeps what you changed. If the
-file has another unit than before, Feusz says so and leaves yours, so check it.
+convert units or calculate with them. They follow a linked file as its values do: if
+the file has mV instead of V, so does the axis. A unit that you typed stays. In both
+cases Feusz tells you that the file has another unit than before.
 
 ## Variables, functions and analysis
 
@@ -285,14 +286,33 @@ figure = Widget('document', items={
   made has `source=From('/fits')`, with the results.
 - `source` says where the data in a folder come from: a `File` with its
   options, or an `Operation`. `origin` is the name in the file. The values are
-  there too, so the document opens without the file. When the file has
-  changed or is missing, the status bar says so. **Data > Reload** reads it.
+  not in the document ([Linked data](#linked-data)).
 - The same document gives the same text, so that versions can be compared.
 - A key that is there twice is an error. Settings that Feusz does not know are
   left out, with a message.
 - A `.fszh5` file has the same text in `/manifest`. Long arrays are in the HDF5
   file under `/data`, and `Stored('/data/run1/time/values')` stands for them. Use
   it for large data: it is smaller and opens faster.
+
+### Linked data
+
+Data are in one place only. If they are linked to a file (**Link datasets to file** in
+the import dialog), the file has them, and the document knows how to read it. If not,
+the document has them.
+
+- Feusz reads the files whenever it opens the document, and tells you which have
+  changed since you saved it. **Data > Reload** reads them again.
+- If a file is not there, or has a column no longer, the data are **missing**: the
+  Data mode says why, and nothing is drawn. Feusz never shows former values instead.
+  Put the file back, and everything is as before; you can also save the document in
+  the meantime.
+- Keep the document and its files together. The document has the path from itself to
+  each file.
+- To send or archive a document, choose **File > Save a copy with its data…**, or in
+  Python `doc.Save("copy.fsz", with_data=True)`. The copy has all values and needs no
+  other file and no plugin that read one. It records the name and SHA-256 of each file,
+  but is not linked to it. A picture or an Office document with a Feusz document in it
+  has the data in the same way.
 
 **Default styles** can be saved to a file of their own, to use in other documents: **Edit >
 Default styles… > Save**. It is a `.fsz` file with nothing but the styles. **Load** puts the
@@ -309,9 +329,8 @@ Until version 1.0 the format may change without older files being converted.
   to fail that export. In Python, use `doc.Export("figure.svg", strict=True)`.
   This catches unresolved XY series and other reported skips. It cannot
   detect a valid expression that selects the wrong observations.
-- `--export` draws the values saved in the document, and says which of its data
-  files have changed since. `--reload` reads the files first, and fails if one
-  cannot be read or no longer has what was read from it.
+- `--export` reads the linked files, and says which of them have changed since the
+  document was saved. It fails if data are missing. In Python, `strict=True` does.
 - Problems with the data drawn are reported as warnings, but the export
   still succeeds. Examples are values that a log colour scale cannot show,
   or log colour limits that are not positive. Batch exports print them,

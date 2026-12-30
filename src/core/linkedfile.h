@@ -3,9 +3,8 @@
 
 // Files that datasets are linked to (veusz/dataimport/base.py).
 //
-// A linked dataset is not stored in the saved document; the import
-// command is written instead, so the data is read again from the file
-// when the document is opened.
+// A linked dataset is not stored in the saved document: what is written is how
+// to read it, and the file is read when the document is opened.
 
 #include <QMap>
 #include <QString>
@@ -31,28 +30,17 @@ public:
     // are known here. Throws feusz::Error if it is none that imports files.
     static std::shared_ptr<const LinkedFile> of(const QString& command, const QVariantMap& params);
 
-    // (Feusz, dev_log/knowledge.md) A file read by a plugin of the user's: the
-    // values are saved with the link, so that they are there without the
-    // plugin or the file. `given`: the import's arguments but the plugin
-    // and the file, each saved again; `saved`: what the document tells of
-    // the values, whose "datasets" and "variables" are given to saveText()
-    // anew.
-    static std::shared_ptr<const LinkedFile> keepingValues(const QString& plugin,
-                                                           const QString& filename,
-                                                           const QVariantMap& given,
-                                                           const QVariantMap& saved);
-    bool keepsValues() const { return m_keepsValues; }
-
-    // the "version" and "sha256" of the plugin that read the values
-    const QVariantMap& saved() const { return m_saved; }
+    // (Feusz, dev_log/knowledge.md) A file read by a plugin of the user's. `given`:
+    // the import's arguments but the plugin and the file, each saved again;
+    // `reader`: the "version" and "sha256" of the plugin.
+    static std::shared_ptr<const LinkedFile> ofPlugin(const QString& plugin, const QString& filename,
+                                                      const QVariantMap& given,
+                                                      const QVariantMap& reader);
+    bool isByPlugin() const { return m_byPlugin; }
+    const QVariantMap& reader() const { return m_reader; }
 
     // Whether it is an import of the same file by the same reader
     bool sameImport(const LinkedFile& other) const;
-
-    // Why the file was not read when the document was opened, whose saved
-    // values are used then; empty if it was read
-    const QString& problem() const { return m_problem; }
-    std::shared_ptr<const LinkedFile> withProblem(const QString& problem) const;
 
     // (Feusz, data_structure.md) What the file was when it was read, so that a
     // document tells whether it has changed: its size (-1: not known) and
@@ -64,6 +52,8 @@ public:
     const FileContents& contents() const { return m_contents; }
     std::shared_ptr<const LinkedFile> withContents(FileContents contents) const;
     std::shared_ptr<const LinkedFile> withFileAsItIs() const; // (its contents now)
+    // "a.csv (sha256 0123456789abcdef)", for the record of values copied from it
+    QString origin() const;
     // Whether the file is there and as it was read. By its size alone unless
     // `digest`, which reads all of it.
     enum class FileState { Same, Changed, Missing };
@@ -78,11 +68,8 @@ public:
     // Veusz LinkedFileBase._saveHelper(): the command that reloads the
     // file, with the filename relative to `relDir` if given, then every
     // parameter that is set and differs from its default (except tags),
-    // sorted by name. `datasets` and `variables`: those whose values are
-    // saved with it (if keepsValues()); without them the command reads the
-    // file.
-    QString saveText(const QString& relDir = {}, const QStringList& datasets = {},
-                     const QStringList& variables = {}) const;
+    // sorted by name.
+    QString saveText(const QString& relDir = {}) const;
 
     // (Feusz) "ImportFileXLSX", which Veusz does not have at all
     static QString excelCommand() { return QStringLiteral("ImportFileXLSX"); }
@@ -99,10 +86,9 @@ private:
     QStringList m_fixed;
     QVariantMap m_defaults, m_params;
     QMap<QString, QString> m_renamed;
-    bool m_keepsValues = false;
+    bool m_byPlugin = false;
     QStringList m_always; // (parameters written whatever their value)
-    QVariantMap m_saved;
-    QString m_problem;
+    QVariantMap m_reader;
     FileContents m_contents;
 };
 

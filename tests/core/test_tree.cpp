@@ -682,7 +682,8 @@ private slots:
             return std::dynamic_pointer_cast<const Dataset1D>(doc.evaluated(q(name)))->data();
         };
         QCOMPARE(values("run/signal"), (Column{50, 40, 30}));
-        QCOMPARE(values("run/u"), (Column{10, 8, 6}));
+        QCOMPARE(values("run/s"), Column{});
+        QCOMPARE(values("run/u"), Column{});
         doc.undo();
         QVERIFY(!doc.dataset(q("run/signal")));
         // another kind of values
@@ -772,6 +773,8 @@ private slots:
                      saved.contains(q("'headerrows': 'quantity, unit, comment'")),
                  qPrintable(saved.left(800)));
 
+        QVERIFY(saved.contains(q("unit='mV'")) && !saved.contains(q("file_unit")));
+
         // changed here, not in the file: kept, and nothing is told
         ci.SetDataAttributes(q("run/t"), q("Elapsed time"), {}, {});
         ReloadResult again = reloadLinkedDatasets(doc);
@@ -780,7 +783,7 @@ private slots:
         // another unit in the file, and a new column
         write("t,U,I\nTime,Potential,Current\nmin,mV,mA\n\"\",,\n1,5,7\n");
         again = reloadLinkedDatasets(doc);
-        QCOMPARE(is("run/t"), q("Elapsed time|s"));
+        QCOMPARE(is("run/t"), q("Elapsed time|min"));
         QCOMPARE(is("run/I"), q("Current|mA"));
         QVERIFY2(again.warnings.join(q("; ")).contains(q("'run/t' in the unit 'min'")),
                  qPrintable(again.warnings.join(q("; "))));

@@ -202,6 +202,9 @@ struct DatasetEntry {
     std::shared_ptr<const Dataset> dataset;
     QStringList tags;
     std::shared_ptr<const LinkedFile> link;
+    // Of one with a link: why its file did not give it. It is empty then, of the
+    // kind it was. Values of files are never kept in their place.
+    QString missing = {};
 };
 
 // Round-trip scientific notation with at least six decimal places.

@@ -192,6 +192,13 @@ std::shared_ptr<const LinkedFile> LinkedFile::withFileAsItIs() const {
     return withContents(contentsOf(filename(), true));
 }
 
+QString LinkedFile::origin() const {
+    const QString file = QFileInfo(filename()).fileName();
+    return m_contents.sha256.isEmpty()
+               ? file
+               : QStringLiteral("%1 (sha256 %2)").arg(file, m_contents.sha256.left(16));
+}
+
 LinkedFile::FileState LinkedFile::fileState(bool digest) const {
     const bool all = digest && !m_contents.sha256.isEmpty();
     const FileContents now = contentsOf(filename(), all);
@@ -211,10 +218,9 @@ QVariantMap LinkedFile::options() const {
     return out;
 }
 
-std::shared_ptr<const LinkedFile> LinkedFile::keepingValues(const QString& plugin,
-                                                            const QString& filename,
-                                                            const QVariantMap& given,
-                                                            const QVariantMap& saved) {
+std::shared_ptr<const LinkedFile> LinkedFile::ofPlugin(const QString& plugin, const QString& filename,
+                                                       const QVariantMap& given,
+                                                       const QVariantMap& reader) {
     // (ImportFilePlugin()'s own; the others are the plugin's settings)
     QVariantMap defaults{{QStringLiteral("plugin"), QVariant()},
                          {QStringLiteral("filename"), QVariant()},
@@ -236,15 +242,9 @@ std::shared_ptr<const LinkedFile> LinkedFile::keepingValues(const QString& plugi
     auto out = std::make_shared<LinkedFile>(
         QStringLiteral("ImportFilePlugin"),
         QStringList{QStringLiteral("plugin"), QStringLiteral("filename")}, defaults, params);
-    out->m_keepsValues = true;
+    out->m_byPlugin = true;
     out->m_always = always;
-    out->m_saved = saved;
-    return out;
-}
-
-std::shared_ptr<const LinkedFile> LinkedFile::withProblem(const QString& problem) const {
-    auto out = std::make_shared<LinkedFile>(*this);
-    out->m_problem = problem;
+    out->m_reader = reader;
     return out;
 }
 
@@ -268,8 +268,7 @@ bool LinkedFile::sameImport(const LinkedFile& other) const {
            (filename() == other.filename() || QFileInfo(filename()) == QFileInfo(other.filename()));
 }
 
-QString LinkedFile::saveText(const QString& relDir, const QStringList& datasets,
-                             const QStringList& variables) const {
+QString LinkedFile::saveText(const QString& relDir) const {
     QStringList args;
     for (const QString& par : m_fixed) {
         if (par == QLatin1String("filename")) {
@@ -287,17 +286,6 @@ QString LinkedFile::saveText(const QString& relDir, const QStringList& datasets,
         if (writes(par))
             args << QStringLiteral("%1=%2").arg(m_renamed.value(par, par),
                                                 pyRepr(m_params.value(par, it.value())));
-    }
-    if (m_keepsValues && !(datasets.isEmpty() && variables.isEmpty())) {
-        QVariantMap saved = m_saved;
-        const auto put = [&saved](const char* what, const QStringList& names) {
-            saved.remove(QLatin1String(what));
-            if (!names.isEmpty())
-                saved[QLatin1String(what)] = QVariantList(names.begin(), names.end());
-        };
-        put("datasets", datasets);
-        put("variables", variables);
-        args << QStringLiteral("saved=") + pyRepr(saved);
     }
     return QStringLiteral("%1(%2)\n").arg(m_command, args.join(QStringLiteral(", ")));
 }

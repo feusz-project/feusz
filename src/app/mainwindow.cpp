@@ -4,6 +4,7 @@
 #include "backgroundwork.h"
 
 #include "batch.h"
+#include "core/reload.h"
 #include "core/clipboard.h"
 #include "core/commandinterface.h"
 #include "core/datasetrename.h"
@@ -619,6 +620,11 @@ void MainWindow::createActions() {
         ->setObjectName(QStringLiteral("FileSave"));
     file->addAction(tr("Save &As..."), QKeySequence::SaveAs, this, &MainWindow::saveAs)
         ->setObjectName(QStringLiteral("FileSaveAs"));
+    QAction* copy = file->addAction(tr("Save a &copy with its data..."), this,
+                                    &MainWindow::saveCopyWithData);
+    copy->setObjectName(QStringLiteral("FileSaveCopy"));
+    copy->setStatusTip(tr("Save a copy that has the values of all linked files in it, to send or "
+                          "to keep"));
     // Veusz file.trust: while the document is not trusted
     m_fileTrust = file->addAction(tr("Trust…"), this, &MainWindow::askTrustDocument);
     m_fileTrust->setObjectName(QStringLiteral("FileTrust"));
@@ -1612,6 +1618,19 @@ void MainWindow::trustDocument() {
     document()->setTrusted(true);
     // (also when it is opened again, as it was opened now)
     trustContents(m_fileContents);
+    // (Feusz) files that a plugin was not run for until now
+    Document& doc = *document();
+    if (!missingData(doc).isEmpty()) {
+        const bool fresh = !doc.isModified() && !doc.canUndo();
+        ReloadPlan plan = planReload(doc, nullptr, true);
+        plan.apply(doc);
+        if (fresh) {
+            doc.clearHistory();
+            doc.setModified(false);
+        }
+        if (const QStringList none = missingData(doc); !none.isEmpty())
+            statusBar()->showMessage(none.join(QStringLiteral("; ")), 10000);
+    }
     // (Veusz plot.actionForceUpdate())
     if (m_pageView)
         m_pageView->refresh();
@@ -1726,13 +1745,12 @@ bool MainWindow::openFile(const QString& filename, bool interactive) {
     selectPath(pages.empty() ? QStringLiteral("/") : pages.front()->path());
     updateActions();
     // Veusz openFile()
-    // (Feusz, data_structure.md §5.7) the values are those saved: files that
-    // changed since are not read before Reload
+    // (Feusz, data_structure.md §5.7) the data are those of their files now
     const QString opened = QFileInfo(filename).fileName();
     if (r.sources.isEmpty())
         statusBar()->showMessage(tr("Opened %1").arg(opened), 4000);
     else
-        statusBar()->showMessage(tr("Opened %1 with the data saved in it: %2")
+        statusBar()->showMessage(tr("Opened %1: %2")
                                      .arg(opened, r.sources.join(QStringLiteral(", "))));
     if (!interactive || r.warnings.isEmpty())
         return true;
@@ -1882,7 +1900,9 @@ bool MainWindow::saveOlePlot() {
     const QPointer<ole::EditChannel> link = m_oleLink;
     const auto revision = document()->changeset();
     const auto reply = hostRequest(this, *link,
-                                   {ole::EditMessage::Save, documentSaveText(*document()), emf, 0, {}},
+                                   {ole::EditMessage::Save,
+                                    documentSaveText(*document(), {}, LinkedData::Embedded), emf, 0,
+                                    {}},
                                    60000);
     if (!link || link != m_oleLink || !reply || reply->type != ole::EditMessage::Saved) {
         if (link && link == m_oleLink) {
@@ -1970,12 +1990,53 @@ bool MainWindow::save() {
     return saveFile(m_filename);
 }
 
+bool MainWindow::saveCopyWithData() {
+    if (!commitEdits())
+        return false;
+    // (there is nothing to put in it without them)
+    if (const QStringList none = missingData(*document()); !none.isEmpty()) {
+        QMessageBox::warning(this, tr("Save a copy"),
+                             tr("Some of the data are missing, so a copy cannot have them:\n\n%1")
+                                 .arg(none.join(QLatin1Char('\n'))));
+        return false;
+    }
+    const QFileInfo now(suggestedSaveName(m_filename));
+    const QString name = now.completeBaseName() + tr("-with-data") + QStringLiteral(".fsz");
+    const QString fn =
+        askSaveName(tr("Save a copy with its data"),
+                    m_filename.isEmpty() ? QDir(m_dirname).filePath(name) : now.dir().filePath(name));
+    if (fn.isEmpty())
+        return false;
+    // (the document stays linked to its files)
+    if (!m_filename.isEmpty() && QFileInfo(fn) == QFileInfo(m_filename)) {
+        QMessageBox::warning(this, tr("Save a copy"),
+                             tr("This is the document itself. Choose another name."));
+        return false;
+    }
+    try {
+        saveDocumentFile(*document(), fn, SaveFormat::ByName, LinkedData::Embedded);
+    } catch (const Error& e) {
+        QMessageBox::warning(this, tr("Save a copy"),
+                             tr("Could not save %1:\n%2").arg(fn, e.message()));
+        return false;
+    }
+    statusBar()->showMessage(tr("Saved a copy with its data: %1").arg(QFileInfo(fn).fileName()),
+                             4000);
+    return true;
+}
+
 bool MainWindow::saveAs() {
     if (!commitEdits())
         return false;
     QString suggested = suggestedSaveName(m_filename);
     if (m_filename.isEmpty())
         suggested = QDir(m_dirname).filePath(suggested);
+    const QString fn = askSaveName(tr("Save document"), suggested);
+    return !fn.isEmpty() && saveFile(fn);
+}
+
+// (empty if none was chosen)
+QString MainWindow::askSaveName(const QString& title, const QString& suggested) {
     QStringList filters{tr("Feusz document (*.fsz)")};
     QStringList extensions{QStringLiteral("fsz")};
     if (hdf5Supported()) {
@@ -1985,9 +2046,9 @@ bool MainWindow::saveAs() {
     const QString initial = QFileInfo(suggested).suffix().toLower();
     QString selected = filters.value(extensions.indexOf(initial), filters.first());
     QString fn = QFileDialog::getSaveFileName(
-        this, tr("Save document"), suggested, filters.join(QStringLiteral(";;")), &selected);
+        this, title, suggested, filters.join(QStringLiteral(";;")), &selected);
     if (fn.isEmpty())
-        return false;
+        return {};
     setDialogDirectory(QFileInfo(fn).absolutePath());
     const QString suffix = QFileInfo(fn).suffix().toLower();
     const QString chosen = extensions.value(filters.indexOf(selected), extensions.first());
@@ -1998,18 +2059,18 @@ bool MainWindow::saveAs() {
         fn += QLatin1Char('.') + chosen;
         // Confirm the actual destination if it differs from the dialog path.
         if (QFileInfo::exists(fn) &&
-            QMessageBox::question(this, tr("Save document"),
+            QMessageBox::question(this, title,
                                   tr("%1 already exists. Replace it?").arg(fn),
                                   QMessageBox::Yes | QMessageBox::No, QMessageBox::No) !=
                 QMessageBox::Yes)
-            return false;
+            return {};
     } else if (!extensions.contains(suffix)) {
-        QMessageBox::warning(this, tr("Save document"),
+        QMessageBox::warning(this, title,
                              tr("Choose a supported document extension (%1).")
                                  .arg(extensions.join(QStringLiteral(", "))));
-        return false;
+        return {};
     }
-    return saveFile(fn);
+    return fn;
 }
 
 bool MainWindow::commitEdits() {
@@ -3124,7 +3185,7 @@ void MainWindow::copySelected() {
         registerOlePlotClipboardFormats();
         registerEmfClipboardFormat();
         const QByteArray emf = render::writeEmf(list, render::EmfOptions{options.title});
-        const QString document = documentSaveText(*excerpt);
+        const QString document = documentSaveText(*excerpt, {}, LinkedData::Embedded);
         // (the plot first: containers take the first format they can, in
         // the order formats() gives, as Qt's QWindowsMimeRegistry
         // allFormatsForMime() offers them; the EMF first is pasted as a

@@ -95,10 +95,10 @@ Small differences in fonts and layout are possible.
   these and `.vsz` and `.vszh5`. A `.fsz` file is not a list of commands: it has
   the data and the figure as nested dicts in Python's syntax, which is read
   but never run. [What is in it](reference.md#the-saved-document).
-- **Imported data are saved with their values.** Veusz reads linked files again
-  whenever it opens a document. Feusz shows the values saved, tells you which
-  files changed or are missing, and reads them when you choose
-  **Data → Reload**. For `--export`, add `--reload`.
+- **Linked files are read when a document is opened**, as in Veusz. Feusz also tells
+  you which have changed since the document was saved. Data that a file no longer
+  has are marked as missing, and exporting from the command line fails.
+  **File → Save a copy with its data…** makes a document that needs no other file.
 - **Veusz files are not overwritten by Save.** For a document opened from
   `.vsz` or `.vszh5`, **File → Save** suggests a new `.fsz` or `.fszh5` file.
 - **There is no way back to Veusz.** Feusz does not save `.vsz` or `.vszh5`,
@@ -265,8 +265,9 @@ You can change the keys in Feusz.
   folder uses its own datasets.
 - The columns of one file, or those given the same `rows`, are sorted together in the
   table, and rows are inserted and deleted in all of them, also those not shown.
-- If a column is gone when its file is reloaded, Feusz keeps its last values and
-  asks before it changes anything. Veusz deletes it.
+- If a column is gone when its file is reloaded, Feusz asks before it changes
+  anything. The dataset is then empty and marked as missing, and is back when the
+  column is. Veusz deletes it.
 - A plot whose x and y differ in length gives a warning.
 - `x.unit` and `x.quantity` in labels show what `SetDataAttributes` sets.
 - The commands for a dataset are also in the right-click menus of the table's cells

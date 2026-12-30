@@ -132,26 +132,25 @@ The plan is `project_plan.md`; what was built when is in
 
 - **Plugins of the user: what is decided** (owner, 2026-12-28; how to write one is in
   `docs/plugins.md`):
-  - What a plugin gave is always saved in the document, with the version and SHA-256
-    of the plugin. Built-in readers do not save linked data, as in Veusz.
+  - What a plugin read from a linked file is not saved, as with every reader (D40; it
+    was until 2026-12-30). The version and SHA-256 of the plugin are. Who has not the
+    plugin gets a copy with the data.
   - Two switches, both needed: the user enabled the plugin, and the document is
     trusted. Importing by hand needs only the first. A document never installs,
     enables or finds a plugin, and Feusz never installs a library.
   - None runs at the start, so that a faulty one never keeps Feusz from starting.
   - An operation whose input changed while its plugin cannot run is an error where
-    its results are used, not old numbers. Reading again that fails keeps the values.
+    its results are used, not old numbers.
   - Opening with another version of an operation's plugin shows the saved results and
     tells it. Linked files are read again, and it is told.
-  - No command such as `UsePlugin(…)` for documents: a Feusz without it takes the
-    document for a Python program and does not open it. Hence the argument `saved`.
   - Functions with declared settings, not Veusz' classes; those files are not loaded.
   - Variables from files have names in ASCII only, as all names of parts.
-- **Files read by a user's plugin**: the values are saved as
-  ordinary data, then the import with `saved={'datasets': […]}`
-  (`LinkedFile::keepingValues()`). The names are those the link has when it is
-  saved. On loading, `ScriptRunner` links the values; those that HDF5 files bring
-  later are linked by `finishSavedLinks()`. `LinkedFile::problem()` tells why the
-  file was not read, and export with `strict` fails for it (`linksNotRead()`).
+- **Data that are missing**: `DatasetEntry::missing` and `Variable::missing` tell why a
+  file did not give what is linked to it. The dataset is empty then, of its kind.
+  `missingData()` lists them. The reader of `.fsz` makes everything linked missing, then
+  `planReload(doc, nullptr, true)` reads the files; so opening and Reload are one code.
+  `loadDocumentText(…, readFiles = false)` is for what must not touch files (styles).
+- **Files read by a user's plugin** (`LinkedFile::ofPlugin()`):
   `src/python/plugins.py` loads and runs plugins; `feusz/plugin.py` is what they
   are written with, one file for the package and the program (a Qt resource).
   Whatever runs a plugin's code holds a `PluginMark`. A live `ScriptRunner` needs
@@ -159,9 +158,7 @@ The plan is `project_plan.md`; what was built when is in
 - **Variables from files** have `Variable::link`, the link of the datasets of the
   same import. `OperationPartsSet` keeps it when only the format changes, and
   refuses other changes unless `allowUnlinking()`. What walks the links of a
-  document must look at `parts()` too (`linkedFiles()`, `linksOf()`,
-  `keptImports()`). For Veusz' dialect the import is written after the variables,
-  as setting one that is linked already would be refused. A text with `%{{` is
+  document must look at `parts()` too (`linkedFiles()`). A text with `%{{` is
   stored as an expression giving it (`literalLabel()`): a file's text is never run.
 - **Results of operations that are saved**:
   `Analysis::results` with the digests in `inputs`. For an automatic one this is only
@@ -359,7 +356,8 @@ The design and its reasons are in `data_structure.md`. It replaced the virtual f
   references to it in one step. Copies point into the copy, and out of it as before.
 - **Rules** (`core/rules`) make real operations in folders, in the same undo step as the change
   that calls for them. Change the rule, never what it made.
-- **Units are for display.** Nothing converts them, and a reload does not change them.
+- **Units are for display.** Nothing converts them. They follow the file as its values do,
+  unless the document has its own: `DataAttributes::fileUnit` is what the file said last.
 - **The import dialog** passes the Folder as part of `prefix`. `blockfolders`, `groupfolders`,
   `splitcolumn`, `headerrows` and `splitheaders` are Feusz' own arguments, off by default.
 - `DatasetReference(name, widget)` gives a name as a widget's scope needs it.
@@ -503,7 +501,7 @@ The owner reshaped this design several times. The final model:
     newname=)` and `RemoveCustom(name, ctype)`.
   - An import is told as the import, linked or not: the file is read again.
   - Still comments: values not from a file if they are more than 10,000 (1,000
-    for each edit in the data table), edits of data that stay linked, and a
+    for each edit in the data table), and a
     reload of some of the linked files.
   - A script needs the document as it was when the recording began, which its
     second line says. Saving it lists what is a comment

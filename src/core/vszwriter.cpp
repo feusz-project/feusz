@@ -8,6 +8,7 @@
 #include "core/linkedfile.h"
 #include "core/pyrepr.h"
 #include "core/readhdf5.h"
+#include "core/reload.h"
 #include "core/setting.h"
 #include "core/vszreader.h"
 #include "core/widget.h"
@@ -87,12 +88,16 @@ static QString documentHeader(const Document& doc) {
     return text;
 }
 
-QString partsSaveText(const Document& doc) {
+QString partsSaveText(const Document& doc, bool links) {
     QString text;
     for (const auto& [name, part] : doc.parts())
         // (operations: operationsSaveText())
-        if (!std::holds_alternative<Analysis>(part) && madeBy(doc, name).isEmpty())
-            text += partSaveText(name, part);
+        if (!std::holds_alternative<Analysis>(part) && madeBy(doc, name).isEmpty()) {
+            // (what is linked is read with its file: dataSaveText())
+            const auto* v = std::get_if<Variable>(&part);
+            if (links || !v || !v->link)
+                text += partSaveText(name, part);
+        }
     return text;
 }
 
@@ -125,43 +130,24 @@ QString documentCommandText(const Document& doc, const QString& saveDir, LinkedD
     return documentHeader(doc) + dataSaveText(doc, saveDir, linked) + widgetSaveText(*doc.root());
 }
 
-// The imports whose values are saved, with the names of these
-static QString keptImports(const Document& doc, const QString& saveDir) {
-    std::map<const LinkedFile*, std::pair<QStringList, QStringList>> names;
-    std::vector<const LinkedFile*> inOrder;
-    const auto of = [&](const std::shared_ptr<const LinkedFile>& link) {
-        const auto [it, fresh] = names.try_emplace(link.get());
-        if (fresh)
-            inOrder.push_back(link.get());
-        return it;
-    };
-    for (const auto& [name, entry] : doc.datasets())
-        if (entry.link && entry.link->keepsValues())
-            of(entry.link)->second.first << name;
-    for (const auto& [name, part] : doc.parts())
-        if (const auto* v = std::get_if<Variable>(&part); v && v->link)
-            of(v->link)->second.second << name;
-    QString text;
-    for (const LinkedFile* link : inOrder)
-        text += link->saveText(saveDir, names[link].first, names[link].second);
-    return text;
-}
-
 QString dataSaveText(const Document& doc, const QString& saveDir, LinkedData linked) {
     // Veusz Document.saveToFile(): linked files, then datasets sorted by
     // name, dataset tags, then custom definitions.
-    QString text = partsSaveText(doc);
+    QString text = partsSaveText(doc, linked == LinkedData::Embedded);
     std::set<const LinkedFile*> savedLinks;
     const bool embedded = linked == LinkedData::Embedded;
     for (const auto& [name, entry] : doc.datasets())
-        if (entry.link && !embedded && !entry.link->keepsValues() &&
-            savedLinks.insert(entry.link.get()).second)
+        if (entry.link && !embedded && savedLinks.insert(entry.link.get()).second)
             text += entry.link->saveText(saveDir);
+    for (const auto& [name, part] : doc.parts())
+        if (const auto* v = std::get_if<Variable>(&part);
+            v && v->link && !embedded && savedLinks.insert(v->link.get()).second)
+            text += v->link->saveText(saveDir);
     for (const auto& [name, entry] : doc.datasets())
         if (entry.link && embedded) {
             if (const auto values = datasetCopy(doc, name))
                 text += values->saveText(name);
-        } else if (!entry.link || entry.link->keepsValues()) {
+        } else if (!entry.link) {
             const auto* derived = dynamic_cast<const DerivedDataset*>(entry.dataset.get());
             if (const auto* made = dynamic_cast<const DatasetAnalysisOutput*>(derived)) {
                 if (const auto values = outputValues(doc, *made))
@@ -172,10 +158,6 @@ QString dataSaveText(const Document& doc, const QString& saveDir, LinkedData lin
                 text += entry.dataset->saveText(name);
             }
         }
-
-    // (Feusz) imports by the user's plugins, after the values they gave
-    if (!embedded)
-        text += keptImports(doc, saveDir);
 
     // Statements Feusz does not model are kept verbatim in their
     // original order; custom definitions go last as in Veusz.
@@ -229,13 +211,18 @@ bool isVeuszFileName(const QString& filename) {
     return ext == QLatin1String("vsz") || ext == QLatin1String("vszh5") || ext == QLatin1String("vst");
 }
 
-void saveDocumentFile(const Document& doc, const QString& filename, SaveFormat format) {
+void saveDocumentFile(const Document& doc, const QString& filename, SaveFormat format,
+                      LinkedData linked) {
     const QFileInfo info(filename);
     const QString ext = info.suffix().toLower();
     if (isVeuszFileName(filename))
         throw Error(QStringLiteral("Cannot save '%1': Feusz opens .%2 files but does not save them. "
                                    "Save as .fsz or .fszh5")
                         .arg(filename, ext));
+    if (const QStringList none = linked == LinkedData::Embedded ? missingData(doc) : QStringList();
+        !none.isEmpty())
+        throw Error(QStringLiteral("Cannot save '%1' with its data: %2")
+                        .arg(filename, none.join(QStringLiteral("; "))));
     QSaveFile file(filename);
     auto failed = [&] {
         return Error(QStringLiteral("Cannot save '%1': %2").arg(filename, file.errorString()));
@@ -246,10 +233,10 @@ void saveDocumentFile(const Document& doc, const QString& filename, SaveFormat f
         (format == SaveFormat::ByName && ext == QLatin1String("fszh5"))) {
         std::vector<StoredArray> arrays;
         const QString text =
-            documentSaveText(doc, info.absolutePath(), LinkedData::Linked, &arrays);
+            documentSaveText(doc, info.absolutePath(), linked, &arrays);
         writeFszh5(text, arrays, file);
     } else {
-        const QByteArray bytes = documentSaveText(doc, info.absolutePath()).toUtf8();
+        const QByteArray bytes = documentSaveText(doc, info.absolutePath(), linked).toUtf8();
         if (file.write(bytes) != bytes.size())
             throw failed();
     }

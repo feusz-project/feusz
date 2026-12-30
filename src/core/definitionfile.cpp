@@ -85,7 +85,7 @@ void setCustoms(Document& doc, CustomKind kind, CustomList list) {
 // Those of a document as text (.fsz)
 static DefinitionFile definitionsOfDocument(const QString& text) {
     Document all;
-    const LoadResult r = loadDocumentText(all, text);
+    const LoadResult r = loadDocumentText(all, text, {}, false, {}, false);
     if (!r.ok)
         throw Error(r.error);
     DefinitionFile out;

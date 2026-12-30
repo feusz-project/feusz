@@ -214,10 +214,8 @@ QString datasetLinkedInformation(const Document& doc, const QString& name) {
                  values ? shapeText(*values) : QStringLiteral("0"));
     }
     // Veusz DatasetBase.linkedInformation()
-    if (e.link && !e.link->problem().isEmpty())
-        return QStringLiteral("Linked file: %1\nNot read: %2. These are the values saved in "
-                              "the document.")
-            .arg(e.link->filename(), e.link->problem());
+    if (e.link && !e.missing.isEmpty())
+        return QStringLiteral("Linked file: %1\nMissing: %2").arg(e.link->filename(), e.missing);
     if (e.link)
         return QStringLiteral("Linked file: %1").arg(e.link->filename());
     return QStringLiteral("Linked file: None");
@@ -495,6 +493,9 @@ QVariant OperationDatasetEdit::apply(Document& doc) {
     const auto it = doc.datasets().find(m_name);
     if (it == doc.datasets().end())
         throw Error(QStringLiteral("No dataset '%1'").arg(m_name));
+    // (its values are in the file only: the change would be lost)
+    if (it->second.link)
+        throw Error(QStringLiteral("'%1' is linked to a file: unlink it to change it").arg(m_name));
     m_old = it->second;
     DatasetEntry e = it->second;
     e.dataset = m_new;
@@ -513,12 +514,14 @@ QVariant OperationDatasetUnlink::apply(Document& doc) {
     if (it == doc.datasets().end())
         throw Error(QStringLiteral("No dataset '%1'").arg(m_name));
     DatasetEntry e = it->second;
-    if (e.link)
+    if (e.link) {
         e.link = nullptr;
-    else if (datasetCanUnlink(e))
+        e.missing.clear();
+    } else if (datasetCanUnlink(e)) {
         e.dataset = datasetCopy(doc, m_name);
-    else
+    } else {
         throw Error(QStringLiteral("Dataset '%1' cannot be unlinked").arg(m_name));
+    }
     m_old = it->second;
     // (Feusz, data_structure.md §5.2) the columns of one file had the same rows:
     // they say so from now on

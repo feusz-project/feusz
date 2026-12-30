@@ -5300,6 +5300,85 @@ private slots:
         r.reloadIfChanged();
         QVERIFY(apply->isHidden());
         QCOMPARE(table.dataset(QStringLiteral("signal"))->size(), 2);
+        QCOMPARE(table.dataset(QStringLiteral("s"))->size(), 0);
+    }
+
+    // (Feusz, data_structure.md §5.7) data are those of their files when a document
+    // is opened; what is missing is shown so; a copy has them in it
+    void copyWithData() {
+        QTemporaryDir tmp;
+        const auto write = [&](const char* text) {
+            QFile f(tmp.filePath(QStringLiteral("a.csv")));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(text);
+        };
+        write("t,s\n1,5\n2,6\n");
+        const QString file = tmp.filePath(QStringLiteral("a.fsz"));
+        {
+            feusz::Document doc;
+            feusz::CommandInterface ci(doc);
+            feusz::CommandInterface::CsvImport csv;
+            csv.csv.prefix = QStringLiteral("run/");
+            csv.linked = true;
+            ci.ImportFileCSV(tmp.filePath(QStringLiteral("a.csv")), csv);
+            feusz::saveDocumentFile(doc, file);
+        }
+        write("t,s\n1,50\n2,60\n");
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QVERIFY(w.openFile(file, false));
+        QVERIFY2(w.statusBar()->currentMessage().contains(QStringLiteral("a.csv' has changed")),
+                 qPrintable(w.statusBar()->currentMessage()));
+        QVERIFY(!w.document()->isModified());
+        const auto values = [](const feusz::Document& doc) {
+            const auto ds = std::dynamic_pointer_cast<const feusz::Dataset1D>(
+                doc.dataset(QStringLiteral("run/s")));
+            return ds ? ds->data() : feusz::Column{-1};
+        };
+        QCOMPARE(values(*w.document()), (feusz::Column{50, 60}));
+
+        auto* action = w.findChild<QAction*>(QStringLiteral("FileSaveCopy"));
+        QVERIFY(action);
+        const auto trigger = [&](const QString& to) {
+            QString told;
+            QTimer timer;
+            connect(&timer, &QTimer::timeout, [&] {
+                auto* modal = QApplication::activeModalWidget();
+                if (auto* box = qobject_cast<QMessageBox*>(modal)) {
+                    told = box->text();
+                    box->reject();
+                } else if (auto* dialog = qobject_cast<QFileDialog*>(modal)) {
+                    if (auto* edit = dialog->findChild<QLineEdit*>(QStringLiteral("fileNameEdit")))
+                        edit->setText(to);
+                    static_cast<QDialog*>(dialog)->accept();
+                }
+            });
+            timer.start(10);
+            const auto attr = Qt::AA_DontUseNativeDialogs;
+            const bool previous = QApplication::testAttribute(attr);
+            QApplication::setAttribute(attr);
+            action->trigger();
+            QApplication::setAttribute(attr, previous);
+            return told;
+        };
+        const QString copy = tmp.filePath(QStringLiteral("copy.fsz"));
+        QCOMPARE(trigger(copy), QString());
+        QCOMPARE(w.fileName(), file); // (still that document, with its links)
+        QVERIFY(w.document()->datasets().at(QStringLiteral("run/s")).link);
+
+        write("t,other\n1,50\n2,60\n");
+        QVERIFY(w.openFile(copy, false));
+        QCOMPARE(values(*w.document()), (feusz::Column{50, 60}));
+        QVERIFY(!w.document()->datasets().at(QStringLiteral("run/s")).link);
+        QVERIFY(w.document()->dataAttributes(QStringLiteral("run/s")).copiedFrom.startsWith(
+            QStringLiteral("a.csv (sha256 ")));
+        // a column that is gone: nothing, and it is told where it would be
+        QVERIFY(w.openFile(file, false));
+        QCOMPARE(values(*w.document()), feusz::Column{});
+        QVERIFY(trigger(tmp.filePath(QStringLiteral("b.fsz"))).contains(
+            QStringLiteral("Missing: run/s")));
+        QVERIFY(!QFile::exists(tmp.filePath(QStringLiteral("b.fsz"))));
     }
 
     // Veusz TreeEditDock widget actions: copy and paste (Veusz' clipboard

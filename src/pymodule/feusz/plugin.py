@@ -32,7 +32,7 @@ _DATE_ZERO = datetime.datetime(2009, 1, 1)
 
 # ImportFilePlugin()'s own arguments, which settings cannot be named as
 _RESERVED = frozenset(("plugin", "filename", "linked", "encoding", "prefix", "suffix", "renames",
-                       "tags", "saved"))
+                       "tags"))
 
 # What is being loaded or run in this thread: .readers, .operations and
 # .warnings, lists

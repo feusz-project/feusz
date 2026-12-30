@@ -94,7 +94,7 @@ void checkDpi(double dpi) {
 render::DisplayList drawn(const Document& doc, int page, bool strict = false) {
     ensureGui();
     // (warnings are for the line that calls feusz.Document's method)
-    if (const QStringList old = strict ? linksNotRead(doc) : QStringList(); !old.isEmpty())
+    if (const QStringList old = strict ? missingData(doc) : QStringList(); !old.isEmpty())
         throw std::runtime_error(old.join(QStringLiteral("; ")).toStdString());
     auto result = render::renderPage(doc, pageOf(doc, page));
     if (!result.error.isEmpty())
@@ -173,7 +173,8 @@ NB_MODULE(_core, m) {
                     if (!render::carriesDocument(name))
                         throw std::invalid_argument(
                             "only PNG and SVG files can have the document in them");
-                    o.document = documentSaveText(*d.doc, QFileInfo(name).absolutePath());
+                    o.document = documentSaveText(*d.doc, QFileInfo(name).absolutePath(),
+                                                  LinkedData::Embedded);
                 }
                 const auto all = render::pages(*d.doc);
                 for (int page : pages)

@@ -2933,3 +2933,28 @@ The style stays; I approved it as the base from here on.
   one, and the point was neither drawn nor fitted. It is 0 now (exact, as in expressions), and the
   operation says so. `test_tree` has it.
 - The docstring of `ImportFileCSV` tells that a folder is given by `dsprefix`.
+
+### 2026-12-30: every datum has one place
+
+- Owner (D40), after `data_structure_review.md` §1.1: where the document depends on a file, its data
+  are not kept in the document too. A column renamed in its file had kept its old values beside the
+  new ones of the others, and after saving and opening nothing told so.
+- Linked data are saved without values, in `.fsz` and `.fszh5`, also those a plugin read. Opening
+  reads the files with the code of Reload (`planReload(…, onlyKnown)`), tells which have changed, and
+  adds nothing that the document did not have.
+- What a file does not give is **missing** (`DatasetEntry::missing`, `Variable::missing`): empty, with
+  the reason, and its definition stays. `missingData()` lists it. `--export` and `strict=True` fail.
+  In an open document a file that cannot be read at all leaves what is in memory.
+- Quantities and units follow the file unless the document has its own; `file_unit` and
+  `file_quantity` are saved only where they differ. Another unit in the file is told in both cases.
+- **File > Save a copy with its data…** and `Save(…, with_data=True)`: all values, no links, and
+  `copied_from` as a record. Pictures, Office and the clipboard always get such copies.
+- Data that are linked cannot be edited, in the core too (`OperationDatasetEdit`).
+- Python warns (`RuntimeWarning`) when a file has changed since the document was saved. Trusting a
+  document reads what a plugin was not run for.
+- Gone: `--reload`, the argument `saved=` of `ImportFilePlugin()` with its reading, and
+  `LinkedFile::problem()`.
+- The examples are saved anew: 1.0 MB in place of 3.6 MB. The page of the gallery says to download the
+  data files with the document.
+- Tests: `sources`, `missingColumns` in `test_fsz`; `linksOfPlugins` in `test_datasets`; `linkedData`
+  in `test_batch`; `copyWithData` in the window; plugins, Excel and the package in Python.

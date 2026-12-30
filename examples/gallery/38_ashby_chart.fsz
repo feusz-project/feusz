@@ -16,57 +16,39 @@ data = Folder(
     items={
         'same_beam': Function('(c*x)**2', params={'c': 1}),
         'Metals': {
-            'material': Column(
-                ['Mg alloys', 'Al alloys', 'Ti alloys', 'Steels', 'Cu alloys', 'W alloys'],
-                origin='Metals/material',
-            ),
-            'density': Column([1.8, 2.7, 4.5, 7.8, 8.6, 18], origin='Metals/density'),
-            'modulus': Column([45, 70, 115, 205, 120, 360], origin='Metals/modulus'),
+            'material': Column(type='text', origin='Metals/material'),
+            'density': Column(origin='Metals/density'),
+            'modulus': Column(origin='Metals/modulus'),
         },
         'Ceramics': {
-            'material': Column(
-                ['Alumina', 'Boron carbide', 'Si', 'WC', 'Brick'],
-                origin='Ceramics/material',
-            ),
-            'density': Column([3.9, 2.5, 2.33, 15.4, 1.8], origin='Ceramics/density'),
-            'modulus': Column([380, 450, 150, 640, 18], origin='Ceramics/modulus'),
+            'material': Column(type='text', origin='Ceramics/material'),
+            'density': Column(origin='Ceramics/density'),
+            'modulus': Column(origin='Ceramics/modulus'),
         },
         'Composites': {
-            'material': Column(['CFRP', 'GFRP'], origin='Composites/material'),
-            'density': Column([1.55, 1.85], origin='Composites/density'),
-            'modulus': Column([110, 28], origin='Composites/modulus'),
+            'material': Column(type='text', origin='Composites/material'),
+            'density': Column(origin='Composites/density'),
+            'modulus': Column(origin='Composites/modulus'),
         },
         'Polymers': {
-            'material': Column(
-                ['PE', 'Polycarbonate', 'PEEK', 'PTFE', 'Epoxy'],
-                origin='Polymers/material',
-            ),
-            'density': Column([0.95, 1.2, 1.3, 2.2, 1.35], origin='Polymers/density'),
-            'modulus': Column([0.8, 2.2, 3.8, 0.5, 6], origin='Polymers/modulus'),
+            'material': Column(type='text', origin='Polymers/material'),
+            'density': Column(origin='Polymers/density'),
+            'modulus': Column(origin='Polymers/modulus'),
         },
         'Elastomers': {
-            'material': Column(
-                ['Natural rubber', 'Silicone', 'EVA', 'Polyurethane'],
-                origin='Elastomers/material',
-            ),
-            'density': Column([0.93, 1.2, 0.95, 1.1], origin='Elastomers/density'),
-            'modulus': Column([0.0025, 0.006, 0.03, 0.012], origin='Elastomers/modulus'),
+            'material': Column(type='text', origin='Elastomers/material'),
+            'density': Column(origin='Elastomers/density'),
+            'modulus': Column(origin='Elastomers/modulus'),
         },
         'Woods': {
-            'material': Column(
-                ['Pine, along', 'Pine, across', 'Oak, along', 'Oak, across', 'Balsa'],
-                origin='Woods/material',
-            ),
-            'density': Column([0.5, 0.5, 0.75, 0.75, 0.17], origin='Woods/density'),
-            'modulus': Column([10, 0.7, 13, 1.4, 3.5], origin='Woods/modulus'),
+            'material': Column(type='text', origin='Woods/material'),
+            'density': Column(origin='Woods/density'),
+            'modulus': Column(origin='Woods/modulus'),
         },
         'Foams': {
-            'material': Column(
-                ['PS foam', 'PU foam', 'PVC foam', 'Metal foam'],
-                origin='Foams/material',
-            ),
-            'density': Column([0.04, 0.08, 0.13, 0.45], origin='Foams/density'),
-            'modulus': Column([0.01, 0.02, 0.09, 1], origin='Foams/modulus'),
+            'material': Column(type='text', origin='Foams/material'),
+            'density': Column(origin='Foams/density'),
+            'modulus': Column(origin='Foams/modulus'),
         },
         'outline': {
             'ceramics_x': Column(

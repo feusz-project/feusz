@@ -2020,14 +2020,15 @@ nb::class_<ScriptedDocument> bindDocument(nb::module_& m) {
                  return result;
              })
         .def("save",
-             [](ScriptedDocument& d, nb::str filename, nb::str format) {
+             [](ScriptedDocument& d, nb::str filename, nb::str format, bool withData) {
                  // (as the application saves; mode: Veusz Save()'s)
                  const QString file = toQString(filename);
                  const QString mode = toQString(format);
                  saveDocumentFile(*d.doc, file,
                                   mode == QLatin1String("fsz")    ? SaveFormat::Text
                                   : mode == QLatin1String("hdf5") ? SaveFormat::Hdf5
-                                                                  : SaveFormat::ByName);
+                                                                  : SaveFormat::ByName,
+                                  withData ? LinkedData::Embedded : LinkedData::Linked);
              })
         // (feusz/data.py)
         .def("entry",
@@ -2071,7 +2072,7 @@ nb::class_<ScriptedDocument> bindDocument(nb::module_& m) {
             runner->allowPlugins(); // (for what the program asks for)
             d.doc.swap(candidate);
             d.runner.swap(runner);
-            warnPython(r.warnings);
+            warnPython(r.sources + r.warnings);
         });
 }
 

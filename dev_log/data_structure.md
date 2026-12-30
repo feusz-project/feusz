@@ -197,7 +197,7 @@ data                              figure
 | Sources of a folder | Example | Its contents |
 |---|---|---|
 | None | `calib` | All can be edited |
-| One or more files | `run1` | Columns from the file, renewed by Reload; conditions and others beside them are the user's |
+| One or more files | `run1` | Columns from the file, which are only there (§5.7); conditions and others beside them are the user's |
 | An operation | `run1/fit` | Results, renewed when calculated; not edited, except units and names |
 
 **Ownership of imported data.** Generalise a folder's single source to a local list of
@@ -207,6 +207,11 @@ source independently of its local name. For one source the key can be omitted. R
 the import options, field selection and mapping. Two CSVs may thus contribute to one
 measurement without merging their rows. Give each operation its own output folder: a folder
 filled by an operation has that source only.
+
+**Every datum has one place** (D40, the owner, 2026-12-30). What is linked to a file is in
+that file only: the document says how to read it, not its values. What is not linked is in
+the document only. Two copies of the same data can differ, and then nobody knows which
+one a figure shows.
 
 Keep payloads immutable and share unchanged arrays with undo and worker snapshots.
 Use opaque handles within the open document for selection, references and history.
@@ -260,9 +265,9 @@ follow their parent, including asymmetric errors with the existing sign conventi
 
 | Action | Quantity and unit |
 |---|---|
-| Change of values, reload, new calculation | Kept |
+| Change of values, new calculation | Kept |
 | Rename, move, copy, delete | Go with the thing |
-| Reload | Keep explicit user overrides. Preview changes to source metadata and flag conflicts |
+| Reading a file, when opening or by Reload | Those of the file, as they belong to its values: with values in mV the axis says mV. A unit given in the document stays. Another unit in the file than before is told in both cases (`file_unit` keeps what the file had, if the document has another) |
 | Copy or filter preserving the measured quantity | Carry quantity and unit through |
 | General expression or calculation | Require an explicit unit if desired. A rule can supply output units |
 
@@ -363,8 +368,8 @@ data = {
         'sample': 'Sample A',
         'T': Value(298.15, error=0.5, unit='K'),
         'T_C': Value(Expression('T - 273.15')),
-        'time': Column([0, 1, 2], quantity='Time', unit='s', rows='points', origin='Time'),
-        'absorbance': Column([1.012, 0.8867, 0.8318], quantity='Absorbance', unit='a.u.', rows='points', origin='Abs'),
+        'time': Column(quantity='Time', unit='s', origin='Time'),
+        'absorbance': Column(quantity='Absorbance', unit='a.u.', origin='Abs'),
         'fit': Folder(source=From('/fit_runs'), items={
             'k': Value(0.1006, error=0.0023, unit='s^{-1}', origin='k'),
         }),
@@ -398,21 +403,34 @@ figure = Widget('document', items={
   would be lost.
 - **`format`** is one number. A file with another is refused with a clear message, not misread.
   There is no conversion before v1.0.0 (D37).
-- **Save definitions and snapshots.** Embed imported data and computed outputs needed
-  for offline display, including errors and coordinates. The example omits these
-  records for brevity. Record relative source paths, options and content digests. Identify
+- **Linked data are not saved** (D40), in `.fsz` and `.fszh5` alike, also those that a
+  user's plugin read. The document has the path from itself to the file, the options, the
+  file's digest, and for each thing its name in the file (`origin`), its kind, and the
+  quantity and unit. Values beside an `origin` are not used, with a warning.
+- **Opening reads the files.** If a digest is another than when the document was saved,
+  that is told. Other columns the file has are not added; Reload adds them.
+- **What the file does not give is missing**, with the reason: the file is not there, the
+  column has another name, the plugin is not switched on, the document is not trusted. It
+  is empty, never filled with former values, which would stand beside new ones of the same
+  file. Its definition stays in the document, so everything is back when the file is.
+  An export from the command line, or with `strict=True`, fails with missing data.
+- **A copy with its data** (**File > Save a copy with its data…**, `Save(…, with_data=True)`) is
+  for sending and archiving. It has all values and no links. `copied_from` tells the name
+  and digest of the file, for the record only. It cannot be made while data are missing.
+  Documents in pictures, in Office and on the clipboard always are such copies.
+- **Save computed results** where they cannot be had again (below), with errors. Identify
   computations by their inputs, settings and seed where relevant. The version of the
   operation or plugin is recorded for information; another version alone does not make
   results out of date. Keep this information once per producer.
 - Results of automatic operations that Feusz has itself are not saved: they are always
   calculated again. Those of manual ones, fits and plugins are saved.
-- Open the saved page without refreshing sources. Show missing or changed files separately.
-  If a plugin is unavailable, show matching results as frozen. On input changes, exclude
+- If the plugin of an operation is unavailable, show matching results as frozen. On input changes, exclude
   stale results from drawing and export until recalculated. Operations set to update by
   hand are the exception, as now: their last results stay in use, marked as out of date in
   the window and reported on export.
 - Stage Reload by origin. Preview missing fields, changed types or units and affected
-  plots. Preserve local additions. Commit accepted changes and invalidations together
+  plots. Preserve local additions. A file that cannot be read at all leaves the values that
+  an open document has in memory, and is told. Commit accepted changes and invalidations together
   or leave the document untouched.
 - **The same document gives the same text:** no time of saving, no version of the program that saved it.
   Numbers are the shortest that give the same value.
@@ -604,10 +622,12 @@ when the tests below that it can meet pass.
 | Change scope and undo | All relative inputs follow together. Calibration stays fixed. Missing local temperature is reported even if the root has one |
 | Copy, move, rename and delete | Internal links follow the copy, external links retain targets, undo restores order and references (F1–F4, F9–F10) |
 | Sort and filter observations | Labels, residuals in `run1/fit` and both errors follow. The dense fit grid stays unchanged |
-| Reload after a header disappears | No silent remapping. Cancel preserves the page. Late fits cannot overwrite new results |
+| Reload after a header disappears | No silent remapping. The column is missing, also after saving and opening; no old values beside new ones. Cancel preserves the page. Late fits cannot overwrite new results |
+| Open after V became mV in the file | Values and axis both change, and it is told. With a unit of the document's own: told |
+| Open without the file, save, open with it | Everything is back |
 | Add a run with a failed fit | Collect retains its sample and a gap. Other runs remain usable (F7–F8) |
 | Render hidden curves, contours and mixed units | Keys resolve in plot scope, blanks stay blank, contour levels retain keys (F6) |
-| Round-trip text, HDF5 and embedded files offline | Same figure, types, ND shapes and errors. Second text save identical. Parsing executes no statements |
+| Round-trip text, HDF5 and copies with their data, these offline | Same figure, types, ND shapes and errors. Second text save identical. Parsing executes no statements |
 | Load Veusz examples including name collisions | Compare rendering with current reader. Preserve legacy name resolution during conversion. Refuse Veusz save targets (F5) |
 
 Measure load time and peak memory on the same 300,000-value fixture in both formats

@@ -5,6 +5,7 @@
 #include "core/document.h"
 #include "core/error.h"
 #include "core/expression.h"
+#include "core/reload.h"
 #include "core/setting.h"
 #include "core/widget.h"
 #include "render/axis.h"
@@ -1063,7 +1064,7 @@ RenderResult renderPage(const Document& doc, const Widget& page, const RenderOpt
         return failed;
     }
     RenderResult result = r.finish();
-    result.warnings << scaledAxisTitles(doc, page);
+    result.warnings << missingData(doc) << scaledAxisTitles(doc, page);
     result.warnings << problems.messages();
     QStringList old;
     for (const auto& [path, names] : result.outOfDate)

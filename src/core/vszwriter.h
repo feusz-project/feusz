@@ -33,8 +33,8 @@ QString dataSaveText(const Document& doc, const QString& saveDir = {},
                      LinkedData linked = LinkedData::Linked);
 
 // (Feusz, plan §7.6) The commands making the document's variables and
-// functions, but those an operation makes
-QString partsSaveText(const Document& doc);
+// functions, but those an operation makes, and unless `links` those of files
+QString partsSaveText(const Document& doc, bool links = true);
 
 // Veusz Evaluate.saveCustomDefinitions(): AddCustom() commands for the
 // custom definitions (imports, definitions, colors, colormaps, palettes)
@@ -51,11 +51,13 @@ enum class SaveFormat { ByName, Text, Hdf5 };
 // Whether Feusz opens a file of this name but does not save it (.vsz, .vszh5, .vst)
 bool isVeuszFileName(const QString& filename);
 
-// Atomically save as text or as HDF5 (.fszh5). Throws Error
+// Atomically save as text or as HDF5 (.fszh5). `linked`: Embedded for a copy that
+// needs no other file, which must not have data missing (missingData()). Throws Error
 // without replacing the original file on failure, and for a name of Veusz'
 // (isVeuszFileName()).
 void saveDocumentFile(const Document& doc, const QString& filename,
-                      SaveFormat format = SaveFormat::ByName);
+                      SaveFormat format = SaveFormat::ByName,
+                      LinkedData linked = LinkedData::Linked);
 
 // The commands making all of the document
 QString documentCommandText(const Document& doc, const QString& saveDir = {},

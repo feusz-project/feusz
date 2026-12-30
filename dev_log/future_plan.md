@@ -19,6 +19,7 @@ The next release (owner, 2026-12-30). There is no 0.2.1: its fixes, small ones t
   needs), then Linux. For apt, a PPA or a repository of our own is possible; Debian's
   own takes a sponsor and long. Flathub reaches more distributions with one package.
 - **The application's icon:** done.
+- **Data linked to files are only in the files** (`project_plan.md` D40): done.
 - **Drop saving for Veusz:** done, with style sheets (`project_plan.md` D38).
 - Faults found in 0.2.0 or in the trial, and the disk image for arm64 if GitHub has a machine.
 - Proposed, not decided: the start values of a fit in a rule as expressions of what is in each
@@ -184,7 +185,7 @@ themselves.
   come from one another (a dataset and its square, saved as datasets) still
   count as independent, as do errors given by an expression of their own.
 - **Operations shown as commands:** more than 10,000 values that are not from a
-  file, and edits of data that stay linked, are comments (`knowledge.md` §3.1).
+  file are comments (`knowledge.md` §3.1).
   Large data could be written to a file beside the script.
 - **Curves:** baselines other than a constant or a line, for the integral and
   under fitted peaks. Fitted peaks of other shapes (a true Voigt, one with

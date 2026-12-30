@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // (Feusz, dev_log/data_structure.md §5.7) Documents as text and in HDF5
+#include "core/datasetedit.h"
 #include "core/analysis.h"
 #include "core/commandinterface.h"
 #include "core/dataset.h"
@@ -198,8 +199,8 @@ private:
 
 private slots:
 
-    // What comes from files: the values are in the document, and what each is
-    // in its file
+    // What comes from files: not the values, but what each is in its file, which
+    // is read when the document is opened
     void sources() {
         QTemporaryDir tmp;
         write(tmp.filePath(q("one.csv")), "Time,Abs,+-\n0,1,0.1\n1,3,0.2\n");
@@ -222,39 +223,52 @@ private slots:
         ci.RemoveDatasets(QVariantList{q("run2/in/Abs")});
         checkSame(doc, tmp.path());
         const QString text = documentSaveText(doc, tmp.path());
-        for (const char* part : {"'one.csv'", "'t': Column([0, 1], origin='Time')",
-                                 "'Abs': Column([1, 3], error=[0.1, 0.2], origin='Abs')",
-                                 "'b_Bath': Column([300], origin=(1, 'Bath'))", "sources=["})
+        for (const char* part : {"'one.csv'", "'t': Column(origin='Time')", "'Abs': Column(origin='Abs')",
+                                 "'b_Bath': Column(origin=(1, 'Bath'))", "sources=["})
             QVERIFY2(text.contains(q(part)), qPrintable(q(part) + q("\n") + text));
         QVERIFY(!text.contains(tmp.path()));
 
-        // the files are not read to open it, and what became of them is told
+        // the files are read to open it, and what became of them is told
         write(tmp.filePath(q("one.csv")), "Time,Abs,+-\n0,10,0.1\n1,30,0.2\n");
         QVERIFY(QFile::remove(tmp.filePath(q("two.csv"))));
         const QString path = tmp.filePath(q("a.fsz"));
         Document back;
         const LoadResult r = loadDocumentFile(back, path);
         QVERIFY2(r.ok, qPrintable(r.error));
-        QCOMPARE(r.warnings, QStringList());
-        QCOMPARE(r.sources.filter(q("has changed")).size(), 3);
-        QCOMPARE(r.sources.filter(q("is not there")).size(), 1);
+        QCOMPARE(r.sources.size(), 1);
+        QVERIFY(r.sources[0].contains(q("one.csv' has changed")));
+        QCOMPARE(r.warnings.size(), 1);
+        QVERIFY2(r.warnings[0].contains(q("two.csv")) &&
+                     r.warnings[0].endsWith(q("Missing: run1/b_Bath, run1/b_Time")),
+                 qPrintable(r.warnings[0]));
+        QCOMPARE(missingData(back), r.warnings);
+        // (nothing but what the document has of it)
+        QVERIFY(!back.dataset(q("run2/in/Abs")));
+        QVERIFY(!back.isModified() && !back.canUndo());
         const auto values = [&](const char* name) {
             const auto ds = std::dynamic_pointer_cast<const Dataset1D>(back.dataset(q(name)));
             return ds ? ds->data() : Column{};
         };
-        QCOMPARE(values("run1/Abs"), (Column{1, 3}));
-        const auto link = back.datasets().at(q("run1/t")).link;
-        QVERIFY(link && link == back.datasets().at(q("run1/Abs")).link);
-        QCOMPARE(int(link->fileState()), int(LinkedFile::FileState::Changed));
-        // read again, each by what it is there
-        const ReloadResult reload = reloadLinkedDatasets(back);
-        QCOMPARE(reload.problems.size(), 1);
         QCOMPARE(values("run1/Abs"), (Column{10, 30}));
         QCOMPARE(values("other/a"), (Column{10, 30}));
         QCOMPARE(values("run1/t"), (Column{0, 1}));
-        QCOMPARE(values("run1/b_Bath"), (Column{300}));
-        QCOMPARE(int(back.datasets().at(q("run1/t")).link->fileState(true)),
-                 int(LinkedFile::FileState::Same));
+        QCOMPARE(values("run1/b_Bath"), Column{});
+        const auto link = back.datasets().at(q("run1/t")).link;
+        QVERIFY(link && link == back.datasets().at(q("run1/Abs")).link);
+        QCOMPARE(int(link->fileState(true)), int(LinkedFile::FileState::Same));
+        // saved without the file: nothing of it is lost, and it is found again
+        const QString again = documentSaveText(back, tmp.path());
+        QVERIFY(again.contains(q("'b_Bath': Column(origin=(1, 'Bath'))")));
+        QVERIFY_THROWS_EXCEPTION(Error, saveDocumentFile(back, tmp.filePath(q("copy.fsz")),
+                                                         SaveFormat::ByName, LinkedData::Embedded));
+        write(tmp.filePath(q("two.csv")), "Time,Bath\n0,310\n");
+        QCOMPARE(reloadLinkedDatasets(back).problems, QStringList());
+        QCOMPARE(values("run1/b_Bath"), (Column{310}));
+        QCOMPARE(missingData(back), QStringList());
+        // a file that goes later takes nothing with it while the document is open
+        QVERIFY(QFile::remove(tmp.filePath(q("two.csv"))));
+        QCOMPARE(reloadLinkedDatasets(back).problems.size(), 1);
+        QCOMPARE(values("run1/b_Bath"), (Column{310}));
         // (the same size: only the digest tells)
         write(tmp.filePath(q("one.csv")), "Time,Abs,+-\n0,10,0.1\n1,31,0.2\n");
         QCOMPARE(int(back.datasets().at(q("run1/t")).link->fileState()),
@@ -262,9 +276,72 @@ private slots:
         QCOMPARE(int(back.datasets().at(q("run1/t")).link->fileState(true)),
                  int(LinkedFile::FileState::Changed));
         // without the links
+        QVERIFY_THROWS_EXCEPTION(Error, doc.applyOperation(std::make_unique<OperationDatasetEdit>(
+                                            q("run1/Abs"), std::make_shared<Dataset1D>(Column{1}),
+                                            q("change"))));
         const QString own = documentSaveText(doc, tmp.path(), LinkedData::Embedded);
-        QVERIFY(!own.contains(q("csv")) && !own.contains(q("origin")));
-        QVERIFY(own.contains(q("'Abs': Column([1, 3], error=[0.1, 0.2])")));
+        QVERIFY(!own.contains(q("File(")) && !own.contains(q("origin")));
+        QVERIFY2(own.contains(q("'Abs': Column([1, 3], error=[0.1, 0.2], "
+                                "copied_from='one.csv (sha256 "))
+                     || own.contains(q("copied_from='one.csv (sha256 ")),
+                 qPrintable(own));
+        Document copy;
+        QVERIFY(loadDocumentText(copy, own).ok);
+        QVERIFY(linkedFiles(copy).empty());
+        QCOMPARE(documentSaveText(copy), own);
+    }
+
+    // A column renamed in the file is missing: its last values are not put beside
+    // the new ones of the others, also after saving
+    void missingColumns() {
+        QTemporaryDir tmp;
+        const QString csv = tmp.filePath(q("a.csv")), path = tmp.filePath(q("a.fsz"));
+        write(csv, "time,signal,note\ns,V,\n0,1,a\n1,2,b\n2,3,c\n");
+        {
+            Document doc;
+            CommandInterface ci(doc);
+            CommandInterface::CsvImport a;
+            a.csv.headerRows = QStringList{q("unit")};
+            a.linked = true;
+            ci.ImportFileCSV(csv, a);
+            ci.SetDataAttributes(q("time"), {}, q("ms"), {});
+            saveDocumentFile(doc, path);
+        }
+        write(csv, "time,signal_new,note\nmin,mV,\n10,7,d\n11,8,e\n12,9,f\n");
+        const auto values = [](const Document& d, const char* name) {
+            const auto ds = std::dynamic_pointer_cast<const Dataset1D>(d.dataset(q(name)));
+            return ds ? ds->data() : Column{-1};
+        };
+        for (int turn : {0, 1}) {
+            Document doc;
+            const LoadResult r = loadDocumentFile(doc, path);
+            QVERIFY2(r.ok, qPrintable(r.error));
+            QCOMPARE(values(doc, "time"), (Column{10, 11, 12}));
+            QCOMPARE(values(doc, "signal"), Column{});
+            QCOMPARE(doc.dataset(q("note"))->dataType(), q("text"));
+            QCOMPARE(missingData(doc).size(), 1);
+            QCOMPARE(r.sources.size(), turn ? 0 : 1);
+            // the unit of the file is followed, but the document has its own; told once
+            QCOMPARE(doc.dataAttributes(q("time")).unit, q("ms"));
+            QCOMPARE(doc.dataAttributes(q("time")).fileUnit, q("min"));
+            QCOMPARE(r.warnings.filter(q("'time' in the unit 'min' now, before in 's'; the document "
+                                         "has 'ms'")).size(), turn ? 0 : 1);
+            saveDocumentFile(doc, path);
+        }
+        // and when it is there again
+        write(csv, "time,signal,note\ns,mV,\n0,1000,a\n");
+        Document doc;
+        const LoadResult r = loadDocumentFile(doc, path);
+        QCOMPARE(missingData(doc), QStringList());
+        QCOMPARE(values(doc, "signal"), (Column{1000}));
+        QCOMPARE(doc.dataAttributes(q("signal")).unit, q("mV")); // (V before)
+        QVERIFY2(r.warnings.join(q("; ")).contains(q("'signal' in the unit 'mV' now, before in 'V'")),
+                 qPrintable(r.warnings.join(q("; "))));
+        // values beside the name in the file are not used
+        QVERIFY(loadDocumentText(doc, q("document = {'format': 1}\ndata = Folder(source=File('csv', "
+                                        "'none.csv'), items={'x': Column([1, 2], origin='x')})\n"),
+                                 tmp.path()).ok);
+        QCOMPARE(values(doc, "x"), Column{});
     }
 
     void faults_data() {

@@ -153,14 +153,12 @@ class TestExcel(unittest.TestCase):
             script = f.read()
         self.assertIn("'excel',\n                'book.xlsx',\n", script)
         self.assertIn("{'prefix': 't/', 'sheet': 'two & \u4e09'}", script)
-        # the file changed: read again when it is asked for, not as a document is opened
+        # the file changed: read again when it is asked for, and as a document is opened
         book["two &amp; \u4e09"] = rows([text("a")], [3])
         write(self.file, book)
         doc.ReloadData()
         self.assertEqual((doc.GetData("a")[0][0], doc.GetData("t/a")[0][0]), (1, 3))
         back = feusz.Document(saved)
-        self.assertEqual((back.GetData("a")[0][0], back.GetData("t/a")[0][0]), (1, 2))
-        back.ReloadData()
         self.assertEqual((back.GetData("a")[0][0], back.GetData("t/a")[0][0]), (1, 3))
 
     def refused(self, why):

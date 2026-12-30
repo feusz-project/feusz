@@ -1069,9 +1069,8 @@ QStringList OperationDatasetsSet::commands() const {
 }
 
 QStringList OperationDatasetEdit::commands() const {
-    // (one still linked would be read from its file again; what is typed
-    // cell by cell is told each time)
-    const QString text = m_old && !m_old->link ? valuesAsCommand(*m_new, m_name, 1000) : QString();
+    // (what is typed cell by cell is told each time)
+    const QString text = m_old ? valuesAsCommand(*m_new, m_name, 1000) : QString();
     if (text.isEmpty())
         return {comment(QStringLiteral("%1: %2").arg(m_descr, m_name))};
     QStringList out{text};

@@ -24,33 +24,13 @@ data = Folder(
         ),
     ],
     items={
-        'dose': Column([0, 5, 20, 60], origin='dose'),
-        'apparent_km': Column(
-            [6.3129, 9.9496, 19.372, 51.089],
-            error=[0.48817, 0.80079, 1.9629, 7.2306],
-            origin='apparent_km',
-        ),
-        'substrate': Column([0.5, 1, 2, 4, 8, 16, 32, 64, 128], origin=(1, 'substrate')),
-        'rate0': Column(
-            [4.6961, 7.2613, 10.785, 18.577, 26.638, 38.464, 38.506, 46.392, 46.026],
-            error=[0.70746, 0.8, 0.95122, 1.1647, 1.4113, 1.6378, 1.8063, 1.9128, 1.9735],
-            origin=(1, 'rate0'),
-        ),
-        'rate5': Column(
-            [3.0958, 4.5855, 8.709, 14.766, 22.127, 31.141, 37.643, 44.103, 48.204],
-            error=[0.67227, 0.73763, 0.85124, 1.0278, 1.2597, 1.5048, 1.7113, 1.8545, 1.9409],
-            origin=(1, 'rate5'),
-        ),
-        'rate20': Column(
-            [1.1588, 2.2444, 4.8192, 6.852, 14.406, 21.128, 28.736, 34.205, 41.308],
-            error=[0.63645, 0.6711, 0.73551, 0.84771, 1.0227, 1.2536, 1.4991, 1.707, 1.8517],
-            origin=(1, 'rate20'),
-        ),
-        'rate60': Column(
-            [0.83729, 0.70203, 1.4259, 3.4868, 7.0732, 11.386, 19.217, 26.54, 35.231],
-            error=[0.6157, 0.63106, 0.66081, 0.7167, 0.8159, 0.9755, 1.1957, 1.4427, 1.6632],
-            origin=(1, 'rate60'),
-        ),
+        'dose': Column(origin='dose'),
+        'apparent_km': Column(origin='apparent_km'),
+        'substrate': Column(origin=(1, 'substrate')),
+        'rate0': Column(origin=(1, 'rate0')),
+        'rate5': Column(origin=(1, 'rate5')),
+        'rate20': Column(origin=(1, 'rate20')),
+        'rate60': Column(origin=(1, 'rate60')),
         'dose0': Folder(
             source=Operation(
                 'Fit',

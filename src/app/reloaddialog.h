@@ -52,7 +52,6 @@ private:
     FileStats m_stats;
     void showResult(const ReloadResult& r, bool applied);
     ReloadPlan m_plan; // (what waits for the user)
-    QSet<QString> m_accepted; // (what is known to be missing)
     QPushButton* m_apply;
     QPlainTextEdit* m_output;
     QCheckBox* m_intervalCheck;

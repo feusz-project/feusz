@@ -54,6 +54,8 @@ struct Variable {
     // (dev_log/knowledge.md) the file a plugin of the user's read it from;
     // it changes only with that. null: none
     std::shared_ptr<const LinkedFile> link = {};
+    // why that file did not give it (as DatasetEntry::missing)
+    QString missing = {};
 
     bool operator==(const Variable&) const = default;
 };

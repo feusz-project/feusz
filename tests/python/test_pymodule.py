@@ -649,24 +649,27 @@ class TestModule(unittest.TestCase):
             self.assertEqual(os.listdir(tmp), ["sub"])
             self.assertEqual(sorted(os.listdir(sub)), [".._escaped.png", "_NUL.png", "a_b.png"])
 
-    def test_strict_export_of_saved_values(self):
-        # (dev_log/knowledge.md) values of a linked file that was not read
+    def test_strict_export_of_missing_data(self):
+        # (data_structure.md 5.7) a linked file that was not read
         with tempfile.TemporaryDirectory() as tmp:
             name = os.path.join(tmp, 'a.fsz')
             with open(name, 'w') as f:
-                f.write("SetData('x', [1.0])\n"
-                        "ImportFilePlugin('some.one:read', 'a.foo', linked=True, "
-                        "saved={'datasets': ['x']})\n"
-                        "Add('page', name='p', autoadd=False)\n")
+                f.write("document = {'format': 1}\n"
+                        "data = Folder(source=File('plugin', 'a.foo', "
+                        "{'plugin': 'some.one:read'}, reader={}), items={'x': Column(origin='x')})\n"
+                        "figure = Widget('document', {}, items={'p': Widget('page', {})})\n")
             d = feusz.Document()
             with self.assertWarnsRegex(RuntimeWarning, 'some.one:read'):
                 d.Load(name)
-            self.assertEqual(list(d.GetData('x')[0]), [1.0])
+            self.assertEqual(list(d.GetData('x')[0]), [])
+            with self.assertRaisesRegex(RuntimeError, 'Missing: x'):
+                d.Save(os.path.join(tmp, 'b.fsz'), with_data=True)
             out = os.path.join(tmp, 'a.svg')
             with self.assertRaisesRegex(RuntimeError, 'some.one:read'):
                 d.Export(out, strict=True)
             self.assertFalse(os.path.exists(out))
-            d.Export(out)
+            with self.assertWarnsRegex(RuntimeWarning, 'some.one:read'):
+                d.Export(out)
             self.assertTrue(os.path.exists(out))
 
     def test_strict_export(self):

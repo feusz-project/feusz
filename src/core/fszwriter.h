@@ -18,8 +18,9 @@ namespace feusz {
 
 class Document;
 
-// Whether the datasets read from files keep the links to them (their values
-// are in the text in any case)
+// Whether what was read from files stays linked to them, without its values: a
+// file is the only place of its data. Or the values are put in the document,
+// which then needs no file, and only the record of where they are from.
 enum class LinkedData { Linked, Embedded };
 
 // An array that is not in the text, but where this says: Stored('/data/a/values').

@@ -1050,7 +1050,9 @@ void DataPane::fillFolder(const QString& folder) {
             m_columns->setItem(r, 2, cellItem(a.unit, p, UnitField, a.unit));
             m_columns->setItem(r, 3, cellItem(ds ? sizeOf(*ds) : QString(), p));
             auto* values = cellItem(ds ? firstValues(*ds) : QString(), p);
-            if (const DatasetAppearance look = datasetAppearance(*m_doc, p); look.broken)
+            if (const QString& why = m_doc->datasets().at(p).missing; !why.isEmpty())
+                markProblem(values, tr("Missing: %1").arg(why));
+            else if (const DatasetAppearance look = datasetAppearance(*m_doc, p); look.broken)
                 markProblem(values, m_doc->evaluationLog(p).join(QStringLiteral("; ")).simplified());
             m_columns->setItem(r, 4, values);
             break;
@@ -1230,8 +1232,12 @@ void DataPane::fillSources(const QStringList& folders) {
         auto* hl = new QHBoxLayout(row);
         hl->setContentsMargins(0, 0, 0, 0);
         QString state;
-        if (!l->problem().isEmpty())
-            state = tr("not read: %1").arg(l->problem());
+        const auto has = m_doc->datasets().begin(), end = m_doc->datasets().end();
+        const auto none = std::find_if(has, end, [&](const auto& d) {
+            return d.second.link == l && !d.second.missing.isEmpty();
+        });
+        if (none != end)
+            state = tr("not read: %1").arg(none->second.missing);
         else if (l->contents().size >= 0 || !QFileInfo::exists(l->filename()))
             switch (LinkedFile::FileState(fileState(*l))) {
             case LinkedFile::FileState::Same:
@@ -1240,7 +1246,7 @@ void DataPane::fillSources(const QStringList& folders) {
                 state = tr("changed since it was read");
                 break;
             case LinkedFile::FileState::Missing:
-                state = tr("not there; the values read before are kept");
+                state = tr("not there");
                 break;
             }
         auto* label = new QLabel(QFileInfo(l->filename()).fileName() +
@@ -1294,10 +1300,13 @@ void DataPane::updateDetails() {
     if (!by.isEmpty())
         told << tr("made by the operation %1").arg(by);
     if (dataset)
-        if (const auto link = m_doc->datasets().at(p).link)
-            told << tr("read from %1").arg(QFileInfo(link->filename()).fileName());
+        if (const DatasetEntry& e = m_doc->datasets().at(p); e.link)
+            told << (e.missing.isEmpty() ? tr("read from %1") : tr("missing in %1"))
+                        .arg(QFileInfo(e.link->filename()).fileName());
     if (const Variable* v = m_doc->variable(p); v && v->link)
         told << tr("read from %1").arg(QFileInfo(v->link->filename()).fileName());
+    if (const QString from = m_doc->dataAttributes(p).copiedFrom; !from.isEmpty())
+        told << tr("copied from %1").arg(from);
     m_thingKind->setText(told.join(QStringLiteral(", ")));
     m_open->setVisible(!isFolder);
     m_open->setText(dataset   ? tr("Open in Sheets")

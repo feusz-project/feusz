@@ -306,12 +306,8 @@ private:
             options[QStringLiteral("renames")] = renames;
         if (!options.isEmpty())
             t.add(valueText(options, t.inner()));
-        if (link.keepsValues()) {
-            QVariantMap reader = link.saved();
-            reader.remove(QStringLiteral("datasets"));
-            reader.remove(QStringLiteral("variables"));
-            t.add("reader", valueText(reader, t.inner()));
-        }
+        if (link.isByPlugin())
+            t.add("reader", valueText(link.reader(), t.inner()));
         if (link.contents().size >= 0)
             t.add("size", QString::number(link.contents().size));
         if (!link.contents().sha256.isEmpty())
@@ -355,6 +351,29 @@ private:
                                          std::pair{"unit", a.unit}, std::pair{"rows", a.rows}})
             if (!value.isEmpty())
                 t.add(key, quoted(value));
+        const auto link = linkOf(name);
+        if (link && m_linked) {
+            // (where the document has its own)
+            if (a.fileQuantity != a.quantity)
+                t.add("file_quantity", quoted(a.fileQuantity));
+            if (a.fileUnit != a.unit)
+                t.add("file_unit", quoted(a.fileUnit));
+        } else if (const QString from = link ? link->origin() : a.copiedFrom; !from.isEmpty()) {
+            t.add("copied_from", quoted(from));
+        }
+    }
+
+    // What says how to read a linked column, grid or array: not its values
+    static QString linkedText(Text& t, const Dataset& ds) {
+        if (ds.dimensions() == 2)
+            return QStringLiteral("Grid");
+        if (ds.dimensions() != 1)
+            return QStringLiteral("Array");
+        if (ds.dataType() == QLatin1String("text"))
+            t.add("type", quoted(QStringLiteral("text")));
+        else if (dynamic_cast<const DatasetDateTime*>(&ds))
+            t.add("type", quoted(QStringLiteral("date")));
+        return QStringLiteral("Column");
     }
 
     QString thingText(const Node& node, int indent) {
@@ -368,7 +387,8 @@ private:
         }
         const DatasetEntry& entry = m_doc.datasets().at(name);
         Text t(indent);
-        const QString type = datasetText(t, name, entry.dataset);
+        const QString type = m_linked && entry.link ? linkedText(t, *entry.dataset)
+                                                    : datasetText(t, name, entry.dataset);
         addAttributes(t, name);
         if (!entry.tags.isEmpty())
             t.add("tags", pyRepr(entry.tags));
@@ -380,14 +400,16 @@ private:
     QString variableText(const QString& name, const Variable& v, int indent) const {
         const QString origin = originText(name);
         const DataAttributes a = m_doc.dataAttributes(name);
-        if (v.kind == Variable::Kind::Text && origin.isEmpty() && a.isEmpty() &&
+        if (v.kind == Variable::Kind::Text && !v.link && a.isEmpty() &&
             v.error.isEmpty() && v.format.isEmpty())
             return quoted(v.value);
         Text t(indent);
-        t.add(v.kind == Variable::Kind::Number ? expressionText(v.value) : quoted(v.value));
-        if (v.kind == Variable::Kind::Date)
+        const bool linked = m_linked && v.link;
+        if (!linked)
+            t.add(v.kind == Variable::Kind::Number ? expressionText(v.value) : quoted(v.value));
+        if (v.kind == Variable::Kind::Date || (linked && v.kind == Variable::Kind::Text))
             t.add("type", quoted(variableKindName(v.kind)));
-        if (!v.error.isEmpty())
+        if (!linked && !v.error.isEmpty())
             t.add("error", expressionText(v.error));
         addAttributes(t, name);
         if (!v.format.isEmpty())

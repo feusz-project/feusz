@@ -113,11 +113,7 @@ void ReloadDialog::reload() {
     // reloads again after "Reload again")
     m_stats = statLinkedFiles();
     m_plan = planReload(*m_doc, m_filenames ? &*m_filenames : nullptr);
-    const QStringList& missing = m_plan.result.missing;
-    const bool known = m_plan.result.changed.isEmpty() &&
-                       std::all_of(missing.begin(), missing.end(),
-                                   [&](const QString& n) { return m_accepted.contains(n); });
-    if (m_plan.result.needsConsent() && !known) {
+    if (m_plan.result.needsConsent()) {
         showResult(m_plan.result, false);
         return;
     }
@@ -132,8 +128,6 @@ void ReloadDialog::applyChanges() {
         reload();
         return;
     }
-    for (const QString& name : std::as_const(m_plan.result.missing))
-        m_accepted.insert(name);
     showResult(m_plan.result, true);
 }
 
@@ -143,7 +137,7 @@ void ReloadDialog::showResult(const ReloadResult& r, bool applied) {
     if (!applied) {
         lines << tr("The files are not as before. Nothing is changed yet.");
         for (const QString& name : r.missing) {
-            lines << tr("Not there any more: %1. It would keep its last values.").arg(name);
+            lines << tr("Not there any more: %1. It would have no values.").arg(name);
             for (const DatasetReference& use : datasetReferences(*m_doc, name))
                 lines << QStringLiteral("    ") + tr("used by %1").arg(use.where);
         }

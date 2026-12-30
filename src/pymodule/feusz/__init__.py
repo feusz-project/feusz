@@ -139,16 +139,19 @@ class Document(Commands):
         self._doc.export(os.fspath(filename), pages, float(dpi), bool(antialias), int(quality),
                          backcolor, bool(strict), bool(document))
 
-    def Save(self, filename, mode=None):
+    def Save(self, filename, mode=None, with_data=False):
         """Save HDF5 for .fszh5, otherwise text (.fsz); or with mode='hdf5' or
         mode='fsz' that, whatever the name.
         Files are read by what they contain, so Load needs no mode.
+
+        What is linked to files is saved without its values: Load reads the files.
+        `with_data`: as a copy that has them and needs no other file.
 
         Files of Veusz (.vsz, .vszh5) can be loaded, but not saved: these
         names raise RuntimeError."""
         if mode not in (None, "fsz", "hdf5"):
             raise ValueError("mode must be 'fsz' or 'hdf5', not %r" % (mode,))
-        self._doc.save(os.fspath(filename), mode or "")
+        self._doc.save(os.fspath(filename), mode or "", bool(with_data))
 
     def Print(self):
         raise NotImplementedError("Feusz does not print from Python. Export a PDF file and "

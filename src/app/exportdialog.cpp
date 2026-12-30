@@ -563,7 +563,8 @@ bool ExportDialog::exportPages() {
     // (of those written that can have it, in whichever role)
     QString embedded;
     if (m_embed->isChecked() && !m_embed->isHidden())
-        embedded = documentSaveText(*m_doc, QFileInfo(filename).absolutePath());
+        embedded = documentSaveText(*m_doc, QFileInfo(filename).absolutePath(),
+                                    LinkedData::Embedded);
 
     const auto naming = isMultiFile() || chosen.size() == 1
                             ? render::ExportNaming::PerPage : render::ExportNaming::Combined;

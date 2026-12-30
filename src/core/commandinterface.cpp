@@ -1270,8 +1270,8 @@ std::unique_ptr<Operation> describedOperation(const ImportedAttributes& now) {
         QStringLiteral("change unit"), [now](const Document&, DataTreeState& tree) {
             for (const auto& [key, a] : now) {
                 DataAttributes& to = tree.attributes[key];
-                to.quantity = a.quantity;
-                to.unit = a.unit;
+                to.quantity = to.fileQuantity = a.quantity;
+                to.unit = to.fileUnit = a.unit;
             }
         });
 }
@@ -1552,7 +1552,7 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
         given[QStringLiteral("prefix")] = a.prefix;
         given[QStringLiteral("suffix")] = a.suffix;
         given[QStringLiteral("renames")] = noneIfEmpty(a.renames);
-        const auto link = LinkedFile::keepingValues(plugin, realname, given,
+        const auto link = LinkedFile::ofPlugin(plugin, realname, given,
                                                     {{QStringLiteral("version"), r.version},
                                                      {QStringLiteral("sha256"), r.sha256}})
                               ->withFileAsItIs();
@@ -1573,15 +1573,14 @@ QStringList CommandInterface::ImportFilePlugin(const QString& plugin, const QStr
             v.error = value.error;
             // what the same import gave before is replaced, nothing else
             const Variable* old = m_doc.variable(key);
-            const bool same = old && ((old->link && old->link->sameImport(*link)) ||
-                                      a.replaces.contains(key));
+            const bool same = old && old->link && old->link->sameImport(*link);
             QString taken;
             if (const Part* p = m_doc.part(key); p && !same)
                 taken = partKind(*p);
             else if (!m_doc.datasetKey(key).isEmpty())
                 taken = QStringLiteral("dataset");
             for (const auto& d : m_doc.customs(CustomKind::Definition))
-                if (definitionName(d.first) == key && !a.replaces.contains(key))
+                if (definitionName(d.first) == key)
                     taken = QStringLiteral("definition");
             if (!taken.isEmpty())
                 throw Error(QStringLiteral("The file gives a variable '%1', which is the name of a "
@@ -1819,6 +1818,7 @@ void CommandInterface::UnlinkDatasets(const QVariant& datasets) {
         }
         Variable own = *v;
         own.link = nullptr;
+        own.missing.clear();
         auto part = OperationPartsSet::one(n, own);
         part->allowUnlinking();
         op->add(std::move(part));

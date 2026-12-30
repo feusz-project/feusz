@@ -15,6 +15,7 @@
 #include "core/operations.h"
 #include "core/pyliteral.h"
 #include "core/pyrepr.h"
+#include "core/reload.h"
 #include "core/setting.h"
 #include "core/widget.h"
 
@@ -222,7 +223,7 @@ public:
         makeLinks();
     }
 
-    void apply(Document& doc, bool trusted, LoadResult& r) {
+    void apply(Document& doc, bool trusted, bool readFiles, LoadResult& r) {
         doc.setNamesAtTop(false);
         clearDocument(doc);
         doc.setCompatLevel(m_compat);
@@ -265,17 +266,32 @@ public:
             }
         m_tree.order = order;
         doc.replaceDataTree(std::move(m_tree));
+        if (m_hasValues)
+            r.warnings << QStringLiteral("The document has values of data that are linked to files. "
+                                         "They are not used: the files are read");
+        if (readFiles && !m_links.empty())
+            readLinked(doc, r);
         if (m_figure)
             applyWidget(doc, ci, *m_figure, r, true);
         r.warnings << ci.takeWarnings();
-        for (const auto& link : m_links) {
-            const auto state = link->fileState();
-            if (state != LinkedFile::FileState::Same)
-                r.sources << (state == LinkedFile::FileState::Missing
-                                  ? QStringLiteral("'%1' is not there").arg(link->filename())
-                                  : QStringLiteral("'%1' has changed since it was read")
-                                        .arg(link->filename()));
-        }
+    }
+
+    // What is linked is read from its files, and nothing else they have
+    static void readLinked(Document& doc, LoadResult& r) {
+        ReloadPlan plan = planReload(doc, nullptr, true);
+        plan.apply(doc);
+        for (const QString& file : std::as_const(plan.result.changedFiles))
+            r.sources << QStringLiteral("'%1' has changed since the document was saved").arg(file);
+        // (what is not there by file; the other warnings do not say it again)
+        r.warnings << missingData(doc) << plan.result.warnings;
+        for (const QString& what : std::as_const(plan.result.changed))
+            r.warnings << QStringLiteral("Of another kind now: %1").arg(what);
+        for (const auto& [name, count] : plan.result.errors.asKeyValueRange())
+            if (const auto it = doc.datasets().find(name);
+                count && it != doc.datasets().end() && it->second.missing.isEmpty())
+                r.warnings << QStringLiteral("%1 conversions failed for dataset \"%2\"")
+                                  .arg(count)
+                                  .arg(name);
     }
 
     // The default styles only; what is in the data is not looked at
@@ -522,18 +538,23 @@ private:
             if (s.reader) {
                 const QString plugin = params.take(QStringLiteral("plugin")).toString();
                 const QString file = params.take(QStringLiteral("filename")).toString();
-                link = LinkedFile::keepingValues(plugin, file, params, *s.reader);
+                link = LinkedFile::ofPlugin(plugin, file, params, *s.reader);
             } else {
                 link = LinkedFile::of(s.command, params);
             }
             link = link->withContents(s.contents);
             m_links.push_back(link);
             for (const QString& name : s.names) {
-                if (const auto it = m_datasets.find(name); it != m_datasets.end())
+                const QString why = QStringLiteral("'%1' was not read").arg(link->filename());
+                if (const auto it = m_datasets.find(name); it != m_datasets.end()) {
                     it->second->link = link;
-                else if (const auto p = m_parts.find(name); p != m_parts.end())
-                    if (auto* v = std::get_if<Variable>(&*p->second))
+                    it->second->missing = why;
+                } else if (const auto p = m_parts.find(name); p != m_parts.end()) {
+                    if (auto* v = std::get_if<Variable>(&*p->second)) {
                         v->link = link;
+                        v->missing = why;
+                    }
+                }
             }
         }
     }
@@ -551,6 +572,11 @@ private:
         a.quantity = args.text("quantity");
         a.unit = args.text("unit");
         a.rows = args.text("rows");
+        a.copiedFrom = args.text("copied_from");
+        if (args.get("origin")) {
+            a.fileQuantity = args.text("file_quantity", a.quantity);
+            a.fileUnit = args.text("file_unit", a.unit);
+        }
         if (!a.isEmpty())
             m_tree.attributes[path] = a;
     }
@@ -588,8 +614,9 @@ private:
                                       "a folder, a number or a text")
                            .arg(path));
         if (node.name == QLatin1String("Value")) {
-            const Args args(node, "value|error type unit quantity rows format origin");
-            m_parts[path] = readValue(args);
+            const Args args(node, "value|error type unit quantity rows format origin file_quantity "
+                                  "file_unit copied_from");
+            m_parts[path] = args.get("origin") ? linkedValue(args) : readValue(args);
             readAttributes(args, path);
             readOrigin(args, path);
         } else if (node.name == QLatin1String("Function")) {
@@ -599,9 +626,28 @@ private:
         } else if (node.name == QLatin1String("Made")) {
             readMade(node, path);
         } else {
-            const auto [args, ds] = readDataset(node);
-            addDataset(args, path, ds);
+            const PyNode* origin = node.member("origin");
+            if (origin && !origin->isNone()) {
+                const auto [args, ds] = linkedDataset(node);
+                addDataset(args, path, ds);
+            } else {
+                const auto [args, ds] = readDataset(node);
+                addDataset(args, path, ds);
+            }
         }
+    }
+
+    // (its value is in the file)
+    Variable linkedValue(const Args& args) {
+        m_hasValues = m_hasValues || args.get("value");
+        Variable v;
+        try {
+            v.kind = variableKind(args.text("type", variableKindName(v.kind)));
+        } catch (const Error& e) {
+            fail(*args.get("type"), e.message());
+        }
+        v.format = args.text("format");
+        return v;
     }
 
     static Variable readValue(const Args& args) {
@@ -706,6 +752,35 @@ private:
         return out;
     }
 
+#define FEUSZ_DATA_ARGS " quantity unit rows tags origin file_quantity file_unit copied_from"
+    static constexpr char kColumnArgs[] =
+        "values|error error_plus error_minus type over" FEUSZ_DATA_ARGS;
+    static constexpr char kGridArgs[] =
+        "values|x y x_edges y_edges x_centres y_centres" FEUSZ_DATA_ARGS;
+    static constexpr char kArrayArgs[] = "shape values|" FEUSZ_DATA_ARGS;
+#undef FEUSZ_DATA_ARGS
+
+    // ... of which the values are in a file: empty until it is read
+    std::pair<Args, std::shared_ptr<const Dataset>> linkedDataset(const PyNode& node) {
+        const bool column = node.name == QLatin1String("Column");
+        if (!column && node.name != QLatin1String("Grid") && node.name != QLatin1String("Array"))
+            fail(node, QStringLiteral("'%1' is nothing that data can be").arg(node.name));
+        const Args args(node, column                                ? kColumnArgs
+                              : node.name == QLatin1String("Grid") ? kGridArgs
+                                                                   : kArrayArgs);
+        m_hasValues = m_hasValues || args.get("values");
+        QString kind = column ? args.text("type", QStringLiteral("1d"))
+                       : node.name == QLatin1String("Grid") ? QStringLiteral("2d")
+                                                            : QStringLiteral("nd");
+        if (kind == QLatin1String("number"))
+            kind = QStringLiteral("1d");
+        try {
+            return {args, emptyDatasetOfKind(kind)};
+        } catch (const Error&) {
+            fail(node, QStringLiteral("'%1' is not a type of column").arg(kind));
+        }
+    }
+
     // Column(), Grid() or Array() with its values
     std::pair<Args, std::shared_ptr<const Dataset>> readDataset(const PyNode& node) const {
         try {
@@ -714,7 +789,7 @@ private:
             if (node.name == QLatin1String("Grid"))
                 return readGrid(node);
             if (node.name == QLatin1String("Array")) {
-                const Args args(node, "shape values|quantity unit rows tags origin");
+                const Args args(node, kArrayArgs);
                 std::vector<qsizetype> shape;
                 for (double n : column(args.need("shape"))) {
                     if (!(n >= 0 && n < 1e15 && n == std::trunc(n)))
@@ -741,7 +816,7 @@ private:
 
     std::pair<Args, std::shared_ptr<const Dataset>> readColumn(const PyNode& node) const {
         const Args args(node,
-                        "values|error error_plus error_minus type over quantity unit rows tags origin");
+                        kColumnArgs);
         const PyNode& values = args.need("values");
         const QString type = args.text("type");
         const std::pair<const char*, int> errors[] = {
@@ -818,8 +893,7 @@ private:
     }
 
     std::pair<Args, std::shared_ptr<const Dataset>> readGrid(const PyNode& node) const {
-        const Args args(node, "values|x y x_edges y_edges x_centres y_centres quantity unit rows "
-                              "tags origin");
+        const Args args(node, kGridArgs);
         const PyNode& values = args.need("values");
         if (const auto e = expressionOf(values))
             return {args, std::make_shared<Dataset2DExpression>(*e)};
@@ -1207,6 +1281,7 @@ private:
     const PyNode* m_figure = nullptr;
     int m_line = 0;
     int m_compat = -1; // (the newest)
+    bool m_hasValues = false; // (of what is linked)
     std::vector<Custom> m_customs;
     QStringList m_statements;
     OperationDatasetEntriesSet::Entries m_datasets;
@@ -1237,7 +1312,7 @@ bool isDocumentText(const QString& text) {
 }
 
 LoadResult loadDocumentText(Document& doc, const QString& text, const QString& directory,
-                            bool trusted, const StoredArrays& arrays) {
+                            bool trusted, const StoredArrays& arrays, bool readFiles) {
     LoadResult r;
     Reader reader(directory, arrays);
     try {
@@ -1255,7 +1330,7 @@ LoadResult loadDocumentText(Document& doc, const QString& text, const QString& d
         doc.setTrusted(false);
     };
     try {
-        reader.apply(doc, trusted, r);
+        reader.apply(doc, trusted, readFiles, r);
         r.ok = true;
     } catch (const ScriptSyntaxError& e) {
         failed(e.message(), e.line());

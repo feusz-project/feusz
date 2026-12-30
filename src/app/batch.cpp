@@ -204,7 +204,7 @@ QString exportPages(Document& doc, const QString& document, const QString& outpu
     if (how.document && !render::carriesDocument(output))
         return QStringLiteral("Could not export %1 to %2: only PNG and SVG files can have "
                               "the document in them").arg(document, output);
-    if (const QStringList old = how.strict ? linksNotRead(doc) : QStringList(); !old.isEmpty())
+    if (const QStringList old = how.strict ? missingData(doc) : QStringList(); !old.isEmpty())
         return QStringLiteral("%1: %2").arg(document, old.join(QStringLiteral("; ")));
     std::vector<render::DisplayList> lists;
     lists.reserve(how.pages.size());
@@ -236,7 +236,7 @@ QString exportPages(Document& doc, const QString& document, const QString& outpu
     // (as the export dialog)
     o.title = QFileInfo(document).completeBaseName();
     if (how.document)
-        o.document = documentSaveText(doc, QFileInfo(output).absolutePath());
+        o.document = documentSaveText(doc, QFileInfo(output).absolutePath(), LinkedData::Embedded);
     QString error;
     if (naming == render::ExportNaming::PerPage) {
         for (size_t i = 0; i < lists.size() && error.isEmpty(); ++i)
@@ -340,19 +340,12 @@ QString exportDocument(const QString& document, const QString& output, const Bat
     }
     for (const QString& w : r.warnings)
         warn(QStringLiteral("%1: %2").arg(document, w));
-    if (how.reload) {
-        const ReloadResult read = reloadLinkedDatasets(*doc);
-        for (const QString& w : read.warnings)
-            warn(QStringLiteral("%1: %2").arg(document, w));
-        if (!read.problems.isEmpty() || read.needsConsent())
-            return QStringLiteral("Could not read the data of %1 again: %2")
-                .arg(document, (read.problems + read.missing + read.changed)
-                                   .join(QStringLiteral("; ")));
-    } else {
-        for (const QString& w : r.sources)
-            warn(QStringLiteral("%1: %2. The values saved in the document are used (--reload "
-                                "reads the file)").arg(document, w));
-    }
+    for (const QString& w : r.sources)
+        warn(QStringLiteral("%1: %2").arg(document, w));
+    // (a figure without some of its data is not what was asked for)
+    if (const QStringList none = missingData(*doc); !none.isEmpty())
+        return QStringLiteral("Could not export %1: %2")
+            .arg(document, none.join(QStringLiteral("; ")));
 
     QStringList warnings;
     const QString error =

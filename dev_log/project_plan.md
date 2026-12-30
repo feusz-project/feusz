@@ -121,6 +121,7 @@ These are the owner's decisions. Do not re-open them.
 | D36 | Default trust (2026-12-29) | `trust_all_locations` (**Trust documents in all locations**) is on by default, without "(not recommended)", and also covers documents embedded in images. Switching it off restores folder- (`secure_dirs`) and hash-based trust checks (§5) |
 | D37 | No backward compatibility within Feusz before v1.0.0 (2026-12-30) | Until v1.0.0 is released, compatibility with earlier versions of Feusz is not considered at all: file formats, commands, settings and the Python API may change in any version (§3, principle 7). Opening Veusz' documents (D20) is not affected |
 | D38 | No saving for Veusz (2026-12-30) | Saving as `.vsz` and `.vszh5` is dropped; opening them stays. Done 2026-12-30. Style sheets are saved as `.fsz` files with only the default styles; `.vst` files are read |
+| D40 | Every datum has one place (2026-12-30) | Data linked to a file are not saved in the document; the file is read when it is opened, and what it does not give is missing. Reverses "the values are saved too" (`data_structure.md` §5.7), and for plugins the decision of 2026-12-28. "Save a copy with its data" makes a document that needs no file |
 | D39 | The next version is 0.3.0 (2026-12-30) | No 0.2.1. All fixes, small ones too, go into 0.3.0, which has the new structure of data |
 
 Later decisions on single features are listed in `knowledge.md`, with
@@ -268,7 +269,7 @@ Also:
   overwritten without asking.
 - `.fsz` has the data and the figure as nested dicts in Python's syntax, which is
   read and never run; `.fszh5` has the same text with the arrays in HDF5
-  (`data_structure.md` §5.7). They may change until v1.0.0 (D37).
+  (`data_structure.md` §5.7). Data linked to files are read from these (D40). They may change until v1.0.0 (D37).
 - New commands and settings may be added, but Veusz' commands keep their meaning in
   Veusz' documents. Files of Veusz are opened but not saved (D38), style sheets too.
 - Unknown items and missing data give diagnostics. A document opened

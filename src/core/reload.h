@@ -27,10 +27,12 @@ struct ReloadResult {
     QMap<QString, int> errors; // conversions failed, by dataset
     QStringList problems;      // files that could not be read again
     QStringList warnings;      // of files that were (by plugins)
-    // (Feusz, data_structure.md §5.7) those whose place in the file is gone
-    // (a column's header), which keep the last values, and those that are of
-    // another kind now ("T: text, was numeric")
+    // (Feusz, data_structure.md §5.7) those the file gives no more (a column's
+    // header is gone), which had values until now and have none then, and those
+    // that are of another kind now ("T: text, was numeric")
     QStringList missing, changed;
+    // files that are not as when they were read last
+    QStringList changedFiles;
 
     // Whether what refers to the data may not mean the same any more
     bool needsConsent() const { return !missing.isEmpty() || !changed.isEmpty(); }
@@ -49,23 +51,26 @@ public:
     void apply(Document& doc);
 
 private:
-    friend ReloadPlan planReload(const Document&, const QSet<QString>*);
+    friend ReloadPlan planReload(const Document&, const QSet<QString>*, bool);
     std::unique_ptr<Operation> m_op; // (nullptr: nothing to change)
     quint64 m_changeset = 0;
 };
-ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames = nullptr);
+// `onlyKnown`: what the document has of the files, nothing else in them
+// (when it is opened)
+ReloadPlan planReload(const Document& doc, const QSet<QString>* filenames = nullptr,
+                      bool onlyKnown = false);
 
 // Each linked file imported again with its parameters into an empty
 // document; the datasets linked to it are replaced by those read (with
 // their tags kept), except where an unlinked dataset has the name. A
 // file that fails leaves its datasets, which count one error each. (Feusz)
-// What the file no longer has keeps its last values, and is named. One
+// What the file no longer has is missing then (DatasetEntry::missing): values of
+// another state of the file are never mixed with those it has. One
 // undoable step ("reload linked datasets"), if anything changed. (Feusz)
 // Variables read by a user's plugin are among them.
 ReloadResult reloadLinkedDatasets(Document& doc, const QSet<QString>* filenames = nullptr);
 
-// (Feusz) The linked files that were not read when the document was opened,
-// whose saved values it has (LinkedFile::problem()), each told in a sentence
-QStringList linksNotRead(const Document& doc);
+// (Feusz) What is linked to files that did not give it, a sentence for each file
+QStringList missingData(const Document& doc);
 
 } // namespace feusz

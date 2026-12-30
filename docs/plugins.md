@@ -129,16 +129,17 @@ without any.
 
 ## Documents that use a plugin
 
-With **Link datasets to file** ticked, the document keeps the values and the import. Anybody can open
-it, without the plugin or the file, and sees the values as they were saved.
+With **Link datasets to file** ticked, the values stay in the file, as with every linked file. It
+is read when you open the document, if the plugin is switched on and you trust the document;
+otherwise its data are missing. For somebody without the plugin, choose **File > Save a copy
+with its data…**.
 
-The file is read again when you reload, or when you open a document that you trust,
-if the plugin is switched on. Then:
+When the file is read again:
 
 - Linked variables change with the file, as linked datasets do. To give one a value
   of your own, press **Unlink** in the Variables mode first. Its format can always be
   changed.
-- What the file no longer gives keeps its last value, and you are told.
+- What the file no longer gives is missing, and you are told.
 - If a variable or dataset would get a name that something else has, you are told.
   When importing, choose a prefix or suffix.
 

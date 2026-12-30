@@ -299,6 +299,8 @@ private:
     void exportDialog();
     bool save();
     bool saveAs();
+    bool saveCopyWithData();
+    QString askSaveName(const QString& title, const QString& suggested);
     // What is being typed in a field, a cell or a label of this window put in
     // the document, as leaving it would: toolbar buttons and shortcuts do not
     // take the focus. False if it was refused (and told): the command that

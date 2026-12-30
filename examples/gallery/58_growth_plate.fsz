@@ -18,23 +18,8 @@ data = Folder(
     ),
     items={
         'wild_type': {
-            'time': Column(
-                [0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320,
-                    340, 360, 380, 400, 420, 440, 460, 480],
-                quantity='Time',
-                unit='min',
-                origin='wild_type/time',
-            ),
-            'density': Column(
-                [-0.001065, 0.005165, -0.004402, 0.007534, 0.0258, 0.05554, 0.1095, 0.1797,
-                    0.2836, 0.4238, 0.5704, 0.6922, 0.769, 0.8267, 0.8781, 0.8906, 0.8804, 0.9188,
-                    0.9249, 0.9003, 0.9077, 0.9214, 0.9535, 0.8783, 0.91],
-                error=[0.006061, 0.006115, 0.006218, 0.006412, 0.006773, 0.00743, 0.008579, 0.01046,
-                    0.01323, 0.01673, 0.02037, 0.02349, 0.02574, 0.02716, 0.028, 0.02846, 0.02872,
-                    0.02885, 0.02892, 0.02896, 0.02898, 0.02899, 0.02899, 0.029, 0.029],
-                quantity='Optical density',
-                origin='wild_type/density',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='wild_type/time'),
+            'density': Column(quantity='Optical density', origin='wild_type/density'),
             'fit': Folder(
                 source=From('/growth'),
             ),
@@ -42,23 +27,8 @@ data = Folder(
             'doubling': Value(Expression('log(2)/fit.r'), unit='min'),
         },
         'rpoB_mutant': {
-            'time': Column(
-                [0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320,
-                    340, 360, 380, 400, 420, 440, 460, 480],
-                quantity='Time',
-                unit='min',
-                origin='rpoB_mutant/time',
-            ),
-            'density': Column(
-                [0.01578, 0.0005971, -0.002, 0.01284, 0.01608, 0.03146, 0.04249, 0.06279, 0.106,
-                    0.1434, 0.2063, 0.2753, 0.4026, 0.4513, 0.5596, 0.6608, 0.6829, 0.6979, 0.7746,
-                    0.7993, 0.734, 0.7411, 0.707, 0.7716, 0.7504],
-                error=[0.006062, 0.0061, 0.006161, 0.006259, 0.006414, 0.006659, 0.007041, 0.007626,
-                    0.008496, 0.009732, 0.01139, 0.01343, 0.01572, 0.01801, 0.02006, 0.02173,
-                    0.02297, 0.02385, 0.02445, 0.02483, 0.02508, 0.02524, 0.02534, 0.0254, 0.02544],
-                quantity='Optical density',
-                origin='rpoB_mutant/density',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='rpoB_mutant/time'),
+            'density': Column(quantity='Optical density', origin='rpoB_mutant/density'),
             'fit': Folder(
                 source=From('/growth'),
             ),
@@ -66,23 +36,8 @@ data = Folder(
             'doubling': Value(Expression('log(2)/fit.r'), unit='min'),
         },
         'pump_deleted': {
-            'time': Column(
-                [0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320,
-                    340, 360, 380, 400, 420, 440, 460, 480],
-                quantity='Time',
-                unit='min',
-                origin='pump_deleted/time',
-            ),
-            'density': Column(
-                [0.008196, -0.001841, 0.008873, 0.01481, 0.007465, 0.02691, 0.008449, 0.02958,
-                    0.02624, 0.05531, 0.08159, 0.09005, 0.1318, 0.1736, 0.2007, 0.2632, 0.3073,
-                    0.3561, 0.4074, 0.4167, 0.4655, 0.4761, 0.494, 0.5141, 0.5453],
-                error=[0.00605, 0.006072, 0.006104, 0.006149, 0.006213, 0.006305, 0.006435, 0.006617,
-                    0.006872, 0.007222, 0.007693, 0.008313, 0.009102, 0.01006, 0.01118, 0.0124,
-                    0.01365, 0.01485, 0.01593, 0.01685, 0.0176, 0.01818, 0.01862, 0.01895, 0.01918],
-                quantity='Optical density',
-                origin='pump_deleted/density',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='pump_deleted/time'),
+            'density': Column(quantity='Optical density', origin='pump_deleted/density'),
             'fit': Folder(
                 source=From('/growth'),
             ),
@@ -90,23 +45,8 @@ data = Folder(
             'doubling': Value(Expression('log(2)/fit.r'), unit='min'),
         },
         'compensated': {
-            'time': Column(
-                [0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320,
-                    340, 360, 380, 400, 420, 440, 460, 480],
-                quantity='Time',
-                unit='min',
-                origin='compensated/time',
-            ),
-            'density': Column(
-                [0.004158, 0.01267, 0.008348, 0.03536, 0.0536, 0.1028, 0.2092, 0.3826, 0.5512,
-                    0.7691, 0.8506, 0.9218, 1.016, 1.038, 1.076, 1.028, 1.07, 1.01, 1.097, 1.059,
-                    1.062, 1.069, 1.032, 1.038, 1.067],
-                error=[0.00607, 0.00615, 0.006319, 0.006674, 0.007402, 0.00883, 0.0114, 0.01536,
-                    0.02025, 0.02484, 0.02818, 0.03018, 0.03124, 0.03177, 0.03202, 0.03214, 0.0322,
-                    0.03223, 0.03224, 0.03224, 0.03225, 0.03225, 0.03225, 0.03225, 0.03225],
-                quantity='Optical density',
-                origin='compensated/density',
-            ),
+            'time': Column(quantity='Time', unit='min', origin='compensated/time'),
+            'density': Column(quantity='Optical density', origin='compensated/density'),
             'fit': Folder(
                 source=From('/growth'),
             ),

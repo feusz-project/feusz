@@ -48,14 +48,14 @@ data = Folder(
             over=['x', 'y'],
         ),
         'star': {
-            'x': Column([-0.28, 0.72], origin='star/x'),
-            'y': Column([0, 0], origin='star/y'),
-            'label': Column(['M1 (Primary)', 'M2 (Donor)'], origin='star/label'),
+            'x': Column(origin='star/x'),
+            'y': Column(origin='star/y'),
+            'label': Column(type='text', origin='star/label'),
         },
         'lagrange': {
-            'x': Column([0.3157, 1.2608, -1.1152, 0.22, 0.22], origin='lagrange/x'),
-            'y': Column([0, 0, 0, 0.866, -0.866], origin='lagrange/y'),
-            'label': Column(['L1', 'L2', 'L3', 'L4', 'L5'], origin='lagrange/label'),
+            'x': Column(origin='lagrange/x'),
+            'y': Column(origin='lagrange/y'),
+            'label': Column(type='text', origin='lagrange/label'),
         },
     },
 )

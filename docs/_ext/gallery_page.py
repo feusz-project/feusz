@@ -76,7 +76,8 @@ def page():
         "# Gallery", "",
         f"{len(all_figures)} figures made with Feusz, from different sciences. Click on a "
         "picture to see it larger. To open", "a figure in Feusz, download the document "
-        "(`.fsz`), which has its data in it. The folder",
+        "(`.fsz`) and its data files into one folder: Feusz reads the data when it opens the "
+        "document. The folder",
         "[examples/gallery](https://github.com/feusz/feusz/tree/main/examples/gallery) has all "
         "of them, and lists", "what each figure shows of Feusz.", "",
         "The data are simulated or illustrative values, not results to cite.", ""]

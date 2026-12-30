@@ -235,16 +235,21 @@ private slots:
         QCOMPARE(drawn(copy), before);
     }
 
-    // plan §6: a Python program runs only in unsafe mode (or from a
-    // trusted folder); Veusz' export runs any document as Python
+    // (project_plan.md D36) a Python program runs, as in Veusz; with "Trust documents
+    // in all locations" off only in unsafe mode or from a trusted folder
     void pythonDocuments() {
         auto& prefs = feusz::Preferences::instance();
         const auto restoreTrust = qScopeGuard([&] {
             prefs.reset(QStringLiteral("trust_all_locations"));
         });
-        prefs.setValue(QStringLiteral("trust_all_locations"), false);
         QTemporaryDir dir;
         const QString png = dir.filePath(QStringLiteral("m.png"));
+#ifdef FEUSZ_WITH_PYTHON
+        prefs.reset(QStringLiteral("trust_all_locations"));
+        QCOMPARE(exportDocument(kMandelbrot, png, {}, false), QString());
+        QVERIFY(QFile::remove(png));
+#endif
+        prefs.setValue(QStringLiteral("trust_all_locations"), false);
         const QString refused = exportDocument(kMandelbrot, png, {}, false);
         QVERIFY(refused.contains(QStringLiteral("Python")));
         QVERIFY(!QFile::exists(png));

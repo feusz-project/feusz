@@ -18,8 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "tests" / "data" / "golden"
 
-# a document that is a Python program (run only with --unsafe-mode):
-# it writes where its Python and numpy are
+# a document that is a Python program: it writes where its Python and numpy are
 PROBE = """import os, sys, numpy
 licences = [os.path.join(d, 'LICENSE.txt') for d in (sys.base_prefix, os.path.dirname(os.__file__))]
 open(%r, 'w', encoding='utf-8').write(sys.base_prefix + chr(10) + numpy.__file__ + chr(10)
@@ -140,11 +139,10 @@ def main():
         code = run(feusz, ["--export", str(target), str(EXAMPLES / "sin.vsz")])
         check(code == 0 and target.is_file() and target.read_bytes()[:4] in magic,
               "sin exported as " + ext)
-    # a document that is a Python program is refused without --unsafe-mode
+    # a document that is a Python program. (--unsafe-mode, as the preferences of who
+    # runs this may not trust it; test_batch checks when it is refused)
     target = out / "mandelbrot.png"
     target.unlink(missing_ok=True)
-    code = run(feusz, ["--export", str(target), str(EXAMPLES / "mandelbrot.vsz")])
-    check(code != 0 and not target.exists(), "a Python program needs --unsafe-mode")
     code = run(feusz, ["--unsafe-mode", "--export", str(target), str(EXAMPLES / "mandelbrot.vsz")])
     check(code == 0 and target.is_file(), "mandelbrot (a Python program) exported")
 

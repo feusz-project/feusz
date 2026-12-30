@@ -392,10 +392,10 @@ See also [what is missing](#not-available-in-feusz), such as EPS.
 
 ### Major
 
-- **Python programs need your consent.** `Load()` and `feusz.Document(name)`
+- **Python programs need your consent in scripts.** `Load()` and `feusz.Document(name)`
   refuse a document that has loops, imports or other code, unless you pass
-  `trusted=True`. Veusz always runs it. For exports from the command line, use
-  `--unsafe-mode` or a trusted folder.
+  `trusted=True`. Veusz always runs it, as the window and exports from the command
+  line do in Feusz too, unless you switch that off in the preferences.
 - **The package is called `feusz`.** Use `import feusz` for new scripts.
   `feusz.embed` has the embedding interface of Veusz. After
   `feusz.embed.install_as_veusz()`, scripts that import `veusz.embed` can run
@@ -445,7 +445,8 @@ See the [command line](reference.md#command-line) and the
 
 ### Minor
 
-- The preferences can trust documents in all locations, without `--unsafe-mode`.
+- Documents in all locations are trusted, without `--unsafe-mode`. If you switch that
+  off in the preferences, only those in folders you trust are.
 - Feusz remembers trust by the contents of a document as well as by its folder.
 - A document opened from a picture is never trusted because of its folder.
 - As in Veusz, a document can read any file you can read, trusted or not. Open

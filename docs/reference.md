@@ -379,10 +379,10 @@ feusz --export a.pdf --export b.png --export-option dpi=300 a.vsz b.vsz
   `strict=True` ([above](#checking-scientific-output)) and `document=True`,
   which puts the document, with its data, into a PNG or SVG file
   ([Documents in pictures](#documents-in-pictures)).
-- A document that is a Python program is run only with `--unsafe-mode`
-  or from a trusted folder; Veusz runs any document exported
-  from the command line as Python. `--unsafe-mode` also trusts every
-  document opened in a window, as in Veusz.
+- A document that is a Python program is run, also when exported from the command
+  line, as in Veusz. If you switch off **Trust documents in all locations**, it is run
+  only from a trusted folder or with `--unsafe-mode`, which trusts every document of
+  that run, also those opened in a window.
 - Trusted folders are listed under **Edit > Preferences > Security**. **Trust
   documents in all locations** is on by default and switches the check off,
   including for documents in pictures and exports from the command line: any

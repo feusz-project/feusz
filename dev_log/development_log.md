@@ -2967,3 +2967,10 @@ The style stays; I approved it as the base from here on.
   {'format': 1`), but it was looked at only after all was parsed, so a newer syntax would have been
   told as a syntax error. It is looked at first now, and the message says whether a newer or an
   older version saved the document. When the number goes up is written in `data_structure.md` §5.7.
+
+### 2026-12-30: the check of the packages
+
+- `package.yml` failed on all three systems, only because `smoke_test.py` still expected a document
+  that is a Python program to be refused without `--unsafe-mode`; since D36 it is run by default. The
+  check is gone there. `pythonDocuments` in `test_batch` checks both, with the option on and off.
+- The reference and the page on differences from Veusz described the old default.

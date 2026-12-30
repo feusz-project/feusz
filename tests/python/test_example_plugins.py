@@ -60,8 +60,8 @@ class ExamplePlugins(unittest.TestCase):
 
     def test_eclab(self):
         name = "example.eclab_mpt:read_eclab_mpt"
-        self.assertEqual(feusz.load_plugin(self.example("biologic", "eclab_mpt.py")), [name])
-        file = self.example("biologic", "ferricyanide_cv.mpt")
+        self.assertEqual(feusz.load_plugin(self.example("readers", "biologic", "eclab_mpt.py")), [name])
+        file = self.example("readers", "biologic", "ferricyanide_cv.mpt")
         doc, told = self.read(name, file)
         self.assertEqual(told, "")
         self.assertEqual(doc.GetDatasets(),
@@ -98,8 +98,8 @@ class ExamplePlugins(unittest.TestCase):
 
     def test_json(self):
         name = "example.json:read_json"
-        self.assertEqual(feusz.load_plugin(self.example("json", "json_import.py")), [name])
-        doc, told = self.read(name, self.example("json", "experiment.json"))
+        self.assertEqual(feusz.load_plugin(self.example("readers", "json", "json_import.py")), [name])
+        doc, told = self.read(name, self.example("readers", "json", "experiment.json"))
         self.assertEqual(told, "")
         self.assertEqual(doc.GetDatasets(), ["samples/conc_uM", "samples/id",
                                              "samples/peak_abs", "spectrum/absorbance",
@@ -131,9 +131,9 @@ class ExamplePlugins(unittest.TestCase):
 
     def test_sqlite(self):
         name, rowwise = "example.sqlite:read_sqlite", "example.sqlite:read_sqlite_rowwise"
-        self.assertEqual(feusz.load_plugin(self.example("sqlite", "sqlite_import.py")),
+        self.assertEqual(feusz.load_plugin(self.example("readers", "sqlite", "sqlite_import.py")),
                          [name, rowwise])
-        file = self.example("sqlite", "measurements.sqlite")
+        file = self.example("readers", "sqlite", "measurements.sqlite")
         with open(file, "rb") as f:
             before = f.read()
         doc, told = self.read(name, file, conditions="conditions")
@@ -176,9 +176,9 @@ class ExamplePlugins(unittest.TestCase):
 
     def test_tektronix(self):
         name = "example.tektronix:read_tektronix_csv"
-        self.assertEqual(feusz.load_plugin(self.example("tektronix", "tektronix_csv.py")),
+        self.assertEqual(feusz.load_plugin(self.example("readers", "tektronix", "tektronix_csv.py")),
                          [name])
-        file = self.example("tektronix", "rc_step_response.csv")
+        file = self.example("readers", "tektronix", "rc_step_response.csv")
         doc, _ = self.read(name, file)
         self.assertEqual(doc.GetDatasets(), ["ch1", "time"])
         self.assertEqual(doc.GetVariable("sample_interval"), 5e-5)
@@ -203,8 +203,8 @@ class ExamplePlugins(unittest.TestCase):
 
     def test_procspec(self):
         name = "example.procspec:read_procspec"
-        self.assertEqual(feusz.load_plugin(self.example("ocean_optics", "procspec.py")), [name])
-        file = self.example("ocean_optics", "fluorescence.ProcSpec")
+        self.assertEqual(feusz.load_plugin(self.example("readers", "ocean_optics", "procspec.py")), [name])
+        file = self.example("readers", "ocean_optics", "fluorescence.ProcSpec")
         doc, _ = self.read(name, file, compute_absorbance=True)
         self.assertEqual(doc.GetDatasets(), ["absorbance", "dark", "intensity", "reference",
                                              "transmittance", "wavelength"])
@@ -238,8 +238,8 @@ class ExamplePlugins(unittest.TestCase):
 
     def test_touchstone(self):
         name = "example.touchstone:read_touchstone"
-        self.assertEqual(feusz.load_plugin(self.example("touchstone", "touchstone.py")), [name])
-        doc, told = self.read(name, self.example("touchstone", "bandpass_filter.s2p"),
+        self.assertEqual(feusz.load_plugin(self.example("readers", "touchstone", "touchstone.py")), [name])
+        doc, told = self.read(name, self.example("readers", "touchstone", "bandpass_filter.s2p"),
                               freq_unit="MHz")
         self.assertEqual(told, "")
         self.assertEqual(self.values(doc, "freq")[0], 1800)
@@ -296,8 +296,8 @@ class ExamplePlugins(unittest.TestCase):
 
     def test_vasprun(self):
         name = "example.vasprun:read_vasprun"
-        self.assertEqual(feusz.load_plugin(self.example("vasp", "vasprun_xml.py")), [name])
-        file = self.example("vasp", "si_vasprun.xml")
+        self.assertEqual(feusz.load_plugin(self.example("readers", "vasp", "vasprun_xml.py")), [name])
+        file = self.example("readers", "vasp", "si_vasprun.xml")
         doc, told = self.read(name, file)
         self.assertEqual(told, "")
         self.assertEqual(doc.GetVariable("fermi_energy"), 5.62)
@@ -343,7 +343,7 @@ class ExamplePlugins(unittest.TestCase):
 
     def test_operations(self):
         name = "example.db_average:db_linear_average"
-        self.assertEqual(feusz.load_plugin(self.example("rf_db", "db_linear_average.py")), [name])
+        self.assertEqual(feusz.load_plugin(self.example("operations", "db_linear_average.py")), [name])
         doc = feusz.Document()
         nan = float("nan")
         doc.SetData("a", [0, 10, nan, nan], symerr=[0.1, 0.1, 0.1, 0.1])
@@ -359,7 +359,7 @@ class ExamplePlugins(unittest.TestCase):
 
         name = "example.categorical:categorical_to_numeric"
         self.assertEqual(
-            feusz.load_plugin(self.example("categorical", "categorical_to_numeric.py")), [name])
+            feusz.load_plugin(self.example("operations", "categorical_to_numeric.py")), [name])
         doc.SetDataText("t", ["b", "a", "", "b "])
         doc.AddOperation("c", name, {"labels": "t", "order": "Alphabetical"})
         np.testing.assert_array_equal(doc.GetData("c/codes")[0], [2, 1, nan, 2])
@@ -375,9 +375,9 @@ class ExamplePlugins(unittest.TestCase):
                 ("touchstone", "touchstone.py", "example.touchstone:read_touchstone",
                  "bandpass_filter.s2p"),
                 ("vasp", "vasprun_xml.py", "example.vasprun:read_vasprun", "si_vasprun.xml")):
-            feusz.load_plugin(self.example(folder, plugin))
+            feusz.load_plugin(self.example("readers", folder, plugin))
             doc = feusz.Document()
-            doc.ImportFilePlugin(reader, self.example(folder, file), linked=True, prefix="run1/")
+            doc.ImportFilePlugin(reader, self.example("readers", folder, file), linked=True, prefix="run1/")
             path = os.path.join(self.dir, folder + ".fsz")
             doc.Save(path)
             with warnings.catch_warnings():

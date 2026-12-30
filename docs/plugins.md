@@ -26,8 +26,8 @@ plugins you trust.
 
 The example reads the files of an imaginary spectrometer. Save these two files:
 
-- [foo_spectrometer.py](../examples/plugins/foo/foo_spectrometer.py), the plugin
-- [ruby.foo](../examples/plugins/foo/ruby.foo), a file to read
+- [foo_spectrometer.py](../examples/plugins/readers/foo/foo_spectrometer.py), the plugin
+- [ruby.foo](../examples/plugins/readers/foo/ruby.foo), a file to read
 
 1. Choose **Edit > Preferences > Plugins**, press **Add File…** and choose
    `foo_spectrometer.py`. Tick it to switch it on, and press **OK**.
@@ -41,7 +41,7 @@ The document now has the datasets `wavelength` and `counts`, and the variables
 
 ## The example
 
-```{literalinclude} ../examples/plugins/foo/foo_spectrometer.py
+```{literalinclude} ../examples/plugins/readers/foo/foo_spectrometer.py
 :language: python
 ```
 
@@ -151,10 +151,10 @@ When the file is read again:
 ## Calculating: operations
 
 An operation gets data of the document instead of a file. This one,
-[baseline.py](../examples/plugins/baseline/baseline.py), subtracts a straight line
+[baseline.py](../examples/plugins/operations/baseline.py), subtracts a straight line
 from a signal:
 
-```{literalinclude} ../examples/plugins/baseline/baseline.py
+```{literalinclude} ../examples/plugins/operations/baseline.py
 :language: python
 ```
 

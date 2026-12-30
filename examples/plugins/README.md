@@ -18,15 +18,15 @@ import dialog), and the Data mode compares the folders and collects their values
 
 | Plugin | Files | Datasets | Variables |
 |---|---|---|---|
-| [Foo spectrometer](foo/foo_spectrometer.py) | [`.foo`](foo/ruby.foo) | The example of the manual | Temperature, sample |
-| [OMNIC SPA](Thermo_Scientific/omnic_spa.py) | [`.spa`](Thermo_Scientific/H2O_gas.SPA) | Infrared and Raman spectra, interferograms | Title, time, conditions, history |
-| [Bio-Logic EC-Lab](biologic/eclab_mpt.py) | [`.mpt`](biologic/ferricyanide_cv.mpt) | All columns; a folder for each cycle if wanted | Technique, scan rate, limits, electrode, electrolyte, time |
-| [Ocean Optics ProcSpec](ocean_optics/procspec.py) | [`.ProcSpec`](ocean_optics/fluorescence.ProcSpec) | Spectrum, dark, reference and processed; transmittance and absorbance if wanted | Integration time, scans, spectrometer, time |
-| [Tektronix oscilloscope](tektronix/tektronix_csv.py) | [`.csv`](tektronix/rc_step_response.csv) (1) | Time and channels | Scales, sample interval, model |
-| [Touchstone](touchstone/touchstone.py) | [`.s1p`, `.s2p`](touchstone/bandpass_filter.s2p), …, `.ts` | S, Y, Z, H or G parameters as dB, magnitude or parts; noise parameters | Reference impedance, ports, comments |
-| [VASP](vasp/vasprun_xml.py) | [`vasprun.xml`](vasp/si_vasprun.xml) | Density of states, bands along a path and where it turns | Fermi energy, band gap, total energy, cutoff, volume |
-| [JSON](json/json_import.py) | [`.json`](json/experiment.json) | Lists, tables of objects, 2D lists; objects are folders | Single values, also with error and unit |
-| [SQLite](sqlite/sqlite_import.py) | [`.sqlite`, `.db`](sqlite/measurements.sqlite) | A table, all tables, or a query | A table of conditions |
+| [Foo spectrometer](readers/foo/foo_spectrometer.py) | [`.foo`](readers/foo/ruby.foo) | The example of the manual | Temperature, sample |
+| [OMNIC SPA](readers/omnic/omnic_spa.py) | [`.spa`](readers/omnic/H2O_gas.SPA) | Infrared and Raman spectra, interferograms | Title, time, conditions, history |
+| [Bio-Logic EC-Lab](readers/biologic/eclab_mpt.py) | [`.mpt`](readers/biologic/ferricyanide_cv.mpt) | All columns; a folder for each cycle if wanted | Technique, scan rate, limits, electrode, electrolyte, time |
+| [Ocean Optics ProcSpec](readers/ocean_optics/procspec.py) | [`.ProcSpec`](readers/ocean_optics/fluorescence.ProcSpec) | Spectrum, dark, reference and processed; transmittance and absorbance if wanted | Integration time, scans, spectrometer, time |
+| [Tektronix oscilloscope](readers/tektronix/tektronix_csv.py) | [`.csv`](readers/tektronix/rc_step_response.csv) (1) | Time and channels | Scales, sample interval, model |
+| [Touchstone](readers/touchstone/touchstone.py) | [`.s1p`, `.s2p`](readers/touchstone/bandpass_filter.s2p), …, `.ts` | S, Y, Z, H or G parameters as dB, magnitude or parts; noise parameters | Reference impedance, ports, comments |
+| [VASP](readers/vasp/vasprun_xml.py) | [`vasprun.xml`](readers/vasp/si_vasprun.xml) | Density of states, bands along a path and where it turns | Fermi energy, band gap, total energy, cutoff, volume |
+| [JSON](readers/json/json_import.py) | [`.json`](readers/json/experiment.json) | Lists, tables of objects, 2D lists; objects are folders | Single values, also with error and unit |
+| [SQLite](readers/sqlite/sqlite_import.py) | [`.sqlite`, `.db`](readers/sqlite/measurements.sqlite) | A table, all tables, or a query | A table of conditions |
 
 (1) Choose it in the Plugins tab of the import dialog. CSV files that are dropped go to
 the CSV tab, as most are not of an oscilloscope.
@@ -37,9 +37,9 @@ the CSV tab, as most are not of an oscilloscope.
 
 | Plugin | Makes |
 |---|---|
-| [Straight baseline](baseline/baseline.py) | A signal without the line through two of its points, and its area |
-| [Average of decibels](rf_db/db_linear_average.py) | The average of two to four datasets in dB, as powers or amplitudes, with errors |
-| [Categorical to numeric](categorical/categorical_to_numeric.py) | A number for each different text, and how often each is there |
+| [Straight baseline](operations/baseline.py) | A signal without the line through two of its points, and its area |
+| [Average of decibels](operations/db_linear_average.py) | The average of two to four datasets in dB, as powers or amplitudes, with errors |
+| [Categorical to numeric](operations/categorical_to_numeric.py) | A number for each different text, and how often each is there |
 
 Several do what plugins for Veusz did; each file names the plugin and its author. They are
 written anew and have no code of those.

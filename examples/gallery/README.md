@@ -9,7 +9,7 @@ Every example consists of:
 
 > **Note on data:** The data in this gallery are simulated, typical, or illustrative values created to show how scientific figures look in Feusz; they are not experimental results to cite.
 >
-> The Getting Started tutorial files ([`decay.fsz`](../decay.fsz), [`decay-1.csv`](../decay-1.csv), [`decay-2.csv`](../decay-2.csv)) are in the directory above; plugin examples and generator scripts live in [`../plugins`](../plugins) and [`../source`](../source).
+> The files of the Getting Started tutorial are in [`../getting_started`](../getting_started), and examples of plugins in [`../plugins`](../plugins).
 
 The figures of the gallery at a glance: [the gallery on the web](https://feusz.github.io/feusz/gallery.html).
 

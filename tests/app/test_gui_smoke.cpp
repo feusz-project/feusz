@@ -5781,14 +5781,14 @@ private slots:
     }
 
     // docs/getting-started.md, done in the window step by step: what it tells
-    // is there under the names it tells, and gives examples/decay.fsz. With
+    // is there under the names it tells, and gives examples/getting_started/decay.fsz. With
     // FEUSZ_GUIDE_DIR (a folder), its pictures and the document are saved.
     void gettingStarted() {
 #ifndef FEUSZ_WITH_PYTHON
         QSKIP("built without Python");
 #else
         const QString shots = qEnvironmentVariable("FEUSZ_GUIDE_DIR");
-        const QDir examples(QStringLiteral(FEUSZ_EXAMPLES_SOURCE_DIR));
+        const QDir examples(QStringLiteral(FEUSZ_EXAMPLES_SOURCE_DIR "/getting_started"));
         MainWindow w;
         w.resize(1180, 760);
         w.show();
@@ -5962,7 +5962,7 @@ private slots:
         w.selectWidget(QStringLiteral("/page1/grid1"), QStringLiteral("new"));
         shoot(w, "residuals.png");
 
-        // examples/decay.fsz is this document (but for the white page, which is
+        // examples/getting_started/decay.fsz is this document (but for the white page, which is
         // not in the guide)
         QTemporaryDir tmp;
         const QString mine =

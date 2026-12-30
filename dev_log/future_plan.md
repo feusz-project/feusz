@@ -122,9 +122,9 @@ themselves.
 - **Documentation:** the manual is on feusz.github.io/feusz, made from `main`
   (without `docs/veusz.md`, as the owner decided). To do: a manual for each release, when they differ much; a front
   page at feusz.github.io itself (a repository of that name). The first
-  guide is there (`docs/getting-started.md` with `examples/`, from the tree of
-  widgets to a second measurement in the same figure); others can follow it,
-  each with its document in `examples/`.
+  guide is there (`docs/getting-started.md` with `examples/getting_started/`, from
+  the tree of widgets to a second measurement in the same figure); others can follow it,
+  each with a folder in `examples/`.
 - **`pip install feusz`:** the `feusz` wheel on PyPI. `wheels.yml` makes and
   tests wheels for Windows, Linux (x86_64) and macOS (Intel; arm64 only when
   started by hand); see that the macOS jobs pass on GitHub, as they cannot be

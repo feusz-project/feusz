@@ -1198,7 +1198,7 @@ void MainWindow::createActions() {
     help->addSeparator();
     // Veusz help.examples (populateExamplesMenu()): the example documents
     // installed with Feusz, each opened in a window of its own; those of
-    // Feusz (examples/) before those of Veusz
+    // Feusz (examples/getting_started/) before those of Veusz
     QMenu* examples = help->addMenu(tr("&Example documents"));
     examples->setObjectName(QStringLiteral("HelpExamples"));
     const QString exampleDir = exampleDirectory();

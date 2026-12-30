@@ -10,9 +10,9 @@ folder; you can also download them here.
 
 | File | |
 | --- | --- |
-| [decay-1.csv](../examples/decay-1.csv) | The first measurement: time, intensity and its error (`+-`) |
-| [decay-2.csv](../examples/decay-2.csv) | The second one, with the same columns |
-| [decay.fsz](../examples/decay.fsz) | The finished figure, to compare with yours |
+| [decay-1.csv](../examples/getting_started/decay-1.csv) | The first measurement: time, intensity and its error (`+-`) |
+| [decay-2.csv](../examples/getting_started/decay-2.csv) | The second one, with the same columns |
+| [decay.fsz](../examples/getting_started/decay.fsz) | The finished figure, to compare with yours |
 
 The measurements are invented. If something goes wrong, **Edit → Undo** takes
 back one step at a time.

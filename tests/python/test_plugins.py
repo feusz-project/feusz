@@ -100,7 +100,7 @@ class Plugins(unittest.TestCase):
 
     def test_manual(self):
         """The example of docs/plugins.md, as it says it is used."""
-        examples = os.path.join(EXAMPLES, "foo")
+        examples = os.path.join(EXAMPLES, "readers", "foo")
         file = os.path.join(examples, "ruby.foo")
         name = "example.foo:read_foo"
         self.assertEqual(feusz.load_plugin(os.path.join(examples, "foo_spectrometer.py")),
@@ -129,7 +129,7 @@ class Plugins(unittest.TestCase):
         self.assertGreater(read_foo(fp.File(file), channel=2)["counts"].data[0], 0)
 
         # the operation, on what was read
-        folder = os.path.join(EXAMPLES, "baseline")
+        folder = os.path.join(EXAMPLES, "operations")
         name = "example.baseline:straight"
         self.assertEqual(feusz.load_plugin(os.path.join(folder, "baseline.py")), [name])
         settings = {"x": "wavelength", "y": "counts", "left": 690, "right": 698}
@@ -147,8 +147,8 @@ class Plugins(unittest.TestCase):
             doc.RunOperation("b")
 
     def test_spa(self):
-        """examples/plugins/Thermo_Scientific: its real file."""
-        folder = os.path.join(EXAMPLES, "Thermo_Scientific")
+        """examples/plugins/readers/omnic: its real file."""
+        folder = os.path.join(EXAMPLES, "readers", "omnic")
         name = "omnic.spa:read_spa"
         self.assertEqual(feusz.load_plugin(os.path.join(folder, "omnic_spa.py")), [name])
         file = os.path.join(folder, "H2O_gas.SPA")
@@ -195,7 +195,7 @@ class Plugins(unittest.TestCase):
             return bytes(data).ljust(70000, b"\0") + y.tobytes()
 
         name = "omnic.spa:read_spa"
-        feusz.load_plugin(os.path.join(EXAMPLES, "Thermo_Scientific", "omnic_spa.py"))
+        feusz.load_plugin(os.path.join(EXAMPLES, "readers", "omnic", "omnic_spa.py"))
 
         def read(data, file="a.spa", **settings):
             with open(self.path(file), "wb") as f:

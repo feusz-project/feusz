@@ -344,7 +344,7 @@ class TestModule(unittest.TestCase):
         self.assertEqual(len(script), 1)
         with tempfile.TemporaryDirectory() as folder:
             for name in ("decay.fsz", "decay-1.csv", "decay-2.csv"):
-                shutil.copy(os.path.join(top, "examples", name), folder)
+                shutil.copy(os.path.join(top, "examples", "getting_started", name), folder)
             file = os.path.join(folder, "decay-all.py")
             exec(compile(script[0], file, "exec"), {"__file__": file, "__name__": "__main__"})
             values = []

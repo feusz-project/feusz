@@ -3002,3 +3002,9 @@ The style stays; I approved it as the base from here on.
 - The reader for Tektronix names no extension: the Plugins tab takes a dropped file before the CSV
   tab, so all CSV files would have come to it.
 - `test_example_plugins` runs them all, also with files made in the test.
+- `examples/` is in order: `getting_started/` (the files of the guide, before at the top),
+  `gallery/`, `plugins/readers/` with a folder for each and its file, and `plugins/operations/`. The
+  installed program has the files of the guide where it had them.
+- Removed `examples/source/`, the scripts that first made some of the gallery. They could not make 28
+  of its 58 figures, made 8 that are not in it, and most others without their later changes. The
+  documents of the gallery are its source.

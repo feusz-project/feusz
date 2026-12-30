@@ -41,4 +41,5 @@ the CSV tab, as most are not of an oscilloscope.
 | [Average of decibels](rf_db/db_linear_average.py) | The average of two to four datasets in dB, as powers or amplitudes, with errors |
 | [Categorical to numeric](categorical/categorical_to_numeric.py) | A number for each different text, and how often each is there |
 
-Several do what plugins for Veusz did; each file names the plugin and its author.
+Several do what plugins for Veusz did; each file names the plugin and its author. They are
+written anew and have no code of those.

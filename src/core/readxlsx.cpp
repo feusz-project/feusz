@@ -359,10 +359,12 @@ std::vector<QStringList> XlsxFile::read(const QString& name, int maxRows) {
             xml.skipCurrentElement();
         } else if (xml.name() == QLatin1String("row")) {
             const QString r = attribute(xml, "r");
-            row = r.isEmpty() ? row + 1 : r.toInt() - 1;
-            column = -1;
-            if (row < 0 || row >= kMaxRows)
+            // (from 1; 0 if it is no number)
+            const int number = r.isEmpty() ? row + 2 : r.toInt();
+            if (number < 1 || number > kMaxRows)
                 throw damaged();
+            row = number - 1;
+            column = -1;
             past = maxRows >= 0 && row >= maxRows;
         } else if (xml.name() == QLatin1String("c")) {
             // (once: there may be millions)

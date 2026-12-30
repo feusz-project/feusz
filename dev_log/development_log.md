@@ -3023,3 +3023,10 @@ The style stays; I approved it as the base from here on.
   setting that names one back to it, in one step to undo. Also a setting with the same font as the
   default now is put back, or it would not follow. Fonts set by a binding, and `\font{}` in texts,
   stay and are listed.
+## 2026-12-30: a row number in Excel files, and what 0.3.0 opens
+
+- The fuzz test of the CI with sanitizers found an overflow in `readxlsx.cpp`: 1 was taken from the number
+  of a row before it was checked, also from -2147483648. The file was refused before too. It is one of the
+  fixed cases now, and in `test_excel`.
+- 0.3.0 opens the 55 gallery documents of 0.2.0 without a warning, and draws them as they were (at most
+  0.2% of the pixels differ, at the ticks of broken axes among others). The release notes said that it does not.

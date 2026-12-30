@@ -173,6 +173,7 @@ def fixed_cases():
     for name, cells in (
             ('corners', '<row r="1"><c r="XFD1"><v>1</v></c></row>'
                         '<row r="1048576"><c r="A1048576"><v>1</v></c></row>'),
+            ('lowest', '<row r="-2147483648"><c><v>1</v></c></row>'),
             ('nested', '<row r="1"><c r="A1" t="inlineStr"><is>' + '<r>' * deep + 'x')):
         out = io.BytesIO()
         with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:

@@ -184,6 +184,7 @@ class TestExcel(unittest.TestCase):
                       '<row r="1"><c r="XFE1"><v>1</v></c></row>',  # (past the last)
                       '<row r="99999999"><c><v>1</v></c></row>',
                       '<row r="0"><c><v>1</v></c></row>',
+                      '<row r="-2147483648"><c><v>1</v></c></row>',
                       '<row r="1"><c r="A1"><v>one</v></c></row>'):
             with self.subTest(cells=cells):
                 write(self.file, {"s": cells})

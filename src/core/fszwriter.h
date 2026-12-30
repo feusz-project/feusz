@@ -31,8 +31,8 @@ struct StoredArray {
     const Column* numbers = nullptr;
     const std::vector<Column>* rows = nullptr;
     const QStringList* texts = nullptr;
-    std::vector<qsizetype> shape; // of `numbers`, if they are not one column
-    QString quantity, unit;       // for other programs that read the file
+    std::vector<qsizetype> shape = {}; // of `numbers`, if they are not one column
+    QString quantity = {}, unit = {};  // for other programs that read the file
 };
 
 // `doc` as text. Files are named relative to `saveDir`, if given. With `arrays`

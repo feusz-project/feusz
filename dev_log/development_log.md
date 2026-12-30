@@ -2974,3 +2974,6 @@ The style stays; I approved it as the base from here on.
   that is a Python program to be refused without `--unsafe-mode`; since D36 it is run by default. The
   check is gone there. `pythonDocuments` in `test_batch` checks both, with the option on and off.
 - The reference and the page on differences from Veusz described the old default.
+- The build on Linux stopped at warnings that only GCC has (missing initializers in `StoredArray`, a
+  dangling `else`), and two more files had others behind them. Found by building all of it on Ubuntu
+  (WSL; GCC 13, Qt 6.12, Python 3.15, HDF5, warnings as errors); its 23 tests pass.

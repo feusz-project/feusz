@@ -3506,7 +3506,7 @@ private slots:
     // (Feusz, Veusz #582) a key in a polar or ternary graph shows its
     // plotters, in the colours they are drawn in
     void nonOrthKey() {
-        for (const QString type : {QStringLiteral("polar"), QStringLiteral("ternary")}) {
+        for (const QString& type : {QStringLiteral("polar"), QStringLiteral("ternary")}) {
             Document doc;
             QVERIFY(loadCommandScript(
                         doc, QStringLiteral(
@@ -3675,7 +3675,7 @@ private slots:
         // half a line of text, turned
         const double slack = 8;
         // below the axis: the end of a rising text, the start of a falling one
-        for (const QString angle : {QStringLiteral("-45"), QStringLiteral("45")}) {
+        for (const QString& angle : {QStringLiteral("-45"), QStringLiteral("45")}) {
             const auto c = ends(x, angle, centre, tick);
             const auto e = ends(x, angle, end, tick);
             QVERIFY(!c.first.isNull());
@@ -3685,14 +3685,14 @@ private slots:
             QCOMPARE(e.first.y(), c.first.y()); // (as far from the axis)
         }
         // left of the axis
-        for (const QString angle : {QStringLiteral("-45"), QStringLiteral("45")}) {
+        for (const QString& angle : {QStringLiteral("-45"), QStringLiteral("45")}) {
             const auto e = ends(y, angle, end, tick);
             const QPointF nearest = e.first.x() > e.second.x() ? e.first : e.second;
             QVERIFY2(std::abs(nearest.y() - tick) < slack, qPrintable(angle));
         }
         // a label along the axis has no such end; one across it is there
         // already
-        for (const QString angle : {QStringLiteral("0"), QStringLiteral("180"),
+        for (const QString& angle : {QStringLiteral("0"), QStringLiteral("180"),
                                     QStringLiteral("90"), QStringLiteral("-90")}) {
             const auto c = ends(x, angle, centre, tick), e = ends(x, angle, end, tick);
             QVERIFY(QLineF(c.first, e.first).length() < 1e-6);

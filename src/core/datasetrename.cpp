@@ -1096,11 +1096,12 @@ void moveInTree(const Moved& moved, bool copies, DataTreeState& tree) {
         if (it != moved.things.end())
             return it->second;
         if (name.endsWith(datapath::kSeparator))
-            for (const auto& [from, to] : moved.folders)
+            for (const auto& [from, to] : moved.folders) {
                 if (name == from + datapath::kSeparator)
                     return to.isEmpty() ? to : to + datapath::kSeparator;
-                else if (datapath::isWithin(name, from))
+                if (datapath::isWithin(name, from))
                     return datapath::joined(to, name.mid(from.size() + 1));
+            }
         return name;
     };
     QStringList order, later;

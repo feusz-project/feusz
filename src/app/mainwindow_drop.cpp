@@ -274,7 +274,7 @@ void MainWindow::insertPictures(const QStringList& files, const QString& path,
         return;
     }
     const QString into = parent->path();
-    const std::optional<QRectF> space = m_pageView ? m_pageView->boxOf(into) : std::nullopt;
+    const QRectF space = m_pageView ? m_pageView->boxOf(into).value_or(QRectF()) : QRectF();
     QStringList made, unread;
     try {
         doc.applyBatch(QStringLiteral("insert pictures"), [&] {
@@ -295,22 +295,22 @@ void MainWindow::insertPictures(const QStringList& files, const QString& path,
                     unread << file;
                     continue;
                 }
-                if (space && !space->isEmpty()) {
+                if (!space.isEmpty()) {
                     // its own size (96 pixels an inch), at most half the space
                     QSizeF size = pixels * 0.75;
-                    const QSizeF most = space->size() / 2;
+                    const QSizeF most = space.size() / 2;
                     if (size.width() > most.width() || size.height() > most.height())
                         size.scale(most, Qt::KeepAspectRatio);
                     // (several are not put on one another)
-                    const QPointF centre = at.value_or(space->center()) +
+                    const QPointF centre = at.value_or(space.center()) +
                                            QPointF(12, 12) * double(made.size());
                     const auto fraction = [](double v) { return std::round(v * 1e4) / 1e4; };
                     ci.Set(QStringLiteral("xPos"),
-                           fraction((centre.x() - space->left()) / space->width()));
+                           fraction((centre.x() - space.left()) / space.width()));
                     ci.Set(QStringLiteral("yPos"),
-                           fraction((space->bottom() - centre.y()) / space->height()));
-                    ci.Set(QStringLiteral("width"), fraction(size.width() / space->width()));
-                    ci.Set(QStringLiteral("height"), fraction(size.height() / space->height()));
+                           fraction((space.bottom() - centre.y()) / space.height()));
+                    ci.Set(QStringLiteral("width"), fraction(size.width() / space.width()));
+                    ci.Set(QStringLiteral("height"), fraction(size.height() / space.height()));
                 }
                 made << widget;
             }

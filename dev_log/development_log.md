@@ -3065,3 +3065,7 @@ The style stays; I approved it as the base from here on.
   number lets make start every file at once (12 of 12 in a trial, 4 of 12 with `--parallel 4`), and the
   window's sources need more memory together than the runner has. `package.yml` builds 4 at a time;
   the other workflows use Ninja, which limits itself.
+- Version 0.3.0 is on TestPyPI. Installed from there on Windows (Python 3.12, 3.13) and in WSL (3.12),
+  the tests of the package pass and the example of its page is drawn.
+- Windows had wheels for Python 3.12 and 3.13 only, left from the first trial. `wheels.yml` makes them for
+  3.14 and 3.15 too, as for Linux and macOS. Tried here with 3.15 before: it builds, and the tests pass.

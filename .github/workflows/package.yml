@@ -108,12 +108,13 @@ jobs:
       # (warnings are errors in CI, with the newest compilers; not here,
       # where Linux builds with the oldest supported GCC, whose false
       # warnings would stop a release. -k on Linux: every file that fails
-      # to compile is reported in one run)
+      # to compile is reported in one run. A number of jobs: without one, make
+      # starts all at once, and the memory did not suffice)
       - name: Build
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then keep_going="-- -k"; fi
-          cmake --build build --config Release --parallel $keep_going
+          cmake --build build --config Release --parallel 4 $keep_going
 
       # ---- Windows: a folder Feusz-<version>, zipped, and an installer of it
       - name: Package (Windows)

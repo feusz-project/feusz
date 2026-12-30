@@ -3061,3 +3061,7 @@ The style stays; I approved it as the base from here on.
   macOS GitHub was not reached twice, which stopped the wheels. `wheels.yml` tells CMake where it is
   (`nanobind_DIR` in the environment); the sources stay those of 0.3.0. vcpkg, Inno Setup and the tools
   for AppImages are asked for again if GitHub is not reached.
+- The package for Linux failed at "Build" twice, as the compiler was killed: `--parallel` without a
+  number lets make start every file at once (12 of 12 in a trial, 4 of 12 with `--parallel 4`), and the
+  window's sources need more memory together than the runner has. `package.yml` builds 4 at a time;
+  the other workflows use Ninja, which limits itself.

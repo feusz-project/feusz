@@ -5,8 +5,24 @@ name: Wheels
 # has a library infix (owner's decision) and is built from source by
 # tools/wheel/build_qt.py, cached between runs. Linux and macOS wheels are
 # tested by jobs of their own, on machines without Qt and compilers' files.
+#
+# Started by hand it can also publish them, once all tests have passed, on
+# TestPyPI or PyPI: those of a released version only (the job "released").
+# PyPI trusts this workflow with the environment named below, so there is no
+# token. A file is never replaced there: one that it has is left as it is, so
+# wheels for arm64 can be added by another run.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish on
+        type: choice
+        options: ['nowhere', 'TestPyPI', 'PyPI']
+        default: 'nowhere'
+      arm64:
+        description: Wheels for macOS on arm64 too (GitHub may have no machine)
+        type: boolean
+        default: true
   # (pushes to main too: the owner pushes to main directly)
   push:
     branches: [main]
@@ -25,8 +41,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: wheels-${{ github.ref }}
-  cancel-in-progress: true
+  # (a push does not stop a run started by hand, which may be publishing)
+  group: wheels-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 env:
   QT_VERSION: '6.9.1'
@@ -35,6 +52,25 @@ env:
   UNIX_QT_VERSION: '6.10.3'
 
 jobs:
+  # What is published is the version released: the package's sources are
+  # those of its tag (the workflow and the manual may be newer)
+  released:
+    name: The sources are those of the release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish != 'nowhere'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - name: Compare with the tag
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          echo "Version $version"
+          git diff --exit-code --stat "refs/tags/v$version" HEAD -- \
+            CMakeLists.txt LICENSE LICENSES THIRD_PARTY_LICENSES.md pyproject.toml vcpkg.json \
+            cmake spec src/core src/pymodule src/python src/render tests/python tools/wheel \
+            examples/plugins
+
   windows:
     name: Windows, Python ${{ matrix.python }}
     runs-on: windows-latest
@@ -226,7 +262,7 @@ jobs:
       matrix: &macs
         # (arm64 when started by hand: see ci.yml)
         os: >-
-          ${{ fromJSON(github.event_name == 'workflow_dispatch'
+          ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.arm64
           && '["macos-26-intel", "macos-latest"]' || '["macos-26-intel"]') }}
     env:
       # (the oldest whose C++ library writes numbers as Feusz needs is 13.3,
@@ -281,3 +317,26 @@ jobs:
       fail-fast: false
       matrix: *macs
     steps: *beside
+
+  publish:
+    name: Publish on ${{ inputs.publish }}
+    if: github.event_name == 'workflow_dispatch' && inputs.publish != 'nowhere'
+    needs: [released, windows, test-linux, test-linux-bindings, test-macos]
+    runs-on: ubuntu-latest
+    # ("pypi" waits for the owner's approval: a rule of the repository's settings)
+    environment:
+      name: ${{ inputs.publish == 'PyPI' && 'pypi' || 'testpypi' }}
+      url: ${{ inputs.publish == 'PyPI' && 'https://pypi.org/p/feusz' || 'https://test.pypi.org/p/feusz' }}
+    permissions:
+      id-token: write # (how PyPI knows this workflow)
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: '@(wheel-windows|wheels|source)-*'
+          path: dist
+          merge-multiple: true
+      - run: ls -l dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: ${{ inputs.publish == 'PyPI' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
+          skip-existing: true

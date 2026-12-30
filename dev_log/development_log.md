@@ -3030,3 +3030,12 @@ The style stays; I approved it as the base from here on.
   fixed cases now, and in `test_excel`.
 - 0.3.0 opens the 55 gallery documents of 0.2.0 without a warning, and draws them as they were (at most
   0.2% of the pixels differ, at the ticks of broken axes among others). The release notes said that it does not.
+## 2026-12-30: publishing on PyPI
+
+- `wheels.yml` started by hand can publish the wheels and the source package on TestPyPI or PyPI, as a
+  trusted publisher (no token), after all its tests. The environments are `testpypi` and `pypi`; the
+  second waits for the owner's approval, which is set in the repository on GitHub.
+- It refuses if a source of the package differs from the tag of the version, since what PyPI has cannot be
+  replaced. The workflow itself may be newer: v0.3.0 has no such job, and is published from `main`.
+- Files that are there already are skipped. macOS on arm64 can be left out of a run and added by another.
+- Checked with actionlint; it has not run on GitHub yet.

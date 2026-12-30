@@ -198,7 +198,9 @@ On Linux and macOS, `tools/wheel/build_unix.py` makes wheels with the
 libraries they need in them, one for each Python given. Linux wheels are built
 in a manylinux image, for glibc 2.28 or newer; macOS wheels are for macOS 14 or
 newer. The workflow `wheels.yml` has the whole procedure and tests the wheels
-on machines without Qt, and beside PyQt6 and PySide6. They are not on PyPI yet.
+on machines without Qt, and beside PyQt6 and PySide6. Started by hand (Actions >
+Wheels > Run workflow), it also publishes them on TestPyPI or PyPI if all tests
+passed and the sources are those of the version's tag.
 
 `python -m build --sdist` makes the source package, which has what the wheel is
 made of and its tests, but not the application. `pyproject.toml` lists the folders

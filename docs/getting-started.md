@@ -198,8 +198,7 @@ makes a PDF for each measurement, both with the same design. One **Undo** takes
 back what the script did to the document.
 
 An ordinary Python can do the same without the window, with the
-[Python package](development.md#python-package-prototype), which you have to
-build for now. There, commands belong to a document that you open:
+[Python package](python.md) (`python -m pip install feusz`). There, commands belong to a document that you open:
 
 ```python
 from pathlib import Path

@@ -5,7 +5,7 @@ Run the commands below from the repository root. For the desktop application
 packages, see [Releases](https://github.com/feusz-project/feusz/releases).
 
 [Build and test](#building) · [Packaging](#program-packages) ·
-[Python](#python-package-prototype) · [Windows OLE](#ole-plots-windows-prototype) ·
+[Python](#python-package) · [Windows OLE](#ole-plots-windows-prototype) ·
 [Repository layout](#repository-layout)
 
 ## Building
@@ -149,10 +149,11 @@ Pushing to `main` puts it on <https://feusz-project.github.io/feusz/>
 `docs/index.md` and `docs/python.md` are for the manual; the other pages can be
 read on GitHub as well.
 
-## Python package (prototype)
+## Python package
 
 `import feusz` builds documents with Veusz' commands from an ordinary
-Python and draws them without a screen:
+Python and draws them without a screen. `python -m pip install feusz` installs the
+released version:
 
 ```python
 import feusz

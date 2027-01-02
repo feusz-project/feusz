@@ -401,7 +401,7 @@ See also [what is missing](#not-available-in-feusz), such as EPS.
 - **The package is called `feusz`.** Use `import feusz` for new scripts.
   `feusz.embed` has the embedding interface of Veusz. After
   `feusz.embed.install_as_veusz()`, scripts that import `veusz.embed` can run
-  unchanged if Veusz itself is not installed. The package is a prototype.
+  unchanged if Veusz itself is not installed.
 - **Drawing happens in your own Python process.** Veusz starts a second one. To
   draw on several threads, call `feusz.init_drawing()` on the main thread first.
 
@@ -432,7 +432,7 @@ doc.Export("figure.pdf", strict=True)
   wrong options.
 
 See the [command line](reference.md#command-line) and the
-[Python package](development.md#python-package-prototype).
+[Python package](python.md).
 
 ## Trust and security
 
@@ -460,7 +460,9 @@ See the [command line](reference.md#command-line) and the
 
 - **A new program.** Feusz has a C++20 core, a Qt 6 window and an embedded
   Python with NumPy. It does not use PyQt or sip.
-- **Not on PyPI yet.** `pip install feusz` does not work.
+- **The Python package is installed by itself.** `python -m pip install feusz` needs no
+  compiler on Windows, Linux (x86_64) and macOS on Intel. It does not have the application, which
+  is downloaded separately.
 - **Unsigned packages.** Windows and macOS may warn when you first start Feusz.
 
 ### Minor

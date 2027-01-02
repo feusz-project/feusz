@@ -1,6 +1,6 @@
 # Feusz future plan
 
-Updated 2026-12-30. Work still to do, roughly in order of priority. What is
+Updated 2027-01-02. Work still to do, roughly in order of priority. What is
 done is in `development_log.md`, background in `knowledge.md`, the plan in
 `project_plan.md`.
 
@@ -10,8 +10,10 @@ done is in `development_log.md`, background in `knowledge.md`, the plan in
 decided.
 
 - **Faults found in 0.3.0** come first.
-- **Repositories.** In this order: PyPI (`pip install feusz`: needs the owner's
-  account there with `wheels.yml` as trusted publisher), winget (the installer is what it
+- **Apple silicon.** 0.3.0 has neither a disk image nor wheels for it, as GitHub had no machine. Both
+  can be added to it, by hand: "Release" on the tag `v0.3.0` with "macOS arm64", and "Wheels" with
+  `arm64` and PyPI, while the package's sources are still those of 0.3.0. Then correct `docs/python.md`.
+- **Repositories.** `pip install feusz` works (PyPI, 0.3.0). Next winget (the installer is what it
   needs), then Linux. For apt, a PPA or a repository of our own is possible; Debian's
   own takes a sponsor and long. Flathub reaches more distributions with one package.
 - **Example plugins** with real files of the instruments: they were tested with made-up ones.
@@ -115,13 +117,7 @@ themselves.
   guide is there (`docs/getting-started.md` with `examples/getting_started/`, from
   the tree of widgets to a second measurement in the same figure); others can follow it,
   each with a folder in `examples/`.
-- **`pip install feusz`:** the `feusz` wheel on PyPI. `wheels.yml` makes and
-  tests wheels for Windows, Linux (x86_64) and macOS (Intel; arm64 only when
-  started by hand); see that the macOS jobs pass on GitHub, as they cannot be
-  tried elsewhere. The source package is made and checked there too, and has the text of the
-  project's page (`src/pymodule/README.md`). Left: the owner's account on PyPI
-  with the workflow as a trusted publisher, then a job that uploads. A plot window with `GetClick()` only if a use for it
-  comes up.
+- **Python package:** a plot window with `GetClick()`, only if a use for it comes up.
 - **General release (stage F):** the table of supported systems, and
   `docs/veusz.md` kept up to date.
 

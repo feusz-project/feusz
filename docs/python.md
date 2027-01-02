@@ -7,9 +7,12 @@ act on the document that is open:
 Set('/page1/graph1/x/label', 'Time (s)')
 ```
 
-In an ordinary Python they are methods of a document. See
-[how to build the package](development.md#python-package-prototype), which is a
-prototype:
+In an ordinary Python they are methods of a document, with the package
+[feusz](https://pypi.org/project/feusz/):
+
+```sh
+python -m pip install feusz
+```
 
 ```python
 import feusz
@@ -18,6 +21,17 @@ doc = feusz.Document("figure.fsz")
 doc.Set("/page1/graph1/x/label", "Time (s)")
 doc.Export("figure.pdf", strict=True)
 ```
+
+The package draws without a screen, and does not have the application. It is ready
+to use with Python 3.12 to 3.15 on:
+
+- Windows (x64)
+- Linux (x86_64, glibc 2.28 or newer)
+- macOS 14 or newer on Intel. For Apple silicon there is none yet, as GitHub is short of
+  machines to build it.
+
+Elsewhere pip tries to build it from its source, which needs a compiler, Qt and HDF5: see
+[Development](development.md#python-package).
 
 | | In the window | Python package |
 |---|---|---|

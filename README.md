@@ -137,6 +137,15 @@ document. Two options currently support this workflow.
 4. Use **File → Save As** to keep an editable copy (`.fsz` or `.fszh5`).
    Choose **File → Export** to create a figure for your paper.
 
+To make and export figures from your own Python, without the window:
+
+```sh
+python -m pip install feusz
+```
+
+It needs Python 3.12 or newer: see
+[Commands and the Python package](docs/python.md). The application is not in it.
+
 ## Documentation
 
 Read the [manual on the web](https://feusz-project.github.io/feusz/):

@@ -3071,3 +3071,11 @@ The style stays; I approved it as the base from here on.
   3.14 and 3.15 too, as for Linux and macOS. Tried here with 3.15 before: it builds, and the tests pass.
 - The Windows wheels for 3.14 and 3.15 pass in the CI. The macOS job did not reach GitHub again, now for
   vcpkg's own program, just after its sources had come: that is retried too, and all for about 4 minutes.
+
+## 2027-01-02: The Python package is on PyPI
+
+- `pip install feusz` gives version 0.3.0: wheels for Python 3.12 to 3.15 on Windows, Linux and macOS
+  on Intel, and the source package. None for Apple silicon yet, as GitHub has no machine.
+- Installed from there on Windows (Python 3.12, 3.13, 3.15) and in WSL (3.12): the tests of the package
+  pass, and the example of its page is drawn.
+- The README, the manual and the plans say so, and no longer call the package a prototype.

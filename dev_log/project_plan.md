@@ -489,7 +489,7 @@ SetToExpression('/page1/graph1/x/max', 'limit*1.1')
 | B: early GUI and risky prototypes | GUI on three systems, embedded CPython, HDF5, the full xy workflow, a minimal wheel, image embedding and OLE prototypes | Representative documents run on the new model, from the GUI and from Python | Done |
 | C: core alpha | Document, data, text, undo, basic GUI, 2D export, automated packages | GUI, Python and CLI give the same results; save and reload keep the meaning | Done (0.0.1–0.0.4) |
 | D: compatibility | All 2D and 3D widgets, data, fitting, compatibility level, `veusz.embed`, translations | All required features; no serious differences on old documents | Mostly done: GUI checks on macOS/Linux, MathML text, and one open Veusz-inherited doubt (`future_plan.md` §6) remain |
-| E: improved beta | Interaction, fitting, bars, implicit functions, colour API, #840/#842, signed packages | Each feature passes its tests | In progress: signing, and the wheels on PyPI remain |
+| E: improved beta | Interaction, fitting, bars, implicit functions, colour API, #840/#842, signed packages | Each feature passes its tests | In progress: signing remains |
 | F: general release | Supported systems, known differences, distribution channels | §9.3 | In progress: the differences are in `docs/veusz.md` |
 | G: extensions | Documents in images, OLE, plugins, icons, manual, web site | Each feature's acceptance tests | Partly done (PNG embedding, OLE) |
 | H: variables, functions and analysis | §7.6, plus the rearranged window, covariance errors, curve operations and peak fits (`future_plan.md` §5) | Each step can be released alone: its tests pass and existing documents give the same results | Built 2026-12-25–26; follow-up items in `future_plan.md` §5 |

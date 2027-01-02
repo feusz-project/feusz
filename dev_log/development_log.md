@@ -3079,3 +3079,10 @@ The style stays; I approved it as the base from here on.
 - Installed from there on Windows (Python 3.12, 3.13, 3.15) and in WSL (3.12): the tests of the package
   pass, and the example of its page is drawn.
 - The README, the manual and the plans say so, and no longer call the package a prototype.
+
+## 2027-01-03: A test that did not cancel in time
+
+- `calculateAllStops` failed once on macOS in the CI. It cancels "Calculate all" by a timer, and when the
+  first operation ended before the timer came, the second was cancelled instead. With a delay put in for a
+  trial it failed at the same line. The program was right. The first operation in the test now has no end
+  until it is cancelled; it passes with the delay too.

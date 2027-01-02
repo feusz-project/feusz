@@ -9090,7 +9090,15 @@ private slots:
                             {{QStringLiteral("data"), QLatin1String(data)}},
                             QStringLiteral("manual"));
         };
-        add("a", "y");
+        // (a does not end before it is cancelled, however slow this thread is)
+        doc.applyBatch(QStringLiteral("definitions"), [&] {
+            ci.AddCustom(QStringLiteral("definition"), QStringLiteral("f0(n)"),
+                         QStringLiteral("n"));
+            for (int i = 1; i <= 40; ++i)
+                ci.AddCustom(QStringLiteral("definition"), QStringLiteral("f%1(n)").arg(i),
+                             QStringLiteral("f%1(n) + f%1(n)").arg(i - 1));
+        });
+        add("a", "y*f40(1)");
         add("b", "y*k");
         ci.SetVariable(QStringLiteral("k"), QStringLiteral("a.mean")); // (between the two)
         add("c", "y*2");
@@ -9104,6 +9112,7 @@ private slots:
         w.calculateAll();
         QCOMPARE(undone(), before);
         QCOMPARE(w.outOfDateOperations().size(), 3);
+        add("a", "y");
         w.calculateAll();
         QVERIFY(w.outOfDateOperations().isEmpty());
         // a fails: b, which has results of before, is not calculated from them
